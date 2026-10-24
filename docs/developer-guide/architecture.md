@@ -31,10 +31,10 @@ Packages marked *planned* do not exist yet.
 | Path | What it holds |
 |---|---|
 | `cmd/lemano` | The `main` package. It only starts the CLI. |
-| `internal/cli` | *Planned.* The commands, one file per command. Imports only `api/v1alpha1` and `client`. |
-| `api/v1alpha1` | *Planned.* Request and response types: the boundary between the CLI and the engine. |
-| `client` | *Planned.* The client the CLI uses to reach the engine. |
-| `internal/engine` | *Planned.* Orchestration: discover, history, diff, verify. |
+| `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
+| `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
+| `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
+| `internal/engine` | Orchestration: discovery passes (lock, connect, identity script, discovery document, decision, record), targets, history and blind windows, diff, verify. |
 | `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, the locks table. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
@@ -45,7 +45,7 @@ Packages marked *planned* do not exist yet.
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
 | `internal/discovery` | The embedded discovery scripts and the discovery document builder. |
 | `internal/targets` | Loading and validating target files; derived labels and selectors. |
-| `internal/testutil` | *Planned.* Helpers shared by tests. Never imported by production code. |
+| `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
 | `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, and cloud-init data for a VM. |
 | `test/integration` | End-to-end tests, behind the `integration` build tag, that run against the lab. |
