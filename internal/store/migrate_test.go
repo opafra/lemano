@@ -270,3 +270,13 @@ func TestLoadMigrations(t *testing.T) {
 		})
 	}
 }
+
+func TestSchemaVersion(t *testing.T) {
+	migrations, err := loadMigrations(migrationFiles, "migrations")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := SchemaVersion(), len(migrations); got != want || got < 1 {
+		t.Errorf("SchemaVersion() = %d, want %d", got, want)
+	}
+}

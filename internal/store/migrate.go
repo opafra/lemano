@@ -67,6 +67,17 @@ func loadMigrations(fsys fs.FS, dir string) ([]migration, error) {
 	return out, nil
 }
 
+// SchemaVersion returns the newest schema version this package writes,
+// the number of its last migration. It returns 0 only if the embedded
+// migrations are broken, which the tests rule out.
+func SchemaVersion() int {
+	migrations, err := loadMigrations(migrationFiles, "migrations")
+	if err != nil {
+		return 0
+	}
+	return migrations[len(migrations)-1].version
+}
+
 // schemaVersion reads PRAGMA user_version, where the store keeps the
 // version of its schema.
 func schemaVersion(ctx context.Context, q querier) (int, error) {
