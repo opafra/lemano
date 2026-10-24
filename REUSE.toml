@@ -28,5 +28,5 @@ SPDX-License-Identifier = "Apache-2.0"
 # the licence is the one of the source repository.
 [[annotations]]
 path = "internal/canonical/testdata/cyberphone/**"
-SPDX-FileCopyrightText = "2006-2021 WebPKI.org (https://webpki.org)"
+SPDX-FileCopyrightText = "2018 Anders Rundgren"
 SPDX-License-Identifier = "Apache-2.0"
