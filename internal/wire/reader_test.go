@@ -114,7 +114,7 @@ func TestReaderDecodesEveryType(t *testing.T) {
 	}
 	start := time.Date(2026, 11, 4, 9, 12, 20, 0, time.UTC)
 	want := []Record{
-		&Header{Line: 1, Wire: 1, ScriptVersion: "0.1.0", PassID: "pass-01JTEST0000000000000000000", StartedAt: start},
+		&Header{Line: 1, Wire: 1, ScriptVersion: "0.1.0", PassID: "pass-00000000-0000-7000-8000-000000000001", StartedAt: start},
 		&Fact{Line: 2, Name: "hostname", Value: []byte("web-07")},
 		&Object{Line: 3, Kind: "File", Identity: "/etc/hosts", Field: "mode", Value: []byte("0644")},
 		&Chunk{Line: 4, Identity: "/etc/hosts", Number: 0, Data: []byte("127.0.0.1 localhost")},

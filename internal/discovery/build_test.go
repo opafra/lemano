@@ -20,7 +20,7 @@ import (
 	"github.com/opafra/lemano/internal/wire"
 )
 
-const testPass = "pass-01JTEST0000000000000000000"
+const testPass = "pass-00000000-0000-7000-8000-000000000001"
 
 var (
 	testStart = time.Date(2026, 11, 4, 9, 12, 20, 0, time.UTC)

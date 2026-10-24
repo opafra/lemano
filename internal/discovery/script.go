@@ -12,7 +12,7 @@ import (
 // of its stream. It changes whenever the script's output changes.
 const ScriptVersion = "0.1.0"
 
-// maxPassIDLen bounds a pass ID; ULID-based IDs are far shorter.
+// maxPassIDLen bounds a pass ID; "pass-" and a UUID take 41 bytes.
 const maxPassIDLen = 128
 
 //go:embed identity.sh

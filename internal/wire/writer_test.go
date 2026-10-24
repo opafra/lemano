@@ -98,7 +98,7 @@ func TestWriterMatchesFixture(t *testing.T) {
 	start := time.Date(2026, 11, 4, 9, 12, 20, 0, time.UTC)
 	var buf bytes.Buffer
 	w := NewWriter(&buf)
-	_ = w.Header(Header{ScriptVersion: "0.1.0", PassID: "pass-01JTEST0000000000000000000", StartedAt: start})
+	_ = w.Header(Header{ScriptVersion: "0.1.0", PassID: "pass-00000000-0000-7000-8000-000000000001", StartedAt: start})
 	_ = w.Fact("hostname", []byte("web-07"))
 	_ = w.Object("File", "/etc/hosts", "mode", []byte("0644"))
 	_ = w.Chunk("/etc/hosts", 0, []byte("127.0.0.1 localhost"))
