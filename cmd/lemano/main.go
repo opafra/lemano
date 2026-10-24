@@ -5,12 +5,16 @@
 // it as a verifiable history.
 package main
 
-import "fmt"
+import (
+	"os"
+
+	"github.com/opafra/lemano/internal/cli"
+)
 
 // version is the release version, set at build time with
 // -ldflags "-X main.version=v0.1.0".
 var version = "dev"
 
 func main() {
-	fmt.Printf("lemano %s\n", version)
+	os.Exit(cli.Main(version))
 }

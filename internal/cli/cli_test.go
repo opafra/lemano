@@ -1,0 +1,300 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/client"
+)
+
+// fakeClient answers with canned responses; nil functions fail the test.
+type fakeClient struct {
+	t        *testing.T
+	discover func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error)
+	targets  func(v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error)
+	target   func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error)
+	verify   func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error)
+	unlock   func(v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
+	closed   bool
+}
+
+func (f *fakeClient) unexpected(name string) error {
+	f.t.Helper()
+	f.t.Errorf("unexpected call to %s", name)
+	return &v1alpha1.Error{Reason: v1alpha1.ReasonInternal, Message: "unexpected " + name}
+}
+
+func (f *fakeClient) Init(context.Context, v1alpha1.InitRequest) (*v1alpha1.InitResponse, error) {
+	return nil, f.unexpected("Init")
+}
+
+func (f *fakeClient) Version(context.Context) (*v1alpha1.VersionInfo, error) {
+	return &v1alpha1.VersionInfo{Engine: "v9", Wire: 1, Script: "0.1.0", StoreSchema: 1, GenerationFormat: 1, Go: "go1.27.3"}, nil
+}
+
+func (f *fakeClient) Discover(_ context.Context, r v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+	if f.discover == nil {
+		return nil, f.unexpected("Discover")
+	}
+	return f.discover(r)
+}
+
+func (f *fakeClient) GetTargets(_ context.Context, r v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
+	if f.targets == nil {
+		return nil, f.unexpected("GetTargets")
+	}
+	return f.targets(r)
+}
+
+func (f *fakeClient) GetTarget(_ context.Context, r v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
+	if f.target == nil {
+		return nil, f.unexpected("GetTarget")
+	}
+	return f.target(r)
+}
+
+func (f *fakeClient) History(context.Context, v1alpha1.HistoryRequest) (*v1alpha1.History, error) {
+	return nil, f.unexpected("History")
+}
+
+func (f *fakeClient) Diff(context.Context, v1alpha1.DiffRequest) (*v1alpha1.Diff, error) {
+	return nil, f.unexpected("Diff")
+}
+
+func (f *fakeClient) Verify(_ context.Context, r v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {
+	if f.verify == nil {
+		return nil, f.unexpected("Verify")
+	}
+	return f.verify(r)
+}
+
+func (f *fakeClient) Unlock(_ context.Context, r v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error) {
+	if f.unlock == nil {
+		return nil, f.unexpected("Unlock")
+	}
+	return f.unlock(r)
+}
+
+func (f *fakeClient) RekeyTarget(context.Context, v1alpha1.RekeyRequest) (*v1alpha1.RekeyResponse, error) {
+	return nil, f.unexpected("RekeyTarget")
+}
+
+func (f *fakeClient) ConfirmIdentity(context.Context, v1alpha1.ConfirmIdentityRequest) (*v1alpha1.ConfirmIdentityResponse, error) {
+	return nil, f.unexpected("ConfirmIdentity")
+}
+
+func (f *fakeClient) Close() error {
+	f.closed = true
+	return nil
+}
+
+// run runs the CLI with fc and returns the exit code, stdout and stderr.
+func run(t *testing.T, fc *fakeClient, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(t.Context(), args, Options{
+		Version: "v9",
+		Stdout:  &stdout,
+		Stderr:  &stderr,
+		Getenv:  func(string) string { return "" },
+		NewClient: func(client.Options) (client.Interface, error) {
+			return fc, nil
+		},
+	})
+	return code, stdout.String(), stderr.String()
+}
+
+func TestUsageErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{"unknown command", []string{"frobnicate"}},
+		{"unknown flag", []string{"get", "targets", "--nope"}},
+		{"missing argument", []string{"history"}},
+		{"bad output", []string{"version", "-o", "xml"}},
+		{"bad sequence", []string{"diff", "web-07", "0", "one"}},
+		{"unlock without force", []string{"unlock", "web-07"}},
+		{"names and selector", []string{"discover", "web-07", "-l", "role=web"}},
+		{"bad resource", []string{"get", "pods"}},
+		{"bad log level", []string{"--log-level", "loud", "version"}},
+		{"rekey without fingerprint", []string{"target", "rekey", "web-07"}},
+		{"parallel zero", []string{"discover", "--parallel", "0"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, _, stderr := run(t, &fakeClient{t: t}, tt.args...)
+			if code != ExitUsage {
+				t.Errorf("exit code = %d, want %d; stderr: %s", code, ExitUsage, stderr)
+			}
+			if !strings.HasPrefix(stderr, "error: ") {
+				t.Errorf("stderr = %q, want an error line", stderr)
+			}
+		})
+	}
+}
+
+func TestExitCodes(t *testing.T) {
+	for reason, want := range map[v1alpha1.Reason]int{
+		v1alpha1.ReasonInvalid:             ExitUsage,
+		v1alpha1.ReasonNotFound:            ExitError,
+		v1alpha1.ReasonUnreachable:         ExitConnection,
+		v1alpha1.ReasonHostKeyUnknown:      ExitIdentity,
+		v1alpha1.ReasonHostKeyChanged:      ExitIdentity,
+		v1alpha1.ReasonFingerprintMismatch: ExitIdentity,
+		v1alpha1.ReasonIdentityChanged:     ExitIdentity,
+		v1alpha1.ReasonLockHeld:            ExitLock,
+		v1alpha1.ReasonIntegrity:           ExitIntegrity,
+		v1alpha1.ReasonCanceled:            ExitInterrupted,
+		v1alpha1.ReasonInternal:            ExitError,
+	} {
+		t.Run(string(reason), func(t *testing.T) {
+			fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
+				return nil, &v1alpha1.Error{Reason: reason, Message: "boom"}
+			}}
+			code, _, stderr := run(t, fc, "get", "target", "web-07")
+			if code != want {
+				t.Errorf("exit code = %d, want %d", code, want)
+			}
+			if !strings.Contains(stderr, "error: boom") {
+				t.Errorf("stderr = %q", stderr)
+			}
+			if !fc.closed {
+				t.Error("client not closed")
+			}
+		})
+	}
+}
+
+func TestDiscoverReportsEachFailureAndHighestCode(t *testing.T) {
+	gen := int64(0)
+	fc := &fakeClient{t: t, discover: func(r v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+		if r.Parallel != 5 || r.Filename != "lab" || !r.AcceptNewHostKey {
+			t.Errorf("request = %+v", r)
+		}
+		return &v1alpha1.DiscoverResponse{Run: "run-1", Results: []v1alpha1.DiscoverResult{
+			{Target: "ok", Result: v1alpha1.PassChanged, Generation: &gen, Privilege: "root",
+				HostKey: &v1alpha1.HostKey{Type: "ssh-ed25519", Fingerprint: "SHA256:abc", NewlyPinned: true}},
+			{Target: "down", Result: v1alpha1.PassUnreachable, Error: &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "connect to 10.0.0.2:22: refused"}},
+			{Target: "busy", Error: &v1alpha1.Error{Reason: v1alpha1.ReasonLockHeld, Target: "busy", Message: "busy is locked by a@b"}},
+		}}, nil
+	}}
+	code, stdout, stderr := run(t, fc, "discover", "-f", "lab", "--accept-new-host-key")
+	if code != ExitLock {
+		t.Errorf("exit code = %d, want %d", code, ExitLock)
+	}
+	for _, want := range []string{"ok ", "first discovery", "pinned SHA256:abc", "down ", "unreachable", "busy ", "not run"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+	for _, want := range []string{"error: down: connect to", "error: busy: busy is locked", "lemano unlock busy --force"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr lacks %q:\n%s", want, stderr)
+		}
+	}
+}
+
+func TestVerifyBreakExitsWithIntegrity(t *testing.T) {
+	fc := &fakeClient{t: t, verify: func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {
+		return &v1alpha1.VerifyResult{Target: "web-07", Generations: 1,
+			Break: &v1alpha1.ChainBreak{Seq: 1, Kind: "hash-mismatch", Detail: "the document hashes to sha256:aa but records sha256:bb"}}, nil
+	}}
+	code, stdout, _ := run(t, fc, "verify", "web-07")
+	if code != ExitIntegrity {
+		t.Errorf("exit code = %d, want %d", code, ExitIntegrity)
+	}
+	if !strings.Contains(stdout, "broken at generation 1 (hash-mismatch)") {
+		t.Errorf("stdout = %q", stdout)
+	}
+	fc.verify = func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {
+		return &v1alpha1.VerifyResult{Target: "web-07", OK: true, Generations: 2}, nil
+	}
+	if code, stdout, _ := run(t, fc, "verify", "web-07"); code != ExitOK || !strings.Contains(stdout, "no errors were found") {
+		t.Errorf("verified: code %d, stdout %q", code, stdout)
+	}
+}
+
+func TestOutputFormats(t *testing.T) {
+	seen := time.Date(2026, 11, 4, 9, 12, 20, 0, time.UTC)
+	tgt := &v1alpha1.Target{
+		TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindTarget},
+		Metadata: v1alpha1.ObjectMeta{Name: "web-07", Labels: map[string]string{"country": "NO", "power": "off", "release": "1.10", "role": "web"}},
+		Spec: v1alpha1.TargetSpec{Connector: v1alpha1.ConnectorSpec{Type: "ssh", Host: "10.0.4.17", Port: 22, User: "lemano", Credential: "agent",
+			Timeouts: v1alpha1.Timeouts{Connect: "10s", Command: "1m0s", Pass: "10m0s"}}},
+		Status: &v1alpha1.TargetStatus{LastPass: &v1alpha1.PassSummary{ID: "pass-1", StartedAt: seen, Result: v1alpha1.PassUnchanged}, Conditions: []v1alpha1.Condition{}},
+	}
+	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return tgt, nil }}
+
+	code, out, _ := run(t, fc, "get", "target", "web-07", "-o", "json")
+	if code != ExitOK {
+		t.Fatalf("json: exit %d", code)
+	}
+	var back v1alpha1.Target
+	if err := json.Unmarshal([]byte(out), &back); err != nil {
+		t.Fatalf("json output does not parse: %v", err)
+	}
+	if diff := cmp.Diff(*tgt, back); diff != "" {
+		t.Errorf("json round trip (-want +got):\n%s", diff)
+	}
+
+	code, out, _ = run(t, fc, "get", "target", "web-07", "-o", "yaml")
+	if code != ExitOK {
+		t.Fatalf("yaml: exit %d", code)
+	}
+	for _, want := range []string{
+		"apiVersion: lemano.dev/v1alpha1\n", "kind: Target\n", "  name: web-07\n",
+		`    country: "NO"` + "\n", `    power: "off"` + "\n", `    release: "1.10"` + "\n", "    role: web\n",
+		"    port: 22\n", "  conditions: []\n", `    startedAt: "2026-11-04T09:12:20Z"` + "\n",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("yaml lacks %q:\n%s", want, out)
+		}
+	}
+
+	code, out, _ = run(t, fc, "get", "target", "web-07")
+	if code != ExitOK || !strings.HasPrefix(out, "NAME") || !strings.Contains(out, "unchanged") {
+		t.Errorf("table: exit %d:\n%s", code, out)
+	}
+}
+
+func TestUnlockForce(t *testing.T) {
+	fc := &fakeClient{t: t, unlock: func(r v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error) {
+		return &v1alpha1.UnlockResponse{Target: r.Name, Holder: v1alpha1.LockHolder{User: "alice", Hostname: "laptop", PID: 7, Command: "discover"}}, nil
+	}}
+	code, out, _ := run(t, fc, "unlock", "web-07", "--force")
+	if code != ExitOK || !strings.Contains(out, "held by alice@laptop (pid 7, discover") {
+		t.Errorf("exit %d, stdout %q", code, out)
+	}
+}
+
+func TestVersion(t *testing.T) {
+	code, out, _ := run(t, &fakeClient{t: t}, "version")
+	if code != ExitOK || !strings.HasPrefix(out, "lemano v9\n") {
+		t.Errorf("exit %d, stdout %q", code, out)
+	}
+}
+
+func TestAge(t *testing.T) {
+	now := time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
+	for d, want := range map[time.Duration]string{
+		45 * time.Second: "45s", 5 * time.Minute: "5m", 3 * time.Hour: "3h", 72 * time.Hour: "3d",
+	} {
+		if got := age(now.Add(-d), now); got != want {
+			t.Errorf("age(%s) = %q, want %q", d, got, want)
+		}
+	}
+	if age(time.Time{}, now) != "-" {
+		t.Error("zero time")
+	}
+}

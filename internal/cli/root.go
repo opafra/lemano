@@ -1,0 +1,182 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opafra/lemano/client"
+)
+
+// Options are what the CLI needs from its environment.
+type Options struct {
+	// Version is the release version, set at build time.
+	Version string
+	// Stdout receives data; Stderr receives messages, errors and logs.
+	Stdout, Stderr io.Writer
+	// Getenv reads environment variables; nil means os.Getenv.
+	Getenv func(string) string
+	// NewClient makes the client commands use; nil means
+	// client.NewLocal.
+	NewClient func(client.Options) (client.Interface, error)
+}
+
+// Main runs the CLI with the process's arguments and environment and
+// returns the exit code. Ctrl-C (SIGINT) and SIGTERM cancel the running
+// command, which then records what it can and stops.
+func Main(version string) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return Run(ctx, os.Args[1:], Options{Version: version, Stdout: os.Stdout, Stderr: os.Stderr})
+}
+
+// Run runs the CLI with args (without the program name) and returns the
+// exit code.
+func Run(ctx context.Context, args []string, opts Options) int {
+	if opts.Getenv == nil {
+		opts.Getenv = os.Getenv
+	}
+	if opts.NewClient == nil {
+		opts.NewClient = client.NewLocal
+	}
+	a := &app{opts: opts}
+	root := a.rootCommand()
+	root.SetArgs(args)
+	root.SetOut(opts.Stdout)
+	root.SetErr(opts.Stderr)
+	err := root.ExecuteContext(ctx)
+	if a.client != nil {
+		if cerr := a.client.Close(); cerr != nil && err == nil {
+			err = cerr
+		}
+	}
+	if err == nil {
+		return ExitOK
+	}
+	code := exitCode(err)
+	if !a.started && code == ExitError {
+		// Cobra failed before any command ran: an unknown command or a
+		// bad flag.
+		code = ExitUsage
+	}
+	var ee *exitError
+	if !errors.As(err, &ee) || ee.msg != "" {
+		printError(opts.Stderr, "", err)
+	}
+	if code == ExitUsage {
+		_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano --help' for usage.")
+	}
+	return code
+}
+
+// app holds what the commands share during one run.
+type app struct {
+	opts Options
+	// Persistent flags.
+	storePath string
+	logLevel  string
+	// started is set once a command's own code runs.
+	started bool
+	client  client.Interface
+}
+
+func (a *app) rootCommand() *cobra.Command {
+	root := &cobra.Command{
+		Use:   "lemano",
+		Short: "Discover Linux servers over SSH and keep their history",
+		Long: `Lemano discovers the state of Linux servers over SSH, without installing
+anything on them, and keeps it as numbered, hash-chained generations in a
+local encrypted store. It shows what changed and verifies the history.`,
+		SilenceErrors: true,
+		SilenceUsage:  true,
+		// No completion command for now: one command fewer to document.
+		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
+		PersistentPreRunE: func(*cobra.Command, []string) error {
+			a.started = true
+			return a.checkLogLevel()
+		},
+	}
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return &usageError{msg: err.Error()} })
+	pf := root.PersistentFlags()
+	pf.StringVar(&a.storePath, "store", "", "path of the store (default $"+client.EnvStore+", else $XDG_DATA_HOME/lemano/lemano.db)")
+	pf.StringVar(&a.logLevel, "log-level", "warn", "log level on standard error: debug, info, warn or error")
+
+	root.AddCommand(
+		a.initCommand(),
+		a.versionCommand(),
+		a.discoverCommand(),
+		a.getCommand(),
+		a.historyCommand(),
+		a.diffCommand(),
+		a.verifyCommand(),
+		a.unlockCommand(),
+		a.targetCommand(),
+	)
+	return root
+}
+
+func (a *app) checkLogLevel() error {
+	if _, err := parseLevel(a.logLevel); err != nil {
+		return err
+	}
+	return nil
+}
+
+func parseLevel(s string) (slog.Level, error) {
+	switch strings.ToLower(s) {
+	case "debug":
+		return slog.LevelDebug, nil
+	case "info":
+		return slog.LevelInfo, nil
+	case "warn", "warning":
+		return slog.LevelWarn, nil
+	case "error":
+		return slog.LevelError, nil
+	}
+	return 0, usagef("invalid --log-level %q: want debug, info, warn or error", s)
+}
+
+// getClient returns the client, making it on first use from the flags.
+func (a *app) getClient() (client.Interface, error) {
+	if a.client != nil {
+		return a.client, nil
+	}
+	level, err := parseLevel(a.logLevel)
+	if err != nil {
+		return nil, err
+	}
+	logger := slog.New(slog.NewTextHandler(a.opts.Stderr, &slog.HandlerOptions{Level: level}))
+	c, err := a.opts.NewClient(client.Options{
+		StorePath:     a.storePath,
+		EngineVersion: a.opts.Version,
+		Logger:        logger,
+		Getenv:        a.opts.Getenv,
+	})
+	if err != nil {
+		return nil, err
+	}
+	a.client = c
+	return c, nil
+}
+
+// exactArgs is cobra.ExactArgs with a usage error and the names of the
+// expected arguments.
+func exactArgs(names ...string) cobra.PositionalArgs {
+	return func(_ *cobra.Command, args []string) error {
+		if len(args) != len(names) {
+			return usagef("want %d argument(s): %s; got %d", len(names), strings.Join(names, " "), len(args))
+		}
+		return nil
+	}
+}

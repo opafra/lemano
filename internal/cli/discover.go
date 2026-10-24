@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package cli
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+)
+
+func (a *app) discoverCommand() *cobra.Command {
+	var (
+		req    v1alpha1.DiscoverRequest
+		output string
+	)
+	cmd := &cobra.Command{
+		Use:   "discover [NAME...] [-l SELECTOR] [-f PATH]",
+		Short: "Run a discovery pass on targets",
+		Long: `Run a discovery pass on targets: connect over SSH, read the host's facts,
+and record the pass. A new generation is written when a counted fact changed
+since the latest one, or for a target's first pass; every pass is logged.
+
+Targets are read from the target files in PATH (a file or a directory, read
+recursively; default the current directory). Name targets, select them by
+label with -l, or give neither to read every target found.
+
+An unknown host key is refused unless --accept-new-host-key is given; a
+changed host key is always refused.`,
+		Example: `  lemano discover web-07
+  lemano discover -l role=web,env=prod -f targets/
+  lemano discover -f lab/.state --accept-new-host-key`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := checkOutput(output); err != nil {
+				return err
+			}
+			if len(args) > 0 && req.Selector != "" {
+				return usagef("give target names or a selector (-l), not both")
+			}
+			if req.Parallel < 1 {
+				return usagef("--parallel must be at least 1, got %d", req.Parallel)
+			}
+			req.Names = args
+			c, err := a.getClient()
+			if err != nil {
+				return err
+			}
+			resp, err := c.Discover(cmd.Context(), req)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if output != outputTable {
+				if err := printObject(out, output, resp); err != nil {
+					return err
+				}
+			} else if err := printDiscover(cmd, resp); err != nil {
+				return err
+			}
+			return discoverFailures(cmd, resp)
+		},
+	}
+	f := cmd.Flags()
+	f.StringVarP(&req.Filename, "filename", "f", "", "target file or directory of target files (default the current directory)")
+	f.StringVarP(&req.Selector, "selector", "l", "", "label selector: key=value pairs separated by commas, all of which must match")
+	f.BoolVar(&req.AcceptNewHostKey, "accept-new-host-key", false, "pin the host key of a target that has none pinned (a changed key is always refused)")
+	f.IntVar(&req.Parallel, "parallel", v1alpha1.DefaultParallel, "how many targets to read at once")
+	addOutputFlag(cmd, &output)
+	return cmd
+}
+
+func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
+	t := newTable(cmd.OutOrStdout(), "TARGET", "RESULT", "GENERATION", "PRIVILEGE", "NOTE")
+	for _, r := range resp.Results {
+		result := string(r.Result)
+		if result == "" {
+			result = "not run"
+		}
+		t.row(r.Target, result, seqOrDash(r.Generation), orDash(r.Privilege), discoverNote(r))
+	}
+	return t.flush()
+}
+
+// discoverNote says in a few words what a pass found.
+func discoverNote(r v1alpha1.DiscoverResult) string {
+	var notes []string
+	switch {
+	case r.Error != nil:
+		notes = append(notes, string(r.Error.Reason))
+	case r.Generation != nil && *r.Generation == 0:
+		notes = append(notes, "first discovery")
+	case len(r.Changed) > 0:
+		notes = append(notes, "changed: "+strings.Join(r.Changed, ", "))
+	}
+	if r.Rebooted {
+		notes = append(notes, "rebooted")
+	}
+	if r.HostKey != nil && r.HostKey.NewlyPinned {
+		notes = append(notes, "pinned "+r.HostKey.Fingerprint)
+	}
+	if r.Result == v1alpha1.PassPartial && r.Error == nil {
+		notes = append(notes, fmt.Sprintf("%d read error(s)", len(r.Errors)))
+	}
+	if len(notes) == 0 {
+		return "-"
+	}
+	return strings.Join(notes, "; ")
+}
+
+// discoverFailures reports the targets that failed on standard error and
+// returns the highest exit code among them.
+func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
+	code := ExitOK
+	for _, r := range resp.Results {
+		if r.Result == v1alpha1.PassPartial && r.Error == nil {
+			for _, e := range r.Errors {
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+			}
+		}
+		if r.Error == nil {
+			continue
+		}
+		printError(cmd.ErrOrStderr(), r.Target+": ", r.Error)
+		code = max(code, codeFor(r.Error.Reason))
+	}
+	if code == ExitOK {
+		return nil
+	}
+	return &exitError{code: code}
+}
