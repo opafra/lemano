@@ -37,6 +37,10 @@ linters:
               desc: "the CLI reaches the engine only through api/ and client/"
             - pkg: "github.com/opafra/lemano/internal/discovery"
               desc: "the CLI reaches the engine only through api/ and client/"
+            - pkg: "github.com/opafra/lemano/internal/targets"
+              desc: "target files are loaded by the client, not by command code"
+            - pkg: "github.com/opafra/lemano/internal/canonical"
+              desc: "the CLI reaches the engine only through api/ and client/"
         # Packages that must never be used anywhere.
         forbidden:
           files: ["$all"]
