@@ -29,3 +29,17 @@ linters:
               desc: "the CLI reaches the engine only through api/ and client/"
             - pkg: "github.com/opafra/lemano/internal/store"
               desc: "the CLI never touches the store directly"
+            - pkg: "github.com/opafra/lemano/internal/connector"
+              desc: "the CLI reaches targets only through the engine"
+            - pkg: "github.com/opafra/lemano/internal/crypto"
+              desc: "the CLI never handles keys or sealed data directly"
+            - pkg: "github.com/opafra/lemano/internal/wire"
+              desc: "the CLI reaches the engine only through api/ and client/"
+            - pkg: "github.com/opafra/lemano/internal/discovery"
+              desc: "the CLI reaches the engine only through api/ and client/"
+        # Packages that must never be used anywhere.
+        forbidden:
+          files: ["$all"]
+          deny:
+            - pkg: "golang.org/x/crypto/openpgp"
+              desc: "unmaintained and unsafe by design (GO-2026-5932); use a maintained OpenPGP package if one is ever needed"
