@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Bug report
+description: Report something that does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Please search existing
+        issues first. Do not include private keys, passphrases or other
+        secrets, and redact host names or addresses you do not want to share.
+        Security issues go through private reporting, as described in
+        SECURITY.md, never through a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Lemano version
+      description: The output of `lemano version`, or the commit you built.
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: Target system
+      description: Distribution and version of the server Lemano connected to, for example Debian 12.
+    validations:
+      required: true
+  - type: input
+    id: workstation
+    attributes:
+      label: Workstation
+      description: The operating system and architecture Lemano runs on, for example Ubuntu 24.04 amd64 or macOS 15 arm64.
+    validations:
+      required: false
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact command you ran.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: What Lemano printed, including any error.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+      description: What you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Anything else that helps to reproduce the problem.
+    validations:
+      required: false

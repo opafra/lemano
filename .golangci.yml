@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Every linter is off by default and enabled explicitly, each with a reason.
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck      # no ignored errors
+    - govet         # suspicious constructs, printf mismatches
+    - staticcheck   # static analysis, bugs and simplifications
+    - unused        # dead code
+    - ineffassign   # assignments never used
+    - revive        # names and doc comments by Go conventions
+    - errorlint     # correct use of %w, errors.Is and errors.As
+    - gosec         # security problems; the engine holds SSH access to fleets
+    - depguard      # architectural layers, below
+    - nolintlint    # every //nolint carries a reason
+  settings:
+    depguard:
+      rules:
+        # The CLI reaches the engine only through api/ and client/.
+        # Extend the deny list when a new engine package is added.
+        cli-boundary:
+          files: ["**/internal/cli/**", "**/cmd/**"]
+          deny:
+            - pkg: "github.com/opafra/lemano/internal/engine"
+              desc: "the CLI reaches the engine only through api/ and client/"
+            - pkg: "github.com/opafra/lemano/internal/store"
+              desc: "the CLI never touches the store directly"

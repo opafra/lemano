@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+VERSION ?= dev
+BIN     := bin/lemano
+
+# Pinned tool versions, run without being added to go.mod.
+GOVULNCHECK_VERSION := v1.9.0
+
+.PHONY: help deps build test lint fmt-check tidy-check verify vuln reuse check clean
+
+help: ## Show the available targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
+
+deps: ## Download Go modules into the module cache
+	go mod download
+
+build: ## Build a static binary into bin/
+	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $(BIN) ./cmd/lemano
+
+test: ## Run unit tests with the race detector (needs cgo and a C compiler)
+	CGO_ENABLED=1 go test -race ./...
+
+lint: ## Run golangci-lint with .golangci.yml
+	golangci-lint config verify
+	golangci-lint run ./...
+
+fmt-check: ## Fail if any Go file is not gofmt-formatted
+	@out=$$(gofmt -l $$(go list -f '{{.Dir}}' ./...)); \
+	if [ -n "$$out" ]; then echo "not formatted:"; echo "$$out"; exit 1; fi
+
+tidy-check: ## Fail if go mod tidy would change go.mod or go.sum
+	go mod tidy -diff
+
+verify: ## Check the module cache against go.sum
+	go mod verify
+
+vuln: ## Scan for known vulnerabilities with govulncheck
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+
+reuse: ## Check licence and copyright information with the REUSE tool
+	reuse lint
+
+check: build test lint fmt-check tidy-check verify vuln reuse ## Run every check
+
+clean: ## Remove build outputs
+	rm -rf bin

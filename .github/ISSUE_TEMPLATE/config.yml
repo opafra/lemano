@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas
+    url: https://github.com/opafra/lemano/discussions
+    about: Ask questions and discuss ideas in GitHub Discussions.
+  - name: Report a security vulnerability
+    url: https://github.com/opafra/lemano/security/advisories/new
+    about: Report security issues privately, never in a public issue.

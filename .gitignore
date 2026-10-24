@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Build outputs
+/bin/
+/dist/
+
+# Test outputs
+*.test
+*.out
+/coverage.*

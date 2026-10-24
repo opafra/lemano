@@ -1,0 +1,72 @@
+<!--
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+# Architecture
+
+This page is a map of the code for contributors: where things live and
+which rules hold everywhere. It describes only what changes rarely; the
+details are in each package's documentation.
+
+## Overview
+
+Lemano runs on an operator's workstation. For each target server it opens
+one SSH connection, sends a POSIX shell script on standard input, and reads
+back a line-based stream of records. The engine turns those records into a
+discovery document, compares it with the latest generation in the local
+store, and writes a new generation only when something that counts has
+changed. Every generation is canonicalised and hashed, and each one
+includes its parent's hash, so the whole history can be verified.
+
+The command-line tool and the engine are separate parts. The CLI builds
+requests, sends them through a client, and prints the responses. Today the
+client calls the engine in the same process; a network client can replace
+it later without changing the CLI.
+
+## Codemap
+
+Packages marked *planned* do not exist yet.
+
+| Path | What it holds |
+|---|---|
+| `cmd/lemano` | The `main` package. It only starts the CLI. |
+| `internal/cli` | *Planned.* The commands, one file per command. Imports only `api/v1alpha1` and `client`. |
+| `api/v1alpha1` | *Planned.* Request and response types: the boundary between the CLI and the engine. |
+| `client` | *Planned.* The client the CLI uses to reach the engine. |
+| `internal/engine` | *Planned.* Orchestration: discover, history, diff, verify. |
+| `internal/store` | *Planned.* The SQLite store: schema, migrations, generations, objects, blobs, passes, locks. |
+| `internal/canonical` | *Planned.* Canonical JSON (RFC 8785) and SHA-256 helpers. |
+| `internal/crypto` | *Planned.* Key providers, blob encryption, keyed hashes. |
+| `internal/connector` | *Planned.* The connector contract: how the engine reaches a target. |
+| `internal/connector/ssh` | *Planned.* The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
+| `internal/connector/fake` | *Planned.* An in-memory connector that replays recorded output, for tests. |
+| `internal/wire` | *Planned.* The parser for the record stream that discovery scripts emit. |
+| `internal/discovery` | *Planned.* The embedded discovery scripts and the discovery document builder. |
+| `internal/targets` | *Planned.* Loading and validating target files. |
+| `internal/testutil` | *Planned.* Helpers shared by tests. Never imported by production code. |
+| `schemas` | *Planned.* JSON Schemas for the file formats, under Apache-2.0. |
+| `lab` | *Planned.* Container and VM definitions for the test hosts used by integration tests. |
+| `docs` | User and contributor documentation. |
+
+## Invariants
+
+These hold across the whole code base. A change that breaks one is a bug,
+whatever else it fixes.
+
+- **The CLI never imports engine internals.** `cmd/` and `internal/cli`
+  depend only on `api/v1alpha1` and `client`. golangci-lint's `depguard`
+  rules in `.golangci.yml` enforce it.
+- **Secrets are never in plaintext** in the store, in logs, in error
+  messages or in test fixtures. Target files hold references to
+  credentials, not the credentials themselves. Logs carry target names,
+  kinds, paths and errors only.
+- **Host keys are pinned.** An unknown host key is refused unless the
+  operator accepts it explicitly; a changed host key is always refused.
+- **Raw machine and boot IDs are never stored.** A host is identified by
+  an application-specific value derived from its machine ID, never by the
+  ID itself.
+- **Nothing is installed or written on target hosts.** Scripts travel
+  over the SSH session and their commands only read: Lemano writes no file
+  on the host. The host still logs the login, and some tools update their
+  own metadata as they read.
