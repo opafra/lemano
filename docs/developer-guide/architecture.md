@@ -35,7 +35,7 @@ Packages marked *planned* do not exist yet.
 | `api/v1alpha1` | *Planned.* Request and response types: the boundary between the CLI and the engine. |
 | `client` | *Planned.* The client the CLI uses to reach the engine. |
 | `internal/engine` | *Planned.* Orchestration: discover, history, diff, verify. |
-| `internal/store` | *Planned.* The SQLite store: schema, migrations, generations, objects, blobs, passes, locks. |
+| `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, the locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
@@ -64,6 +64,13 @@ whatever else it fixes.
   kinds, paths and errors only.
 - **Host keys are pinned.** An unknown host key is refused unless the
   operator accepts it explicitly; a changed host key is always refused.
+- **History is append-only.** Generations are numbered and chained by
+  hash when they are written, and a stored generation is never changed.
+  The canonical JSON of a generation is the record; any other column is a
+  copy that verification checks against it.
+- **The store schema only moves forward.** A schema change is a new
+  numbered migration in `internal/store/migrations`; a released migration
+  is never edited. A store written by a newer version is refused.
 - **Raw machine and boot IDs are never stored.** A host is identified by
   an application-specific value derived from its machine ID, never by the
   ID itself.
