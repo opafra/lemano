@@ -22,3 +22,11 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 path = "schemas/*.json"
 SPDX-FileCopyrightText = "The Lemano Authors"
 SPDX-License-Identifier = "Apache-2.0"
+
+# Test data from the author of RFC 8785 (copied, or generated with his
+# program); JSON and plain number files cannot carry a comment header, and
+# the licence is the one of the source repository.
+[[annotations]]
+path = "internal/canonical/testdata/cyberphone/**"
+SPDX-FileCopyrightText = "2006-2021 WebPKI.org (https://webpki.org)"
+SPDX-License-Identifier = "Apache-2.0"
