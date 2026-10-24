@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Text files keep Unix line endings on every platform, whatever a
+# checkout's settings; the rules below pin the files that need more.
+* text=auto eol=lf
+
+# Scripts sent to servers must keep Unix line endings on every platform.
+*.sh text eol=lf
+
+# Recorded record streams are test fixtures compared byte for byte.
+*.wire -text
