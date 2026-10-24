@@ -10,3 +10,9 @@ version = 1
 path = ["go.sum", ".github/PULL_REQUEST_TEMPLATE.md"]
 SPDX-FileCopyrightText = "The Lemano Authors"
 SPDX-License-Identifier = "AGPL-3.0-only"
+
+# Recorded record streams: a comment line would make them invalid.
+[[annotations]]
+path = "internal/wire/testdata/*.wire"
+SPDX-FileCopyrightText = "The Lemano Authors"
+SPDX-License-Identifier = "AGPL-3.0-only"
