@@ -47,6 +47,7 @@ Packages marked *planned* do not exist yet.
 | `internal/testutil` | *Planned.* Helpers shared by tests. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
 | `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, and cloud-init data for a VM. |
+| `test/integration` | End-to-end tests, behind the `integration` build tag, that run against the lab. |
 | `docs` | User and contributor documentation. |
 
 ## Invariants

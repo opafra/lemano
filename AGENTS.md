@@ -20,6 +20,7 @@ make test        # unit tests with the race detector
 make lint        # golangci-lint with .golangci.yml
 make check       # every check, including fmt-check, tidy-check, verify, vuln, reuse
 make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker)
+make test-integration   # integration tests against the running lab
 make lab-down    # stop the lab
 ```
 

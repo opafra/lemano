@@ -47,18 +47,20 @@ golangci-lint and `make reuse` needs the [REUSE tool](https://reuse.software).
 | `make reuse` | Checks licence and copyright headers with the REUSE tool |
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
-| `make check` | Runs every check except the lab |
+| `make test-integration` | Runs the integration tests against the running lab |
+| `make check` | Runs every check except the lab and the integration tests |
 
 ### The test lab
 
-The lab provides real Linux hosts for integration tests: Debian 12 and 13,
-Ubuntu 24.04 and 26.04, and Rocky Linux 9, each with systemd as PID 1 and
-`sshd`, plus a Debian 12 host where the `lemano` account has no `sudo`.
-They are containers, started with Docker and Compose. Docker is needed only
-for the lab; the unit tests and `make check` do not use it.
+The integration tests run against real Linux hosts: Debian 12 and 13, Ubuntu
+24.04 and 26.04, and Rocky Linux 9, each with systemd as PID 1 and `sshd`,
+plus a Debian 12 host where the `lemano` account has no `sudo`. They are
+containers, started with Docker and Compose. Docker is needed only for the
+lab; the unit tests and `make check` do not use it.
 
 ```sh
 make lab-up              # or: bash lab/up.sh
+make test-integration
 make lab-down            # or: bash lab/down.sh
 ```
 
@@ -66,18 +68,29 @@ make lab-down            # or: bash lab/down.sh
 network access), makes a throwaway SSH key, starts the hosts on a Docker
 network that has no route to the outside and no published ports, waits for
 systemd on each host, and writes one target file per host into `lab/.state/`.
-Host keys are not pinned beforehand, so tests can exercise the pinning.
+The tests read those files and never pin a host key beforehand, so they
+exercise the pinning.
 
 The hosts run privileged, which systemd needs inside a container, and are
 for the lab only. Ubuntu 26.04 (systemd 259) does not start on a Docker
-daemon that uses cgroup v1; `lab/up.sh` skips it there and says so.
+daemon that uses cgroup v1; `lab/up.sh` skips it there and says so, and
+the tests skip it.
 
-The hosts are reachable by their addresses on the lab network `lemano-lab`.
+The hosts are reachable by their addresses on the lab network. On Linux the
+tests can run on the host as above. Where Docker runs in a virtual machine
+(Docker Desktop), run them in a container joined to the network `lemano-lab`
+instead, for example:
+
+```sh
+docker run --rm --network lemano-lab -v "$PWD:/src" -w /src \
+  golang:1.27.3 make test-integration
+```
 
 `lab/vm/seed.sh` writes the cloud-init data, a throwaway key and a target file
 for a Debian 12 virtual machine into `lab/.state/vm/`, for the reboot tests
 that containers cannot do (they share the host kernel's boot ID). The script
-says how to boot the VM.
+says how to boot the VM; run the tests against it with
+`LEMANO_LAB_STATE=lab/.state/vm`.
 
 ## Dependencies
 

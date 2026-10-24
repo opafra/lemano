@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test lab-up lab-down lint fmt-check tidy-check verify vuln reuse check clean
+.PHONY: help deps build test test-integration lab-up lab-down lint fmt-check tidy-check verify vuln reuse check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -26,6 +26,10 @@ lab-up: ## Build and start the test lab (needs Docker), and write its target fil
 
 lab-down: ## Stop the test lab and delete its state
 	bash lab/down.sh
+
+test-integration: ## Run the integration tests against the running lab
+	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
+	CGO_ENABLED=1 go test -race -count=1 -tags integration ./test/integration/...
 
 lint: ## Run golangci-lint with .golangci.yml
 	golangci-lint config verify

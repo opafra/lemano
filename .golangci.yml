@@ -4,6 +4,11 @@
 # Every linter is off by default and enabled explicitly, each with a reason.
 version: "2"
 
+run:
+  # Lint the integration tests too: they sit behind a build tag.
+  build-tags:
+    - integration
+
 linters:
   default: none
   enable:
