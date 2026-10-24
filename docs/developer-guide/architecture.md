@@ -37,7 +37,7 @@ Packages marked *planned* do not exist yet.
 | `internal/engine` | *Planned.* Orchestration: discover, history, diff, verify. |
 | `internal/store` | *Planned.* The SQLite store: schema, migrations, generations, objects, blobs, passes, locks. |
 | `internal/canonical` | *Planned.* Canonical JSON (RFC 8785) and SHA-256 helpers. |
-| `internal/crypto` | *Planned.* Key providers, blob encryption, keyed hashes. |
+| `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
