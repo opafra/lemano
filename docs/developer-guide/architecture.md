@@ -36,6 +36,7 @@ Packages marked *planned* do not exist yet.
 | `client` | *Planned.* The client the CLI uses to reach the engine. |
 | `internal/engine` | *Planned.* Orchestration: discover, history, diff, verify. |
 | `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, the locks table. |
+| `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
@@ -68,6 +69,10 @@ whatever else it fixes.
   hash when they are written, and a stored generation is never changed.
   The canonical JSON of a generation is the record; any other column is a
   copy that verification checks against it.
+- **One writer per target.** A command that can write a generation for a
+  target takes the target's lock first and never waits for it. A lock is
+  taken over only when its holder ran on this host and its process is
+  gone; any other lock is freed only by an explicit force-unlock.
 - **The store schema only moves forward.** A schema change is a new
   numbered migration in `internal/store/migrations`; a released migration
   is never edited. A store written by a newer version is refused.
