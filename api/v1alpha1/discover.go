@@ -1,0 +1,113 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package v1alpha1
+
+import "time"
+
+// DefaultParallel is how many targets discover reads at once unless told
+// otherwise: enough to cover a fleet quickly without loading the network
+// or the operator's machine.
+const DefaultParallel = 5
+
+// DiscoverRequest runs a discovery pass on targets.
+//
+// With Names, those targets are read; with Selector, the targets whose
+// labels match; with neither, every target loaded from Filename. Names and
+// Selector cannot be combined.
+type DiscoverRequest struct {
+	// Filename is a target file or a directory of them, read recursively.
+	// Empty means the current directory.
+	Filename string `json:"filename,omitempty"`
+	// Names are the targets to read.
+	Names []string `json:"names,omitempty"`
+	// Selector selects targets by label ("key=value,key2=value2").
+	Selector string `json:"selector,omitempty"`
+	// AcceptNewHostKey pins the host key of a target that has none pinned
+	// instead of refusing it. A changed host key is refused either way.
+	AcceptNewHostKey bool `json:"acceptNewHostKey,omitempty"`
+	// Parallel is how many targets are read at once; 0 means
+	// DefaultParallel.
+	Parallel int `json:"parallel,omitempty"`
+}
+
+// DiscoverResponse reports one pass per selected target, in the order the
+// targets were loaded or named.
+type DiscoverResponse struct {
+	// Run identifies this discovery run ("run-<uuid>").
+	Run     string           `json:"run"`
+	Results []DiscoverResult `json:"results"`
+}
+
+// DiscoverResult is the outcome of the pass on one target.
+type DiscoverResult struct {
+	Target string `json:"target"`
+	// PassID is empty when no pass was attempted, for example when the
+	// target was locked.
+	PassID string `json:"passId,omitempty"`
+	// Result is empty when no pass was attempted.
+	Result PassResult `json:"result,omitempty"`
+	// Generation is the generation the pass wrote, if any.
+	Generation *int64 `json:"generation,omitempty"`
+	// Rebooted is set when the host rebooted since its previous pass.
+	Rebooted bool `json:"rebooted,omitempty"`
+	// Privilege is what the script ran as: root or user.
+	Privilege string `json:"privilege,omitempty"`
+	// Changed lists the facts that changed since the latest generation.
+	Changed []string `json:"changed,omitempty"`
+	// HostKey is the host key the target presented.
+	HostKey *HostKey `json:"hostKey,omitempty"`
+	// Errors lists what the pass could not read.
+	Errors []PassError `json:"errors,omitempty"`
+	// Error is why the pass failed or was not attempted.
+	Error *Error `json:"error,omitempty"`
+}
+
+// HostKey describes a host key.
+type HostKey struct {
+	// Type is the key's algorithm, for example ssh-ed25519.
+	Type string `json:"type"`
+	// Fingerprint is "SHA256:" and the unpadded base64 of its SHA-256.
+	Fingerprint string `json:"fingerprint"`
+	// NewlyPinned reports that the key was pinned by this command.
+	NewlyPinned bool `json:"newlyPinned,omitempty"`
+}
+
+// PassResult is the outcome of a discovery pass.
+type PassResult string
+
+// Pass results.
+const (
+	// PassChanged: something counted changed; a generation was written,
+	// unless the target's identity changed.
+	PassChanged PassResult = "changed"
+	// PassUnchanged: nothing counted changed; no generation was written.
+	PassUnchanged PassResult = "unchanged"
+	// PassUnreachable: no session could be opened.
+	PassUnreachable PassResult = "unreachable"
+	// PassPartial: the pass ran but did not read everything.
+	PassPartial PassResult = "partial"
+)
+
+// Pass is one discovery pass as the history records it.
+type Pass struct {
+	ID        string    `json:"id"`
+	Run       string    `json:"run,omitempty"`
+	StartedAt time.Time `json:"startedAt"`
+	// DurationMs is how long the pass took, in milliseconds.
+	DurationMs int64      `json:"durationMs"`
+	Result     PassResult `json:"result"`
+	Rebooted   bool       `json:"rebooted"`
+	// Privilege is root or user; empty when the script never ran.
+	Privilege  string      `json:"privilege,omitempty"`
+	Generation *int64      `json:"generation,omitempty"`
+	Errors     []PassError `json:"errors"`
+}
+
+// PassError is one thing a pass could not read or do. Kind is an object
+// kind, "fact", "wire" or "connector"; messages never hold secrets.
+type PassError struct {
+	Kind    string `json:"kind"`
+	Scope   string `json:"scope"`
+	Message string `json:"message"`
+}

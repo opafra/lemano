@@ -1,0 +1,118 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package v1alpha1
+
+import (
+	"encoding/json"
+	"time"
+)
+
+// HistoryRequest asks for a target's generations, and with Passes for its
+// passes and blind windows too.
+type HistoryRequest struct {
+	Name   string `json:"name"`
+	Passes bool   `json:"passes,omitempty"`
+}
+
+// History is a target's recorded history.
+type History struct {
+	Target string `json:"target"`
+	// Generations are oldest first.
+	Generations []GenerationSummary `json:"generations"`
+	// Passes are oldest first; set only when asked for.
+	Passes []Pass `json:"passes,omitempty"`
+	// BlindWindows are the periods in which the target was not seen; set
+	// only when passes were asked for.
+	BlindWindows []BlindWindow `json:"blindWindows,omitempty"`
+}
+
+// GenerationSummary is one line of a history.
+type GenerationSummary struct {
+	Seq       int64     `json:"seq"`
+	Hash      string    `json:"hash"`
+	CreatedAt time.Time `json:"createdAt"`
+	// Trigger is what wrote the generation, for example discover.
+	Trigger string `json:"trigger"`
+	// Status is complete, partial or failed.
+	Status string `json:"status"`
+	// PassID is the pass behind the observed side.
+	PassID string `json:"passId,omitempty"`
+	// Changed lists the facts that differ from the previous generation;
+	// empty for generation 0.
+	Changed []string `json:"changed"`
+	// Summary says the same in a few words.
+	Summary string `json:"summary"`
+}
+
+// BlindWindow is a period in which the target was not seen: from the end
+// of the last pass that reached it to the start of the next one, holding
+// at least one unreachable pass. To is nil while the target has not been
+// reached again.
+type BlindWindow struct {
+	From              time.Time  `json:"from"`
+	To                *time.Time `json:"to,omitempty"`
+	UnreachablePasses int        `json:"unreachablePasses"`
+}
+
+// DiffRequest compares two generations of one target.
+type DiffRequest struct {
+	Name string `json:"name"`
+	From int64  `json:"from"`
+	To   int64  `json:"to"`
+}
+
+// Diff is what changed between two generations.
+type Diff struct {
+	Target string `json:"target"`
+	From   int64  `json:"from"`
+	To     int64  `json:"to"`
+	// Facts lists each fact that differs, by its dotted name.
+	Facts []FactChange `json:"facts"`
+	// Objects compares the two generations' object maps.
+	Objects ObjectDiff `json:"objects"`
+}
+
+// FactChange is one fact that differs. Old is absent for a fact that
+// appeared, New for one that disappeared; both are JSON values.
+type FactChange struct {
+	Name string          `json:"name"`
+	Old  json.RawMessage `json:"old,omitempty"`
+	New  json.RawMessage `json:"new,omitempty"`
+}
+
+// ObjectDiff lists object identities ("Kind/identity") that were added,
+// removed or changed, each sorted.
+type ObjectDiff struct {
+	Added   []string `json:"added"`
+	Removed []string `json:"removed"`
+	Changed []string `json:"changed"`
+}
+
+// VerifyRequest asks for a target's hash chain to be checked.
+type VerifyRequest struct {
+	Name string `json:"name"`
+}
+
+// VerifyResult is the outcome of checking one chain.
+type VerifyResult struct {
+	Target string `json:"target"`
+	// OK is true when the whole chain verified.
+	OK bool `json:"ok"`
+	// Generations, Objects and Blobs count what was checked before the
+	// first break, or in all.
+	Generations int `json:"generations"`
+	Objects     int `json:"objects"`
+	Blobs       int `json:"blobs"`
+	// Break is the first break, when there is one.
+	Break *ChainBreak `json:"break,omitempty"`
+}
+
+// ChainBreak is where a chain first fails to verify.
+type ChainBreak struct {
+	Seq int64 `json:"seq"`
+	// Kind is missing-parent, malformed, hash-mismatch, missing-object or
+	// missing-blob.
+	Kind   string `json:"kind"`
+	Detail string `json:"detail"`
+}

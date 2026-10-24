@@ -1,0 +1,177 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package v1alpha1
+
+import "time"
+
+// The identity of the objects this package defines.
+const (
+	// Group is Lemano's API group.
+	Group = "lemano.dev"
+	// Version is this package's version.
+	Version = "v1alpha1"
+	// APIVersion is the value of the apiVersion field.
+	APIVersion = Group + "/" + Version
+	// KindTarget is the kind of a [Target].
+	KindTarget = "Target"
+	// KindTargetList is the kind of a [TargetList].
+	KindTargetList = "TargetList"
+)
+
+// TypeMeta names the type of an object, as its apiVersion and kind.
+type TypeMeta struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+}
+
+// ObjectMeta is the metadata of an object.
+type ObjectMeta struct {
+	// Name is unique among objects of the same kind.
+	Name string `json:"name"`
+	// Labels are the labels the object's file declares.
+	Labels map[string]string `json:"labels,omitempty"`
+}
+
+// Target is one server, as its target file declares it, with what the
+// engine has learned about it in Status.
+type Target struct {
+	TypeMeta
+	Metadata ObjectMeta    `json:"metadata"`
+	Spec     TargetSpec    `json:"spec"`
+	Status   *TargetStatus `json:"status,omitempty"`
+}
+
+// TargetSpec is how to reach a target.
+type TargetSpec struct {
+	Connector ConnectorSpec `json:"connector"`
+}
+
+// ConnectorSpec is a target's spec.connector, with defaults applied.
+type ConnectorSpec struct {
+	// Type is how to connect; "ssh" is the only type.
+	Type string `json:"type"`
+	// Host is a host name or IP address.
+	Host string `json:"host"`
+	// Port is the SSH port.
+	Port int `json:"port"`
+	// User is the login.
+	User string `json:"user"`
+	// Credential is a reference to the credential (agent, file:<path>,
+	// env:<NAME>, secret://<path>), never a secret value.
+	Credential string `json:"credential"`
+	// Timeouts bounds the connection, each command and the whole pass.
+	Timeouts Timeouts `json:"timeouts"`
+}
+
+// Timeouts are durations written as Go durations, for example "10s".
+type Timeouts struct {
+	Connect string `json:"connect"`
+	Command string `json:"command"`
+	Pass    string `json:"pass"`
+}
+
+// TargetStatus is what the engine has recorded about a target.
+type TargetStatus struct {
+	// Identity is the target's identity, once a pass has seen it.
+	Identity *Identity `json:"identity,omitempty"`
+	// DerivedLabels are the labels derived from the latest facts (os,
+	// os.version, family, arch). Selectors match them as well as the
+	// declared labels.
+	DerivedLabels map[string]string `json:"derivedLabels,omitempty"`
+	// Facts are the facts recorded by the latest generation.
+	Facts *Facts `json:"facts,omitempty"`
+	// LastPass is the most recent discovery pass.
+	LastPass *PassSummary `json:"lastPass,omitempty"`
+	// LatestGeneration is the newest generation.
+	LatestGeneration *GenerationRef `json:"latestGeneration,omitempty"`
+	// Conditions are the target's conditions, such as IdentityChanged.
+	Conditions []Condition `json:"conditions"`
+}
+
+// Identity is how the engine recognises a target: the application-specific
+// ID of its machine ID, and the fingerprint of its host key.
+type Identity struct {
+	MachineAppID  string `json:"machineAppId,omitempty"`
+	HostKeySHA256 string `json:"hostKeySha256,omitempty"`
+}
+
+// Facts describe a target as a generation records them. Volatile facts
+// (boot ID, uptime) are kept with each pass instead.
+type Facts struct {
+	MachineAppID  string  `json:"machineAppId,omitempty"`
+	HostKeySHA256 string  `json:"hostKeySha256,omitempty"`
+	Hostname      string  `json:"hostname,omitempty"`
+	OS            *OS     `json:"os,omitempty"`
+	Family        string  `json:"family,omitempty"`
+	Arch          string  `json:"arch,omitempty"`
+	Kernel        *Kernel `json:"kernel,omitempty"`
+}
+
+// OS is the operating system's identification from os-release.
+type OS struct {
+	ID         string   `json:"id"`
+	IDLike     []string `json:"idLike"`
+	VersionID  string   `json:"versionId,omitempty"`
+	PrettyName string   `json:"prettyName"`
+}
+
+// Kernel describes the running kernel.
+type Kernel struct {
+	Running string `json:"running"`
+}
+
+// Condition is one aspect of a target's state that needs attention, in
+// the shape of Kubernetes conditions.
+type Condition struct {
+	// Type is the condition, for example IdentityChanged.
+	Type string `json:"type"`
+	// Status is "True" while the condition holds.
+	Status string `json:"status"`
+	// Reason is a one-word, CamelCase cause.
+	Reason string `json:"reason"`
+	// Message explains it for people.
+	Message string `json:"message"`
+	// LastTransitionTime is when the condition last changed.
+	LastTransitionTime time.Time `json:"lastTransitionTime"`
+}
+
+// Condition types.
+const (
+	// ConditionIdentityChanged: the target's machine ID changed between
+	// passes. No ordinary generation is written until the operator
+	// confirms it with `lemano target confirm-identity`.
+	ConditionIdentityChanged = "IdentityChanged"
+)
+
+// PassSummary is the short form of a pass, shown with a target.
+type PassSummary struct {
+	ID        string     `json:"id"`
+	StartedAt time.Time  `json:"startedAt"`
+	Result    PassResult `json:"result"`
+}
+
+// GenerationRef names one generation.
+type GenerationRef struct {
+	Seq       int64     `json:"seq"`
+	Hash      string    `json:"hash"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// TargetList is a list of targets.
+type TargetList struct {
+	TypeMeta
+	Items []Target `json:"items"`
+}
+
+// GetTargetsRequest lists the targets the store knows.
+type GetTargetsRequest struct {
+	// Selector, if not empty, keeps only the targets whose declared and
+	// derived labels match it ("key=value,key2=value2").
+	Selector string `json:"selector,omitempty"`
+}
+
+// GetTargetRequest asks for one target.
+type GetTargetRequest struct {
+	Name string `json:"name"`
+}
