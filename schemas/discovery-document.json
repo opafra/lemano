@@ -4,14 +4,14 @@
   "title": "Discovery document",
   "description": "The normalised result of one discovery pass on a target host, format 1.",
   "type": "object",
-  "required": ["format", "pass", "target", "startedAt", "result", "script", "privilege", "facts", "objects", "errors"],
+  "required": ["format", "passId", "target", "startedAt", "result", "script", "privilege", "facts", "objects", "errors"],
   "additionalProperties": false,
   "properties": {
     "format": {
       "description": "Version of this document format.",
       "const": 1
     },
-    "pass": {
+    "passId": {
       "description": "ID of the pass that produced the document.",
       "type": "string",
       "pattern": "^[A-Za-z0-9._-]{1,128}$"

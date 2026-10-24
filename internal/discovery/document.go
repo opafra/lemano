@@ -15,7 +15,7 @@ const Format = 1
 // schemas/discovery-document.json.
 type Document struct {
 	Format     int        `json:"format"`
-	PassID     string     `json:"pass"`
+	PassID     string     `json:"passId"`
 	Target     string     `json:"target"`
 	StartedAt  time.Time  `json:"startedAt"`
 	FinishedAt *time.Time `json:"finishedAt,omitempty"`

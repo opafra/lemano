@@ -416,7 +416,7 @@ func TestBuildNeverKeepsRawIDs(t *testing.T) {
 		return replaceFact(FactBootAppID, fact{wireBootIDRaw, rawBoot})(f)
 	})
 	d := buildFrom(t, stream, testInput())
-	out, err := json.Marshal(d) //nolint:gosec // "pass" is the pass ID, not a password
+	out, err := json.Marshal(d)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -104,7 +104,7 @@ func compileSchema(t *testing.T) *jsonschema.Schema {
 // validateDocument checks a document against the schema.
 func validateDocument(t *testing.T, sch *jsonschema.Schema, d *Document) error {
 	t.Helper()
-	b, err := json.Marshal(d) //nolint:gosec // "pass" is the pass ID, not a password
+	b, err := json.Marshal(d)
 	if err != nil {
 		t.Fatal(err)
 	}
