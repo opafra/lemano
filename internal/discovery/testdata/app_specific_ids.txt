@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Application-specific IDs computed by systemd, used to check that
+# AppSpecificID reproduces sd_id128_get_app_specific(3).
+#
+# The machine IDs are made up. The values were produced once with
+# systemd 252.39-1~deb12u2 in the container image
+# debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587
+# after `apt-get install --no-install-recommends systemd`, by writing each
+# machine ID to /etc/machine-id and running:
+#
+#   systemd-id128 machine-id -u -a <app-id>
+#   systemd-id128 machine-id -a <app-id>
+#
+# Columns, separated by spaces: application ID, machine ID, UUID output,
+# plain hexadecimal output. The first application ID is Lemano's.
+
+0f7d9373-9495-4824-be3c-62f987e548b0 00112233445566778899aabbccddeeff 3d50e939-717c-4e54-89bc-a853ca72aff7 3d50e939717c4e5489bca853ca72aff7
+0f7d9373-9495-4824-be3c-62f987e548b0 0123456789abcdef0123456789abcdef f86f9427-a8d5-4407-9139-35992e511fcb f86f9427a8d54407913935992e511fcb
+0f7d9373-9495-4824-be3c-62f987e548b0 deadbeefdeadbeefdeadbeefdeadbeef f5eb46a6-dc6e-4c5d-8f7c-bdd0a68f9c79 f5eb46a6dc6e4c5d8f7cbdd0a68f9c79
+0f7d9373-9495-4824-be3c-62f987e548b0 f0e1d2c3b4a5968778695a4b3c2d1e0f bffa397a-87e7-4383-8695-5c03a7cec31e bffa397a87e7438386955c03a7cec31e
+0f7d9373-9495-4824-be3c-62f987e548b0 8c3a1f2e9b7d4c6e8a5b3d1f0e2c4a6b b9fbc0aa-6688-4e65-9b21-5415de400a99 b9fbc0aa66884e659b215415de400a99
+0f7d9373-9495-4824-be3c-62f987e548b0 11111111111111111111111111111111 10caaec0-12bf-4a87-957b-3f7493ee50f2 10caaec012bf4a87957b3f7493ee50f2
+a0b1c2d3e4f5061728394a5b6c7d8e9f 00112233445566778899aabbccddeeff 29341e4c-94e3-4371-9c77-55f722ba6a94 29341e4c94e343719c7755f722ba6a94
+a0b1c2d3e4f5061728394a5b6c7d8e9f 0123456789abcdef0123456789abcdef 8887cb52-e02a-496c-9e81-e90ba071b376 8887cb52e02a496c9e81e90ba071b376
+a0b1c2d3e4f5061728394a5b6c7d8e9f deadbeefdeadbeefdeadbeefdeadbeef 40c6b8d2-6b45-42ae-a31a-d72fbbf6dbbd 40c6b8d26b4542aea31ad72fbbf6dbbd
+a0b1c2d3e4f5061728394a5b6c7d8e9f f0e1d2c3b4a5968778695a4b3c2d1e0f 073b09fe-9fcd-4e50-bd62-0164e3f6f7cb 073b09fe9fcd4e50bd620164e3f6f7cb
+a0b1c2d3e4f5061728394a5b6c7d8e9f 8c3a1f2e9b7d4c6e8a5b3d1f0e2c4a6b 052b0a27-a4f4-42f2-875d-975f374b7d34 052b0a27a4f442f2875d975f374b7d34
+a0b1c2d3e4f5061728394a5b6c7d8e9f 11111111111111111111111111111111 b82bb0d8-4a29-43b7-b778-7604fca87dd2 b82bb0d84a2943b7b7787604fca87dd2

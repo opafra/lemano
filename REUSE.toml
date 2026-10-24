@@ -16,3 +16,9 @@ SPDX-License-Identifier = "AGPL-3.0-only"
 path = "internal/wire/testdata/*.wire"
 SPDX-FileCopyrightText = "The Lemano Authors"
 SPDX-License-Identifier = "AGPL-3.0-only"
+
+# JSON has no comment syntax.
+[[annotations]]
+path = "schemas/*.json"
+SPDX-FileCopyrightText = "The Lemano Authors"
+SPDX-License-Identifier = "Apache-2.0"

@@ -1,0 +1,504 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package discovery
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/go-cmp/cmp"
+
+	"github.com/opafra/lemano/internal/wire"
+)
+
+const testPass = "pass-01JTEST0000000000000000000"
+
+var (
+	testStart = time.Date(2026, 11, 4, 9, 12, 20, 0, time.UTC)
+	testEnd   = testStart.Add(9 * time.Second)
+)
+
+func testFingerprint() string {
+	sum := sha256.Sum256([]byte("a host key"))
+	return "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
+}
+
+func testInput() Input {
+	return Input{Target: "web-07", PassID: testPass, Privilege: PrivilegeRoot, HostKeySHA256: testFingerprint()}
+}
+
+type fact struct{ name, value string }
+
+func debianFacts() []fact {
+	return []fact{
+		{FactMachineAppID, "3d50e939-717c-4e54-89bc-a853ca72aff7"},
+		{FactHostname, "web-07"},
+		{FactOSID, "debian"},
+		{FactOSVersionID, "12"},
+		{FactOSIDLike, ""},
+		{FactOSPrettyName, "Debian GNU/Linux 12 (bookworm)"},
+		{FactArch, "x86_64"},
+		{FactKernelRunning, "6.1.0-28-amd64"},
+		{FactBootAppID, "f86f9427-a8d5-4407-9139-35992e511fcb"},
+		{FactUptimeSeconds, "1209600"},
+	}
+}
+
+// streamSpec describes a stream for writeStream.
+type streamSpec struct {
+	passID   string
+	facts    []fact
+	errs     [][2]string // scope, message of fact errors
+	raw      []string    // extra lines, written uncounted before the footer
+	noFooter bool
+}
+
+func writeStream(t *testing.T, s streamSpec) []byte {
+	t.Helper()
+	if s.passID == "" {
+		s.passID = testPass
+	}
+	var buf bytes.Buffer
+	w := wire.NewWriter(&buf)
+	if err := w.Header(wire.Header{ScriptVersion: ScriptVersion, PassID: s.passID, StartedAt: testStart}); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range s.facts {
+		if err := w.Fact(f.name, []byte(f.value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, e := range s.errs {
+		if err := w.Error("fact", e[0], e[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, l := range s.raw {
+		if err := w.Raw(l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !s.noFooter {
+		if err := w.Footer(testEnd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return buf.Bytes()
+}
+
+// debianStream returns a complete Debian 12 stream, with the facts
+// changed by edit when it is not nil.
+func debianStream(t *testing.T, edit func([]fact) []fact) []byte {
+	t.Helper()
+	facts := debianFacts()
+	if edit != nil {
+		facts = edit(facts)
+	}
+	return writeStream(t, streamSpec{facts: facts})
+}
+
+func buildFrom(t *testing.T, stream []byte, in Input) *Document {
+	t.Helper()
+	d, err := Build(context.Background(), bytes.NewReader(stream), in)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	return d
+}
+
+func replaceFact(name string, with ...fact) func([]fact) []fact {
+	return func(facts []fact) []fact {
+		var out []fact
+		for _, f := range facts {
+			if f.name == name {
+				out = append(out, with...)
+				continue
+			}
+			out = append(out, f)
+		}
+		return out
+	}
+}
+
+func debianDocument() *Document {
+	up := int64(1209600)
+	end := testEnd
+	return &Document{
+		Format:     Format,
+		PassID:     testPass,
+		Target:     "web-07",
+		StartedAt:  testStart,
+		FinishedAt: &end,
+		Result:     ResultComplete,
+		Script:     Script{Wire: wire.Version, Version: ScriptVersion},
+		Privilege:  PrivilegeRoot,
+		Facts: Facts{
+			MachineAppID:  "3d50e939-717c-4e54-89bc-a853ca72aff7",
+			HostKeySHA256: testFingerprint(),
+			Hostname:      "web-07",
+			OS:            &OS{ID: "debian", IDLike: []string{}, VersionID: "12", PrettyName: "Debian GNU/Linux 12 (bookworm)"},
+			Family:        FamilyDebian,
+			Arch:          "x86_64",
+			Kernel:        &Kernel{Running: "6.1.0-28-amd64"},
+			BootAppID:     "f86f9427-a8d5-4407-9139-35992e511fcb",
+			UptimeSeconds: &up,
+		},
+		Objects: []Object{},
+		Errors:  []Error{},
+	}
+}
+
+func TestBuild(t *testing.T) {
+	sch := compileSchema(t)
+	tests := []struct {
+		name   string
+		stream func(t *testing.T) []byte
+		in     func(in Input) Input
+		want   func(d *Document)
+	}{
+		{
+			name:   "complete Debian pass",
+			stream: func(t *testing.T) []byte { return debianStream(t, nil) },
+			want:   func(*Document) {},
+		},
+		{
+			name: "Ubuntu",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					f = replaceFact(FactOSID, fact{FactOSID, "ubuntu"})(f)
+					f = replaceFact(FactOSVersionID, fact{FactOSVersionID, "24.04"})(f)
+					f = replaceFact(FactOSIDLike, fact{FactOSIDLike, "debian"})(f)
+					return replaceFact(FactOSPrettyName, fact{FactOSPrettyName, "Ubuntu 24.04.1 LTS"})(f)
+				})
+			},
+			want: func(d *Document) {
+				d.Facts.OS = &OS{ID: "ubuntu", IDLike: []string{"debian"}, VersionID: "24.04", PrettyName: "Ubuntu 24.04.1 LTS"}
+			},
+		},
+		{
+			name: "Rocky Linux as a user",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					f = replaceFact(FactOSID, fact{FactOSID, "rocky"})(f)
+					f = replaceFact(FactOSVersionID, fact{FactOSVersionID, "9.4"})(f)
+					f = replaceFact(FactOSIDLike, fact{FactOSIDLike, "rhel centos fedora"})(f)
+					return replaceFact(FactOSPrettyName, fact{FactOSPrettyName, "Rocky Linux 9.4 (Blue Onyx)"})(f)
+				})
+			},
+			in: func(in Input) Input { in.Privilege = PrivilegeUser; return in },
+			want: func(d *Document) {
+				d.Privilege = PrivilegeUser
+				d.Facts.OS = &OS{ID: "rocky", IDLike: []string{"rhel", "centos", "fedora"}, VersionID: "9.4", PrettyName: "Rocky Linux 9.4 (Blue Onyx)"}
+				d.Facts.Family = FamilyRHEL
+			},
+		},
+		{
+			name: "raw IDs are converted",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					f = replaceFact(FactMachineAppID, fact{wireMachineIDRaw, "00112233445566778899aabbccddeeff"})(f)
+					return replaceFact(FactBootAppID, fact{wireBootIDRaw, "01234567-89ab-cdef-0123-456789abcdef"})(f)
+				})
+			},
+			// The vectors' values: the same IDs as the Debian stream.
+			want: func(*Document) {},
+		},
+		{
+			name: "IDs in plain hexadecimal",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					f = replaceFact(FactMachineAppID, fact{FactMachineAppID, "3d50e939717c4e5489bca853ca72aff7"})(f)
+					return replaceFact(FactBootAppID, fact{FactBootAppID, "F86F9427A8D54407913935992E511FCB"})(f)
+				})
+			},
+			want: func(*Document) {},
+		},
+		{
+			name: "unreadable machine ID",
+			stream: func(t *testing.T) []byte {
+				return writeStream(t, streamSpec{
+					facts: replaceFact(FactMachineAppID)(debianFacts()),
+					errs:  [][2]string{{FactMachineAppID, "cannot read /etc/machine-id"}},
+				})
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Facts.MachineAppID = ""
+				d.Errors = []Error{{Kind: "fact", Scope: FactMachineAppID, Message: "cannot read /etc/machine-id"}}
+			},
+		},
+		{
+			name: "cut off after the OS facts",
+			stream: func(t *testing.T) []byte {
+				return writeStream(t, streamSpec{facts: debianFacts()[:6], noFooter: true})
+			},
+			in: func(in Input) Input { in.EndedAt = testStart.Add(time.Minute); return in },
+			want: func(d *Document) {
+				ended := testStart.Add(time.Minute)
+				d.FinishedAt = &ended
+				d.Result = ResultPartial
+				d.Facts.Arch = ""
+				d.Facts.Kernel = nil
+				d.Facts.BootAppID = ""
+				d.Facts.UptimeSeconds = nil
+				d.Errors = []Error{
+					{Kind: "fact", Scope: FactArch, Message: "not reported"},
+					{Kind: "fact", Scope: FactKernelRunning, Message: "not reported"},
+					{Kind: "fact", Scope: FactBootAppID, Message: "not reported"},
+					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not reported"},
+					{Kind: "wire", Scope: "stream", Message: wire.ErrTruncated.Error()},
+				}
+			},
+		},
+		{
+			name: "os-release defaults",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					f = replaceFact(FactOSID, fact{FactOSID, ""})(f)
+					f = replaceFact(FactOSVersionID, fact{FactOSVersionID, ""})(f)
+					return replaceFact(FactOSPrettyName, fact{FactOSPrettyName, ""})(f)
+				})
+			},
+			want: func(d *Document) {
+				d.Facts.OS = &OS{ID: "linux", IDLike: []string{}, PrettyName: "Linux"}
+				d.Facts.Family = FamilyUnknown
+			},
+		},
+		{
+			name: "invalid raw machine ID",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, replaceFact(FactMachineAppID, fact{wireMachineIDRaw, "uninitialized"}))
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Facts.MachineAppID = ""
+				d.Errors = []Error{{Kind: "fact", Scope: FactMachineAppID, Message: "the raw ID read on the host is not a valid 128-bit ID"}}
+			},
+		},
+		{
+			name: "machine ID that is not application-specific",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, replaceFact(FactMachineAppID, fact{FactMachineAppID, "00112233445566778899aabbccddeeff"}))
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Facts.MachineAppID = ""
+				d.Errors = []Error{{Kind: "fact", Scope: FactMachineAppID, Message: "not an application-specific ID"}}
+			},
+		},
+		{
+			name: "fact reported twice",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact { return append(f, fact{FactHostname, "other"}) })
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Errors = []Error{{Kind: "fact", Scope: FactHostname, Message: "reported more than once"}}
+			},
+		},
+		{
+			name: "raw and derived machine ID together",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					return append(f, fact{wireMachineIDRaw, "00112233445566778899aabbccddeeff"})
+				})
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Errors = []Error{{Kind: "fact", Scope: FactMachineAppID, Message: "reported more than once"}}
+			},
+		},
+		{
+			name: "stream of another pass",
+			stream: func(t *testing.T) []byte {
+				return writeStream(t, streamSpec{passID: "pass-other", facts: debianFacts()})
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Errors = []Error{{Kind: "wire", Scope: "header", Message: "the stream names another pass"}}
+			},
+		},
+		{
+			name: "facts of a newer script are ignored",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact { return append(f, fact{"cpus", "4"}) })
+			},
+			want: func(*Document) {},
+		},
+		{
+			name: "bad uptime and empty hostname",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, func(f []fact) []fact {
+					f = replaceFact(FactUptimeSeconds, fact{FactUptimeSeconds, "12.5"})(f)
+					return replaceFact(FactHostname, fact{FactHostname, ""})(f)
+				})
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Facts.UptimeSeconds = nil
+				d.Facts.Hostname = ""
+				d.Errors = []Error{
+					{Kind: "fact", Scope: FactHostname, Message: "empty"},
+					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not a whole number of seconds"},
+				}
+			},
+		},
+		{
+			name: "invalid UTF-8",
+			stream: func(t *testing.T) []byte {
+				return debianStream(t, replaceFact(FactOSPrettyName, fact{FactOSPrettyName, "Debian \xff"}))
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Facts.OS.PrettyName = "Linux"
+				d.Errors = []Error{{Kind: "fact", Scope: FactOSPrettyName, Message: "not valid UTF-8"}}
+			},
+		},
+		{
+			name: "a line lost on the way",
+			stream: func(t *testing.T) []byte {
+				return writeStream(t, streamSpec{facts: debianFacts(), raw: []string{"F\tcpus\tNA=="}})
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Errors = []Error{{Kind: "wire", Scope: "line 13", Message: "record counts differ from the footer: F: footer says 10, received 11"}}
+			},
+		},
+		{
+			name: "malformed line",
+			stream: func(t *testing.T) []byte {
+				return writeStream(t, streamSpec{facts: debianFacts()[:9], raw: []string{"F\tuptimeSeconds\t*"}})
+			},
+			want: func(d *Document) {
+				d.Result = ResultPartial
+				d.Facts.UptimeSeconds = nil
+				d.Errors = []Error{
+					{Kind: "wire", Scope: "line 11", Message: "malformed record: fact value is not valid base64"},
+					{Kind: "wire", Scope: "line 12", Message: "record counts differ from the footer: F: footer says 9, received 10"},
+					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not reported"},
+				}
+			},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := testInput()
+			if tt.in != nil {
+				in = tt.in(in)
+			}
+			got := buildFrom(t, tt.stream(t), in)
+			want := debianDocument()
+			tt.want(want)
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("document mismatch (-want +got):\n%s", diff)
+			}
+			if err := validateDocument(t, sch, got); err != nil {
+				t.Errorf("document does not match the schema: %v", err)
+			}
+		})
+	}
+}
+
+func TestBuildNeverKeepsRawIDs(t *testing.T) {
+	const rawMachine = "00112233445566778899aabbccddeeff"
+	const rawBoot = "01234567-89ab-cdef-0123-456789abcdef"
+	stream := debianStream(t, func(f []fact) []fact {
+		f = replaceFact(FactMachineAppID, fact{wireMachineIDRaw, rawMachine})(f)
+		return replaceFact(FactBootAppID, fact{wireBootIDRaw, rawBoot})(f)
+	})
+	d := buildFrom(t, stream, testInput())
+	out, err := json.Marshal(d) //nolint:gosec // "pass" is the pass ID, not a password
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{rawMachine, rawBoot, strings.ReplaceAll(rawBoot, "-", ""), "00112233-4455"} {
+		if bytes.Contains(bytes.ToLower(out), []byte(raw)) {
+			t.Errorf("document contains the raw ID %s", raw)
+		}
+	}
+}
+
+func TestBuildRefuses(t *testing.T) {
+	valid := debianStream(t, nil)
+	tests := []struct {
+		name    string
+		stream  []byte
+		in      func(in Input) Input
+		wantErr error
+	}{
+		{name: "empty target", stream: valid, in: func(in Input) Input { in.Target = ""; return in }},
+		{name: "bad pass ID", stream: valid, in: func(in Input) Input { in.PassID = "pass 1"; return in }},
+		{name: "no privilege", stream: valid, in: func(in Input) Input { in.Privilege = ""; return in }},
+		{name: "fingerprint without prefix", stream: valid, in: func(in Input) Input {
+			in.HostKeySHA256 = strings.TrimPrefix(in.HostKeySHA256, "SHA256:")
+			return in
+		}},
+		{name: "short fingerprint", stream: valid, in: func(in Input) Input { in.HostKeySHA256 = "SHA256:abc"; return in }},
+		{name: "empty stream", stream: nil, wantErr: wire.ErrNoHeader},
+		{name: "only junk", stream: []byte("sudo: a password is required\n"), wantErr: wire.ErrNoHeader},
+		{
+			name:    "unsupported wire version",
+			stream:  []byte("H\t9\t0.1.0\t" + testPass + "\t2026-11-04T09:12:20Z\n"),
+			wantErr: wire.ErrUnsupportedVersion,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			in := testInput()
+			if tt.in != nil {
+				in = tt.in(in)
+			}
+			d, err := Build(context.Background(), bytes.NewReader(tt.stream), in)
+			if err == nil {
+				t.Fatalf("got a document with result %s, want an error", d.Result)
+			}
+			if tt.wantErr != nil && !errors.Is(err, tt.wantErr) {
+				t.Errorf("got %v, want %v", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+// cancelOnRead cancels a context once the stream has been read from, so
+// the builder sees the cancellation after the header.
+type cancelOnRead struct {
+	r      io.Reader
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnRead) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.cancel()
+	return n, err
+}
+
+func TestBuildStopsWhenContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	r := &cancelOnRead{r: bytes.NewReader(debianStream(t, nil)), cancel: cancel}
+	d, err := Build(ctx, r, testInput())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Result != ResultPartial {
+		t.Errorf("result %s, want partial", d.Result)
+	}
+	if len(d.Errors) == 0 || d.Errors[0].Scope != "stream" {
+		t.Errorf("errors %v, want a stream error first", d.Errors)
+	}
+
+	canceled, cancel2 := context.WithCancel(context.Background())
+	cancel2()
+	if _, err := Build(canceled, bytes.NewReader(debianStream(t, nil)), testInput()); !errors.Is(err, context.Canceled) {
+		t.Errorf("before the header: got %v, want context.Canceled", err)
+	}
+}
