@@ -60,7 +60,9 @@ var targetSchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
 // The validator's tree is walked directly because its flattened output
 // loses the kind of an error found through a $ref, and because the
 // location it gives for a propertyNames failure is unreliable (the schema
-// therefore never uses propertyNames).
+// therefore never uses propertyNames). Both are known upstream
+// (santhosh-tekuri/jsonschema issues 258, 276 and 282); revisit this walk
+// once a release includes the fixes.
 func (c *converter) validate(sch *jsonschema.Schema, inst any) []issue {
 	err := sch.Validate(inst)
 	if err == nil {
