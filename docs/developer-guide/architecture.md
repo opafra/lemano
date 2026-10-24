@@ -38,14 +38,14 @@ Packages marked *planned* do not exist yet.
 | `internal/store` | *Planned.* The SQLite store: schema, migrations, generations, objects, blobs, passes, locks. |
 | `internal/canonical` | *Planned.* Canonical JSON (RFC 8785) and SHA-256 helpers. |
 | `internal/crypto` | *Planned.* Key providers, blob encryption, keyed hashes. |
-| `internal/connector` | *Planned.* The connector contract: how the engine reaches a target. |
-| `internal/connector/ssh` | *Planned.* The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
-| `internal/connector/fake` | *Planned.* An in-memory connector that replays recorded output, for tests. |
-| `internal/wire` | *Planned.* The parser for the record stream that discovery scripts emit. |
-| `internal/discovery` | *Planned.* The embedded discovery scripts and the discovery document builder. |
+| `internal/connector` | The connector contract: how the engine reaches a target. |
+| `internal/connector/ssh` | The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
+| `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
+| `internal/wire` | The parser for the record stream that discovery scripts emit. |
+| `internal/discovery` | The embedded discovery scripts and the discovery document builder. |
 | `internal/targets` | *Planned.* Loading and validating target files. |
 | `internal/testutil` | *Planned.* Helpers shared by tests. Never imported by production code. |
-| `schemas` | *Planned.* JSON Schemas for the file formats, under Apache-2.0. |
+| `schemas` | JSON Schemas for the file formats, under Apache-2.0. |
 | `lab` | *Planned.* Container and VM definitions for the test hosts used by integration tests. |
 | `docs` | User and contributor documentation. |
 
