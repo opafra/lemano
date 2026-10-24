@@ -43,6 +43,15 @@
 // new generation, whether a host rebooted, or whether its identity
 // changed is the engine's business.
 //
+// # Locks
+//
+// The locks table holds at most one [Lock] per target name. [Store.TryLock]
+// takes a free lock in one write transaction; [Store.TakeOverLock] and
+// [Store.ReleaseLock] change a lock only while it still has the ID the
+// caller expects, so the holder of a replaced lock cannot free its
+// successor's. The store only keeps the rows: when a lock is stale is
+// decided by package lock.
+//
 // # Integrity
 //
 // [Store.Verify] walks a target's chain from generation 0 and reports the
