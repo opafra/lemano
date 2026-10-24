@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+apiVersion: lemano.dev/v1
+kind: Target
+metadata:
+  name: future
+spec:
+  connector:
+    type: ssh
+    host: 10.0.0.1

@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# In a directory whose name starts with a dot, so it is never read.
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: Not A Valid Name

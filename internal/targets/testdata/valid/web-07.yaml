@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: web-07
+  labels:
+    env: prod
+    client: acme
+    role: web
+    site: ams
+spec:
+  connector:
+    type: ssh
+    host: 10.0.4.17
+    port: 2222
+    user: deploy
+    credential: file:keys/web-07
+    timeouts:
+      connect: 5s
+      command: 90s
+      pass: 15m

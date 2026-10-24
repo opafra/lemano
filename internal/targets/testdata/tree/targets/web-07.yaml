@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: web-07
+  labels: { env: prod, role: web, country: NO }
+spec:
+  connector:
+    type: ssh
+    host: 10.0.4.17
+    credential: file:keys/web-07

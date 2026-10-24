@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Two targets in one file, with a Kubernetes manifest between them that
+# Lemano must leave alone.
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: db-01
+spec:
+  connector:
+    type: ssh
+    host: db-01.example.com
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: not-a-target
+data:
+  key: value
+---
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: db-02
+  labels:
+    role: db
+spec:
+  connector:
+    type: ssh
+    host: db-02.example.com
+    credential: env:DB_KEY

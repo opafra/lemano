@@ -1,0 +1,67 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package targets
+
+import "github.com/opafra/lemano/internal/connector"
+
+// The document identity of a target file.
+const (
+	// Group is the API group whose documents are Lemano's.
+	Group = "lemano.dev"
+	// APIVersion is the only version of the target format.
+	APIVersion = Group + "/v1alpha1"
+	// Kind is the kind of a target document.
+	Kind = "Target"
+)
+
+// ConnectorSSH is the connector type of a target reached over SSH, the
+// only one.
+const ConnectorSSH = "ssh"
+
+// Target is one server, as a target file declares it. Defaults are
+// applied: Port, User, Credential and the timeouts are never empty.
+type Target struct {
+	// Name is metadata.name, unique across all loaded files.
+	Name string
+	// Labels is metadata.labels as written in the file. The labels derived
+	// from discovered facts are not here; see [DerivedLabels].
+	Labels map[string]string
+	// Connector is spec.connector.
+	Connector Connector
+	// File and Line say where the document is, for messages.
+	File string
+	Line int
+}
+
+// Connector is a target's spec.connector.
+type Connector struct {
+	// Type is how to connect: [ConnectorSSH].
+	Type string
+	// Host is a host name or an IP address, exactly as written.
+	Host string
+	// Port is the SSH port, 22 when the file does not say.
+	Port int
+	// User is the login, [connector.DefaultUser] when the file does not
+	// say.
+	User string
+	// Credential is a credential reference (see [connector.ParseCredential]),
+	// "agent" when the file does not say. A relative file: path has been
+	// made absolute against the directory of the declaring file.
+	Credential string
+	// Timeouts are the target's limits, each defaulted.
+	Timeouts connector.Timeouts
+}
+
+// ToConnector returns what the connector package needs to reach the
+// target. The credential stays a reference; nothing here reads a key.
+func (t Target) ToConnector() connector.Target {
+	return connector.Target{
+		Name:       t.Name,
+		Host:       t.Connector.Host,
+		Port:       t.Connector.Port,
+		User:       t.Connector.User,
+		Credential: t.Connector.Credential,
+		Timeouts:   t.Connector.Timeouts,
+	}
+}

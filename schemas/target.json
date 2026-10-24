@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/schemas/target.json",
+  "title": "Target",
+  "description": "A server Lemano discovers and keeps a history for: how to reach it and how to select it.",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "additionalProperties": false,
+  "properties": {
+    "apiVersion": {
+      "description": "The version of the file format.",
+      "const": "lemano.dev/v1alpha1"
+    },
+    "kind": {
+      "description": "The kind of object. Always Target in this file.",
+      "const": "Target"
+    },
+    "metadata": {
+      "description": "Names the target and labels it for selection.",
+      "type": "object",
+      "required": ["name"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "The target's name, unique across all target files: lowercase letters, digits, '-' and '.', starting and ending with a letter or digit, at most 253 characters.",
+          "type": "string",
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+        },
+        "labels": {
+          "description": "Key-value pairs to select targets with, for example env=prod. A name is letters, digits, '-', '_' and '.', starting and ending with a letter or digit, at most 63 characters. The names os, os.version, family and arch are set by Lemano from what it discovers and cannot be declared.",
+          "type": "object",
+          "properties": {
+            "os": { "$ref": "#/$defs/derivedLabel" },
+            "os.version": { "$ref": "#/$defs/derivedLabel" },
+            "family": { "$ref": "#/$defs/derivedLabel" },
+            "arch": { "$ref": "#/$defs/derivedLabel" }
+          },
+          "patternProperties": {
+            "^[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?$": { "$ref": "#/$defs/labelValue" }
+          },
+          "additionalProperties": false
+        }
+      }
+    },
+    "spec": {
+      "description": "How to reach the target.",
+      "type": "object",
+      "required": ["connector"],
+      "additionalProperties": false,
+      "properties": {
+        "connector": {
+          "description": "The connection to the target.",
+          "type": "object",
+          "required": ["type", "host"],
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "description": "How Lemano connects. Only ssh exists.",
+              "enum": ["ssh"]
+            },
+            "host": {
+              "description": "A host name or an IP address.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "port": {
+              "description": "The SSH port.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535,
+              "default": 22
+            },
+            "user": {
+              "description": "The login. A dedicated, non-root account that escalates with sudo.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "default": "lemano"
+            },
+            "credential": {
+              "description": "A reference to the SSH key, never the key itself: agent (the keys of the SSH agent), file:<path> (a private key file; a relative path is relative to this file's directory), env:<NAME> (a key in an environment variable) or secret://<path> (a secret provider).",
+              "type": "string",
+              "maxLength": 1024,
+              "default": "agent"
+            },
+            "timeouts": {
+              "description": "Limits on the work on this target. Each takes a duration; one left out takes its default.",
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "connect": {
+                  "description": "The limit to connect and authenticate. Default 10s.",
+                  "$ref": "#/$defs/duration"
+                },
+                "command": {
+                  "description": "The limit for one command. Default 1m.",
+                  "$ref": "#/$defs/duration"
+                },
+                "pass": {
+                  "description": "The limit for a whole discovery pass. Default 10m.",
+                  "$ref": "#/$defs/duration"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "derivedLabel": {
+      "description": "Reserved: Lemano sets this label from what it discovers, so a file cannot declare it.",
+      "not": {}
+    },
+    "labelValue": {
+      "description": "A label value: empty, or letters, digits, '-', '_' and '.', starting and ending with a letter or digit, at most 63 characters. Quote values YAML could read as another type, such as \"1.10\".",
+      "type": "string",
+      "maxLength": 63,
+      "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+    },
+    "duration": {
+      "description": "A positive duration written as a number with a unit, for example 500ms, 10s, 2m or 1h30m. The units are ns, us, ms, s, m and h.",
+      "type": "string",
+      "pattern": "^([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$"
+    }
+  }
+}

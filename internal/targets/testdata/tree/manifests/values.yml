@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# A Helm values file: a mapping without an apiVersion.
+replicaCount: 3
+image:
+  tag: "1.10"
+---
+# A document that is a list, not a mapping.
+- one
+- two

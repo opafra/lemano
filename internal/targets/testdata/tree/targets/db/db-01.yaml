@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: db-01
+  labels: { env: prod, role: db }
+spec:
+  connector:
+    type: ssh
+    host: db-01.example.com
+    credential: env:DB_KEY
+---
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: db-02
+  labels: { env: staging, role: db }
+spec:
+  connector:
+    type: ssh
+    host: db-02.example.com
