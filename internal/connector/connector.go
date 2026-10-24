@@ -1,0 +1,238 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package connector
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"strconv"
+	"strings"
+	"unicode"
+)
+
+// DefaultPort is the SSH port used when a target does not name one.
+const DefaultPort = 22
+
+// DefaultUser is the login used when a target does not name one: a
+// dedicated, non-root account that escalates with sudo.
+const DefaultUser = "lemano"
+
+// MaxStderr is how much of a script's standard error a session keeps.
+// Standard error is for diagnostics; capping it keeps a noisy script from
+// exhausting memory.
+const MaxStderr = 64 << 10
+
+// Connector opens sessions to targets.
+type Connector interface {
+	// Open connects to the target, verifies its host key and authenticates.
+	// The target's pass timeout starts when Open is called and bounds every
+	// later call on the returned session.
+	Open(ctx context.Context, t Target) (Session, error)
+}
+
+// Session is one open connection to a target. A pass uses one session for
+// all its scripts.
+type Session interface {
+	// Run runs req.Script on the target and streams its standard output to
+	// req.Stdout. A script that exits with a non-zero status is not an
+	// error: the status is in the result. Run returns an error when the
+	// script could not be run or did not finish, for example a
+	// [*TimeoutError]; output already streamed stays valid and the caller
+	// can record the pass as partial.
+	Run(ctx context.Context, req Request) (Result, error)
+
+	// HostKey is the host key the target presented when the session was
+	// opened.
+	HostKey() HostKey
+
+	// Close closes the connection. It is safe to call more than once.
+	Close() error
+}
+
+// Target holds what a connector needs to reach one target: the target
+// file's spec.connector, resolved to plain values. Credential is a
+// reference (see [ParseCredential]), never a secret value.
+type Target struct {
+	// Name is the target's name, used in errors.
+	Name string
+	// Host is a host name or an IP address.
+	Host string
+	// Port is the SSH port; 0 means [DefaultPort].
+	Port int
+	// User is the login; empty means [DefaultUser].
+	User string
+	// Credential is a credential reference; empty means the SSH agent.
+	Credential string
+	// Timeouts bounds the connection, each command and the whole pass.
+	Timeouts Timeouts
+}
+
+// Address returns the target's host and port in host:port form, with the
+// host name lowercased, as host names are case-insensitive and known
+// hosts entries are matched byte for byte.
+func (t Target) Address() string {
+	port := t.Port
+	if port == 0 {
+		port = DefaultPort
+	}
+	return net.JoinHostPort(strings.ToLower(t.Host), strconv.Itoa(port))
+}
+
+// Login returns the user the connector logs in as.
+func (t Target) Login() string {
+	if t.User == "" {
+		return DefaultUser
+	}
+	return t.User
+}
+
+// Validate checks that the target can be connected to safely. The host and
+// user end up in known_hosts lines and in the SSH protocol, so separators,
+// whitespace and wildcards are refused rather than escaped.
+func (t Target) Validate() error {
+	if err := validateHost(t.Host); err != nil {
+		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	if t.Port < 0 || t.Port > 65535 {
+		return fmt.Errorf("target %s: port %d out of range", t.Name, t.Port)
+	}
+	if err := validateUser(t.Login()); err != nil {
+		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	if _, err := ParseCredential(t.Credential); err != nil {
+		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	if err := t.Timeouts.Validate(); err != nil {
+		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	return nil
+}
+
+func validateHost(host string) error {
+	if host == "" {
+		return errors.New("host is empty")
+	}
+	if net.ParseIP(host) != nil {
+		return nil
+	}
+	if len(host) > 253 {
+		return errors.New("host name longer than 253 characters")
+	}
+	for _, label := range strings.Split(host, ".") {
+		if label == "" {
+			return fmt.Errorf("host %q has an empty label", host)
+		}
+		if label[0] == '-' {
+			return fmt.Errorf("host %q has a label starting with '-'", host)
+		}
+		for _, r := range label {
+			if !isHostRune(r) {
+				return fmt.Errorf("host %q contains %q; only letters, digits, '-', '_' and '.' are allowed", host, r)
+			}
+		}
+	}
+	return nil
+}
+
+func isHostRune(r rune) bool {
+	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_'
+}
+
+func validateUser(user string) error {
+	if len(user) > 256 {
+		return errors.New("user longer than 256 characters")
+	}
+	for _, r := range user {
+		if unicode.IsSpace(r) || unicode.IsControl(r) {
+			return fmt.Errorf("user %q contains whitespace or a control character", user)
+		}
+	}
+	return nil
+}
+
+// Privilege is the privilege a script actually ran with.
+type Privilege string
+
+const (
+	// PrivilegeRoot means the script ran as root, through sudo -n or
+	// because the login is root.
+	PrivilegeRoot Privilege = "root"
+	// PrivilegeUser means the script ran as the login user.
+	PrivilegeUser Privilege = "user"
+)
+
+// SudoMode says whether a script runs under sudo -n.
+type SudoMode int
+
+const (
+	// SudoIfPermitted runs the script under sudo -n when the login user
+	// may, and as the login user otherwise. It is the default: a pass
+	// without root still reads what it can.
+	SudoIfPermitted SudoMode = iota
+	// SudoRequired runs the script under sudo -n and fails with
+	// [ErrSudoNotPermitted] when the login user may not.
+	SudoRequired
+	// SudoNever runs the script as the login user.
+	SudoNever
+)
+
+// String returns the mode's name.
+func (m SudoMode) String() string {
+	switch m {
+	case SudoIfPermitted:
+		return "if-permitted"
+	case SudoRequired:
+		return "required"
+	case SudoNever:
+		return "never"
+	default:
+		return "SudoMode(" + strconv.Itoa(int(m)) + ")"
+	}
+}
+
+// Request is one script to run.
+type Request struct {
+	// Script is the POSIX sh script, sent on standard input.
+	Script []byte
+	// Sudo says whether to run it under sudo -n.
+	Sudo SudoMode
+	// Stdout receives the script's standard output as it arrives. Nil
+	// discards it. Run does not return before the last write to Stdout.
+	Stdout io.Writer
+}
+
+// Result is the outcome of a script that ran to completion.
+type Result struct {
+	// ExitStatus is the script's exit status.
+	ExitStatus int
+	// ExitSignal is the signal that ended the script, if any.
+	ExitSignal string
+	// Privilege is the privilege the script ran with.
+	Privilege Privilege
+	// Stderr holds the first [MaxStderr] bytes of standard error.
+	Stderr []byte
+	// StderrTruncated reports that standard error was longer than
+	// [MaxStderr].
+	StderrTruncated bool
+}
+
+// HostKey describes the host key a target presented.
+type HostKey struct {
+	// Type is the key's algorithm, for example "ssh-ed25519".
+	Type string
+	// Fingerprint is the key's SHA-256 fingerprint in OpenSSH form,
+	// "SHA256:" followed by unpadded base64.
+	Fingerprint string
+	// NewlyPinned reports that the key was unknown and was pinned when
+	// this session was opened.
+	NewlyPinned bool
+}
+
+// String returns the type and fingerprint, as OpenSSH prints them.
+func (k HostKey) String() string {
+	return k.Type + " " + k.Fingerprint
+}
