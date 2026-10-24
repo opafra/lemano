@@ -36,16 +36,16 @@ Packages marked *planned* do not exist yet.
 | `client` | *Planned.* The client the CLI uses to reach the engine. |
 | `internal/engine` | *Planned.* Orchestration: discover, history, diff, verify. |
 | `internal/store` | *Planned.* The SQLite store: schema, migrations, generations, objects, blobs, passes, locks. |
-| `internal/canonical` | *Planned.* Canonical JSON (RFC 8785) and SHA-256 helpers. |
+| `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
 | `internal/discovery` | The embedded discovery scripts and the discovery document builder. |
-| `internal/targets` | *Planned.* Loading and validating target files. |
+| `internal/targets` | Loading and validating target files; derived labels and selectors. |
 | `internal/testutil` | *Planned.* Helpers shared by tests. Never imported by production code. |
-| `schemas` | JSON Schemas for the file formats, under Apache-2.0. |
+| `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
 | `lab` | *Planned.* Container and VM definitions for the test hosts used by integration tests. |
 | `docs` | User and contributor documentation. |
 
