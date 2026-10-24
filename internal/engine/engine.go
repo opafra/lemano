@@ -1,0 +1,118 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package engine
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"runtime"
+	"time"
+	"uuid"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/store"
+	"github.com/opafra/lemano/internal/wire"
+)
+
+// Rekeyer re-pins a target's host key. The SSH connector implements it.
+type Rekeyer interface {
+	// Rekey pins the key the target presents if its SHA-256 fingerprint
+	// is exactly fingerprint.
+	Rekey(ctx context.Context, t connector.Target, fingerprint string) (connector.HostKey, error)
+}
+
+// Config holds what an Engine works with. Store, Locker and Connect are
+// required.
+type Config struct {
+	// Store is the open store.
+	Store *store.Store
+	// Locker hands out the per-target locks.
+	Locker Locker
+	// Connect returns the connector for one discovery run. With
+	// acceptNewHostKey it pins the key of a target that has none pinned.
+	Connect func(acceptNewHostKey bool) (connector.Connector, error)
+	// Rekeyer re-pins host keys; nil makes RekeyTarget fail.
+	Rekeyer Rekeyer
+	// Logger receives the engine's logs; nil discards them.
+	Logger *slog.Logger
+	// Version is the engine's release version, recorded in generations.
+	Version string
+	// Actor names who runs the engine (an OS user name), recorded in the
+	// trigger of each generation.
+	Actor string
+	// Via is the channel requests come through: "cli" or "api".
+	Via string
+}
+
+// Engine runs discovery passes and answers questions about the recorded
+// history. Its methods are safe for concurrent use.
+type Engine struct {
+	store   *store.Store
+	locker  Locker
+	connect func(bool) (connector.Connector, error)
+	rekeyer Rekeyer
+	log     *slog.Logger
+	version string
+	actor   string
+	via     string
+	now     func() time.Time
+}
+
+// New returns an Engine.
+func New(cfg Config) (*Engine, error) {
+	switch {
+	case cfg.Store == nil:
+		return nil, errors.New("engine: no store")
+	case cfg.Locker == nil:
+		return nil, errors.New("engine: no locker")
+	case cfg.Connect == nil:
+		return nil, errors.New("engine: no connector")
+	}
+	e := &Engine{
+		store:   cfg.Store,
+		locker:  cfg.Locker,
+		connect: cfg.Connect,
+		rekeyer: cfg.Rekeyer,
+		log:     cfg.Logger,
+		version: cfg.Version,
+		actor:   cfg.Actor,
+		via:     cfg.Via,
+		now:     time.Now,
+	}
+	if e.log == nil {
+		e.log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	}
+	if e.version == "" {
+		e.version = "dev"
+	}
+	if e.via == "" {
+		e.via = "cli"
+	}
+	return e, nil
+}
+
+// Version describes the engine and the formats it reads and writes.
+func Version(engineVersion string) v1alpha1.VersionInfo {
+	if engineVersion == "" {
+		engineVersion = "dev"
+	}
+	return v1alpha1.VersionInfo{
+		Engine:           engineVersion,
+		Wire:             wire.Version,
+		Script:           discovery.ScriptVersion,
+		StoreSchema:      store.SchemaVersion(),
+		GenerationFormat: store.Format,
+		Go:               runtime.Version(),
+	}
+}
+
+// newID returns a time-ordered ID with the given prefix: "pass-<uuid>" or
+// "run-<uuid>", with a version 7 UUID (RFC 9562).
+func newID(prefix string) string {
+	return prefix + "-" + uuid.NewV7().String()
+}

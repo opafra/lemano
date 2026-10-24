@@ -1,0 +1,344 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/store"
+	"github.com/opafra/lemano/internal/targets"
+)
+
+// apiTarget turns a loaded target into its API form, without status. This
+// is also the copy the store keeps.
+func apiTarget(t targets.Target) v1alpha1.Target {
+	c := t.Connector
+	to := c.Timeouts.WithDefaults()
+	out := v1alpha1.Target{
+		TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindTarget},
+		Metadata: v1alpha1.ObjectMeta{Name: t.Name},
+		Spec: v1alpha1.TargetSpec{Connector: v1alpha1.ConnectorSpec{
+			Type: c.Type, Host: c.Host, Port: c.Port, User: c.User, Credential: c.Credential,
+			Timeouts: v1alpha1.Timeouts{
+				Connect: to.Connect.String(), Command: to.Command.String(), Pass: to.Pass.String(),
+			},
+		}},
+	}
+	if len(t.Labels) > 0 {
+		out.Metadata.Labels = maps.Clone(t.Labels)
+	}
+	return out
+}
+
+// connectorTarget turns a target's API form back into what a connector
+// needs.
+func connectorTarget(t v1alpha1.Target) (connector.Target, error) {
+	c := t.Spec.Connector
+	out := connector.Target{Name: t.Metadata.Name, Host: c.Host, Port: c.Port, User: c.User, Credential: c.Credential}
+	for _, d := range []struct {
+		name string
+		s    string
+		dst  *time.Duration
+	}{
+		{"connect", c.Timeouts.Connect, &out.Timeouts.Connect},
+		{"command", c.Timeouts.Command, &out.Timeouts.Command},
+		{"pass", c.Timeouts.Pass, &out.Timeouts.Pass},
+	} {
+		if d.s == "" {
+			continue
+		}
+		v, err := time.ParseDuration(d.s)
+		if err != nil {
+			return connector.Target{}, fmt.Errorf("target %s: %s timeout: %w", t.Metadata.Name, d.name, err)
+		}
+		*d.dst = v
+	}
+	return out, nil
+}
+
+// jsonOf encodes v as JSON.
+func jsonOf(v any) (json.RawMessage, error) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return nil, fmt.Errorf("encode %T: %w", v, err)
+	}
+	return b, nil
+}
+
+// storedSpec reads the copy of a target the store keeps.
+func storedSpec(t store.Target) (v1alpha1.Target, error) {
+	var out v1alpha1.Target
+	if err := json.Unmarshal(t.Spec, &out); err != nil {
+		return v1alpha1.Target{}, fmt.Errorf("target %s: stored spec: %w", t.Name, err)
+	}
+	return out, nil
+}
+
+// condition is how the engine stores a condition on a target: the API's
+// fields and the value that raised it.
+type condition struct {
+	Type               string    `json:"type"`
+	Status             string    `json:"status"`
+	Reason             string    `json:"reason"`
+	Message            string    `json:"message"`
+	LastTransitionTime time.Time `json:"lastTransitionTime"`
+	// Observed is the value that raised the condition: for
+	// IdentityChanged, the new machine identity.
+	Observed string `json:"observed,omitempty"`
+}
+
+func readConditions(t store.Target) ([]condition, error) {
+	var out []condition
+	if len(t.Conditions) == 0 {
+		return out, nil
+	}
+	if err := json.Unmarshal(t.Conditions, &out); err != nil {
+		return nil, fmt.Errorf("target %s: conditions: %w: %w", t.Name, store.ErrCorrupt, err)
+	}
+	return out, nil
+}
+
+func writeConditions(conds []condition) (json.RawMessage, error) {
+	if conds == nil {
+		conds = []condition{}
+	}
+	b, err := json.Marshal(conds)
+	if err != nil {
+		return nil, fmt.Errorf("encode conditions: %w", err)
+	}
+	return b, nil
+}
+
+func findCondition(conds []condition, typ string) (condition, bool) {
+	for _, c := range conds {
+		if c.Type == typ {
+			return c, true
+		}
+	}
+	return condition{}, false
+}
+
+func setCondition(conds []condition, c condition) []condition {
+	out := slices.DeleteFunc(slices.Clone(conds), func(x condition) bool { return x.Type == c.Type })
+	return append(out, c)
+}
+
+func removeCondition(conds []condition, typ string) []condition {
+	return slices.DeleteFunc(slices.Clone(conds), func(x condition) bool { return x.Type == typ })
+}
+
+// latestFacts returns the facts of a target's latest generation, and
+// whether it has one.
+func (e *Engine) latestFacts(ctx context.Context, name string) (*store.Generation, discovery.Facts, bool, error) {
+	g, err := e.store.LatestGeneration(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, discovery.Facts{}, false, nil
+	}
+	if err != nil {
+		return nil, discovery.Facts{}, false, err
+	}
+	f, err := generationFacts(g)
+	if err != nil {
+		return nil, discovery.Facts{}, false, err
+	}
+	return &g, f, true, nil
+}
+
+// GetTargets lists the targets the store knows, by name, keeping those
+// whose declared and derived labels match sel.
+func (e *Engine) GetTargets(ctx context.Context, sel targets.Selector) (*v1alpha1.TargetList, error) {
+	stored, err := e.store.Targets(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list := &v1alpha1.TargetList{
+		TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindTargetList},
+		Items:    []v1alpha1.Target{},
+	}
+	for _, st := range stored {
+		t, err := e.targetWithStatus(ctx, st)
+		if err != nil {
+			return nil, err
+		}
+		if !sel.Matches(targets.MergeLabels(t.Metadata.Labels, t.Status.DerivedLabels)) {
+			continue
+		}
+		list.Items = append(list.Items, t)
+	}
+	return list, nil
+}
+
+// GetTarget returns one target with its status.
+func (e *Engine) GetTarget(ctx context.Context, name string) (*v1alpha1.Target, error) {
+	st, err := e.store.Target(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, fmt.Errorf("target %s: %w: it has not been discovered", name, ErrNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	t, err := e.targetWithStatus(ctx, st)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
+func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha1.Target, error) {
+	t, err := storedSpec(st)
+	if err != nil {
+		return v1alpha1.Target{}, err
+	}
+	status := &v1alpha1.TargetStatus{Conditions: []v1alpha1.Condition{}}
+	if st.MachineAppID != "" || st.HostKeySHA256 != "" {
+		status.Identity = &v1alpha1.Identity{MachineAppID: st.MachineAppID, HostKeySHA256: st.HostKeySHA256}
+	}
+	g, facts, ok, err := e.latestFacts(ctx, st.Name)
+	if err != nil {
+		return v1alpha1.Target{}, err
+	}
+	if ok {
+		status.LatestGeneration = &v1alpha1.GenerationRef{Seq: g.Seq, Hash: g.Hash.String(), CreatedAt: g.CreatedAt}
+		status.Facts = apiFacts(facts)
+		if labels := targets.DerivedLabels(facts); len(labels) > 0 {
+			status.DerivedLabels = labels
+		}
+	}
+	p, err := e.store.LatestPass(ctx, st.Name)
+	switch {
+	case err == nil:
+		status.LastPass = &v1alpha1.PassSummary{ID: p.ID, StartedAt: p.StartedAt, Result: v1alpha1.PassResult(p.Result)}
+	case !errors.Is(err, store.ErrNotFound):
+		return v1alpha1.Target{}, err
+	}
+	conds, err := readConditions(st)
+	if err != nil {
+		return v1alpha1.Target{}, err
+	}
+	for _, c := range conds {
+		status.Conditions = append(status.Conditions, v1alpha1.Condition{
+			Type: c.Type, Status: c.Status, Reason: c.Reason, Message: c.Message, LastTransitionTime: c.LastTransitionTime,
+		})
+	}
+	t.Status = status
+	return t, nil
+}
+
+// apiFacts turns the recorded facts into their API form.
+func apiFacts(f discovery.Facts) *v1alpha1.Facts {
+	out := &v1alpha1.Facts{
+		MachineAppID: f.MachineAppID, HostKeySHA256: f.HostKeySHA256, Hostname: f.Hostname,
+		Family: string(f.Family), Arch: f.Arch,
+	}
+	if f.OS != nil {
+		out.OS = &v1alpha1.OS{ID: f.OS.ID, IDLike: slices.Clone(f.OS.IDLike), VersionID: f.OS.VersionID, PrettyName: f.OS.PrettyName}
+		if out.OS.IDLike == nil {
+			out.OS.IDLike = []string{}
+		}
+	}
+	if f.Kernel != nil {
+		out.Kernel = &v1alpha1.Kernel{Running: f.Kernel.Running}
+	}
+	return out
+}
+
+// RekeyTarget pins the host key t presents now, if its fingerprint is
+// exactly fingerprint.
+func (e *Engine) RekeyTarget(ctx context.Context, t v1alpha1.Target, fingerprint string) (*v1alpha1.RekeyResponse, error) {
+	if e.rekeyer == nil {
+		return nil, errors.New("rekey: no SSH connector configured")
+	}
+	ct, err := connectorTarget(t)
+	if err != nil {
+		return nil, err
+	}
+	k, err := e.rekeyer.Rekey(ctx, ct, fingerprint)
+	if err != nil {
+		return nil, err
+	}
+	e.log.Info("host key pinned", "target", t.Metadata.Name, "fingerprint", k.Fingerprint)
+	return &v1alpha1.RekeyResponse{Target: t.Metadata.Name, HostKey: *apiHostKey(k)}, nil
+}
+
+// StoredTarget returns the copy of a target the store keeps from its last
+// discover.
+func (e *Engine) StoredTarget(ctx context.Context, name string) (v1alpha1.Target, error) {
+	st, err := e.store.Target(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return v1alpha1.Target{}, fmt.Errorf("target %s: %w: it has not been discovered", name, ErrNotFound)
+	}
+	if err != nil {
+		return v1alpha1.Target{}, err
+	}
+	return storedSpec(st)
+}
+
+// TargetFromFile returns the API form of a loaded target.
+func TargetFromFile(t targets.Target) v1alpha1.Target {
+	return apiTarget(t)
+}
+
+// ConfirmIdentity accepts the new machine identity of a target whose
+// identity changed. The next discover then records the new facts as a
+// generation, which starts the target's new identity epoch.
+func (e *Engine) ConfirmIdentity(ctx context.Context, name string) (*v1alpha1.ConfirmIdentityResponse, error) {
+	lk, err := e.locker.Acquire(ctx, name, "confirm-identity")
+	if err != nil {
+		return nil, err
+	}
+	defer e.release(ctx, name, lk)
+
+	st, err := e.store.Target(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, fmt.Errorf("target %s: %w: it has not been discovered", name, ErrNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	conds, err := readConditions(st)
+	if err != nil {
+		return nil, err
+	}
+	c, ok := findCondition(conds, v1alpha1.ConditionIdentityChanged)
+	if !ok || c.Observed == "" {
+		return nil, fmt.Errorf("target %s: %w: it has no %s condition to confirm", name, ErrNotFound, v1alpha1.ConditionIdentityChanged)
+	}
+	resp := &v1alpha1.ConfirmIdentityResponse{Target: name, Previous: st.MachineAppID, Current: c.Observed}
+	st.MachineAppID = c.Observed
+	if st.Conditions, err = writeConditions(removeCondition(conds, v1alpha1.ConditionIdentityChanged)); err != nil {
+		return nil, err
+	}
+	if err := e.store.PutTarget(ctx, st); err != nil {
+		return nil, err
+	}
+	e.log.Info("identity confirmed", "target", name)
+	return resp, nil
+}
+
+// Unlock releases a target's lock whoever holds it.
+func (e *Engine) Unlock(ctx context.Context, name string) (*v1alpha1.UnlockResponse, error) {
+	h, err := e.locker.ForceUnlock(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	e.log.Warn("lock released by force", "target", name, "holder", h.User+"@"+h.Hostname, "pid", h.PID, "command", h.Command)
+	return &v1alpha1.UnlockResponse{Target: name, Holder: apiHolder(h)}, nil
+}
+
+// release releases a lock, logging a failure: the command's own result
+// matters more than a lock that will be found stale.
+func (e *Engine) release(ctx context.Context, name string, lk Lock) {
+	if err := lk.Release(context.WithoutCancel(ctx)); err != nil {
+		e.log.Error("release lock", "target", name, "error", err)
+	}
+}

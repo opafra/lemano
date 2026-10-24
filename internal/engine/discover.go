@@ -1,0 +1,454 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package engine
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/store"
+	"github.com/opafra/lemano/internal/targets"
+)
+
+// DiscoverInput is a discovery request with its target files loaded.
+type DiscoverInput struct {
+	// Targets are the targets loaded from the files.
+	Targets []targets.Target
+	// Names, if set, are the targets to read, in this order.
+	Names []string
+	// Selector keeps the targets whose labels match; ignored with Names.
+	Selector targets.Selector
+	// AcceptNewHostKey pins unknown host keys instead of refusing them.
+	AcceptNewHostKey bool
+	// Parallel is how many targets are read at once; 0 means
+	// v1alpha1.DefaultParallel.
+	Parallel int
+}
+
+// Discover runs the identity pass on each selected target, at most
+// Parallel at a time, and returns one result per target in selection
+// order. A failure on one target never stops the others: it is reported
+// in that target's result. The error is for a request that cannot run at
+// all.
+func (e *Engine) Discover(ctx context.Context, in DiscoverInput) (*v1alpha1.DiscoverResponse, error) {
+	if in.Parallel < 0 {
+		return nil, invalidf("--parallel must be at least 1, got %d", in.Parallel)
+	}
+	if in.Parallel == 0 {
+		in.Parallel = v1alpha1.DefaultParallel
+	}
+	if len(in.Names) > 0 && !in.Selector.Empty() {
+		return nil, invalidf("give target names or a selector, not both")
+	}
+	selected, err := e.selectTargets(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	conn, err := e.connect(in.AcceptNewHostKey)
+	if err != nil {
+		return nil, err
+	}
+	run := newID("run")
+	resp := &v1alpha1.DiscoverResponse{Run: run, Results: make([]v1alpha1.DiscoverResult, len(selected))}
+	e.log.Info("discover", "run", run, "targets", len(selected), "parallel", in.Parallel)
+
+	// A bounded pool of workers: each takes the next target until none is
+	// left or ctx ends. Every worker exits when the jobs channel closes.
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range min(in.Parallel, len(selected)) {
+		wg.Go(func() {
+			for i := range jobs {
+				resp.Results[i] = e.discoverOne(ctx, run, conn, selected[i])
+			}
+		})
+	}
+	for i := range selected {
+		if ctx.Err() != nil {
+			resp.Results[i] = v1alpha1.DiscoverResult{Target: selected[i].Name, Error: APIError(ctx.Err())}
+			continue
+		}
+		jobs <- i
+	}
+	close(jobs)
+	wg.Wait()
+	return resp, nil
+}
+
+// selectTargets picks the targets a request names or selects.
+func (e *Engine) selectTargets(ctx context.Context, in DiscoverInput) ([]targets.Target, error) {
+	if len(in.Names) > 0 {
+		byName := map[string]targets.Target{}
+		for _, t := range in.Targets {
+			byName[t.Name] = t
+		}
+		out := make([]targets.Target, 0, len(in.Names))
+		seen := map[string]bool{}
+		for _, n := range in.Names {
+			t, ok := byName[n]
+			if !ok {
+				return nil, fmt.Errorf("target %s: %w in the target files", n, ErrNotFound)
+			}
+			if !seen[n] {
+				seen[n] = true
+				out = append(out, t)
+			}
+		}
+		return out, nil
+	}
+	var out []targets.Target
+	for _, t := range in.Targets {
+		if in.Selector.Empty() {
+			out = append(out, t)
+			continue
+		}
+		_, facts, ok, err := e.latestFacts(ctx, t.Name)
+		if err != nil {
+			return nil, err
+		}
+		derived := map[string]string{}
+		if ok {
+			derived = targets.DerivedLabels(facts)
+		}
+		if in.Selector.Matches(targets.MergeLabels(t.Labels, derived)) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+// targetError is APIError for a failure on the named target.
+func targetError(name string, err error) *v1alpha1.Error {
+	e := APIError(err)
+	if e.Target == "" {
+		c := *e
+		c.Target = name
+		e = &c
+	}
+	return e
+}
+
+// pass collects what one pass learns until it is recorded.
+type pass struct {
+	e      *Engine
+	target targets.Target
+	rec    store.Pass
+	start  time.Time
+	result v1alpha1.DiscoverResult
+}
+
+func (p *pass) addError(kind, scope, message string) {
+	p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: kind, Scope: scope, Message: message})
+}
+
+// discoverOne runs one pass on one target and records it. It never
+// panics on a target's behaviour and always returns a result.
+func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Connector, t targets.Target) v1alpha1.DiscoverResult {
+	name := t.Name
+	lk, err := e.locker.Acquire(ctx, name, "discover")
+	if err != nil {
+		e.log.Warn("target locked", "target", name, "error", err)
+		return v1alpha1.DiscoverResult{Target: name, Error: targetError(name, err)}
+	}
+	defer e.release(ctx, name, lk)
+
+	p := &pass{
+		e:      e,
+		target: t,
+		start:  e.now(),
+		rec:    store.Pass{ID: newID("pass"), Target: name, Run: run},
+	}
+	p.rec.StartedAt = p.start
+	p.result = v1alpha1.DiscoverResult{Target: name, PassID: p.rec.ID}
+	log := e.log.With("target", name, "pass", p.rec.ID)
+
+	if err := p.run(ctx, conn, log); err != nil {
+		p.result.Error = targetError(name, err)
+	}
+	p.result.Result = v1alpha1.PassResult(p.rec.Result)
+	p.result.Rebooted = p.rec.Rebooted
+	p.result.Privilege = string(p.rec.Privilege)
+	p.result.Generation = p.rec.Generation
+	for _, pe := range p.rec.Errors {
+		p.result.Errors = append(p.result.Errors, v1alpha1.PassError{Kind: pe.Kind, Scope: pe.Scope, Message: pe.Message})
+	}
+	attrs := []any{"result", p.rec.Result, "privilege", p.rec.Privilege, "rebooted", p.rec.Rebooted, "duration", p.rec.Duration}
+	if p.rec.Generation != nil {
+		attrs = append(attrs, "generation", *p.rec.Generation)
+	}
+	if p.result.Error != nil {
+		attrs = append(attrs, "error", p.result.Error.Message)
+	}
+	log.Info("pass recorded", attrs...)
+	return p.result
+}
+
+// run carries out the pass and records it. The returned error is the
+// target's failure, for the result; the pass is recorded either way,
+// unless the store itself fails.
+func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logger) error {
+	e := p.e
+	name := p.target.Name
+	st, err := e.store.Target(ctx, name)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		st = store.Target{Name: name}
+	case err != nil:
+		return err
+	}
+	spec, err := jsonOf(apiTarget(p.target))
+	if err != nil {
+		return err
+	}
+	st.Spec = spec
+	if err := e.store.PutTarget(ctx, st); err != nil {
+		return err
+	}
+
+	log.Debug("connecting", "address", p.target.ToConnector().Address())
+	sess, err := conn.Open(ctx, p.target.ToConnector())
+	if err != nil {
+		p.rec.Result = store.PassUnreachable
+		if ctx.Err() != nil {
+			// Interrupted before the host answered: not a sign that the
+			// host is unreachable.
+			p.rec.Result = store.PassPartial
+		}
+		p.addError("connector", "connect", err.Error())
+		return errors.Join(err, p.record(ctx, nil))
+	}
+	defer func() {
+		if cerr := sess.Close(); cerr != nil {
+			log.Debug("close session", "error", cerr)
+		}
+	}()
+	hk := sess.HostKey()
+	p.result.HostKey = apiHostKey(hk)
+	if hk.NewlyPinned {
+		log.Warn("host key pinned on first contact", "fingerprint", hk.Fingerprint)
+	}
+
+	script, err := discovery.IdentityScript(p.rec.ID)
+	if err != nil {
+		return err
+	}
+	var out bytes.Buffer
+	res, runErr := sess.Run(ctx, connector.Request{Script: script, Sudo: connector.SudoIfPermitted, Stdout: &out})
+	if runErr != nil {
+		// Timed out, interrupted or cut: what was read is not a whole
+		// observation, so no generation is written from it.
+		p.rec.Result = store.PassPartial
+		p.addError("connector", "run", runErr.Error())
+		log.Warn("script did not finish", "error", runErr)
+		return p.record(ctx, nil)
+	}
+	p.rec.Privilege = store.PassPrivilege(res.Privilege)
+	log.Debug("script finished", "exit", res.ExitStatus, "stdout_bytes", out.Len(), "stderr_bytes", len(res.Stderr))
+
+	doc, err := discovery.Build(ctx, &out, discovery.Input{
+		Target:        name,
+		PassID:        p.rec.ID,
+		Privilege:     discovery.Privilege(res.Privilege),
+		HostKeySHA256: hk.Fingerprint,
+		EndedAt:       e.now(),
+	})
+	if err != nil {
+		p.rec.Result = store.PassPartial
+		p.addError("wire", "stream", err.Error())
+		return p.record(ctx, nil)
+	}
+	for _, de := range doc.Errors {
+		p.addError(de.Kind, de.Scope, de.Message)
+	}
+	p.rec.BootAppID = doc.Facts.BootAppID
+	p.rec.UptimeSeconds = doc.Facts.UptimeSeconds
+	whole := true
+	for _, de := range doc.Errors {
+		if de.Kind == "wire" {
+			whole = false
+		}
+	}
+	if res.ExitStatus != 0 || res.ExitSignal != "" {
+		whole = false
+		p.addError("connector", "run", "the script exited with status "+strconv.Itoa(res.ExitStatus)+signalNote(res.ExitSignal))
+	}
+	if err := validateDocument(doc); err != nil {
+		whole = false
+		p.addError("wire", "document", err.Error())
+	}
+
+	if err := p.detectReboot(ctx, doc.Facts.BootAppID); err != nil {
+		return err
+	}
+	if !whole {
+		p.rec.Result = store.PassPartial
+		return p.record(ctx, nil)
+	}
+	return p.decide(ctx, st, doc)
+}
+
+func signalNote(sig string) string {
+	if sig == "" {
+		return ""
+	}
+	return " (signal " + sig + ")"
+}
+
+// detectReboot marks the pass rebooted when the boot identity differs
+// from the last one recorded for the target.
+func (p *pass) detectReboot(ctx context.Context, boot string) error {
+	if boot == "" {
+		return nil
+	}
+	passes, err := p.e.store.Passes(ctx, p.target.Name, time.Time{})
+	if err != nil {
+		return err
+	}
+	for i := len(passes) - 1; i >= 0; i-- {
+		if prev := passes[i].BootAppID; prev != "" {
+			p.rec.Rebooted = prev != boot
+			return nil
+		}
+	}
+	return nil
+}
+
+// decide compares a whole observation with the target's identity and its
+// latest generation, and records the pass, with a generation when
+// something counted changed.
+func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Document) error {
+	e := p.e
+	name := p.target.Name
+	conds, err := readConditions(st)
+	if err != nil {
+		return err
+	}
+	facts := doc.Facts
+	if doc.Result == discovery.ResultPartial {
+		p.rec.Result = store.PassPartial
+	}
+
+	// Identity: the machine identity the target was first seen with,
+	// unless the operator confirmed a new one.
+	if st.MachineAppID != "" && facts.MachineAppID != "" && facts.MachineAppID != st.MachineAppID {
+		c, had := findCondition(conds, v1alpha1.ConditionIdentityChanged)
+		if !had || c.Observed != facts.MachineAppID {
+			conds = setCondition(conds, condition{
+				Type:               v1alpha1.ConditionIdentityChanged,
+				Status:             "True",
+				Reason:             "MachineAppIdChanged",
+				Message:            "the machine identity changed (reinstalled or replaced?); confirm with: lemano target confirm-identity " + name,
+				LastTransitionTime: e.now().UTC(),
+				Observed:           facts.MachineAppID,
+			})
+		}
+		if st.Conditions, err = writeConditions(conds); err != nil {
+			return err
+		}
+		if err := e.store.PutTarget(ctx, st); err != nil {
+			return err
+		}
+		if p.rec.Result == "" {
+			p.rec.Result = store.PassChanged
+		}
+		p.addError("fact", discovery.FactMachineAppID, "the machine identity changed; no generation is written until it is confirmed")
+		p.result.Changed = []string{discovery.FactMachineAppID}
+		return errors.Join(&identityChangedError{target: name}, p.record(ctx, nil))
+	}
+	if _, had := findCondition(conds, v1alpha1.ConditionIdentityChanged); had {
+		// The target is back to the identity it is known by.
+		conds = removeCondition(conds, v1alpha1.ConditionIdentityChanged)
+	}
+
+	_, prev, hasGen, err := e.latestFacts(ctx, name)
+	if err != nil {
+		return err
+	}
+	changes, err := diffFacts(prev, facts)
+	if err != nil {
+		return err
+	}
+	if st.MachineAppID == "" {
+		st.MachineAppID = facts.MachineAppID
+	}
+	st.HostKeySHA256 = facts.HostKeySHA256
+	if st.Conditions, err = writeConditions(conds); err != nil {
+		return err
+	}
+	if err := e.store.PutTarget(ctx, st); err != nil {
+		return err
+	}
+
+	if hasGen && len(changes) == 0 {
+		if p.rec.Result == "" {
+			p.rec.Result = store.PassUnchanged
+		}
+		return p.record(ctx, nil)
+	}
+	if hasGen {
+		p.result.Changed = changedNames(changes)
+	}
+	if p.rec.Result == "" {
+		p.rec.Result = store.PassChanged
+	}
+	recorded, err := recordedFacts(facts)
+	if err != nil {
+		return err
+	}
+	status := store.StatusComplete
+	if doc.Result == discovery.ResultPartial {
+		status = store.StatusPartial
+	}
+	finished := p.start
+	if doc.FinishedAt != nil {
+		finished = *doc.FinishedAt
+	}
+	g := store.Generation{
+		Target:    name,
+		CreatedAt: e.now(),
+		Engine:    store.Engine{Version: e.version},
+		Trigger:   store.Trigger{Type: store.TriggerDiscover, Run: p.rec.Run, Via: e.via},
+		Status:    status,
+		Observation: &store.Observation{
+			PassID:     doc.PassID,
+			StartedAt:  doc.StartedAt,
+			FinishedAt: finished,
+			Facts:      recorded,
+		},
+	}
+	if e.actor != "" {
+		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
+	}
+	return p.record(ctx, &g)
+}
+
+// record writes the pass, with the generation g when there is one, and
+// fills in the result. It uses a context that is not cancelled, so an
+// interrupted pass is still logged.
+func (p *pass) record(ctx context.Context, g *store.Generation) error {
+	ctx = context.WithoutCancel(ctx)
+	p.rec.Duration = p.e.now().Sub(p.start)
+	if g == nil {
+		if err := p.e.store.RecordPass(ctx, p.rec); err != nil {
+			return fmt.Errorf("record pass %s: %w", p.rec.ID, err)
+		}
+		return nil
+	}
+	written, err := p.e.store.AppendGeneration(ctx, *g, &p.rec)
+	if err != nil {
+		return fmt.Errorf("record pass %s: %w", p.rec.ID, err)
+	}
+	seq := written.Seq
+	p.rec.Generation = &seq
+	return nil
+}
