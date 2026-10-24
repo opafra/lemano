@@ -9,3 +9,6 @@
 *.test
 *.out
 /coverage.*
+
+# The test lab's throwaway keys and target files
+/lab/.state/

@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test lint fmt-check tidy-check verify vuln reuse check clean
+.PHONY: help deps build test lab-up lab-down lint fmt-check tidy-check verify vuln reuse check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -20,6 +20,12 @@ build: ## Build a static binary into bin/
 
 test: ## Run unit tests with the race detector (needs cgo and a C compiler)
 	CGO_ENABLED=1 go test -race ./...
+
+lab-up: ## Build and start the test lab (needs Docker), and write its target files
+	bash lab/up.sh
+
+lab-down: ## Stop the test lab and delete its state
+	bash lab/down.sh
 
 lint: ## Run golangci-lint with .golangci.yml
 	golangci-lint config verify

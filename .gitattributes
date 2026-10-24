@@ -10,3 +10,6 @@
 
 # Recorded record streams are test fixtures compared byte for byte.
 *.wire -text
+
+# Files copied into the lab's Linux images keep Unix line endings.
+/lab/** text eol=lf

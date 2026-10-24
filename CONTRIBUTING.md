@@ -45,10 +45,39 @@ golangci-lint and `make reuse` needs the [REUSE tool](https://reuse.software).
 | `make verify` | Checks downloaded modules against `go.sum` |
 | `make vuln` | Runs `govulncheck` at a pinned version |
 | `make reuse` | Checks licence and copyright headers with the REUSE tool |
-| `make check` | Runs all of the above |
+| `make lab-up` | Builds and starts the test lab (needs Docker) |
+| `make lab-down` | Stops the lab and deletes its state |
+| `make check` | Runs every check except the lab |
 
-Integration tests that run Lemano against containerised Linux hosts will
-also use Docker. They are not part of the repository yet.
+### The test lab
+
+The lab provides real Linux hosts for integration tests: Debian 12 and 13,
+Ubuntu 24.04 and 26.04, and Rocky Linux 9, each with systemd as PID 1 and
+`sshd`, plus a Debian 12 host where the `lemano` account has no `sudo`.
+They are containers, started with Docker and Compose. Docker is needed only
+for the lab; the unit tests and `make check` do not use it.
+
+```sh
+make lab-up              # or: bash lab/up.sh
+make lab-down            # or: bash lab/down.sh
+```
+
+`lab/up.sh` needs only `bash` and `docker`. It builds the images (this needs
+network access), makes a throwaway SSH key, starts the hosts on a Docker
+network that has no route to the outside and no published ports, waits for
+systemd on each host, and writes one target file per host into `lab/.state/`.
+Host keys are not pinned beforehand, so tests can exercise the pinning.
+
+The hosts run privileged, which systemd needs inside a container, and are
+for the lab only. Ubuntu 26.04 (systemd 259) does not start on a Docker
+daemon that uses cgroup v1; `lab/up.sh` skips it there and says so.
+
+The hosts are reachable by their addresses on the lab network `lemano-lab`.
+
+`lab/vm/seed.sh` writes the cloud-init data, a throwaway key and a target file
+for a Debian 12 virtual machine into `lab/.state/vm/`, for the reboot tests
+that containers cannot do (they share the host kernel's boot ID). The script
+says how to boot the VM.
 
 ## Dependencies
 

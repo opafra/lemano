@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Lab host: Rocky Linux 9 with systemd as PID 1, sshd and the lemano
+# account. For the lab only; see ../../compose.yaml.
+#
+# Base image (by digest): rockylinux/rockylinux:9.8.20260525.0, pushed
+# 2026-06-12. The Rocky project publishes its images as rockylinux/rockylinux;
+# the older "rockylinux" library image on Docker Hub stopped at 9.3 in 2024.
+FROM rockylinux/rockylinux:9.8.20260525.0@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f
+
+# Build argument: 1 gives lemano passwordless sudo, 0 leaves it without sudo.
+ARG LEMANO_SUDO=1
+
+# systemd looks at this to know it runs in a container, and exits on
+# SIGRTMIN+3, not on SIGTERM (https://systemd.io/CONTAINER_INTERFACE/).
+ENV container=docker
+STOPSIGNAL SIGRTMIN+3
+
+RUN dnf install --assumeyes --setopt=install_weak_deps=False \
+        systemd openssh-server sudo \
+    && dnf clean all \
+    && systemctl enable sshd.service
+
+COPY common/ /tmp/lab/
+RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
+
+CMD ["/sbin/init"]

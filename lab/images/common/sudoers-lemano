@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The lab account may run anything as root without a password, as the
+# dedicated account of a real Lemano target does.
+lemano ALL=(ALL) NOPASSWD: ALL

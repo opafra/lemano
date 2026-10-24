@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Lab host: Debian 12 with systemd as PID 1, sshd and the lemano account.
+# For the lab only; see ../../compose.yaml.
+#
+# Base image (official, by digest): debian:bookworm-20261005-slim, pushed
+# 2026-10-06.
+FROM debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587
+
+ARG DEBIAN_FRONTEND=noninteractive
+# Build argument: 1 gives lemano passwordless sudo, 0 leaves it without sudo.
+ARG LEMANO_SUDO=1
+
+# systemd looks at this to know it runs in a container, and exits on
+# SIGRTMIN+3, not on SIGTERM (https://systemd.io/CONTAINER_INTERFACE/).
+ENV container=docker
+STOPSIGNAL SIGRTMIN+3
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        systemd systemd-sysv libpam-systemd dbus openssh-server sudo \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY common/ /tmp/lab/
+RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
+
+CMD ["/sbin/init"]

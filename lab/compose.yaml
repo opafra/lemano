@@ -1,0 +1,96 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The Lemano test lab: Linux hosts with systemd as PID 1, reached over SSH.
+# Start it with lab/up.sh, which also makes the SSH keys and writes the
+# target files; stop it with lab/down.sh.
+#
+# WARNING: these containers run privileged. That is how systemd runs
+# inside a container without sharing the host's cgroup tree, and it gives
+# a process in a container full control of the Docker host's kernel. They
+# are for this lab only, on a throwaway network with no route out and no
+# published ports. Never use this file as a model for running services.
+#
+# The run flags give systemd what it needs as PID 1: privileged, a private
+# cgroup namespace, tmpfs on /tmp and /run, an anonymous volume on /var, no
+# init process in front of systemd. The host's /sys/fs/cgroup is not
+# mounted.
+
+name: lemano-lab
+
+x-lab-host: &lab-host
+  privileged: true
+  cgroup: private
+  init: false
+  stop_signal: SIGRTMIN+3
+  restart: "no"
+  tmpfs:
+    - /tmp
+    - /run
+  volumes:
+    - /var
+  networks:
+    - lab
+
+services:
+  debian-12:
+    <<: *lab-host
+    hostname: debian-12
+    image: lemano-lab/debian-12:dev
+    build:
+      context: ./images
+      dockerfile: debian-12/Dockerfile
+
+  # The same image, built without a sudo rule for lemano, to test a pass
+  # that runs with the privilege of an ordinary user.
+  debian-12-nosudo:
+    <<: *lab-host
+    hostname: debian-12-nosudo
+    image: lemano-lab/debian-12-nosudo:dev
+    build:
+      context: ./images
+      dockerfile: debian-12/Dockerfile
+      args:
+        LEMANO_SUDO: "0"
+
+  debian-13:
+    <<: *lab-host
+    hostname: debian-13
+    image: lemano-lab/debian-13:dev
+    build:
+      context: ./images
+      dockerfile: debian-13/Dockerfile
+
+  ubuntu-24-04:
+    <<: *lab-host
+    hostname: ubuntu-24-04
+    image: lemano-lab/ubuntu-24.04:dev
+    build:
+      context: ./images
+      dockerfile: ubuntu-24.04/Dockerfile
+
+  # systemd 259 refuses to run on a cgroup v1 hierarchy, so this host needs a
+  # Docker daemon on cgroup v2. up.sh turns the profile on when it finds one.
+  ubuntu-26-04:
+    <<: *lab-host
+    profiles: ["cgroup-v2"]
+    hostname: ubuntu-26-04
+    image: lemano-lab/ubuntu-26.04:dev
+    build:
+      context: ./images
+      dockerfile: ubuntu-26.04/Dockerfile
+
+  rocky-9:
+    <<: *lab-host
+    hostname: rocky-9
+    image: lemano-lab/rocky-9:dev
+    build:
+      context: ./images
+      dockerfile: rocky-9/Dockerfile
+
+networks:
+  # No route to the outside, no published ports. The integration tests join
+  # this network by name.
+  lab:
+    name: lemano-lab
+    internal: true

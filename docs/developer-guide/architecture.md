@@ -46,7 +46,7 @@ Packages marked *planned* do not exist yet.
 | `internal/targets` | Loading and validating target files; derived labels and selectors. |
 | `internal/testutil` | *Planned.* Helpers shared by tests. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
-| `lab` | *Planned.* Container and VM definitions for the test hosts used by integration tests. |
+| `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, and cloud-init data for a VM. |
 | `docs` | User and contributor documentation. |
 
 ## Invariants

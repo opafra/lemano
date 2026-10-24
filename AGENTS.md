@@ -19,6 +19,8 @@ make build       # static binary in bin/lemano
 make test        # unit tests with the race detector
 make lint        # golangci-lint with .golangci.yml
 make check       # every check, including fmt-check, tidy-check, verify, vuln, reuse
+make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker)
+make lab-down    # stop the lab
 ```
 
 They need Go at the version in `go.mod`, a C compiler for the race
