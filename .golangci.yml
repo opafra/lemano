@@ -46,6 +46,8 @@ linters:
               desc: "target files are loaded by the client, not by command code"
             - pkg: "github.com/opafra/lemano/internal/canonical"
               desc: "the CLI reaches the engine only through api/ and client/"
+            - pkg: "github.com/opafra/lemano/internal/lock"
+              desc: "the CLI reaches locks only through the engine"
         # Packages that must never be used anywhere.
         forbidden:
           files: ["$all"]
