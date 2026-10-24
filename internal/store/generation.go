@@ -1,0 +1,298 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package store
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/opafra/lemano/internal/canonical"
+)
+
+// Format is the version of the generation record format.
+const Format = 1
+
+// Generation is the engine's record of one target at one moment. It is
+// stored as its canonical JSON (RFC 8785), and its hash covers every
+// field except Hash and Signatures, Parent's hash included, so that each
+// generation vouches for the whole history before it.
+type Generation struct {
+	// Format is the record format, always Format.
+	Format int `json:"format"`
+	// Target is the target's name.
+	Target string `json:"target"`
+	// Seq numbers the target's generations from 0, by one.
+	Seq int64 `json:"seq"`
+	// Parent is the previous generation; nil for generation 0.
+	Parent *Parent `json:"parent,omitempty"`
+	// CreatedAt is when the generation was written, in UTC.
+	CreatedAt time.Time `json:"createdAt"`
+	// Engine names the engine that wrote it.
+	Engine Engine `json:"engine"`
+	// Trigger says what wrote it.
+	Trigger Trigger `json:"trigger"`
+	// Status is complete, partial or failed.
+	Status Status `json:"status"`
+	// Observation is the discovery pass behind the observed side.
+	Observation *Observation `json:"observation,omitempty"`
+	// Desired is the declared side, from layer 2 on; nil before.
+	Desired *Desired `json:"desired,omitempty"`
+	// Objects maps each resource's identity ("Kind/identity") to the hash
+	// of its object record.
+	Objects map[string]canonical.Digest `json:"objects"`
+	// Changes lists the changes an apply, revert or trial attempted.
+	Changes []Change `json:"changes"`
+	// Attribution records what is known about changes the engine did not
+	// make. Its entries are kept as given.
+	Attribution []json.RawMessage `json:"attribution"`
+	// Hash is the SHA-256 of the canonical generation without Hash and
+	// Signatures.
+	Hash canonical.Digest `json:"hash"`
+	// Signatures holds signature envelopes over the generation. None are
+	// written yet; the field exists so that adding them needs no new
+	// format.
+	Signatures []json.RawMessage `json:"signatures"`
+}
+
+// Parent names the previous generation of the same target.
+type Parent struct {
+	Seq  int64            `json:"seq"`
+	Hash canonical.Digest `json:"hash"`
+}
+
+// Engine identifies the engine that wrote a generation.
+type Engine struct {
+	Version string `json:"version"`
+}
+
+// Trigger says what wrote a generation, for which run, who, and through
+// what.
+type Trigger struct {
+	Type  TriggerType `json:"type"`
+	Run   string      `json:"run,omitempty"`
+	Actor *Actor      `json:"actor,omitempty"`
+	Via   string      `json:"via,omitempty"`
+}
+
+// Actor is who caused a generation to be written.
+type Actor struct {
+	Kind string `json:"kind"`
+	ID   string `json:"id"`
+}
+
+// TriggerType is the operation that wrote a generation.
+type TriggerType string
+
+// Trigger types.
+const (
+	TriggerDiscover TriggerType = "discover"
+	TriggerImport   TriggerType = "import"
+	TriggerApply    TriggerType = "apply"
+	TriggerRevert   TriggerType = "revert"
+	TriggerTrial    TriggerType = "trial"
+)
+
+func (t TriggerType) valid() bool {
+	switch t {
+	case TriggerDiscover, TriggerImport, TriggerApply, TriggerRevert, TriggerTrial:
+		return true
+	}
+	return false
+}
+
+// Status says whether what the generation records completed.
+type Status string
+
+// Statuses.
+const (
+	StatusComplete Status = "complete"
+	StatusPartial  Status = "partial"
+	StatusFailed   Status = "failed"
+)
+
+func (s Status) valid() bool {
+	return s == StatusComplete || s == StatusPartial || s == StatusFailed
+}
+
+// Observation describes the discovery pass that produced the observed
+// side of a generation.
+type Observation struct {
+	PassID      string    `json:"passId"`
+	StartedAt   time.Time `json:"startedAt"`
+	FinishedAt  time.Time `json:"finishedAt"`
+	KindsRead   []string  `json:"kindsRead"`
+	KindsFailed []string  `json:"kindsFailed"`
+	// Facts are the target's facts as the engine records them. The store
+	// keeps them as given, in canonical form.
+	Facts json.RawMessage `json:"facts"`
+}
+
+// Desired is the declared side of a generation (layer 2).
+type Desired struct {
+	Specs       []SpecRef        `json:"specs"`
+	ObjectsHash canonical.Digest `json:"objectsHash"`
+}
+
+// SpecRef names one revision of a spec.
+type SpecRef struct {
+	Name        string           `json:"name"`
+	Revision    int64            `json:"revision"`
+	ContentHash canonical.Digest `json:"contentHash"`
+}
+
+// Change is one change an apply, revert or trial attempted.
+type Change struct {
+	ID     string `json:"id"`
+	Op     string `json:"op"`
+	Result string `json:"result"`
+}
+
+// Fields left out of the generation hash.
+var unhashedFields = []string{"hash", "signatures"}
+
+// generationHash computes the hash of a generation document: the SHA-256
+// of the canonical form of every member except hash and signatures. It
+// works on the JSON members, not on the Go type, so that a member this
+// version does not know is covered too.
+func generationHash(doc []byte) (canonical.Digest, error) {
+	var members map[string]json.RawMessage
+	if err := json.Unmarshal(doc, &members); err != nil {
+		return canonical.Digest{}, fmt.Errorf("%w: not a JSON object", ErrCorrupt)
+	}
+	for _, f := range unhashedFields {
+		delete(members, f)
+	}
+	b, err := canonical.Marshal(members)
+	if err != nil {
+		return canonical.Digest{}, fmt.Errorf("%w: %w", ErrCorrupt, err)
+	}
+	return canonical.Sum(b), nil
+}
+
+// sealGeneration fills in the hash of g and returns its canonical
+// document.
+func sealGeneration(g *Generation) ([]byte, error) {
+	g.Hash = canonical.Digest{}
+	unsealed, err := canonical.Marshal(g)
+	if err != nil {
+		return nil, fmt.Errorf("%w: encode generation: %w", ErrInvalid, err)
+	}
+	h, err := generationHash(unsealed)
+	if err != nil {
+		return nil, err
+	}
+	g.Hash = h
+	doc, err := canonical.Marshal(g)
+	if err != nil {
+		return nil, fmt.Errorf("%w: encode generation: %w", ErrInvalid, err)
+	}
+	return doc, nil
+}
+
+// decodeGeneration parses a stored generation document and checks that it
+// is exactly what this package writes: canonical JSON, format 1, every
+// member known, and a hash that matches its content.
+func decodeGeneration(doc []byte) (Generation, error) {
+	var g Generation
+	if err := checkCanonical(doc); err != nil {
+		return g, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(doc))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&g); err != nil {
+		return Generation{}, fmt.Errorf("%w: generation: %w", ErrCorrupt, err)
+	}
+	if g.Format != Format {
+		return Generation{}, fmt.Errorf("%w: generation format %d, want %d", ErrCorrupt, g.Format, Format)
+	}
+	// Encoding the decoded value again must give the same bytes: a
+	// document with a member spelled another way (an empty field this
+	// package omits, a time with trailing zeros) was not written here.
+	again, err := canonical.Marshal(g)
+	if err != nil || !bytes.Equal(again, doc) {
+		return Generation{}, fmt.Errorf("%w: generation is not in the form this package writes", ErrCorrupt)
+	}
+	h, err := generationHash(doc)
+	if err != nil {
+		return Generation{}, err
+	}
+	if h != g.Hash {
+		return Generation{}, fmt.Errorf("%w: generation %d of %s does not match its hash", ErrCorrupt, g.Seq, g.Target)
+	}
+	return g, nil
+}
+
+// checkCanonical fails unless doc is already in canonical form, which is
+// how every record is written. A stored record that is not canonical was
+// changed outside this package.
+func checkCanonical(doc []byte) error {
+	c, err := canonical.Transform(doc)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrCorrupt, err)
+	}
+	if !bytes.Equal(c, doc) {
+		return fmt.Errorf("%w: not in canonical form", ErrCorrupt)
+	}
+	return nil
+}
+
+// prepare checks what the caller filled in and sets the fields the store
+// owns, except seq, parent and hash, which are set inside the write
+// transaction.
+func (g *Generation) prepare() error {
+	switch {
+	case g.Format != 0 && g.Format != Format:
+		return fmt.Errorf("%w: format %d, want %d", ErrInvalid, g.Format, Format)
+	case g.Seq != 0 || g.Parent != nil || !g.Hash.IsZero():
+		return fmt.Errorf("%w: seq, parent and hash are set by the store", ErrInvalid)
+	case len(g.Signatures) != 0:
+		return fmt.Errorf("%w: signatures are not written yet", ErrInvalid)
+	case g.Target == "":
+		return fmt.Errorf("%w: target is empty", ErrInvalid)
+	case g.CreatedAt.IsZero():
+		return fmt.Errorf("%w: createdAt is not set", ErrInvalid)
+	case !g.Trigger.Type.valid():
+		return fmt.Errorf("%w: unknown trigger %q", ErrInvalid, g.Trigger.Type)
+	case !g.Status.valid():
+		return fmt.Errorf("%w: unknown status %q", ErrInvalid, g.Status)
+	}
+	for id := range g.Objects {
+		kind, rest, ok := strings.Cut(id, "/")
+		if !ok || kind == "" || rest == "" {
+			return fmt.Errorf("%w: object identity %q is not Kind/identity", ErrInvalid, id)
+		}
+	}
+	g.Format = Format
+	g.CreatedAt = g.CreatedAt.UTC()
+	if g.Objects == nil {
+		g.Objects = map[string]canonical.Digest{}
+	}
+	if g.Changes == nil {
+		g.Changes = []Change{}
+	}
+	if g.Attribution == nil {
+		g.Attribution = []json.RawMessage{}
+	}
+	g.Signatures = []json.RawMessage{}
+	if g.Observation != nil {
+		// A copy, so the caller's value is left as it was.
+		o := *g.Observation
+		g.Observation = &o
+		o.StartedAt = o.StartedAt.UTC()
+		o.FinishedAt = o.FinishedAt.UTC()
+		if o.KindsRead == nil {
+			o.KindsRead = []string{}
+		}
+		if o.KindsFailed == nil {
+			o.KindsFailed = []string{}
+		}
+		if len(o.Facts) == 0 {
+			o.Facts = json.RawMessage("{}")
+		}
+	}
+	return nil
+}

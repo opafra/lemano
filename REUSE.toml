@@ -17,6 +17,13 @@ path = "internal/wire/testdata/*.wire"
 SPDX-FileCopyrightText = "The Lemano Authors"
 SPDX-License-Identifier = "AGPL-3.0-only"
 
+# Golden generation records, compared byte for byte; JSON has no comment
+# syntax.
+[[annotations]]
+path = "internal/store/testdata/*.json"
+SPDX-FileCopyrightText = "The Lemano Authors"
+SPDX-License-Identifier = "AGPL-3.0-only"
+
 # JSON has no comment syntax.
 [[annotations]]
 path = "schemas/*.json"
