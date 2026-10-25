@@ -12,9 +12,13 @@ A scope and a short hash, joined by `/`:
 - a file in `/etc/cron.d`: `/etc/cron.d/<file>/<hash>`;
 - a periodic script: its path, `/etc/cron.daily/logrotate`.
 
-The hash is 12 hexadecimal digits of the SHA-256 of the entry's schedule,
-user and command. The name never repeats the command line, which can hold
-a credential and would otherwise appear wherever a name is shown. The
+The hash is 12 hexadecimal digits of a keyed hash, under the store's key,
+of the SHA-256 of the entry's schedule, user and command: the step sends
+the SHA-256 and the engine keeps the keyed hash in its place. The name
+never repeats the command line, which can hold a credential and would
+otherwise appear wherever a name is shown, and it holds no plain hash of
+it either, which could be checked against guesses. The same entry has the
+same name in one store; another store names it differently. The
 same entry twice in one file gets `#2`, `#3`. An entry whose schedule or
 command is edited is a new object and the old one is removed.
 

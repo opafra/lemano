@@ -38,6 +38,10 @@
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/fieldName" }
     },
+    "keyedIdentity": {
+      "description": "The last identity field, when the step derives it from sensitive text: the step sends the SHA-256 of that text (64 lowercase hexadecimal digits, optionally followed by #2, #3...), and the engine keeps 12 hexadecimal digits of its keyed hash in its place, so the identity never holds a plain hash of the text.",
+      "$ref": "#/$defs/fieldName"
+    },
     "fields": {
       "description": "How the engine treats some status fields.",
       "type": "object",

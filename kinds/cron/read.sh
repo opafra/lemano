@@ -24,9 +24,11 @@
 # hash, end with ~, .rpmsave, .rpmorig or .rpmnew, and its run-parts also
 # ignores ,v, .swp and .cfsaved. Both run-parts take only executable files.
 #
-# An entry is named by its scope (the user, or the path of the file) and a
-# short hash of its schedule, user and command, so that the name never
-# repeats a command line, which can hold a credential. The same entry
+# An entry is named by its scope (the user, or the path of the file) and
+# the SHA-256 of its schedule, user and command, so that the name never
+# repeats a command line, which can hold a credential. The engine keeps a
+# short keyed hash of that SHA-256 in its place (keyedIdentity), so no
+# stored name holds a plain hash of the command either. The same entry
 # twice in one file gets #2, #3...
 #
 # The helper library is defined before this step runs.
@@ -103,7 +105,7 @@ parse_crontab() {
 			h = ""
 			cmd | getline h
 			close(cmd)
-			return substr(h, 1, 12)
+			return substr(h, 1, 64)
 		}
 		# fieldok(i, tok): whether tok can be time field number i: numbers,
 		# "*", "?", ranges, lists and steps; month and weekday also take

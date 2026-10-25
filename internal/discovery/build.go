@@ -494,6 +494,7 @@ func (b *builder) objectsAndCoverage() {
 	d := b.doc
 	bad := map[string]bool{}
 	count := map[string]int{}
+	keyedSeen := map[objectKey]bool{}
 	for _, key := range b.order {
 		var k *kinds.Kind
 		if b.in.Kinds != nil {
@@ -511,18 +512,34 @@ func (b *builder) objectsAndCoverage() {
 			bad[key.kind] = true
 			continue
 		}
+		// A keyed identity is replaced before anything names the object,
+		// errors included.
+		id, ok := k.KeyIdentity(key.id, b.in.Seal)
+		if !ok {
+			b.addError(key.kind, "", "an object whose identity does not end in the SHA-256 the kind declares")
+			bad[key.kind] = true
+			continue
+		}
+		if id != key.id {
+			if keyedSeen[objectKey{key.kind, id}] {
+				b.addError(key.kind, id, "two objects have the same keyed identity")
+				bad[key.kind] = true
+				continue
+			}
+			keyedSeen[objectKey{key.kind, id}] = true
+		}
 		status, err := k.DecodeStatus(b.objects[key])
 		if err == nil {
 			err = k.ValidateStatus(status)
 		}
 		if err != nil {
-			b.addError(key.kind, key.id, err.Error())
+			b.addError(key.kind, id, err.Error())
 			bad[key.kind] = true
 			continue
 		}
 		k.SealSensitive(status, b.in.Seal)
 		count[key.kind]++
-		d.Objects = append(d.Objects, Object{Kind: key.kind, ID: key.id, Status: status})
+		d.Objects = append(d.Objects, Object{Kind: key.kind, ID: id, Status: status})
 	}
 	b.objects = nil
 	if len(b.in.Ran) == 0 {

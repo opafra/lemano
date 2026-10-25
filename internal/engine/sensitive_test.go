@@ -5,6 +5,7 @@ package engine
 
 import (
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"io/fs"
 	"slices"
@@ -32,6 +33,12 @@ const (
 	markerSSHD = "hunter2-sshd-secret"
 )
 
+// cronDigest is the SHA-256 the Cron step sends as the entry's name.
+var cronDigest = func() string {
+	sum := sha256.Sum256([]byte("30 2 * * *\troot\tmysqldump -uroot -p" + markerCron + " --all-databases"))
+	return hex.EncodeToString(sum[:])
+}()
+
 // sensitiveKinds is Sysctl with the built-in kinds that have sensitive
 // fields.
 func sensitiveKinds(t *testing.T) *kinds.Set {
@@ -55,9 +62,14 @@ func sensitiveStream(suffix string) fake.Response {
 	facts := testutil.SetFact(testutil.DebianFacts("web-07"), discovery.FactSSHEffective,
 		"permitrootlogin no\nforcecommand /usr/local/bin/gate --token "+markerSSHD+suffix+"\nsubsystem sftp /usr/lib/sftp-server")
 	return fake.Response{Stdout: testutil.Stream{Facts: facts, Objects: []testutil.Object{
-		{Kind: "Cron", ID: "root/0123456789ab", Fields: [][2]string{
+		{Kind: "Cron", ID: "root/" + cronDigest, Fields: [][2]string{
 			{"source", "usercrontab"}, {"user", "root"}, {"file", "/var/spool/cron/crontabs/root"},
 			{"schedule", "30 2 * * *"}, {"command", "mysqldump -uroot -p" + markerCron + " --all-databases"},
+		}},
+		// A periodic script is named by its path, which is kept.
+		{Kind: "Cron", ID: "/etc/cron.daily/logrotate", Fields: [][2]string{
+			{"source", "periodic"}, {"user", "root"}, {"file", "/etc/cron.daily/logrotate"},
+			{"period", "daily"}, {"command", "/etc/cron.daily/logrotate"},
 		}},
 		{Kind: "SudoRule", ID: "/etc/sudoers.d/backup", Fields: [][2]string{
 			{"entries", "2"},
@@ -98,7 +110,13 @@ func TestSensitiveFieldsStoredAsKeyedHashes(t *testing.T) {
 	if first.Generation == nil || *first.Generation != 0 {
 		t.Fatalf("first pass = %+v, want generation 0", first)
 	}
-	cron := h.record(t, 0, "Cron/root/0123456789ab")["status"].(map[string]any)
+	// The entry's name keeps 12 digits of the keyed hash of the SHA-256
+	// the step sent, never that plain SHA-256.
+	cronKey := "Cron/root/" + strings.TrimPrefix(seal(cronDigest), "hmac-sha256:")[:12]
+	cron := h.record(t, 0, cronKey)["status"].(map[string]any)
+	if periodic := h.record(t, 0, "Cron//etc/cron.daily/logrotate")["status"].(map[string]any); periodic["period"] != "daily" {
+		t.Errorf("periodic Cron = %v", periodic)
+	}
 	if got, want := cron["command"], seal("mysqldump -uroot -p"+markerCron+" --all-databases"); got != want {
 		t.Errorf("Cron command = %v, want the keyed hash %s", got, want)
 	}
@@ -181,7 +199,8 @@ func TestSensitiveFieldsStoredAsKeyedHashes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, m := range []string{markerCron, markerSudo, markerKey, markerSSHD, "hunter2"} {
+	// Nor the plain SHA-256 of the cron entry, whole or cut short.
+	for _, m := range []string{markerCron, markerSudo, markerKey, markerSSHD, "hunter2", cronDigest[:12]} {
 		if strings.Contains(string(h.storeBytes(t)), m) {
 			t.Errorf("the store's files hold %q", m)
 		}

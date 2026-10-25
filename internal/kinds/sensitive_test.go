@@ -86,6 +86,84 @@ func TestSensitiveDeclarations(t *testing.T) {
 	}
 }
 
+// cronFS returns the helper library and the built-in Cron kind, with its
+// kind.yaml and schema.json changed by edit.
+func cronFS(t *testing.T, edit func(m fstest.MapFS)) fstest.MapFS {
+	t.Helper()
+	m := fstest.MapFS{}
+	for _, name := range []string{"helpers.sh", "cron/kind.yaml", "cron/schema.json", "cron/read.sh"} {
+		b, err := fs.ReadFile(builtin.FS, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m[name] = &fstest.MapFile{Data: b}
+	}
+	edit(m)
+	return m
+}
+
+func TestKeyedIdentityAndConstraintsRefused(t *testing.T) {
+	tests := []struct {
+		name string
+		edit func(m fstest.MapFS)
+		want string
+	}{
+		{"a keyed identity that is not last", func(m fstest.MapFS) {
+			replaceIn(m, "cron/kind.yaml", "keyedIdentity: entry", "keyedIdentity: scope")
+		}, "must be the last identity field"},
+		{"a pattern on a sensitive field", func(m fstest.MapFS) {
+			replaceIn(m, "cron/schema.json", `"description": "The command line as written;`, `"pattern": "^.", "description": "The command line as written;`)
+		}, "sensitive field command must not check its value in schema.json (pattern)"},
+		{"an enum on a sensitive field", func(m fstest.MapFS) {
+			replaceIn(m, "cron/schema.json", `"description": "The command line as written;`, `"enum": ["a"], "description": "The command line as written;`)
+		}, "(enum)"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Load(cronFS(t, tt.edit))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("Load error = %v, want one containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestKeyIdentity(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, _ := set.Get("Cron")
+	digest := strings.Repeat("0123456789abcdef", 4)
+	keyed := strings.TrimPrefix(testSeal([]byte(digest)), "hmac-sha256:")[:12]
+	tests := []struct {
+		in, want string
+		ok       bool
+	}{
+		{"root/" + digest, "root/" + keyed, true},
+		{"/etc/cron.d/backup/" + digest + "#2", "/etc/cron.d/backup/" + keyed + "#2", true},
+		{digest, keyed, true},
+		{"root/" + strings.ToUpper(digest), "", false},
+		{"root/" + digest + "x", "", false},
+		{"root/" + digest + "#", "", false},
+		{"root/" + digest + "#x", "", false},
+		// Not a digest: a periodic script is named by its path.
+		{"/etc/cron.daily/logrotate", "/etc/cron.daily/logrotate", true},
+		{"root/" + digest[:63], "root/" + digest[:63], true},
+	}
+	for _, tt := range tests {
+		got, ok := k.KeyIdentity(tt.in, testSeal)
+		if got != tt.want || ok != tt.ok {
+			t.Errorf("KeyIdentity(%q) = %q, %v; want %q, %v", tt.in, got, ok, tt.want, tt.ok)
+		}
+	}
+	// A kind without a keyed identity keeps its identities.
+	s, _ := set.Get("Sysctl")
+	if got, ok := s.KeyIdentity("vm.swappiness", testSeal); got != "vm.swappiness" || !ok {
+		t.Errorf("Sysctl identity = %q, %v", got, ok)
+	}
+}
+
 func TestSensitiveBuiltin(t *testing.T) {
 	set, err := Builtin()
 	if err != nil {

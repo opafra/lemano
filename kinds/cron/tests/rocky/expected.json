@@ -1,7 +1,7 @@
 {
   "objects": [
     {
-      "id": "/etc/cron.d/0hourly/4ab52e1feecb",
+      "id": "/etc/cron.d/0hourly/4ab52e1feecb0e33363e4a0f793191f365d0b6d87a6bfe789a9a5e78bd29f97d",
       "status": {
         "command": "run-parts /etc/cron.hourly",
         "env": {
@@ -16,7 +16,7 @@
       }
     },
     {
-      "id": "/etc/cron.d/nightly.job/420494bc0be5",
+      "id": "/etc/cron.d/nightly.job/420494bc0be5cc23f207c933cfc0ce89614a63fa8e75103b9899f5eccbf5001e",
       "status": {
         "command": "/usr/local/bin/nightly",
         "file": "/etc/cron.d/nightly.job",
@@ -46,7 +46,7 @@
       }
     },
     {
-      "id": "bob/7d3830696e03",
+      "id": "bob/7d3830696e0387189ad66fb353c959ec392e00cac9a4e911dbddb9bbec2f8896",
       "status": {
         "command": "/usr/local/bin/mine",
         "file": "/var/spool/cron/bob",

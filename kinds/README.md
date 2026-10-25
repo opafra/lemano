@@ -58,8 +58,22 @@ and shared without the value. The text itself is kept only where it
 already is, in the encrypted content of the file that holds it, so a
 kind marks a field sensitive only when that file is read as a `File`.
 
+A sensitive field's schema checks only its type (and, if needed, its
+length from below): `enum`, `const`, `pattern`, `format` and `maxLength`
+are refused, since the keyed hash takes the value's place and a failed
+check would describe the value. An object that does not match its schema
+is reported by field path and keyword only, never with a value.
+
 The identity of an object is shown wherever the object is named, so it
-never holds such a value.
+never holds such a value, nor a plain hash of one, which could be checked
+against guesses. A step that names objects after such text sends the
+text's SHA-256 (64 lowercase hexadecimal digits, then `#2`, `#3`... for a
+repeat) as the last identity field, and the kind declares that field as
+`keyedIdentity`: the engine keeps 12 hexadecimal digits of its keyed hash
+in its place, before anything names the object. An identity of the same
+kind whose last part is no digest (a Cron script named by its path) is
+kept as it is. Such names are stable in
+one store and differ from one store to another.
 
 The engine embeds the declarations, schemas, read steps and the library,
 and checks them when it starts. Every `.sh` file passes ShellCheck in

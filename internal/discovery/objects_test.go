@@ -6,6 +6,9 @@ package discovery
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"slices"
 	"strings"
 	"testing"
 
@@ -153,19 +156,23 @@ func TestBuildRefusesObjects(t *testing.T) {
 // the other fields stay as sent.
 func TestBuildSealsSensitiveFields(t *testing.T) {
 	const command = "mysqldump -uroot -phunter2-secret --all-databases"
+	sum := sha256.Sum256([]byte("30 2 * * *\troot\t" + command))
+	digest := hex.EncodeToString(sum[:])
 	stream := objectStream(t, true, func(w *wire.Writer) {
 		for _, f := range [][2]string{
 			{"source", "usercrontab"}, {"user", "root"}, {"file", "/var/spool/cron/crontabs/root"},
 			{"schedule", "30 2 * * *"}, {"command", command},
 		} {
-			_ = w.Object("Cron", "root/0123456789ab", f[0], []byte(f[1]))
+			_ = w.Object("Cron", "root/"+digest, f[0], []byte(f[1]))
 		}
 	})
 	in := testInput()
 	in.Kinds = builtinKinds(t)
 	in.Ran = []string{"Cron"}
 	d := buildFrom(t, stream, in)
-	want := []Object{{Kind: "Cron", ID: "root/0123456789ab", Status: map[string]any{
+	// The identity keeps 12 digits of the keyed hash of the SHA-256.
+	id := "root/" + strings.TrimPrefix(testSeal([]byte(digest)), "hmac-sha256:")[:12]
+	want := []Object{{Kind: "Cron", ID: id, Status: map[string]any{
 		"source": "usercrontab", "user": "root", "file": "/var/spool/cron/crontabs/root",
 		"schedule": "30 2 * * *", "command": testSeal([]byte(command)),
 	}}}
@@ -177,6 +184,57 @@ func TestBuildSealsSensitiveFields(t *testing.T) {
 	}
 	if err := validateDocument(t, compileSchema(t), d); err != nil {
 		t.Errorf("document does not match the schema: %v", err)
+	}
+}
+
+// TestBuildKeyedIdentityAndErrors checks that a keyed identity is replaced
+// before an error names its object, that one not ending in a SHA-256 is
+// refused without being quoted, and that no error about an object that
+// fails its schema quotes a value the host sent.
+func TestBuildKeyedIdentityAndErrors(t *testing.T) {
+	const marker = "hunter2-secret"
+	sum := sha256.Sum256([]byte(marker))
+	digest := hex.EncodeToString(sum[:])
+	stream := objectStream(t, true, func(w *wire.Writer) {
+		// An enum check that fails on a value holding the marker, with a
+		// sensitive command beside it.
+		for _, f := range [][2]string{
+			{"source", "elsewhere-" + marker}, {"user", "root"}, {"file", "/f"}, {"command", "run " + marker},
+		} {
+			_ = w.Object("Cron", "root/"+digest+"#2", f[0], []byte(f[1]))
+		}
+		// A type check that fails on such a value.
+		for _, f := range [][2]string{
+			{"type", "ssh-ed25519"}, {"bits", marker}, {"file", "/f"}, {"command", "run " + marker},
+		} {
+			_ = w.Object("SshAuthorizedKey", "u/SHA256:x", f[0], []byte(f[1]))
+		}
+		// A pattern check, whose message in the validator quotes the value.
+		for _, f := range [][2]string{{"backend", "ufw"}, {"entry", "rule"}, {"port", marker}} {
+			_ = w.Object("FirewallRule", "ufw/rules/x", f[0], []byte(f[1]))
+		}
+		// An identity whose last part starts like a SHA-256 and goes on.
+		_ = w.Object("Cron", "root/"+digest+marker, "user", []byte("root"))
+	})
+	in := testInput()
+	in.Kinds = builtinKinds(t)
+	in.Ran = []string{"Cron", "SshAuthorizedKey", "FirewallRule"}
+	d := buildFrom(t, stream, in)
+	keyed := "root/" + strings.TrimPrefix(testSeal([]byte(digest)), "hmac-sha256:")[:12] + "#2"
+	var scopes []string
+	for _, e := range d.Errors {
+		scopes = append(scopes, e.Kind+" "+e.Scope)
+		if strings.Contains(e.Scope+e.Message, marker) || strings.Contains(e.Scope, digest) {
+			t.Errorf("error %+v quotes a value the host sent", e)
+		}
+	}
+	for _, want := range []string{"Cron " + keyed, "SshAuthorizedKey u/SHA256:x", "FirewallRule ufw/rules/x", "Cron "} {
+		if !slices.Contains(scopes, want) {
+			t.Errorf("errors are about %q, want one about %q", scopes, want)
+		}
+	}
+	if len(d.Objects) != 0 {
+		t.Errorf("objects = %+v, want none", d.Objects)
 	}
 }
 

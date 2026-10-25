@@ -11,6 +11,10 @@ description: A scheduled command in a crontab, or a script in a periodic cron di
 # file in /etc/cron.d) and a short hash of what it runs and when. A script
 # in /etc/cron.daily and its siblings is named by its path alone.
 identity: [scope, entry]
+# The step sends the entry as a SHA-256 of what it runs and when; the
+# engine keeps 12 digits of its keyed hash, since a plain hash of a
+# command that holds a password could be checked against guesses.
+keyedIdentity: entry
 
 fields:
   # Nothing the step reads changes without the entry changing. The last

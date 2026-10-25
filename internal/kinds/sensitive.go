@@ -53,7 +53,54 @@ func checkSensitive(path string, status fieldType, volatile, identity []string) 
 	if cur.kind != "string" {
 		return fmt.Errorf("sensitive field %s must be a string in schema.json, so that its keyed hash can stand in its place", path)
 	}
+	// A check of the value itself would not hold for the keyed hash that
+	// replaces it, and its failure would describe the value.
+	if len(cur.constraints) > 0 {
+		return fmt.Errorf("sensitive field %s must not check its value in schema.json (%s)", path, strings.Join(cur.constraints, ", "))
+	}
 	return nil
+}
+
+// keyedIDLength is how many hexadecimal digits of the keyed hash a keyed
+// identity keeps: short enough to read, and without the store's key it
+// cannot be checked against a guess.
+const keyedIDLength = 12
+
+// KeyIdentity returns id with its last part, the SHA-256 the step sent
+// for the keyed identity field (64 lowercase hexadecimal digits, maybe
+// followed by #2, #3...), replaced by the first 12 hexadecimal digits of
+// its keyed hash. An id whose last part is not such a digest comes back
+// as it is; ok is false for one that starts like a digest but does not
+// end like one. For a kind without a keyed identity, id comes back as it
+// is.
+func (k *Kind) KeyIdentity(id string, seal Seal) (string, bool) {
+	if k.KeyedIdentity == "" {
+		return id, true
+	}
+	head, last := "", id
+	if i := strings.LastIndexByte(id, '/'); i >= 0 {
+		head, last = id[:i+1], id[i+1:]
+	}
+	// An identity whose last part is not a SHA-256 (a Cron periodic
+	// script, named by its path) is kept as it is. One that starts like a
+	// SHA-256 but goes on otherwise is refused rather than kept, so a
+	// plain hash is never stored by mistake.
+	if len(last) < 64 || strings.Trim(last[:64], "0123456789abcdefABCDEF") != "" {
+		return id, true
+	}
+	digest, dup, hasDup := strings.Cut(last, "#")
+	if len(digest) != 64 || strings.Trim(digest, "0123456789abcdef") != "" ||
+		(hasDup && (dup == "" || strings.Trim(dup, "0123456789") != "")) {
+		return "", false
+	}
+	if hasDup {
+		dup = "#" + dup
+	}
+	keyed, ok := strings.CutPrefix(seal([]byte(digest)), "hmac-sha256:")
+	if !ok || len(keyed) < keyedIDLength {
+		return "", false
+	}
+	return head + keyed[:keyedIDLength] + dup, true
 }
 
 // SealSensitive replaces the value of every sensitive field of status,

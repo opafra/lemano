@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 // MaxFieldDepth bounds how deeply field names nest ("a.0.b" is depth 3).
@@ -29,6 +31,10 @@ type fieldType struct {
 	kind  string
 	props map[string]fieldType
 	items *fieldType
+	// constraints lists the keywords of the node that check a string's
+	// value (enum, const, pattern, format, maxLength): a sensitive field
+	// may have none, since its keyed hash takes its place.
+	constraints []string
 }
 
 // typeOf reads the type of a schema node. Only inline types are read: a
@@ -44,6 +50,11 @@ func typeOf(s map[string]any) fieldType {
 				t.kind = name
 				break
 			}
+		}
+	}
+	for _, kw := range []string{"enum", "const", "pattern", "format", "maxLength"} {
+		if _, ok := s[kw]; ok {
+			t.constraints = append(t.constraints, kw)
 		}
 	}
 	if props, ok := s["properties"].(map[string]any); ok {
@@ -242,6 +253,12 @@ func (k *Kind) ValidateStatus(status map[string]any) error {
 	err := k.schema.Validate(map[string]any{"status": jsonValue(status)})
 	if err == nil {
 		return nil
+	}
+	// Only where and which keyword: a validator's own message can quote
+	// the value, which may be sensitive.
+	var ve *jsonschema.ValidationError
+	if !errors.As(err, &ve) {
+		return errors.New("status does not match schema.json")
 	}
 	return errors.New("status does not match schema.json at " + describe(err))
 }

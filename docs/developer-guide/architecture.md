@@ -85,9 +85,11 @@ whatever else it fixes.
   credentials, not the credentials themselves. Logs carry target names,
   kinds, paths and errors only. Free text that can hold a secret typed by
   an administrator (a cron command, a sudo command, a forced SSH command,
-  sshd's command settings) is a sensitive field: the discovery document
-  holds the keyed hash of its value, never the value, so no record, output
-  or fixture made from it can hold the text, and a change still shows.
+  sshd's command settings) is a sensitive field:
+  the discovery document holds the keyed hash of its value, never the
+  value, so no record, output or fixture made from it can hold the text,
+  and a change still shows. A name derived from such text holds a short
+  keyed hash, never a plain one, and errors name fields, never values.
 - **Host keys are pinned.** An unknown host key is refused unless the
   operator accepts it explicitly; a changed host key is always refused.
 - **History is append-only.** Generations are numbered and chained by
