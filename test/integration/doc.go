@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: The Lemano Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package integration holds the end-to-end tests that run Lemano against
+// Package integration holds the tests that run Lemano's packages against
 // the hosts of the test lab (directory lab/).
 //
 // The tests carry the build tag "integration", so a plain "go test ./..."
@@ -16,7 +16,7 @@
 // tests run where that network is reachable: on a Linux host, or in a
 // container joined to the lab's network.
 //
-// Until the command-line tool exists the tests drive the engine packages
-// directly: the SSH connector, the identity script and the discovery
-// document.
+// The tests drive the engine packages directly: the SSH connector, the
+// identity script and the discovery document. The tests of the lemano
+// binary itself are in test/e2e.
 package integration

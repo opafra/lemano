@@ -5,9 +5,10 @@
 version: "2"
 
 run:
-  # Lint the integration tests too: they sit behind a build tag.
+  # Lint the integration and end-to-end tests too: they sit behind build tags.
   build-tags:
     - integration
+    - e2e
 
 linters:
   default: none

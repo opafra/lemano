@@ -1,0 +1,171 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build e2e
+
+package e2e
+
+import "encoding/json"
+
+// The types below are what the tests read from "-o json" output. They are
+// written out here, with the field names spelled as literals, and are not
+// the API types of the engine: the names are part of what the command-line
+// tool promises, and a test that shared the engine's types would follow a
+// renamed field instead of catching it. Each type holds only the fields
+// some test checks.
+
+type discoverOutput struct {
+	Run     string           `json:"run"`
+	Results []discoverResult `json:"results"`
+}
+
+type discoverResult struct {
+	Target     string      `json:"target"`
+	PassID     string      `json:"passId"`
+	Result     string      `json:"result"`
+	Generation *int64      `json:"generation"`
+	Rebooted   bool        `json:"rebooted"`
+	Privilege  string      `json:"privilege"`
+	Changed    []string    `json:"changed"`
+	HostKey    *hostKey    `json:"hostKey"`
+	Errors     []passError `json:"errors"`
+	Error      *apiError   `json:"error"`
+}
+
+type hostKey struct {
+	Type        string `json:"type"`
+	Fingerprint string `json:"fingerprint"`
+	NewlyPinned bool   `json:"newlyPinned"`
+}
+
+type passError struct {
+	Kind    string `json:"kind"`
+	Scope   string `json:"scope"`
+	Message string `json:"message"`
+}
+
+type apiError struct {
+	Reason     string      `json:"reason"`
+	Message    string      `json:"message"`
+	Target     string      `json:"target"`
+	Holder     *lockHolder `json:"holder"`
+	HostKey    *hostKey    `json:"hostKey"`
+	PinnedKeys []hostKey   `json:"pinnedKeys"`
+}
+
+type lockHolder struct {
+	PID     int    `json:"pid"`
+	Command string `json:"command"`
+}
+
+type targetObject struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	Metadata   struct {
+		Name string `json:"name"`
+	} `json:"metadata"`
+	Status *targetStatus `json:"status"`
+}
+
+type targetList struct {
+	Items []targetObject `json:"items"`
+}
+
+type targetStatus struct {
+	TargetUID     string            `json:"targetUid"`
+	DerivedLabels map[string]string `json:"derivedLabels"`
+	Facts         *facts            `json:"facts"`
+	LastPass      *struct {
+		ID     string `json:"id"`
+		Result string `json:"result"`
+	} `json:"lastPass"`
+	LatestGeneration *struct {
+		Seq int64 `json:"seq"`
+	} `json:"latestGeneration"`
+	Conditions []struct {
+		Type   string `json:"type"`
+		Status string `json:"status"`
+		Reason string `json:"reason"`
+	} `json:"conditions"`
+}
+
+type facts struct {
+	MachineAppID  string `json:"machineAppId"`
+	HostKeySHA256 string `json:"hostKeySha256"`
+	Hostname      string `json:"hostname"`
+	OS            *struct {
+		ID         string   `json:"id"`
+		IDLike     []string `json:"idLike"`
+		VersionID  string   `json:"versionId"`
+		PrettyName string   `json:"prettyName"`
+	} `json:"os"`
+	Family string `json:"family"`
+	Arch   string `json:"arch"`
+	Kernel *struct {
+		Running string `json:"running"`
+	} `json:"kernel"`
+}
+
+func (s *targetStatus) hasCondition(name string) bool {
+	if s == nil {
+		return false
+	}
+	for _, c := range s.Conditions {
+		if c.Type == name && c.Status == "True" {
+			return true
+		}
+	}
+	return false
+}
+
+type historyOutput struct {
+	Target      string `json:"target"`
+	Generations []struct {
+		Seq       int64    `json:"seq"`
+		TargetUID string   `json:"targetUid"`
+		Trigger   string   `json:"trigger"`
+		Status    string   `json:"status"`
+		Changed   []string `json:"changed"`
+	} `json:"generations"`
+	Passes []struct {
+		ID         string      `json:"id"`
+		Result     string      `json:"result"`
+		Rebooted   bool        `json:"rebooted"`
+		Privilege  string      `json:"privilege"`
+		Generation *int64      `json:"generation"`
+		Errors     []passError `json:"errors"`
+	} `json:"passes"`
+	BlindWindows []struct {
+		From              string  `json:"from"`
+		To                *string `json:"to"`
+		UnreachablePasses int     `json:"unreachablePasses"`
+	} `json:"blindWindows"`
+}
+
+type diffOutput struct {
+	Target        string `json:"target"`
+	From          int64  `json:"from"`
+	To            int64  `json:"to"`
+	FromTargetUID string `json:"fromTargetUid"`
+	ToTargetUID   string `json:"toTargetUid"`
+	Facts         []struct {
+		Name string          `json:"name"`
+		Old  json.RawMessage `json:"old"`
+		New  json.RawMessage `json:"new"`
+	} `json:"facts"`
+	Objects struct {
+		Added   []string `json:"added"`
+		Removed []string `json:"removed"`
+		Changed []string `json:"changed"`
+	} `json:"objects"`
+}
+
+type verifyOutput struct {
+	Target      string `json:"target"`
+	OK          bool   `json:"ok"`
+	Generations int    `json:"generations"`
+	Break       *struct {
+		Seq  int64  `json:"seq"`
+		Kind string `json:"kind"`
+	} `json:"break"`
+}

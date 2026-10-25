@@ -1,0 +1,36 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package e2e holds the end-to-end tests of the lemano binary.
+//
+// The tests build the real binary, run it as a user would, and check what
+// it does: its exit codes (the contract of the command-line reference), its
+// "-o json" output, and the files it leaves behind. Human-readable output
+// is matched loosely, because its wording may change. They cover the main
+// workflows and the places where separate components meet; edge cases stay
+// in the unit tests of the packages.
+//
+// The tests carry the build tag "e2e", so a plain "go test ./..." does not
+// run them. Start the lab with "make lab-up", then run "make test-e2e", or
+// "make test-e2e-docker" where the lab's network cannot be reached from the
+// host. The lab is provisioned outside the tests: they read its target files
+// from lab/.state/, or from the folder in the environment variable
+// LEMANO_LAB_STATE (a relative path is taken from the repository root;
+// lab/.state/vm for the virtual machine that lab/vm/seed.sh prepares). A
+// test that needs a lab host skips when there is no lab state.
+//
+// Other environment variables:
+//
+//   - LEMANO_BINARY: a binary to test instead of building one.
+//   - LEMANO_E2E_REBOOT=1: also run the test that reboots the virtual
+//     machine. Containers share the host kernel's boot ID and cannot
+//     reboot, so only the virtual machine tier can run it.
+//
+// Every test runs the binary with its own home and XDG folders, so with its
+// own store, key and known_hosts file; nothing is shared between tests
+// except the lab's hosts. A test that changes a host (its host name, its
+// machine ID) runs on its own and restores the host when it ends. The tests
+// never control Docker: a target that cannot be reached, or whose
+// connection hangs, is a target file that points at an address chosen for
+// that, see unreachable_e2e_test.go.
+package e2e
