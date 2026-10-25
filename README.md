@@ -1,24 +1,164 @@
 # Lemano
 
-Lemano records what is on a Linux server and how it changes over time.
-It connects over SSH and installs nothing on the server. Each observed
-state is kept as a numbered generation in a local, encrypted store, and
-generations are hash-chained so the history can be verified. The goal is
-to show exactly what changed on a server, and when, and to bring it back
-to an earlier state.
+[![CI](https://github.com/opafra/lemano/actions/workflows/ci.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/ci.yml)
+[![Lab](https://github.com/opafra/lemano/actions/workflows/lab.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/lab.yml)
+[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
+
+Lemano keeps a history of your Linux servers: what is on each one, what
+changed, and when. It connects over SSH, installs nothing on the server,
+and records every observed state as a numbered generation in a local,
+encrypted store. Generations are hash-chained, so the history can be
+verified, and any two of them can be compared.
+
+Use Lemano to:
+
+- Record what a server looks like, without an agent on it
+- See exactly what changed between two points in time
+- Notice when a server was reinstalled, rebooted, or could not be reached
+- Prove that the recorded history has not been altered
 
 ## Status
 
-Lemano is in early development and is not ready for use. There are no
-releases yet, and commands, file formats and the store layout will change
-without notice.
+Lemano is in early development. There are no releases yet, and commands,
+file formats and the store layout can still change.
+
+What works today: Lemano connects to a server, pins its host key, reads its
+identity (machine ID, host name, operating system, kernel, architecture),
+records a generation when something changes, logs every pass, and verifies
+the history. The next milestones extend discovery to packages, files,
+services, users, SSH keys, sudo rules, cron, firewall rules, sysctl and
+mounts, then compare servers with Ansible, and revert files.
+
+Further ahead: declare the state a server should have, preview the exact
+change before it is made, apply it, and revert it.
+
+## Quick start
+
+Build from source with Go 1.27.3 or later:
+
+```sh
+git clone https://github.com/opafra/lemano.git
+cd lemano
+make build          # writes bin/lemano
+```
+
+Describe a server in a target file. The credential names a private key
+file; it is never copied into the store:
+
+```yaml
+# targets/web-01.yaml
+apiVersion: lemano.dev/v1alpha1
+kind: Target
+metadata:
+  name: web-01
+  labels:
+    env: prod
+spec:
+  connector:
+    type: ssh
+    host: 192.0.2.10
+    user: lemano
+    credential: file:keys/web-01
+```
+
+Create the store and its key, then run a first discovery. The first
+connection pins the server's host key; after that, a changed key is always
+refused.
+
+```sh
+$ bin/lemano init
+Created the store at /home/you/.local/share/lemano/lemano.db
+Created the key file at /home/you/.config/lemano/key (mode 0600)
+
+The store is unrecoverable without this key. Back up the key file now,
+and keep the copy apart from the store and its backups: a printed copy works,
+as the key is one line of text with a checksum.
+
+$ bin/lemano discover -f targets --accept-new-host-key
+TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
+web-01   changed   0            root        first discovery; pinned SHA256:Ax4w84I5lO17nCN4oIWc/AlyfILs0uECccTPrbBxq1Y
+```
+
+Later passes write a new generation only when something changed. Here the
+server's host name was changed between two passes:
+
+```sh
+$ bin/lemano discover -f targets
+TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
+web-01   unchanged   -            root        -
+
+$ bin/lemano discover -f targets
+TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
+web-01   changed   1            root        changed: hostname
+
+$ bin/lemano diff web-01 0 1
+web-01: generation 0 -> 1
+
+Facts:
+  ~ hostname: "web-01" -> "web-01-old"
+
+Objects: no change
+
+$ bin/lemano verify web-01
+web-01: the chain verifies: 2 generation(s), 0 object(s), 0 blob(s); no errors were found
+```
+
+`lemano history web-01 --passes` lists every generation and every pass,
+with the periods when the server could not be reached.
+
+Run `bin/lemano --help` for every command and the exit codes.
+
+## How it works
+
+- **Agentless.** Each pass opens one SSH session and sends a POSIX `sh`
+  script on standard input. It runs under `sudo -n` when the account may,
+  and as the login user otherwise. Lemano writes no files on the server.
+- **Host keys are pinned.** An unknown key is refused unless you accept it
+  with `--accept-new-host-key`; a changed key is always refused and flagged
+  on the target until you re-pin it with `lemano target rekey`.
+- **Generations, not snapshots.** A generation is written only when
+  something counted changes. Reboots and unreachable hosts are recorded on
+  the pass, and `history --passes` shows the periods when a server could
+  not be seen.
+- **An encrypted, verifiable store.** One SQLite file holds the history.
+  Content is encrypted with keys sealed by your key file or passphrase, and
+  each generation records the hash of the one before it, so
+  `lemano verify` finds any change to the history.
+- **Secrets stay out.** Credentials are references, never values. The
+  server's raw machine ID and boot ID are never stored.
+
+## Supported systems
+
+Lemano runs on Linux and is tested against Debian 12 and 13, Ubuntu 24.04
+and 26.04, and Rocky Linux 9. It should work on any Linux server with SSH,
+a POSIX shell and the usual system tools; servers outside the Debian and
+Red Hat families are read in part.
+
+## Limitations
+
+- Discovery reads the server's identity only; the system resources listed
+  under [Status](#status) are not read yet.
+- There are no packages or releases; build from source.
+- The store lives on one machine. The key protects a copied or stolen
+  store, not a compromised workstation.
+
+## Documentation
+
+- [Architecture](docs/developer-guide/architecture.md): a map of the code
+  and its invariants
+- [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, the test lab and
+  the pull request process
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test and submit
-changes, and [docs/developer-guide/architecture.md](docs/developer-guide/architecture.md)
-for a map of the code. Please report security issues privately, as
-described in [SECURITY.md](SECURITY.md).
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how
+to build, test and submit changes. Every commit is signed off under the
+[Developer Certificate of Origin](https://developercertificate.org/).
+
+## Security
+
+Please report security issues privately, as described in
+[SECURITY.md](SECURITY.md).
 
 ## License
 
@@ -26,4 +166,4 @@ The Lemano engine and command-line tool are licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
 The JSON Schemas in `schemas/` are licensed under the
 [Apache License 2.0](schemas/LICENSE), so that other tools can use them
-freely. Source files carry an SPDX header naming their licence.
+freely.
