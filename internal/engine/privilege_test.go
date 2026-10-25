@@ -60,6 +60,7 @@ func noneExpected(errs []v1alpha1.PassError) bool {
 
 func TestDeclaredUserTargetGapsAreExpected(t *testing.T) {
 	h := newHarness(t)
+	h.eng.kinds = sysctlKinds(t)
 	h.host("web-07", noRootStream(), noRootStream())
 	tg := userTarget("web-07")
 
@@ -171,6 +172,7 @@ func TestUserTargetLoggedInAsRootExpectsNoGap(t *testing.T) {
 
 func TestSkippedKindKeepsNoObjects(t *testing.T) {
 	h := newHarness(t)
+	h.eng.kinds = sysctlKinds(t)
 	skipped := noRootStream(testutil.KindError{Kind: "Sysctl", Scope: "", Message: "permission denied"})
 	// The host printed no Sysctl object this time.
 	skipped.Stdout = testutil.Stream{

@@ -157,6 +157,7 @@ func keys[V any](m map[string]V) []string {
 
 func TestSysctlObjectsAndCountedChange(t *testing.T) {
 	h := newHarness(t)
+	h.eng.kinds = sysctlKinds(t)
 	h.host("web-07",
 		inventory(sysctl("net.ipv4.ip_forward", "0"), sysctl("vm.swappiness", "60")),
 		inventory(sysctl("vm.swappiness", "60"), sysctl("net.ipv4.ip_forward", "0")),
