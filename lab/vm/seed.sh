@@ -21,18 +21,19 @@
 # with LEMANO_LAB_STATE=lab/.state/vm. Host keys are not pre-seeded: the
 # tests exercise the pinning.
 #
-# Usage: bash lab/vm/seed.sh [PORT]    PORT defaults to 2222.
-# It needs bash and ssh-keygen, or bash and docker once lab/up.sh has built
-# the lab images.
-set -euo pipefail
-export MSYS_NO_PATHCONV=1
+# Usage: sh lab/vm/seed.sh [PORT]    PORT defaults to 2222.
+# It needs a POSIX shell and ssh-keygen, or a POSIX shell and docker once
+# lab/up.sh has built the lab images.
+set -eu
+MSYS_NO_PATHCONV=1
+export MSYS_NO_PATHCONV
 
 port=${1:-2222}
 case "$port" in
 '' | *[!0-9]*) echo "lab/vm/seed.sh: PORT must be a number, got '$port'" >&2; exit 2 ;;
 esac
 
-cd "${BASH_SOURCE[0]%/*}/.."
+cd "$(dirname "$0")/.."
 state=.state/vm
 key_image=lemano-lab/debian-12:dev
 
@@ -50,16 +51,15 @@ else
 		{ echo "lab/vm/seed.sh: no ssh-keygen and no $key_image image; run lab/up.sh once first" >&2; exit 1; }
 	(
 		umask 077
-		{
-			IFS= read -r public_key
-			while IFS= read -r line; do printf '%s\n' "$line"; done >"$state/id_ed25519"
-			printf '%s\n' "$public_key" >"$state/id_ed25519.pub"
-		} < <(docker run --rm --network none --entrypoint sh "$key_image" -c \
-			'ssh-keygen -q -t ed25519 -N "" -C lemano-lab-vm -f /tmp/key && cat /tmp/key.pub /tmp/key')
+		docker run --rm --network none --entrypoint sh "$key_image" -c \
+			'ssh-keygen -q -t ed25519 -N "" -C lemano-lab-vm -f /tmp/key && cat /tmp/key.pub /tmp/key' >"$state/keypair"
+		head -n 1 "$state/keypair" >"$state/id_ed25519.pub"
+		tail -n +2 "$state/keypair" >"$state/id_ed25519"
+		rm -f "$state/keypair"
 	)
 fi
 chmod 600 "$state/id_ed25519"
-public_key=$(<"$state/id_ed25519.pub")
+public_key=$(cat "$state/id_ed25519.pub")
 
 cat >"$state/user-data" <<EOF
 #cloud-config

@@ -103,6 +103,25 @@ jobs:
       - name: Licence headers
         run: make headers
 
+  # Every shell script, the ones sent to servers first of all, is checked
+  # as POSIX sh, from a pinned ShellCheck image.
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ShellCheck, as POSIX sh
+        run: |
+          find . \( -path ./.git -o -path ./lab/.state \) -prune -o -name '*.sh' -print | sort >scripts.txt
+          docker run --rm --network none -v "$PWD:/src:ro" -w /src \
+            koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
+            --shell=sh $(cat scripts.txt)
+
   # Static binaries for the platforms Lemano ships for. Cross-compiling needs
   # no C toolchain because cgo is off.
   build:

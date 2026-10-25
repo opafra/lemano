@@ -1,16 +1,17 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Checks that every source file starts with the project's licence header:
 #
 #   SPDX-FileCopyrightText: The Lemano Authors
-#   SPDX-License-Identifier: AGPL-3.0-only   (Apache-2.0 under schemas/)
+#   SPDX-License-Identifier: AGPL-3.0-only   (Apache-2.0 under schemas/
+#                                             and kinds/)
 #
 # in the file's comment syntax. Documentation, test data and files that
 # cannot hold a comment are not checked; the LICENSE file of their
 # directory applies to them.
-set -euo pipefail
+set -eu
 
 cd "$(dirname "$0")/.."
 
@@ -21,15 +22,21 @@ find_files() {
 }
 
 failed=0
+list=$(find_files | sort)
 while IFS= read -r file; do
+	[ -n "$file" ] || continue
 	license='AGPL-3.0-only'
-	case "$file" in ./schemas/*) license='Apache-2.0' ;; esac
+	case "$file" in
+	./schemas/* | ./kinds/*) license='Apache-2.0' ;;
+	esac
 	header=$(head -n 12 "$file")
-	if ! grep -q 'SPDX-FileCopyrightText: The Lemano Authors' <<<"$header" ||
-		! grep -q "SPDX-License-Identifier: $license\$" <<<"$header"; then
+	if ! printf '%s\n' "$header" | grep -q 'SPDX-FileCopyrightText: The Lemano Authors' ||
+		! printf '%s\n' "$header" | grep -q "SPDX-License-Identifier: $license\$"; then
 		echo "missing or wrong licence header (want $license): $file"
 		failed=1
 	fi
-done < <(find_files | sort)
+done <<EOF
+$list
+EOF
 
 exit "$failed"

@@ -81,7 +81,7 @@ jobs:
       # into lab/.state/vm/, then the seed disk that cloud-init reads.
       - name: Prepare the VM's key and seed disk
         run: |
-          bash lab/vm/seed.sh "$VM_PORT"
+          sh lab/vm/seed.sh "$VM_PORT"
           cd lab/.state/vm
           cloud-localds seed.img user-data meta-data
           qemu-img create -f qcow2 -F qcow2 -b "$RUNNER_TEMP/debian-12.qcow2" disk.qcow2 4G

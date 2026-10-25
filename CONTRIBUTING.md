@@ -40,6 +40,7 @@ golangci-lint.
 | `make verify` | Checks downloaded modules against `go.sum` |
 | `make vuln` | Runs `govulncheck` at a pinned version |
 | `make headers` | Checks that source files carry the licence header |
+| `make shellcheck` | Checks every `.sh` file with [ShellCheck](https://www.shellcheck.net) as POSIX `sh` (needs `shellcheck`; CI runs it from a pinned image) |
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
 | `make test-integration` | Runs the integration tests against the running lab |
@@ -56,12 +57,12 @@ containers, started with Docker and Compose. Docker is needed only for the
 lab; the unit tests and `make check` do not use it.
 
 ```sh
-make lab-up              # or: bash lab/up.sh
+make lab-up              # or: sh lab/up.sh
 make test-integration
-make lab-down            # or: bash lab/down.sh
+make lab-down            # or: sh lab/down.sh
 ```
 
-`lab/up.sh` needs only `bash` and `docker`. It builds the images (this needs
+`lab/up.sh` needs only a POSIX shell and `docker`. It builds the images (this needs
 network access), makes a throwaway SSH key, starts the hosts on a Docker
 network that has no route to the outside and no published ports, waits for
 systemd on each host, and writes one target file per host into `lab/.state/`.

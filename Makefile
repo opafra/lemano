@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test test-integration test-e2e test-e2e-docker lab-up lab-down lint fmt-check tidy-check verify vuln headers check clean
+.PHONY: help deps build test test-integration test-e2e test-e2e-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -22,10 +22,10 @@ test: ## Run unit tests with the race detector (needs cgo and a C compiler)
 	CGO_ENABLED=1 go test -race ./...
 
 lab-up: ## Build and start the test lab (needs Docker), and write its target files
-	bash lab/up.sh
+	sh lab/up.sh
 
 lab-down: ## Stop the test lab and delete its state
-	bash lab/down.sh
+	sh lab/down.sh
 
 test-integration: ## Run the integration tests against the running lab
 	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
@@ -57,8 +57,11 @@ verify: ## Check the module cache against go.sum
 vuln: ## Scan for known vulnerabilities with govulncheck
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
+shellcheck: ## Check every shell script with ShellCheck, as POSIX sh (needs shellcheck)
+	shellcheck --shell=sh $$(find . \( -path ./.git -o -path ./lab/.state \) -prune -o -name '*.sh' -print | sort)
+
 headers: ## Check that source files carry the licence header
-	bash scripts/validate-license.sh
+	sh scripts/validate-license.sh
 
 check: build test lint fmt-check tidy-check verify vuln headers ## Run every check
 
