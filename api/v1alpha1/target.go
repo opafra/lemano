@@ -121,9 +121,9 @@ type TargetStatus struct {
 	LastPass *PassSummary `json:"lastPass,omitempty"`
 	// LatestGeneration is the newest generation.
 	LatestGeneration *GenerationRef `json:"latestGeneration,omitempty"`
-	// Coverage says which kinds the latest generation read, which failed
-	// and which were skipped because they need root, and how many objects
-	// it holds.
+	// Coverage says which kinds the latest generation read, which failed,
+	// which were skipped because they need root, which are not supported
+	// on the host, and how many objects it holds.
 	Coverage *Coverage `json:"coverage,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
@@ -167,9 +167,9 @@ type SSH struct {
 	Effective map[string][]string `json:"effective,omitempty"`
 }
 
-// Coverage is what a generation read: the kinds read, failed and skipped
-// because they need root, in reading order, and the number of objects of
-// each kind.
+// Coverage is what a generation read: the kinds read, failed, skipped
+// because they need root and not supported on the host, in reading order,
+// and the number of objects of each kind.
 type Coverage struct {
 	KindsRead   []string `json:"kindsRead"`
 	KindsFailed []string `json:"kindsFailed"`
@@ -177,8 +177,38 @@ type Coverage struct {
 	// target whose privilege is user, every problem they reported is an
 	// expected privilege gap and they read nothing. Their objects are absent from
 	// the generation.
-	KindsSkipped []string       `json:"kindsSkipped,omitempty"`
-	Objects      map[string]int `json:"objects"`
+	KindsSkipped []string `json:"kindsSkipped,omitempty"`
+	// KindsUnsupported are the kinds that cannot apply on the host at all
+	// (Package on a host with neither dpkg nor rpm). They read nothing, are
+	// no failure and leave the pass complete; their objects are absent
+	// from the generation.
+	KindsUnsupported []string       `json:"kindsUnsupported,omitempty"`
+	Objects          map[string]int `json:"objects"`
+}
+
+// The states of a kind in a generation's coverage, as a [KindChange]
+// names them.
+const (
+	// KindStateRead: the kind was read (possibly with errors on some of
+	// its objects), or failed and kept the objects of the generation
+	// before.
+	KindStateRead = "read"
+	// KindStateSkipped: the kind needs root and the target runs without.
+	KindStateSkipped = "skipped"
+	// KindStateUnsupported: the kind cannot apply on the host.
+	KindStateUnsupported = "unsupported"
+)
+
+// KindStateText says a kind state in words, as the commands show it:
+// "skipped (needs root)", "not supported on this host", "read".
+func KindStateText(state string) string {
+	switch state {
+	case KindStateSkipped:
+		return "skipped (needs root)"
+	case KindStateUnsupported:
+		return "not supported on this host"
+	}
+	return state
 }
 
 // OS is the operating system's identification from os-release.

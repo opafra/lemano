@@ -65,7 +65,8 @@ type observation struct {
 // needs root (a target that runs without root on purpose, where the kind
 // could read nothing) keeps none: the host is never read for it in this
 // mode, so objects carried over would be stale forever; the generation's
-// coverage says the kind was skipped.
+// coverage says the kind was skipped. A kind not supported on the host has
+// none either, by definition.
 //
 // whole is false when the content could not be fetched; the caller then
 // writes no generation.

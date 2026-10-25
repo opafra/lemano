@@ -59,8 +59,9 @@ type DiscoverResult struct {
 	// latest generation; nil for a first discovery or a pass that wrote
 	// nothing.
 	Objects *ObjectDiff `json:"objects,omitempty"`
-	// Coverage says which kinds the pass read, which failed and which
-	// were skipped because they need root.
+	// Coverage says which kinds the pass read, which failed, which were
+	// skipped because they need root and which are not supported on the
+	// host.
 	Coverage *Coverage `json:"coverage,omitempty"`
 	// Content counts the file content fetched by the pass: only content
 	// the store does not hold yet is fetched.

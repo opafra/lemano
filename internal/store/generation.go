@@ -137,6 +137,11 @@ type Observation struct {
 	// there are none, so a generation of a target read as root has no
 	// such field.
 	KindsSkipped []string `json:"kindsSkipped,omitempty"`
+	// KindsUnsupported are the kinds that cannot apply on the host at all;
+	// their objects are absent. Left out when there are none, like
+	// KindsSkipped, so a generation of a host every kind supports is
+	// unchanged.
+	KindsUnsupported []string `json:"kindsUnsupported,omitempty"`
 	// Facts are the target's facts as the engine records them. The store
 	// keeps them as given, in canonical form.
 	Facts json.RawMessage `json:"facts"`

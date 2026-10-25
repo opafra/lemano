@@ -558,6 +558,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		g.Observation.KindsRead = obs.coverage.KindsRead
 		g.Observation.KindsFailed = obs.coverage.KindsFailed
 		g.Observation.KindsSkipped = obs.coverage.KindsSkipped
+		g.Observation.KindsUnsupported = obs.coverage.KindsUnsupported
 	}
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}

@@ -149,6 +149,9 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 			notes = append(notes, fmt.Sprintf("objects: %d added, %d removed, %d changed", len(o.Added), len(o.Removed), len(o.Changed)))
 		}
 	}
+	if c := r.Coverage; c != nil && len(c.KindsUnsupported) > 0 && r.Error == nil {
+		notes = append(notes, "not supported: "+strings.Join(c.KindsUnsupported, ","))
+	}
 	if r.Rebooted {
 		notes = append(notes, "rebooted")
 	}

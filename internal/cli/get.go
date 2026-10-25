@@ -62,6 +62,7 @@ from discovered facts (os, os.version, family, arch).`,
 					return err
 				}
 				printLastPassErrors(cmd, *t)
+				printCoverageNotes(cmd, *t)
 				return nil
 			}
 			list, err := c.GetTargets(cmd.Context(), v1alpha1.GetTargetsRequest{Selector: selector})
@@ -139,5 +140,20 @@ func passNote(p v1alpha1.PassSummary, c *v1alpha1.Coverage) string {
 	if c != nil && len(c.KindsSkipped) > 0 {
 		notes = append(notes, "kinds skipped: "+strings.Join(c.KindsSkipped, ","))
 	}
+	if c != nil && len(c.KindsUnsupported) > 0 {
+		notes = append(notes, "kinds not supported: "+strings.Join(c.KindsUnsupported, ","))
+	}
 	return strings.Join(notes, "; ")
+}
+
+// printCoverageNotes names, below the table of one target, each kind the
+// latest generation did not read because the host cannot have it. (What
+// was skipped because it needs root is listed with the pass's errors.)
+func printCoverageNotes(cmd *cobra.Command, t v1alpha1.Target) {
+	if t.Status == nil || t.Status.Coverage == nil {
+		return
+	}
+	for _, kind := range t.Status.Coverage.KindsUnsupported {
+		_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%s: %s\n", kind, v1alpha1.KindStateText(v1alpha1.KindStateUnsupported))
+	}
 }
