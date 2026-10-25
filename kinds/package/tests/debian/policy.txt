@@ -1,0 +1,41 @@
+adduser:
+  Installed: 3.134
+  Candidate: 3.134
+  Version table:
+ *** 3.134 500
+        500 http://deb.debian.org/debian bookworm/main amd64 Packages
+        100 /var/lib/dpkg/status
+nginx:
+  Installed: 1.22.1-9
+  Candidate: 1.22.1-9+deb12u1
+  Version table:
+     1.22.1-9+deb12u1 500
+        500 http://security.debian.org/debian-security bookworm-security/main amd64 Packages
+ *** 1.22.1-9 500
+        500 http://deb.debian.org/debian bookworm/main amd64 Packages
+        100 /var/lib/dpkg/status
+libc6:i386:
+  Installed: 2.36-9+deb12u7
+  Candidate: 2.36-9+deb12u7
+  Version table:
+ *** 2.36-9+deb12u7 100
+        100 /var/lib/dpkg/status
+libc6:
+  Installed: 2.36-9+deb12u7
+  Candidate: 2.36-9+deb12u7
+  Version table:
+ *** 2.36-9+deb12u7 500
+        500 http://deb.debian.org/debian bookworm/main amd64 Packages
+        100 /var/lib/dpkg/status
+oldpkg:
+  Installed: (none)
+  Candidate: (none)
+  Version table:
+     1.0-1 -1
+        100 /var/lib/dpkg/status
+curl:
+  Installed: 7.88.1-10+deb12u5
+  Candidate: (none)
+  Version table:
+ *** 7.88.1-10+deb12u5 100
+        100 /var/lib/dpkg/status

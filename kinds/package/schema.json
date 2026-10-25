@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/package/schema.json",
+  "title": "Package",
+  "description": "A package installed by the system's package manager, identified by its name (nginx), with its architecture when it is not the host's own (libc6:i386 with dpkg, glibc.i686 with rpm).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the package.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present installs the package; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "version": {
+          "description": "The version to install: an exact version, or a constraint such as >=1.24.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hold": {
+          "description": "Keep the package at its version: the package manager does not upgrade it.",
+          "type": "boolean",
+          "default": false
+        },
+        "origin": {
+          "description": "The repository to install the package from.",
+          "type": "string",
+          "minLength": 1
+        },
+        "manual": {
+          "description": "Whether the package counts as asked for, rather than installed only as a dependency.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "status": {
+      "description": "The package as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "arch", "state"],
+      "properties": {
+        "version": {
+          "description": "The installed version, as the package manager prints it (with dpkg, the version of the files left on disk for a package in state config-files). With rpm, an epoch other than none is written in front: 1:2.3-4.el9.",
+          "type": "string",
+          "minLength": 1
+        },
+        "versions": {
+          "description": "With rpm, every installed version, oldest first, when several are installed side by side (kernel packages). version is then the one installed last.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "arch": {
+          "description": "The package's architecture: amd64, all (dpkg); x86_64, noarch (rpm).",
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "description": "The package's state. dpkg: installed, or a state between installation and removal (config-files when only the configuration files remain). rpm: installed.",
+          "enum": ["installed", "config-files", "half-installed", "unpacked", "half-configured", "triggers-awaited", "triggers-pending"]
+        },
+        "held": {
+          "description": "Whether the package is kept at its version: selection state hold (dpkg), or an entry in the versionlock plugin's list (rpm).",
+          "type": "boolean"
+        },
+        "manual": {
+          "description": "Whether the package was asked for rather than installed as a dependency.",
+          "type": "boolean"
+        },
+        "origin": {
+          "description": "Where the installed version can be installed from: the first repository that offers it (its URI, then its suite and component), or local when no configured repository offers it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "candidate": {
+          "description": "The version the package manager would install now. Volatile: it changes with the repository metadata.",
+          "type": "string",
+          "minLength": 1
+        },
+        "unavailable": {
+          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host even when it only reads.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "manual": { "enum": ["NeedsDnf"] },
+            "origin": { "enum": ["NeedsDnf"] },
+            "candidate": { "enum": ["NeedsDnf"] }
+          }
+        }
+      }
+    }
+  }
+}

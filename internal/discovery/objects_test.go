@@ -125,7 +125,7 @@ func TestBuildCoverage(t *testing.T) {
 
 func TestBuildRefusesObjects(t *testing.T) {
 	stream := objectStream(t, true, func(w *wire.Writer) {
-		_ = w.Object("Package", "nginx", "version", []byte("1.22"))
+		_ = w.Object("Widget", "nginx", "version", []byte("1.22"))
 		_ = w.Object("Sysctl", "bad\xff", "live", []byte("1"))
 	})
 	d := buildFrom(t, stream, objectInput(t))
@@ -137,7 +137,7 @@ func TestBuildRefusesObjects(t *testing.T) {
 		msgs = append(msgs, e.Kind+": "+e.Message)
 	}
 	joined := strings.Join(msgs, "\n")
-	if !strings.Contains(joined, "Package: objects of a kind this engine does not know") ||
+	if !strings.Contains(joined, "Widget: objects of a kind this engine does not know") ||
 		!strings.Contains(joined, "Sysctl: an object without a valid identity") {
 		t.Errorf("errors:\n%s", joined)
 	}

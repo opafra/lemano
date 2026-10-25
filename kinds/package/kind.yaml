@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Package
+version: 1.0.0
+family: linux
+description: A package installed by the system's package manager
+
+# The package's name. A package of another architecture than the host's
+# own is named with its architecture, as the package manager names it on
+# the command line: libc6:i386 (dpkg), glibc.i686 (rpm).
+identity: [name]
+
+fields:
+  # The version the repositories offer next changes whenever the
+  # repository metadata is refreshed, without any change on the host.
+  volatile: [candidate]
+
+adapters:
+  debian:
+    needs: [dpkg-query, dpkg, apt-mark, apt-cache]
+  rhel:
+    needs: [rpm]
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

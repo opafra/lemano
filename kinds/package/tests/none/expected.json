@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "",
+      "message": "no supported package manager on this host (dpkg or rpm)"
+    }
+  ]
+}

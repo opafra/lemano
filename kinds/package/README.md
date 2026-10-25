@@ -1,0 +1,77 @@
+# Package
+
+A package installed by the system's package manager (`nginx`).
+
+## Identity
+
+The package's name. A package of another architecture than the host's
+own is named the way the package manager names it on its command line:
+`libc6:i386` with dpkg, `glibc.i686` with rpm. Packages of the host's
+architecture, and architecture-independent ones (`all`, `noarch`), keep
+their plain name, so adding an architecture to a host renames nothing.
+
+## What is read
+
+| Field | Debian family | RHEL family |
+|---|---|---|
+| `version` | `dpkg-query -W` | `rpm -qa`; an epoch is written in front (`2:4.9-12.el9`) |
+| `versions` | - | every installed version, oldest first, when several are installed side by side (kernels) |
+| `arch` | `dpkg-query -W` | `rpm -qa` |
+| `state` | dpkg's state: `installed`, `config-files` (removed, configuration kept), or a state in between | `installed` |
+| `held` | selection state `hold` (`apt-mark hold`) | an entry of the versionlock plugin's list, when the plugin is set up |
+| `manual` | `apt-mark showmanual` | unavailable (`NeedsDnf`) |
+| `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | unavailable (`NeedsDnf`) |
+| `candidate` | the version apt would install (`apt-cache policy`); volatile | unavailable (`NeedsDnf`) |
+
+`candidate` is volatile: it changes whenever the repository metadata is
+refreshed, so it is shown with each pass and never stored.
+
+Packages that dpkg lists as `not-installed` (purged, with only a
+selection left) are not recorded. On the RHEL family, the `gpg-pubkey`
+entries rpm lists are imported signing keys, not packages, and are left
+out.
+
+## Nothing is written on the host
+
+- `apt-mark` and `apt-cache` rebuild apt's cache files in
+  `/var/cache/apt` when they run as root and the files are out of date.
+  The kind turns the cache files off for its own run
+  (`-o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=`, documented in
+  apt.conf(5)), so nothing is written.
+- `dnf` is not run at all: even reading from its cache, it writes its
+  history database and its log files. The fields only dnf knows are listed
+  in `unavailable` with the reason `NeedsDnf`, never left empty, and they
+  do not make the pass partial.
+- `held` on the RHEL family comes from the versionlock plugin's own files:
+  `/etc/dnf/plugins/versionlock.conf` (whether the plugin is enabled, and
+  where its list is) and the list itself. Lines starting with `#` are
+  comments, lines starting with `!` exclude a version and lock nothing;
+  every other line is a package specification, matched against the
+  package's name, name and architecture, and name, epoch, version, release
+  and architecture, as the plugin matches them. Without the plugin nothing
+  is held.
+
+## Errors and privilege
+
+The package databases are readable by every user: the kind reads the same
+without root.
+
+- A host with neither `dpkg-query` nor `rpm` gives one error for the
+  whole kind; the other kinds are still read.
+- A tool that fails (`dpkg-query -W`, `apt-mark`, `apt-cache`, `rpm -qa`)
+  gives an error naming it; the fields it would have given are left out.
+- A versionlock file only root may read is reported as permission denied,
+  and `held` is left out.
+
+## Limits
+
+- The versionlock plugin of dnf 5 (RHEL 10 and later) keeps its locks in
+  another file, which is not read yet.
+- `origin` follows the repository metadata: when a repository stops
+  offering the installed version, `origin` becomes `local`.
+
+## Tests
+
+`tests/<case>/` holds the step's tests, run by `go test ./internal/kinds`:
+`case.json` names the fake tools, `root/` the files read, and
+`expected.json` the objects and errors the step must print.

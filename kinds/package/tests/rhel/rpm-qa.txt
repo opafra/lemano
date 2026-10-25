@@ -1,0 +1,8 @@
+bash	x86_64	(none)	5.1.8	9.el9	1779740331
+gpg-pubkey	(none)	(none)	350d275d	6279464b	1779740400
+glibc	x86_64	(none)	2.34	100.el9	1779740331
+glibc	i686	(none)	2.34	100.el9	1779740335
+kernel-core	x86_64	(none)	5.14.0	570.el9	1779740500
+kernel-core	x86_64	(none)	5.14.0	503.el9	1779740331
+shadow-utils	x86_64	2	4.9	12.el9	1779740331
+tzdata	noarch	(none)	2026a	1.el9	1779740331

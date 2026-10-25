@@ -1,0 +1,74 @@
+{
+  "objects": [
+    {
+      "id": "adduser",
+      "status": {
+        "arch": "all",
+        "candidate": "3.134",
+        "held": false,
+        "manual": false,
+        "origin": "http://deb.debian.org/debian bookworm/main",
+        "state": "installed",
+        "version": "3.134"
+      }
+    },
+    {
+      "id": "curl",
+      "status": {
+        "arch": "amd64",
+        "held": false,
+        "manual": true,
+        "origin": "local",
+        "state": "installed",
+        "version": "7.88.1-10+deb12u5"
+      }
+    },
+    {
+      "id": "libc6",
+      "status": {
+        "arch": "amd64",
+        "candidate": "2.36-9+deb12u7",
+        "held": false,
+        "manual": false,
+        "origin": "http://deb.debian.org/debian bookworm/main",
+        "state": "installed",
+        "version": "2.36-9+deb12u7"
+      }
+    },
+    {
+      "id": "libc6:i386",
+      "status": {
+        "arch": "i386",
+        "candidate": "2.36-9+deb12u7",
+        "held": false,
+        "manual": true,
+        "origin": "local",
+        "state": "installed",
+        "version": "2.36-9+deb12u7"
+      }
+    },
+    {
+      "id": "nginx",
+      "status": {
+        "arch": "amd64",
+        "candidate": "1.22.1-9+deb12u1",
+        "held": true,
+        "manual": true,
+        "origin": "http://deb.debian.org/debian bookworm/main",
+        "state": "installed",
+        "version": "1.22.1-9"
+      }
+    },
+    {
+      "id": "oldpkg",
+      "status": {
+        "arch": "amd64",
+        "held": false,
+        "manual": false,
+        "state": "config-files",
+        "version": "1.0-1"
+      }
+    }
+  ],
+  "errors": []
+}

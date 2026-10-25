@@ -1,0 +1,9 @@
+{
+  "description": "Packages of the host's architecture and of another one, a held package, a package removed with its configuration kept, a purged entry, origins from a repository and local, and a candidate",
+  "tools": {
+    "dpkg-query": { "stdout": "dpkg-query.txt" },
+    "dpkg": { "args": { "--print-architecture": { "stdout": "arch.txt" } }, "exit": 2 },
+    "apt-mark": { "stdout": "showmanual.txt" },
+    "apt-cache": { "stdout": "policy.txt" }
+  }
+}

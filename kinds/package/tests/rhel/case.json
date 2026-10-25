@@ -1,0 +1,7 @@
+{
+  "description": "rpm packages: a version locked by the versionlock plugin, an exclude entry that locks nothing, a package of another architecture, an epoch, two kernels side by side, and an imported signing key that is not a package; manual, origin and candidate are unavailable without dnf",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" }
+  }
+}

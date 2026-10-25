@@ -1,0 +1,7 @@
+
+# Added lock on Sat Oct 25 10:00:00 2026
+bash-0:5.1.8-9.el9.*
+
+# Added exclude on Sat Oct 25 10:01:00 2026
+!tzdata-0:2026b-1.el9.*
+glibc.i686

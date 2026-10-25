@@ -1,0 +1,7 @@
+adduser	all	3.134	install ok installed
+nginx	amd64	1.22.1-9	hold ok installed
+libc6	i386	2.36-9+deb12u7	install ok installed
+libc6	amd64	2.36-9+deb12u7	install ok installed
+oldpkg	amd64	1.0-1	deinstall ok config-files
+gone	amd64		purge ok not-installed
+curl	amd64	7.88.1-10+deb12u5	install ok installed
