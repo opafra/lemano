@@ -1,0 +1,286 @@
+# Kinds
+
+A pass reads a server as objects of eleven kinds. This page says, for each
+kind, what it reads and how, how an object is named, what is kept out of
+the record, what needs root, and what is volatile. Each kind's own page
+(linked from its heading) holds the details: every field, the limits and
+the tests.
+
+## What every kind follows
+
+- **Nothing is written on the server.** Lemano writes no files there. The
+  kinds run read commands (the host's log records the login) and read
+  files; where a tool would write as a side effect of reading, the kind
+  does not call it or turns the writing off.
+- **Identity.** An object is named by its kind and an identity that does
+  not change when the object is edited, so a changed object is one object
+  changed, not one removed and one added. `lemano diff` writes it as
+  `Kind/identity`.
+- **Volatile fields** (a restart counter, a file's times, a mount's usage,
+  firewall counters) are shown with each pass and never stored: they never
+  write a generation.
+- **Sensitive fields.** A field that is free text an administrator may have
+  put a secret in (a cron command, a sudo command, the command an SSH key
+  is forced to run, a CIFS password in a mount's options) is stored as a
+  keyed hash, `hmac-sha256:` and 64 hexadecimal digits, under the store's
+  key. The same value always gives the same hash in one store, so an
+  unchanged value writes no generation and a changed value shows as a
+  change; the hash cannot be checked against a guess without the store's
+  key. Where the full text matters, it stays in the encrypted content of
+  the file that holds it, read as a `File`. An identity never holds such a
+  value, nor a plain hash of one.
+- **What needs root.** Each kind reads what an ordinary account can read
+  and reports the rest as "permission denied", never as empty. On a target
+  that expects root (the default), such a gap makes the pass partial
+  (exit code 7). On a target declared with `spec.connector.privilege:
+  user`, which runs without sudo on purpose, the gap is recorded as
+  skipped (needs root) and the pass stays complete.
+- **Coverage.** Every pass records, for each kind, one of four states:
+  *read*; *failed* (a tool is missing or failed: the pass is partial, and
+  the objects of the previous generation are kept, so a failed read never
+  looks like removed resources); *skipped* (needs root, on a target run
+  without it); *not supported on this host* (the host lacks what the kind
+  is about: `Package` on a host with neither `dpkg` nor `rpm`). A skipped
+  or unsupported kind has no objects, and the pass stays complete.
+  `lemano get target NAME` shows the state of the latest generation, and
+  `lemano diff` names a kind that was skipped or unsupported in one of the
+  two generations compared, instead of listing its objects as added or
+  removed.
+
+| Kind | Identity | Needs root for | Volatile |
+|---|---|---|---|
+| [Package](#package) | package name | nothing | `candidate` |
+| [File](#file) | absolute path | files and directories only root may read; the package check | `mtime`, `atime` |
+| [Service](#service) | unit name | nothing | `subState`, `nRestarts`, `execMainStartTimestamp` |
+| [Cron](#cron) | scope and a keyed hash of the entry | the users' crontabs | none |
+| [Mount](#mount) | mount point | an unreadable `/etc/fstab` | `usage` |
+| [User](#user) | login name | the state of the password | `lastLogin` |
+| [Group](#group) | group name | nothing | none |
+| [SshAuthorizedKey](#sshauthorizedkey) | account and key fingerprint | the whole kind | none |
+| [SudoRule](#sudorule) | the sudoers file's path | the whole kind | none |
+| [FirewallRule](#firewallrule) | comment, tuple or hash of the rule | nftables, iptables-legacy, firewalld | `handle`, `packets`, `bytes` |
+| [Sysctl](#sysctl) | parameter name | a few parameters | none |
+
+Besides the objects, a pass records facts about the server itself (host
+name, operating system, kernel, virtualization, CPU count and memory,
+pending updates, whether a reboot is needed, and sshd's effective
+settings): see the [architecture](../developer-guide/architecture.md).
+
+## Package
+
+[Details](../../kinds/package/README.md). A package installed by the
+system's package manager.
+
+- **Reads:** on the Debian family, `dpkg-query -W` (version,
+  architecture, state, hold), `apt-mark showmanual` and `apt-cache policy`
+  (installed by hand, origin, candidate version); on the RHEL family,
+  `rpm -qa` and the versionlock plugin's own list for held packages.
+- **Identity:** the package's name; a package of another architecture than
+  the host's is named as the package manager names it (`libc6:i386`,
+  `glibc.i686`).
+- **Hidden:** nothing sensitive. The cache files of apt are turned off, so
+  nothing is written. `dnf` is not run (it writes its history and logs even
+  when it only reads): on the RHEL family, `manual`, `origin` and
+  `candidate` are recorded as unavailable with the reason `NeedsDnf`, never
+  left empty, and they do not make the pass partial.
+- **Root:** none; the package databases are world-readable.
+- **Not supported:** a host with neither `dpkg` nor `rpm` has no objects
+  and the state *not supported on this host*.
+- **Limits:** the versionlock list of dnf 5 is not read yet.
+
+## File
+
+[Details](../../kinds/file/README.md). A file, directory or symbolic link
+in the configuration locations, with its content stored encrypted.
+
+- **Reads:** all of `/etc` and `/usr/local/etc`, the cron spool, each
+  user's `authorized_keys` files, the paths the target adds in
+  `spec.discovery.includePaths`, and any file the package manager reports
+  as changed (`dpkg --verify`, `rpm -Va`). Ownership by a package comes
+  from `dpkg-query -S` and rpm's file lists.
+- **Identity:** the absolute path.
+- **Hidden:** content is never in the object record: it is kept as an
+  encrypted copy, fetched once and reused while unchanged. A file larger
+  than the target's `contentLimit` (1 MiB by default) keeps its metadata
+  and a keyed hash only; `contentExcludePaths` does the same for chosen
+  paths; `excludePaths` skips paths entirely. The plain SHA-256 of a
+  file's content is never stored, only a keyed hash of it. Version-control
+  folders and the generated files of a shipped list are left out, and so
+  are the files that hold the machine ID or the boot ID (`/etc/machine-id`
+  and its copies): a host's identity is tracked only as a keyed fact.
+- **Root:** a file or directory only root may read keeps its metadata (no
+  content) and is reported as permission denied; so is a package file the
+  package manager could not check.
+- **Volatile:** `mtime` and `atime`. A change of content, link target,
+  owner, group or mode counts.
+- **Limits:** `/run`, data under `/var` and `/home` (except the cron spool
+  and `authorized_keys`), `/opt` and `/srv` are not read unless the target
+  includes them. Sockets, pipes and device files are not recorded.
+
+## Service
+
+[Details](../../kinds/service/README.md). A systemd service unit.
+
+- **Reads:** `systemctl list-units` and `systemctl list-unit-files` for the
+  units, then `systemctl show` for each: load, active and unit-file state,
+  the unit file and drop-ins, the sockets and timers that trigger it,
+  whether a daemon reload is pending, and the effective `Restart=`,
+  `Type=` and `User=`.
+- **Identity:** the unit name without `.service` (`ssh`, `getty@tty1`).
+- **Hidden:** `Environment=` and `ExecStart=` are not recorded, since they
+  sometimes hold credentials; the unit file's content is a `File`, stored
+  encrypted.
+- **Root:** none.
+- **Volatile:** `subState`, `nRestarts`, `execMainStartTimestamp`.
+- **Limits:** transient units, aliases and per-login or per-connection
+  instances are left out; socket and timer units are not objects yet.
+
+## Cron
+
+[Details](../../kinds/cron/README.md). One scheduled command: a line of a
+crontab, or a script run from `/etc/cron.daily` and its siblings.
+
+- **Reads:** `/etc/crontab`, the files of `/etc/cron.d`, the users'
+  crontabs in the spool, and the periodic scripts. They are read as files,
+  not through `crontab -l`, and only files that the host's cron would run
+  count.
+- **Identity:** the scope and a keyed hash of the entry's schedule, user
+  and command (`deploy/9f3c1a07be42`), or the script's path for a periodic
+  script. The name never repeats the command line.
+- **Hidden:** the command is a sensitive field, stored as a keyed hash.
+  Environment settings other than `SHELL`, `PATH`, `MAILTO`, `CRON_TZ`,
+  `HOME` and `LOGNAME` are not recorded.
+- **Root:** the users' spool can only be listed by root.
+- **Limits:** the last runs of a command, `anacron`'s table and systemd
+  timers are not read.
+
+## Mount
+
+[Details](../../kinds/mount/README.md). A filesystem mounted at a path, or
+listed in `/etc/fstab`, or both.
+
+- **Reads:** `findmnt` for what the kernel lists, and `/etc/fstab` as a
+  file for what is configured.
+- **Identity:** the mount point without a trailing slash.
+- **Hidden:** a CIFS password in an fstab line (`password=`, `pass=`,
+  `password2=`, `pass2=`) leaves the options, where the option keeps its
+  name, and is stored as a keyed hash; the kernel's own options are
+  treated the same way. A `credentials=` file is a path and is recorded as
+  written.
+- **Root:** an unreadable `/etc/fstab` is reported as permission denied.
+- **Volatile:** `usage` (size, used and available bytes), read with a
+  time limit per mount point so a network filesystem that hangs cannot
+  stall the pass.
+- **Limits:** kernel and virtual filesystems, container layers and the
+  per-login `tmpfs` are left out. Options are compared as the kernel
+  prints them.
+
+## User
+
+[Details](../../kinds/user/README.md). A local user account.
+
+- **Reads:** `/etc/passwd`, `/etc/shadow`, `/etc/group` and
+  `/etc/login.defs` directly, not through the name service, and `lastlog`.
+- **Identity:** the login name.
+- **Hidden:** the password field is classified on the host and only the
+  result (`locked`, `hasPassword`, `emptyPassword`) leaves it. The hash,
+  any part of it and any hash of it never leave the host, not even in an
+  error. The comment (GECOS) field is not read.
+- **Root:** only root can read `/etc/shadow`; without it the three
+  password fields are left out and one error says so.
+- **Volatile:** `lastLogin`.
+- **Limits:** accounts of a directory service are not recorded. Some
+  distributions no longer ship `lastlog`, and `lastLogin` is then absent.
+
+## Group
+
+[Details](../../kinds/group/README.md). A local group.
+
+- **Reads:** `/etc/group` directly.
+- **Identity:** the group name.
+- **Hidden:** the group password field and `/etc/gshadow` are not read.
+- **Root:** none.
+- **Limits:** groups of a directory service are not recorded; an account
+  whose primary group this is does not appear in `members`.
+
+## SshAuthorizedKey
+
+[Details](../../kinds/sshauthorizedkey/README.md). A public key that lets
+someone log in as a local account: one key line of a file sshd reads.
+
+- **Reads:** for each account in `/etc/passwd`, the files given by
+  `sshd -T -C user=NAME` (`AuthorizedKeysFile`, with `Match` blocks for the
+  user applied, tokens expanded), and `ssh-keygen -l` for the fingerprint
+  and size.
+- **Identity:** the account and the key's SHA-256 fingerprint
+  (`deploy/SHA256:...`).
+- **Hidden:** the command of a `command="..."` option is a sensitive field,
+  stored as a keyed hash. The value of an `environment="NAME=value"` option
+  is not recorded, only its name. The content of the files is a `File`.
+- **Root:** the whole kind (`sshd -T` reads the host keys).
+- **Limits:** keys returned by `AuthorizedKeysCommand` are not read (the
+  command is not run; the fact `ssh.effective` shows when it is set);
+  `Match` blocks that depend on the client's address are not evaluated.
+
+## SudoRule
+
+[Details](../../kinds/sudorule/README.md). A sudoers file that sudo reads,
+with its rules, aliases, `Defaults` lines and includes parsed.
+
+- **Reads:** `/etc/sudoers` (or `/etc/sudoers-rs` where it exists) and the
+  files its include directives name, found as sudo finds them. The parser
+  is the kind's own, because not every sudo ships `cvtsudoers`.
+- **Identity:** the file's path.
+- **Hidden:** the commands of each rule and of each command alias are
+  sensitive fields, stored as keyed hashes; their number and order stay
+  visible. Users, hosts, run-as lists, options, tags and `Defaults` are
+  recorded as written. The content of the files is a `File`.
+- **Root:** the whole kind.
+- **Limits:** aliases are recorded, not expanded; effective rights
+  (`sudo -l`) and policies kept in a directory service are not read; a line
+  the parser does not understand gives an error naming the file and line.
+
+## FirewallRule
+
+[Details](../../kinds/firewallrule/README.md). A firewall rule, and the
+default policy of a base chain.
+
+- **Reads:** three views, each object saying which one it comes from:
+  nftables' kernel ruleset (`nft -j list ruleset`, which also holds what
+  `iptables-nft`, ufw and firewalld wrote), ufw's own files
+  (`/etc/default/ufw`, `/etc/ufw/user.rules`), and firewalld's zones
+  (`firewall-cmd --list-all-zones`). No `ufw` command is run.
+- **Identity:** the rule's comment when it has one; otherwise the tuple
+  `direction/protocol/port/source` when the rule maps onto it; otherwise
+  its family, table and chain with a short hash of its normalised
+  expression. A repeat gets `#2`, `#3`. A chain's default policy is an
+  object of its own, named with a trailing slash. A nftables handle is
+  never an identity.
+- **Hidden:** nothing sensitive; the tool's own messages are never relayed.
+- **Root:** nftables, iptables-legacy and firewalld each report permission
+  denied without root, and so does ufw when its files cannot be read.
+- **Volatile:** `handle`, `packets`, `bytes`. The position of a rule in its
+  chain counts, since moving a rule changes what the firewall does.
+- **Limits:** rules of iptables-legacy are not read, and their presence is
+  reported; sets, maps and named counters are not objects. Rules belong to
+  a network namespace: a container shows its own.
+
+## Sysctl
+
+[Details](../../kinds/sysctl/README.md). A kernel parameter, with its live
+value and the value the configuration files set at boot.
+
+- **Reads:** `sysctl -a` for the live value, and the files `sysctl
+  --system` reads, in its order, for the persisted value and the files
+  that set it.
+- **Identity:** the parameter's dotted name.
+- **Hidden:** parameters that hold a secret are dropped on the host:
+  `kernel.random.boot_id` and `net.ipv4.tcp_fastopen_key`. Counters and
+  identifiers that change on every read (`fs.file-nr`,
+  `kernel.random.uuid`, `net.netfilter.nf_conntrack_count`, and a few
+  more) are not recorded.
+- **Root:** a few parameters cannot be read by an ordinary account; the
+  others are read, and one error counts the ones that were not.
+- **Limits:** a container shows its host's kernel parameters, except the
+  network stack's, which are its own. A glob key in a file is recorded as
+  written, not expanded.

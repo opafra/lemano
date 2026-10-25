@@ -18,7 +18,8 @@ What a pass reads is defined by **kinds** (`Package`, `File`, `Sysctl`,
 ...). A kind is a folder under `kinds/`: a declaration (`kind.yaml`, checked
 against `schemas/kind.json`), a JSON Schema of its fields (`schema.json`)
 and a read step in POSIX `sh` (`read.sh`). The kinds are embedded in the
-binary and checked when the engine starts.
+binary and checked when the engine starts. [Kinds](../reference/kinds.md)
+lists the eleven that exist and what each reads.
 
 A pass runs two scripts on the same connection:
 
@@ -67,7 +68,7 @@ Packages marked *planned* do not exist yet.
 | `internal/targets` | Loading and validating target files; derived labels and selectors. |
 | `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
-| `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, and cloud-init data for a VM. |
+| `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, cloud-init data for a VM, and the script that reads the kinds that need a VM (`needsVM` in their `kind.yaml`) on it. |
 | `test/integration` | Integration tests of the engine's packages against the lab, behind the `integration` build tag. |
 | `test/e2e` | End-to-end tests of the built `lemano` binary against the lab: exit codes, `-o json` output and the files it writes. Behind the `e2e` build tag. |
 | `docs` | User and contributor documentation. |
@@ -122,6 +123,16 @@ whatever else it fixes.
   complete. A kind that read nothing for that reason is skipped (it needs
   root), and its objects are absent from the generation rather than
   carried over.
+- **A kind that cannot apply on a host says so.** A host that lacks what a
+  kind is about (`Package` with neither `dpkg` nor `rpm`) is not a failure
+  and not a privilege gap: the kind prints one record, with an empty scope
+  and the fixed message "not supported on this host" (`lemano_emit_unsupported`),
+  and the engine records the kind as unsupported in the generation's
+  coverage. The pass stays complete and the kind's objects are absent.
+  Coverage then decides what is compared: a kind skipped or unsupported in
+  one generation and read in the other is named by `diff`, `history` and
+  the pass as a change of the kind's state, and its objects are not listed
+  as added or removed.
 - **Content is stored only encrypted.** Object records hold keyed hashes
   of file content and of sensitive fields, never a plain hash or the
   text, and volatile fields are never stored, so they never cause a

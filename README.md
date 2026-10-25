@@ -135,21 +135,26 @@ Run `bin/lemano --help` for every command and the exit codes.
 
 Lemano runs on Linux and is tested against Debian 12 and 13, Ubuntu 24.04
 and 26.04, and Rocky Linux 9. It should work on any Linux server with SSH,
-a POSIX shell and the usual system tools; servers outside the Debian and
-Red Hat families are read in part.
+a POSIX shell and the usual system tools. On a server outside the Debian and
+Red Hat families, packages are not read: the `Package` kind reports that it
+is not supported there, which does not make the pass partial.
 
 ## Limitations
 
 - On Red Hat family servers, whether a package was installed by hand and
   the pending updates are not read yet.
 - On a server read without sudo, what only root can read is skipped and
-  listed as such.
+  listed as such. If a server is read with sudo in one pass and without it
+  in the next, `lemano diff` names the kinds that were skipped instead of
+  listing their objects as removed.
 - There are no packages or releases; build from source.
 - The store lives on one machine. The key protects a copied or stolen
   store, not a compromised workstation.
 
 ## Documentation
 
+- [Kinds](docs/reference/kinds.md): the eleven kinds a pass reads, what each
+  reads, what it hides, and what needs root
 - [Architecture](docs/developer-guide/architecture.md): a map of the code
   and its invariants
 - [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, the test lab and
