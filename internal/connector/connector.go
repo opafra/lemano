@@ -11,6 +11,7 @@ import (
 	"net"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -203,6 +204,10 @@ type Request struct {
 	// Stdout receives the script's standard output as it arrives. Nil
 	// discards it. Run does not return before the last write to Stdout.
 	Stdout io.Writer
+	// Timeout bounds this run instead of the target's command timeout,
+	// for a script that runs many commands under their own limits. Zero
+	// means the command timeout. The pass timeout bounds it either way.
+	Timeout time.Duration
 }
 
 // Result is the outcome of a script that ran to completion.

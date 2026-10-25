@@ -60,6 +60,8 @@ type Call struct {
 	Script []byte
 	// Sudo is the requested sudo mode.
 	Sudo connector.SudoMode
+	// Timeout is the request's own timeout.
+	Timeout time.Duration
 }
 
 // Connector replays recorded behaviour. The zero value has no targets;
@@ -154,7 +156,11 @@ func (s *session) Run(ctx context.Context, req connector.Request) (connector.Res
 	}
 	ctx, cancelPass := connector.WithDeadline(ctx, connector.PhasePass, s.passDeadline, s.timeouts.Pass)
 	defer cancelPass()
-	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseCommand, s.timeouts.Command)
+	limit := s.timeouts.Command
+	if req.Timeout > 0 {
+		limit = req.Timeout
+	}
+	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseCommand, limit)
 	defer cancel()
 	if ctx.Err() != nil {
 		return connector.Result{}, context.Cause(ctx)
@@ -205,7 +211,7 @@ func (s *session) Run(ctx context.Context, req connector.Request) (connector.Res
 func (s *session) next(req connector.Request) (Response, error) {
 	s.c.mu.Lock()
 	defer s.c.mu.Unlock()
-	s.c.calls = append(s.c.calls, Call{Target: s.name, Script: bytes.Clone(req.Script), Sudo: req.Sudo})
+	s.c.calls = append(s.c.calls, Call{Target: s.name, Script: bytes.Clone(req.Script), Sudo: req.Sudo, Timeout: req.Timeout})
 	h := s.c.hosts[s.name]
 	if h == nil || h.next >= len(h.host.Responses) {
 		return Response{}, fmt.Errorf("target %s: %w", s.name, ErrNoResponse)

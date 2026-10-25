@@ -78,13 +78,17 @@ func (s *session) Close() error {
 	return err
 }
 
-// Run runs the script under the pass deadline and the command timeout.
-// The privilege probe, when needed, counts against the same command
-// timeout.
+// Run runs the script under the pass deadline and the command timeout
+// (or the request's own timeout). The privilege probe, when needed,
+// counts against the same timeout.
 func (s *session) Run(ctx context.Context, req connector.Request) (connector.Result, error) {
 	ctx, cancelPass := connector.WithDeadline(ctx, connector.PhasePass, s.passDeadline, s.timeouts.Pass)
 	defer cancelPass()
-	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseCommand, s.timeouts.Command)
+	limit := s.timeouts.Command
+	if req.Timeout > 0 {
+		limit = req.Timeout
+	}
+	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseCommand, limit)
 	defer cancel()
 
 	priv, useSudo, err := s.privilege(ctx, req.Sudo)
