@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -250,12 +251,26 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		log.Warn("host key pinned on first contact", "fingerprint", hk.Fingerprint)
 	}
 
-	script, err := discovery.IdentityScript(p.rec.ID)
+	steps := make([]discovery.Step, 0, len(e.kinds.All()))
+	for _, k := range e.kinds.All() {
+		steps = append(steps, discovery.Step{Kind: k.Name, Script: k.ReadScript})
+	}
+	timeouts := p.target.Connector.Timeouts.WithDefaults()
+	script, err := discovery.InventoryScript(discovery.InventoryOptions{
+		PassID:       p.rec.ID,
+		Helpers:      e.kinds.Helpers(),
+		Steps:        steps,
+		StepTimeout:  timeouts.Command,
+		IncludePaths: p.target.Discovery.IncludePaths,
+		ExcludePaths: p.target.Discovery.ExcludePaths,
+	})
 	if err != nil {
 		return err
 	}
 	var out bytes.Buffer
-	res, runErr := sess.Run(ctx, connector.Request{Script: script, Sudo: connector.SudoIfPermitted, Stdout: &out})
+	// Each step has its own time limit inside the script; the script as a
+	// whole is bounded by the pass.
+	res, runErr := sess.Run(ctx, connector.Request{Script: script, Sudo: connector.SudoIfPermitted, Stdout: &out, Timeout: timeouts.Pass})
 	if runErr != nil {
 		// Timed out, interrupted or cut: what was read is not a whole
 		// observation, so no generation is written from it.
@@ -273,6 +288,8 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		Privilege:     discovery.Privilege(res.Privilege),
 		HostKeySHA256: hk.Fingerprint,
 		EndedAt:       e.now(),
+		Kinds:         e.kinds,
+		Ran:           e.kinds.Names(),
 	})
 	if err != nil {
 		p.rec.Result = store.PassPartial
@@ -302,11 +319,52 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	if err := p.detectReboot(ctx, doc.Facts.BootAppID); err != nil {
 		return err
 	}
+	if doc.Coverage != nil {
+		p.rec.KindsFailed = slices.Clone(doc.Coverage.KindsFailed)
+	}
+	p.result.Coverage = apiCoverage(doc.Coverage, nil)
 	if !whole {
 		p.rec.Result = store.PassPartial
 		return p.record(ctx, nil)
 	}
-	return p.decide(ctx, st, doc)
+	latest, err := e.latestGeneration(ctx, name)
+	if err != nil {
+		return err
+	}
+	before := len(p.rec.Errors)
+	obs, whole, err := p.observe(ctx, sess, doc, latest)
+	if err != nil {
+		return err
+	}
+	if len(p.rec.Errors) > before {
+		// Some file content could not be read: the pass read part of the
+		// target.
+		doc.Result = discovery.ResultPartial
+	}
+	if !whole {
+		p.rec.Result = store.PassPartial
+		return p.record(ctx, nil)
+	}
+	if obs.content.Files > 0 {
+		c := obs.content
+		p.result.Content = &c
+	}
+	p.result.Coverage = apiCoverage(doc.Coverage, obs.objects)
+	p.result.Volatile = apiVolatile(doc.Facts, obs.volatile)
+	return p.decide(ctx, st, doc, obs)
+}
+
+// latestGeneration returns a target's latest generation, or nil when it
+// has none.
+func (e *Engine) latestGeneration(ctx context.Context, name string) (*store.Generation, error) {
+	g, err := e.store.LatestGeneration(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &g, nil
 }
 
 func signalNote(sig string) string {
@@ -338,7 +396,7 @@ func (p *pass) detectReboot(ctx context.Context, boot string) error {
 // decide compares a whole observation with the target's identity and its
 // latest generation, and records the pass, with a generation when
 // something counted changed.
-func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Document) error {
+func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Document, obs *observation) error {
 	e := p.e
 	name := p.target.Name
 	conds, err := readConditions(st)
@@ -408,7 +466,12 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	// A confirmed new identity starts a new life, which its first
 	// generation records even if no fact had changed.
 	newLife := hasGen && latest.TargetUID != st.UID
-	if hasGen && len(changes) == 0 && !newLife {
+	var objDiff v1alpha1.ObjectDiff
+	if hasGen {
+		objDiff = diffObjects(latest.Objects, obs.objects)
+	}
+	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed) > 0
+	if hasGen && len(changes) == 0 && !objectsChanged && !newLife {
 		if p.rec.Result == "" {
 			p.rec.Result = store.PassUnchanged
 		}
@@ -416,6 +479,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	}
 	if hasGen {
 		p.result.Changed = changedNames(changes)
+		p.result.Objects = &objDiff
 	}
 	if p.rec.Result == "" {
 		p.rec.Result = store.PassChanged
@@ -445,6 +509,11 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 			FinishedAt: finished,
 			Facts:      recorded,
 		},
+		Objects: obs.objects,
+	}
+	if obs.coverage != nil {
+		g.Observation.KindsRead = obs.coverage.KindsRead
+		g.Observation.KindsFailed = obs.coverage.KindsFailed
 	}
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}

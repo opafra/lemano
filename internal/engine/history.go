@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/canonical"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 )
@@ -38,8 +39,9 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 	}
 	h := &v1alpha1.History{Target: name, Generations: []v1alpha1.GenerationSummary{}}
 	var (
-		prev    discovery.Facts
-		prevUID string
+		prev     discovery.Facts
+		prevUID  string
+		prevObjs map[string]canonical.Digest
 	)
 	for _, s := range sums {
 		g, err := e.store.Generation(ctx, name, s.Seq)
@@ -63,10 +65,10 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 				return nil, err
 			}
 			gs.Changed = changedNames(changes)
-			gs.Summary = summarise(gs.Changed, prevUID != g.TargetUID, g.TargetUID)
+			gs.Summary = summarise(gs.Changed, diffObjects(prevObjs, g.Objects), prevUID != g.TargetUID, g.TargetUID)
 		}
 		h.Generations = append(h.Generations, gs)
-		prev, prevUID = facts, g.TargetUID
+		prev, prevUID, prevObjs = facts, g.TargetUID, g.Objects
 	}
 	if !withPasses {
 		return h, nil
@@ -80,7 +82,7 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		ap := v1alpha1.Pass{
 			ID: p.ID, Run: p.Run, StartedAt: p.StartedAt, DurationMs: p.Duration.Milliseconds(),
 			Result: v1alpha1.PassResult(p.Result), Rebooted: p.Rebooted, Privilege: string(p.Privilege),
-			Generation: p.Generation, Errors: []v1alpha1.PassError{},
+			Generation: p.Generation, KindsFailed: slices.Clone(p.KindsFailed), Errors: []v1alpha1.PassError{},
 		}
 		for _, pe := range p.Errors {
 			ap.Errors = append(ap.Errors, v1alpha1.PassError{Kind: pe.Kind, Scope: pe.Scope, Message: pe.Message})
@@ -91,13 +93,17 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 	return h, nil
 }
 
-// summarise says in a few words which facts changed and whether the
-// generation starts a new life of the target (its targetUid differs from
-// the previous generation's).
-func summarise(changed []string, newLife bool, uid string) string {
+// summarise says in a few words which facts changed, how many objects
+// were added, removed and changed, and whether the generation starts a
+// new life of the target (its targetUid differs from the previous
+// generation's).
+func summarise(changed []string, objs v1alpha1.ObjectDiff, newLife bool, uid string) string {
 	s := "no fact changed"
 	if len(changed) > 0 {
 		s = "changed: " + strings.Join(changed, ", ")
+	}
+	if n := len(objs.Added) + len(objs.Removed) + len(objs.Changed); n > 0 {
+		s += fmt.Sprintf("; objects: %d added, %d removed, %d changed", len(objs.Added), len(objs.Removed), len(objs.Changed))
 	}
 	if newLife {
 		s = "new machine identity, targetUid " + uid + "; " + s

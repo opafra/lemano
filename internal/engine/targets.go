@@ -37,6 +37,11 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 	if len(t.Labels) > 0 {
 		out.Metadata.Labels = maps.Clone(t.Labels)
 	}
+	d := t.Discovery
+	out.Spec.Discovery = &v1alpha1.DiscoverySpec{
+		IncludePaths: slices.Clone(d.IncludePaths), ExcludePaths: slices.Clone(d.ExcludePaths),
+		ContentLimit: d.ContentLimit,
+	}
 	return out
 }
 
@@ -251,6 +256,7 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 	if ok {
 		status.LatestGeneration = &v1alpha1.GenerationRef{Seq: g.Seq, TargetUID: g.TargetUID, Hash: g.Hash.String(), CreatedAt: g.CreatedAt}
 		status.Facts = apiFacts(facts)
+		status.Coverage = generationCoverage(*g)
 		if labels := targets.DerivedLabels(facts); len(labels) > 0 {
 			status.DerivedLabels = labels
 		}
@@ -280,6 +286,10 @@ func apiFacts(f discovery.Facts) *v1alpha1.Facts {
 	out := &v1alpha1.Facts{
 		MachineAppID: f.MachineAppID, HostKeySHA256: f.HostKeySHA256, Hostname: f.Hostname,
 		Family: string(f.Family), Arch: f.Arch,
+		Virtualization: f.Virtualization, CPUs: f.CPUs, MemoryBytes: f.MemoryBytes,
+	}
+	if f.SSH != nil {
+		out.SSH = &v1alpha1.SSH{PermitRootLogin: f.SSH.PermitRootLogin}
 	}
 	if f.OS != nil {
 		out.OS = &v1alpha1.OS{ID: f.OS.ID, IDLike: slices.Clone(f.OS.IDLike), VersionID: f.OS.VersionID, PrettyName: f.OS.PrettyName}
@@ -288,7 +298,7 @@ func apiFacts(f discovery.Facts) *v1alpha1.Facts {
 		}
 	}
 	if f.Kernel != nil {
-		out.Kernel = &v1alpha1.Kernel{Running: f.Kernel.Running}
+		out.Kernel = &v1alpha1.Kernel{Running: f.Kernel.Running, Installed: slices.Clone(f.Kernel.Installed)}
 	}
 	return out
 }

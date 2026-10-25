@@ -14,6 +14,27 @@ store, and writes a new generation only when something that counts has
 changed. Every generation is canonicalised and hashed, and each one
 includes its parent's hash, so the whole history can be verified.
 
+What a pass reads is defined by **kinds** (`Package`, `File`, `Sysctl`,
+...). A kind is a folder under `kinds/`: a declaration (`kind.yaml`, checked
+against `schemas/kind.json`), a JSON Schema of its fields (`schema.json`)
+and a read step in POSIX `sh` (`read.sh`). The kinds are embedded in the
+binary and checked when the engine starts.
+
+A pass runs two scripts on the same connection:
+
+1. **Inventory.** The facts step, then each kind's read step in a fixed
+   order, each in a shell of its own under the time limit per step, with
+   the helper library (`kinds/helpers.sh`) in front. Files are reported
+   with their metadata and a plain SHA-256, never their content.
+2. **Content.** The engine compares each file's hash with the content the
+   store already holds and fetches only the rest, in 48 KiB chunks. A host
+   that did not change sends no content.
+
+The engine then checks each object against its kind's schema, stores file
+content as encrypted blobs, and writes one object record per resource,
+without the fields the kind marks volatile. A generation maps each
+`Kind/identity` to the hash of its record.
+
 The command-line tool and the engine are separate parts. The CLI builds
 requests, sends them through a client, and prints the responses. Today the
 client calls the engine in the same process; a network client can replace
@@ -29,7 +50,7 @@ Packages marked *planned* do not exist yet.
 | `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
-| `internal/engine` | Orchestration: discovery passes (lock, connect, identity script, discovery document, decision, record), targets, history and blind windows, diff, verify. |
+| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory and content scripts, discovery document, object records, decision, record), targets, history and blind windows, diff, verify. |
 | `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, the locks table. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
@@ -38,7 +59,10 @@ Packages marked *planned* do not exist yet.
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
-| `internal/discovery` | The embedded discovery scripts and the discovery document builder. |
+| `internal/discovery` | The scripts a pass sends (the frame, the facts step, the assembly of the inventory and content scripts) and the builder of the discovery document. |
+| `internal/kinds` | Loading and checking the kinds: declarations, schemas, reading order; typing, validating and splitting an object's fields. |
+| `internal/files` | The rules for `File` objects: the shipped exclusion list, a target's exclusions, parked package copies, the content size limit. |
+| `kinds` | The built-in kinds, one folder each, and the shell helper library, embedded for the engine, under Apache-2.0. |
 | `internal/targets` | Loading and validating target files; derived labels and selectors. |
 | `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
@@ -79,3 +103,10 @@ whatever else it fixes.
   over the SSH session and their commands only read: Lemano writes no file
   on the host. The host still logs the login, and some tools update their
   own metadata as they read.
+- **A kind never stops a pass.** A step that fails, runs out of time or
+  lacks its tool gives error records for its kind; the other kinds are
+  still read. The objects of a kind that failed are carried from the
+  previous generation, never recorded as removed.
+- **Content is stored only encrypted.** Object records hold keyed hashes
+  of file content, never a plain hash, and volatile fields are never
+  stored, so they never cause a generation.

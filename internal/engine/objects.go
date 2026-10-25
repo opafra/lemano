@@ -1,0 +1,327 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package engine
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/canonical"
+	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/crypto"
+	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/files"
+	"github.com/opafra/lemano/internal/store"
+	"github.com/opafra/lemano/internal/wire"
+)
+
+// objectRecord is the stored form of one object: what was observed, with
+// the version of the kind that read it. Records are content-addressed:
+// the generation's objects map holds the hash of each.
+type objectRecord struct {
+	Kind        string         `json:"kind"`
+	ID          string         `json:"id"`
+	KindVersion string         `json:"kindVersion"`
+	Status      map[string]any `json:"status"`
+}
+
+// objectKey is an object's identity in a generation: "Kind/identity".
+func objectKey(kind, id string) string { return kind + "/" + id }
+
+// observation is what a whole pass recorded besides its facts.
+type observation struct {
+	objects  map[string]canonical.Digest
+	volatile map[string]map[string]any
+	coverage *discovery.Coverage
+	content  v1alpha1.ContentStats
+}
+
+// observe turns the objects of a discovery document into stored object
+// records. For File objects it leaves out excluded paths, attaches parked
+// copies to their files, and stores each file's content as an encrypted
+// blob: content the store already holds is reused, and only the rest is
+// fetched by a second script on the same session. Objects of a kind that
+// failed in this pass are taken from the latest generation, so a failed
+// read never looks like resources removed.
+//
+// whole is false when the content could not be fetched; the caller then
+// writes no generation.
+func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discovery.Document, latest *store.Generation) (obs *observation, whole bool, err error) {
+	obs = &observation{
+		objects:  map[string]canonical.Digest{},
+		volatile: map[string]map[string]any{},
+		coverage: doc.Coverage,
+	}
+	objs := p.prepareFiles(doc.Objects)
+
+	fetch, err := p.planContent(ctx, objs, latest)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(fetch) > 0 {
+		ok, err := p.fetchContent(ctx, sess, objs, fetch, &obs.content)
+		if err != nil || !ok {
+			return nil, false, err
+		}
+	}
+
+	var (
+		keys    []string
+		records []any
+	)
+	for _, o := range objs {
+		if doc.Coverage.Failed(o.Kind) {
+			continue
+		}
+		k, ok := p.e.kinds.Get(o.Kind)
+		if !ok {
+			continue
+		}
+		stored, vol := k.SplitVolatile(o.Status)
+		key := objectKey(o.Kind, o.ID)
+		keys = append(keys, key)
+		records = append(records, objectRecord{Kind: o.Kind, ID: o.ID, KindVersion: k.Version, Status: stored})
+		if len(vol) > 0 {
+			obs.volatile[key] = vol
+		}
+	}
+	hashes, err := p.e.store.PutObjects(ctx, records)
+	if err != nil {
+		return nil, false, fmt.Errorf("store objects: %w", err)
+	}
+	for i, key := range keys {
+		obs.objects[key] = hashes[i]
+	}
+	if latest != nil && doc.Coverage != nil {
+		for key, h := range latest.Objects {
+			kind, _, _ := strings.Cut(key, "/")
+			if doc.Coverage.Failed(kind) {
+				obs.objects[key] = h
+			}
+		}
+	}
+	return obs, true, nil
+}
+
+// prepareFiles applies the target's exclusions and the shipped list to
+// File objects, and attaches parked copies to the files they belong to.
+// Other objects pass unchanged. Statuses are copied, never changed in
+// place.
+func (p *pass) prepareFiles(in []discovery.Object) []discovery.Object {
+	ex := files.NewExcluder(p.target.Discovery.ExcludePaths)
+	var paths []string
+	kept := make([]discovery.Object, 0, len(in))
+	for _, o := range in {
+		if o.Kind == discovery.ContentKind {
+			if ex.Excluded(o.ID) {
+				continue
+			}
+			paths = append(paths, o.ID)
+		}
+		o.Status = maps.Clone(o.Status)
+		kept = append(kept, o)
+	}
+	drop, parked := files.FoldParked(paths)
+	out := kept[:0]
+	for _, o := range kept {
+		if o.Kind == discovery.ContentKind {
+			if drop[o.ID] {
+				continue
+			}
+			if list := parked[o.ID]; len(list) > 0 {
+				o.Status[files.ParkedCopiesField] = toAny(list)
+			}
+		}
+		out = append(out, o)
+	}
+	return out
+}
+
+func toAny(list []string) []any {
+	out := make([]any, len(list))
+	for i, s := range list {
+		out[i] = s
+	}
+	return out
+}
+
+// wantContent is a file whose content phase 2 fetches.
+type wantContent struct {
+	index  int
+	digest [sha256.Size]byte
+}
+
+// planContent replaces the plain SHA-256 of each regular file with a
+// keyed hash of it, marks files over the content limit, reuses content
+// the latest generation already holds, and returns the files whose
+// content must be fetched, by path.
+func (p *pass) planContent(ctx context.Context, objs []discovery.Object, latest *store.Generation) (map[string]wantContent, error) {
+	limit := p.target.Discovery.ContentLimit
+	if limit <= 0 {
+		limit = files.DefaultContentLimit
+	}
+	var known map[crypto.KeyedHash]map[string]any
+	fetch := map[string]wantContent{}
+	for i := range objs {
+		o := &objs[i]
+		if o.Kind != discovery.ContentKind {
+			continue
+		}
+		hexSum, ok := o.Status[files.SHA256Field].(string)
+		delete(o.Status, files.SHA256Field)
+		if !ok || o.Status[files.TypeField] != "file" {
+			continue
+		}
+		var digest [sha256.Size]byte
+		if n, err := hex.Decode(digest[:], []byte(hexSum)); err != nil || n != sha256.Size || strings.ToLower(hexSum) != hexSum {
+			p.addError(o.Kind, o.ID, "the reported SHA-256 is not 64 lowercase hexadecimal digits")
+			continue
+		}
+		mac := p.e.store.BlobHash(digest[:])
+		o.Status[files.SHA256MacField] = mac.String()
+		if size, _ := o.Status[files.SizeField].(int64); size > limit {
+			o.Status[files.OversizeField] = true
+			continue
+		}
+		if known == nil {
+			var err error
+			if known, err = p.knownContent(ctx, latest); err != nil {
+				return nil, err
+			}
+		}
+		if c, ok := known[mac]; ok {
+			maps.Copy(o.Status, c)
+			continue
+		}
+		fetch[o.ID] = wantContent{index: i, digest: digest}
+	}
+	return fetch, nil
+}
+
+// knownContent maps the keyed SHA-256 of each file content the latest
+// generation stores to the record fields that point to it.
+func (p *pass) knownContent(ctx context.Context, latest *store.Generation) (map[crypto.KeyedHash]map[string]any, error) {
+	out := map[crypto.KeyedHash]map[string]any{}
+	if latest == nil {
+		return out, nil
+	}
+	prefix := discovery.ContentKind + "/"
+	for key, h := range latest.Objects {
+		if !strings.HasPrefix(key, prefix) {
+			continue
+		}
+		doc, err := p.e.store.Object(ctx, h)
+		if err != nil {
+			return nil, err
+		}
+		var rec struct {
+			Status map[string]json.RawMessage `json:"status"`
+		}
+		if err := json.Unmarshal(doc, &rec); err != nil {
+			return nil, fmt.Errorf("object %s: %w: %w", key, store.ErrCorrupt, err)
+		}
+		var macText string
+		if json.Unmarshal(rec.Status[files.SHA256MacField], &macText) != nil {
+			continue
+		}
+		mac, err := crypto.ParseKeyedHash(macText)
+		if err != nil || rec.Status[files.ContentField] == nil {
+			continue
+		}
+		var hash string
+		var content map[string]any
+		if json.Unmarshal(rec.Status[files.ContentHashField], &hash) != nil ||
+			json.Unmarshal(rec.Status[files.ContentField], &content) != nil {
+			continue
+		}
+		out[mac] = map[string]any{files.ContentHashField: hash, files.ContentField: content}
+	}
+	return out, nil
+}
+
+// fetchContent runs the content script for the planned files, checks each
+// file against the hash phase 1 reported, and stores it encrypted. ok is
+// false when the script did not run to its end.
+func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []discovery.Object, fetch map[string]wantContent, stats *v1alpha1.ContentStats) (ok bool, err error) {
+	paths := slices.Sorted(maps.Keys(fetch))
+	limit := p.target.Discovery.ContentLimit
+	if limit <= 0 {
+		limit = files.DefaultContentLimit
+	}
+	script, err := discovery.ContentScript(p.rec.ID, p.e.kinds.Helpers(), p.target.Connector.Timeouts.Command, paths)
+	if err != nil {
+		return false, err
+	}
+	var out bytes.Buffer
+	res, runErr := sess.Run(ctx, connector.Request{
+		Script: script, Sudo: connector.SudoIfPermitted, Stdout: &out,
+		Timeout: p.target.Connector.Timeouts.WithDefaults().Pass,
+	})
+	if runErr != nil {
+		p.addError("connector", "content", runErr.Error())
+		return false, nil
+	}
+	want := make(map[string]int64, len(paths))
+	for _, path := range paths {
+		want[path] = limit
+	}
+	got, err := discovery.ReadContent(ctx, &out, p.rec.ID, want, wire.Limits{})
+	if err != nil {
+		p.addError("wire", "content", err.Error())
+		return false, nil
+	}
+	for _, e := range got.Errors {
+		p.addError(e.Kind, e.Scope, e.Message)
+	}
+	if !got.Whole || res.ExitStatus != 0 {
+		p.addError("wire", "content", "the content script did not finish")
+		return false, nil
+	}
+	failed := map[string]bool{}
+	for _, e := range got.Errors {
+		if e.Kind == discovery.ContentKind {
+			failed[e.Scope] = true
+		}
+	}
+	for _, path := range paths {
+		w := fetch[path]
+		o := &objs[w.index]
+		content, received := got.Files[path]
+		if !received && !failed[path] && w.digest == sha256.Sum256(nil) {
+			// An empty file sends no chunk.
+			content, received = []byte{}, true
+		}
+		if !received {
+			if !failed[path] {
+				p.addError(o.Kind, path, "content not received")
+			}
+			continue
+		}
+		if sum := sha256.Sum256(content); sum != w.digest {
+			// Changed between the two scripts: the content just read is
+			// the newer state, and the record follows it.
+			p.addError(o.Kind, path, "the content changed during the pass")
+			o.Status[files.SHA256MacField] = p.e.store.BlobHash(sum[:]).String()
+			o.Status[files.SizeField] = int64(len(content))
+		}
+		id, err := p.e.store.PutBlob(ctx, content)
+		clear(content)
+		if err != nil {
+			return false, fmt.Errorf("store the content of %s: %w", path, err)
+		}
+		o.Status[files.ContentHashField] = id.String()
+		o.Status[files.ContentField] = map[string]any{"ref": "blob:" + id.String()}
+		stats.Files++
+		stats.Bytes += int64(len(content))
+	}
+	return true, nil
+}

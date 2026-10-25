@@ -95,6 +95,11 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 	case len(r.Changed) > 0:
 		notes = append(notes, "changed: "+strings.Join(r.Changed, ", "))
 	}
+	if o := r.Objects; o != nil && r.Error == nil {
+		if n := len(o.Added) + len(o.Removed) + len(o.Changed); n > 0 {
+			notes = append(notes, fmt.Sprintf("objects: %d added, %d removed, %d changed", len(o.Added), len(o.Removed), len(o.Changed)))
+		}
+	}
 	if r.Rebooted {
 		notes = append(notes, "rebooted")
 	}

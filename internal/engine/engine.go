@@ -6,6 +6,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"runtime"
@@ -15,6 +16,7 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/kinds"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/wire"
 )
@@ -47,6 +49,8 @@ type Config struct {
 	Actor string
 	// Via is the channel requests come through: "cli" or "api".
 	Via string
+	// Kinds are the kinds a pass reads; nil means the built-in kinds.
+	Kinds *kinds.Set
 }
 
 // Engine runs discovery passes and answers questions about the recorded
@@ -60,6 +64,7 @@ type Engine struct {
 	version string
 	actor   string
 	via     string
+	kinds   *kinds.Set
 	now     func() time.Time
 }
 
@@ -82,7 +87,17 @@ func New(cfg Config) (*Engine, error) {
 		version: cfg.Version,
 		actor:   cfg.Actor,
 		via:     cfg.Via,
+		kinds:   cfg.Kinds,
 		now:     time.Now,
+	}
+	if e.kinds == nil {
+		// Every declaration is checked here, at start, so a broken kind
+		// stops the engine before any pass.
+		set, err := kinds.Builtin()
+		if err != nil {
+			return nil, fmt.Errorf("engine: %w", err)
+		}
+		e.kinds = set
 	}
 	if e.log == nil {
 		e.log = slog.New(slog.NewTextHandler(io.Discard, nil))

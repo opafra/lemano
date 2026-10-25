@@ -217,7 +217,8 @@ func TestTimeoutsArePartial(t *testing.T) {
 		timeouts connector.Timeouts
 		phase    string
 	}{
-		{"command", connector.Timeouts{Command: 30 * time.Millisecond}, "command timeout"},
+		// The script's own run is bounded by the pass; the command timeout
+		// limits each step inside it (TestStepTimeoutInScript).
 		{"pass", connector.Timeouts{Command: 5 * time.Second, Pass: 30 * time.Millisecond}, "pass timeout"},
 	}
 	for _, tt := range tests {

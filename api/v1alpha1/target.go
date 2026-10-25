@@ -42,9 +42,21 @@ type Target struct {
 	Status   *TargetStatus `json:"status,omitempty"`
 }
 
-// TargetSpec is how to reach a target.
+// TargetSpec is how to reach a target, and what to read on it.
 type TargetSpec struct {
 	Connector ConnectorSpec `json:"connector"`
+	// Discovery is nil in the copies of targets stored before it existed.
+	Discovery *DiscoverySpec `json:"discovery,omitempty"`
+}
+
+// DiscoverySpec is a target's spec.discovery, with defaults applied.
+type DiscoverySpec struct {
+	// IncludePaths are files or directories read beyond the defaults.
+	IncludePaths []string `json:"includePaths,omitempty"`
+	// ExcludePaths are files or directories, or patterns, not read.
+	ExcludePaths []string `json:"excludePaths,omitempty"`
+	// ContentLimit is the largest file whose content is stored, in bytes.
+	ContentLimit int64 `json:"contentLimit"`
 }
 
 // ConnectorSpec is a target's spec.connector, with defaults applied.
@@ -89,6 +101,9 @@ type TargetStatus struct {
 	LastPass *PassSummary `json:"lastPass,omitempty"`
 	// LatestGeneration is the newest generation.
 	LatestGeneration *GenerationRef `json:"latestGeneration,omitempty"`
+	// Coverage says which kinds the latest generation read and which
+	// failed, and how many objects it holds.
+	Coverage *Coverage `json:"coverage,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
 }
@@ -110,6 +125,27 @@ type Facts struct {
 	Family        string  `json:"family,omitempty"`
 	Arch          string  `json:"arch,omitempty"`
 	Kernel        *Kernel `json:"kernel,omitempty"`
+	// Virtualization names the virtualization or container technology,
+	// as systemd-detect-virt does; "none" on bare metal.
+	Virtualization string `json:"virtualization,omitempty"`
+	CPUs           *int64 `json:"cpus,omitempty"`
+	MemoryBytes    *int64 `json:"memoryBytes,omitempty"`
+	SSH            *SSH   `json:"ssh,omitempty"`
+}
+
+// SSH holds facts from sshd's effective configuration.
+type SSH struct {
+	// PermitRootLogin is sshd's PermitRootLogin setting, as sshd -T
+	// prints it.
+	PermitRootLogin string `json:"permitRootLogin"`
+}
+
+// Coverage is what a generation read: the kinds read and failed, in
+// reading order, and the number of objects of each kind.
+type Coverage struct {
+	KindsRead   []string       `json:"kindsRead"`
+	KindsFailed []string       `json:"kindsFailed"`
+	Objects     map[string]int `json:"objects"`
 }
 
 // OS is the operating system's identification from os-release.
@@ -120,9 +156,10 @@ type OS struct {
 	PrettyName string   `json:"prettyName"`
 }
 
-// Kernel describes the running kernel.
+// Kernel describes the running kernel and the installed ones.
 type Kernel struct {
-	Running string `json:"running"`
+	Running   string   `json:"running"`
+	Installed []string `json:"installed,omitempty"`
 }
 
 // Condition is one aspect of a target's state that needs attention, in

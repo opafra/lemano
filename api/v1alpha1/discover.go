@@ -55,12 +55,40 @@ type DiscoverResult struct {
 	Privilege string `json:"privilege,omitempty"`
 	// Changed lists the facts that changed since the latest generation.
 	Changed []string `json:"changed,omitempty"`
+	// Objects lists the objects added, removed and changed since the
+	// latest generation; nil for a first discovery or a pass that wrote
+	// nothing.
+	Objects *ObjectDiff `json:"objects,omitempty"`
+	// Coverage says which kinds the pass read and which failed.
+	Coverage *Coverage `json:"coverage,omitempty"`
+	// Content counts the file content fetched by the pass: only content
+	// the store does not hold yet is fetched.
+	Content *ContentStats `json:"content,omitempty"`
+	// Volatile holds what the pass saw that is never stored: the volatile
+	// facts and the volatile fields of objects.
+	Volatile *Volatile `json:"volatile,omitempty"`
 	// HostKey is the host key the target presented.
 	HostKey *HostKey `json:"hostKey,omitempty"`
 	// Errors lists what the pass could not read.
 	Errors []PassError `json:"errors,omitempty"`
 	// Error is why the pass failed or was not attempted.
 	Error *Error `json:"error,omitempty"`
+}
+
+// ContentStats counts the file content a pass fetched.
+type ContentStats struct {
+	Files int   `json:"files"`
+	Bytes int64 `json:"bytes"`
+}
+
+// Volatile holds the values a pass shows but never stores.
+type Volatile struct {
+	// Facts holds the volatile facts: bootAppId, uptimeSeconds,
+	// rebootRequired, updates.
+	Facts map[string]any `json:"facts,omitempty"`
+	// Objects maps an object's identity ("Kind/identity") to its volatile
+	// fields.
+	Objects map[string]map[string]any `json:"objects,omitempty"`
 }
 
 // HostKey describes a host key.
@@ -99,9 +127,12 @@ type Pass struct {
 	Result     PassResult `json:"result"`
 	Rebooted   bool       `json:"rebooted"`
 	// Privilege is root or user; empty when the script never ran.
-	Privilege  string      `json:"privilege,omitempty"`
-	Generation *int64      `json:"generation,omitempty"`
-	Errors     []PassError `json:"errors"`
+	Privilege  string `json:"privilege,omitempty"`
+	Generation *int64 `json:"generation,omitempty"`
+	// KindsFailed lists the kinds the pass could not read, in reading
+	// order.
+	KindsFailed []string    `json:"kindsFailed,omitempty"`
+	Errors      []PassError `json:"errors"`
 }
 
 // PassError is one thing a pass could not read or do. Kind is an object

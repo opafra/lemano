@@ -30,6 +30,24 @@ type discoverResult struct {
 	HostKey    *hostKey    `json:"hostKey"`
 	Errors     []passError `json:"errors"`
 	Error      *apiError   `json:"error"`
+	Objects    *objectDiff `json:"objects"`
+	Coverage   *coverage   `json:"coverage"`
+	Content    *struct {
+		Files int   `json:"files"`
+		Bytes int64 `json:"bytes"`
+	} `json:"content"`
+}
+
+type objectDiff struct {
+	Added   []string `json:"added"`
+	Removed []string `json:"removed"`
+	Changed []string `json:"changed"`
+}
+
+type coverage struct {
+	KindsRead   []string       `json:"kindsRead"`
+	KindsFailed []string       `json:"kindsFailed"`
+	Objects     map[string]int `json:"objects"`
 }
 
 type hostKey struct {
@@ -82,6 +100,7 @@ type targetStatus struct {
 	LatestGeneration *struct {
 		Seq int64 `json:"seq"`
 	} `json:"latestGeneration"`
+	Coverage   *coverage `json:"coverage"`
 	Conditions []struct {
 		Type   string `json:"type"`
 		Status string `json:"status"`
@@ -104,6 +123,12 @@ type facts struct {
 	Kernel *struct {
 		Running string `json:"running"`
 	} `json:"kernel"`
+	Virtualization string `json:"virtualization"`
+	CPUs           *int64 `json:"cpus"`
+	MemoryBytes    *int64 `json:"memoryBytes"`
+	SSH            *struct {
+		PermitRootLogin string `json:"permitRootLogin"`
+	} `json:"ssh"`
 }
 
 func (s *targetStatus) hasCondition(name string) bool {
@@ -129,6 +154,7 @@ type historyOutput struct {
 	} `json:"generations"`
 	Passes []struct {
 		ID         string      `json:"id"`
+		DurationMs int64       `json:"durationMs"`
 		Result     string      `json:"result"`
 		Rebooted   bool        `json:"rebooted"`
 		Privilege  string      `json:"privilege"`
@@ -153,11 +179,7 @@ type diffOutput struct {
 		Old  json.RawMessage `json:"old"`
 		New  json.RawMessage `json:"new"`
 	} `json:"facts"`
-	Objects struct {
-		Added   []string `json:"added"`
-		Removed []string `json:"removed"`
-		Changed []string `json:"changed"`
-	} `json:"objects"`
+	Objects objectDiff `json:"objects"`
 }
 
 type verifyOutput struct {

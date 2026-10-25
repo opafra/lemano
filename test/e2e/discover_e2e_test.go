@@ -21,14 +21,20 @@ func TestFirstDiscover(t *testing.T) {
 		e.initStore()
 		e.addHost(h)
 
-		res := e.discover(0, h.name, "--accept-new-host-key")
-		if res.Result != "changed" || res.Generation == nil || *res.Generation != 0 {
-			t.Errorf("first discover: result = %q, generation = %v; want changed, generation 0", res.Result, res.Generation)
+		// Without sudo, what needs root is reported and the pass is
+		// partial (TestNoSudoHost).
+		code, want := 0, "changed"
+		if !h.hasSudo() {
+			code, want = 7, "partial"
+		}
+		res := e.discover(code, h.name, "--accept-new-host-key")
+		if res.Result != want || res.Generation == nil || *res.Generation != 0 {
+			t.Errorf("first discover: result = %q, generation = %v; want %s, generation 0", res.Result, res.Generation, want)
 		}
 		if res.HostKey == nil || !res.HostKey.NewlyPinned || !strings.HasPrefix(res.HostKey.Fingerprint, "SHA256:") {
 			t.Fatalf("first discover: host key = %+v, want a SHA256 fingerprint, newly pinned", res.HostKey)
 		}
-		if len(res.Errors) != 0 {
+		if h.hasSudo() && len(res.Errors) != 0 {
 			t.Errorf("first discover: errors = %+v, want none", res.Errors)
 		}
 		if known := readFile(t, e.knownHostsPath()); !strings.Contains(known, h.conn.Host) {
@@ -55,6 +61,14 @@ func TestFirstDiscover(t *testing.T) {
 		}
 		if st.DerivedLabels["family"] != f.Family {
 			t.Errorf("derived label family = %q, want %q", st.DerivedLabels["family"], f.Family)
+		}
+		// Acceptance item 1 of L1.1, for the kinds built so far: the first
+		// pass reads them and get target shows the coverage.
+		if st.Coverage == nil || len(st.Coverage.KindsFailed) != 0 || !slices.Contains(st.Coverage.KindsRead, "Sysctl") || st.Coverage.Objects["Sysctl"] == 0 {
+			t.Errorf("get target: coverage = %+v, want Sysctl read with objects and nothing failed", st.Coverage)
+		}
+		if f.CPUs == nil || f.MemoryBytes == nil || f.Virtualization == "" || (h.hasSudo() && (f.SSH == nil || f.SSH.PermitRootLogin == "")) {
+			t.Errorf("facts = %+v, want cpus, memoryBytes, virtualization and ssh.permitRootLogin", f)
 		}
 		if st.LatestGeneration == nil || st.LatestGeneration.Seq != 0 || st.TargetUID == "" {
 			t.Errorf("latest generation = %+v, targetUid = %q; want generation 0 and a targetUid", st.LatestGeneration, st.TargetUID)
@@ -98,13 +112,21 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 		e := newEnv(t)
 		e.initStore()
 		e.addHost(h)
-		first := e.discover(0, h.name, "--accept-new-host-key")
+		code, wantFirst, wantSecond := 0, "changed", "unchanged"
+		if !h.hasSudo() {
+			code, wantFirst, wantSecond = 7, "partial", "partial"
+		}
+		first := e.discover(code, h.name, "--accept-new-host-key")
 
 		// No flag this time: the pinned key is enough.
-		second := e.discover(0, h.name)
-		if second.Result != "unchanged" || second.Generation != nil || len(second.Changed) != 0 {
-			t.Errorf("second discover: result = %q, generation = %v, changed = %v; want unchanged, no generation",
-				second.Result, second.Generation, second.Changed)
+		second := e.discover(code, h.name)
+		if second.Result != wantSecond || second.Generation != nil || len(second.Changed) != 0 || second.Objects != nil {
+			t.Errorf("second discover: result = %q, generation = %v, changed = %v, objects = %+v; want %s, no generation",
+				second.Result, second.Generation, second.Changed, second.Objects, wantSecond)
+		}
+		// Acceptance item 2 of L1.1: an unchanged host sends no content.
+		if second.Content != nil {
+			t.Errorf("second discover fetched content: %+v", second.Content)
 		}
 		if second.PassID == "" || second.PassID == first.PassID {
 			t.Errorf("second discover: pass id %q, first %q; want a new pass", second.PassID, first.PassID)
@@ -114,8 +136,11 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 		if len(hist.Generations) != 1 {
 			t.Errorf("history: %d generations, want 1", len(hist.Generations))
 		}
-		if len(hist.Passes) != 2 || hist.Passes[0].Result != "changed" || hist.Passes[1].Result != "unchanged" {
+		if len(hist.Passes) != 2 || hist.Passes[0].Result != wantFirst || hist.Passes[1].Result != wantSecond {
 			t.Errorf("history --passes: passes = %+v, want a changed pass then an unchanged one", hist.Passes)
+		}
+		if len(hist.Passes) == 2 {
+			t.Logf("%s: first pass %d ms, second pass %d ms", h.name, hist.Passes[0].DurationMs, hist.Passes[1].DurationMs)
 		}
 		if len(hist.BlindWindows) != 0 {
 			t.Errorf("blind windows = %+v, want none: both passes reached the host", hist.BlindWindows)
@@ -158,8 +183,9 @@ func TestHostnameChange(t *testing.T) {
 		string(d.Facts[0].Old) != `"`+original+`"` || string(d.Facts[0].New) != `"`+newName+`"` {
 		t.Errorf("diff 0 1: facts = %+v, want only hostname %q -> %q", d.Facts, original, newName)
 	}
-	if len(d.Objects.Added)+len(d.Objects.Removed)+len(d.Objects.Changed) != 0 {
-		t.Errorf("diff 0 1: objects = %+v, want none", d.Objects)
+	// The host name is also a kernel parameter.
+	if len(d.Objects.Added)+len(d.Objects.Removed) != 0 || !slices.Equal(d.Objects.Changed, []string{"Sysctl/kernel.hostname"}) {
+		t.Errorf("diff 0 1: objects = %+v, want only Sysctl/kernel.hostname changed", d.Objects)
 	}
 	if d.FromTargetUID != d.ToTargetUID {
 		t.Errorf("a changed hostname started a new life of the target: %s -> %s", d.FromTargetUID, d.ToTargetUID)
@@ -192,9 +218,23 @@ func TestNoSudoHost(t *testing.T) {
 	e.initStore()
 	e.addHost(h)
 
-	res := e.discover(0, h.name, "--accept-new-host-key")
-	if res.Privilege != "user" || res.Result != "changed" || len(res.Errors) != 0 {
-		t.Errorf("no-sudo host: privilege = %q, result = %q, errors = %+v; want user, changed, no errors", res.Privilege, res.Result, res.Errors)
+	// Acceptance item 9 of L1.1: what needs root is reported as permission
+	// denied, the rest is read, and the pass is partial (exit code 7).
+	res := e.discover(7, h.name, "--accept-new-host-key")
+	if res.Privilege != "user" || res.Result != "partial" || res.Generation == nil {
+		t.Errorf("no-sudo host: privilege = %q, result = %q, generation = %v; want user, partial, generation 0", res.Privilege, res.Result, res.Generation)
+	}
+	denied := false
+	for _, pe := range res.Errors {
+		if pe.Kind == "fact" && pe.Scope == "ssh.permitRootLogin" && pe.Message == "permission denied" {
+			denied = true
+		}
+	}
+	if !denied {
+		t.Errorf("errors = %+v, want ssh.permitRootLogin: permission denied", res.Errors)
+	}
+	if res.Coverage == nil || !slices.Contains(res.Coverage.KindsRead, "Sysctl") || res.Coverage.Objects["Sysctl"] == 0 {
+		t.Errorf("coverage = %+v, want Sysctl read without root", res.Coverage)
 	}
 	hist := e.history(h.name, true)
 	if len(hist.Passes) != 1 || hist.Passes[0].Privilege != "user" {
