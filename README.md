@@ -22,12 +22,14 @@ Use Lemano to:
 Lemano is in early development. There are no releases yet, and commands,
 file formats and the store layout can still change.
 
-What works today: Lemano connects to a server, pins its host key, reads its
-identity (machine ID, host name, operating system, kernel, architecture),
-records a generation when something changes, logs every pass, and verifies
-the history. The next milestones extend discovery to packages, files,
-services, users, SSH keys, sudo rules, cron, firewall rules, sysctl and
-mounts, then compare servers with Ansible, and revert files.
+What works today: Lemano connects to a server, pins its host key and reads
+its packages, configuration files (their content stored encrypted),
+services, users, groups, SSH authorized keys, sudo rules, cron jobs,
+firewall rules, kernel parameters and mounts, with facts such as the
+operating system, kernel, pending updates and the effective SSH settings.
+It records a generation when something changes, logs every pass, and
+verifies the history. The next milestones show changes field by field and
+detect drift, compare servers with Ansible, and revert files.
 
 Further ahead: declare the state a server should have, preview the exact
 change before it is made, apply it, and revert it.
@@ -89,7 +91,7 @@ web-01   unchanged   -            root        -
 
 $ bin/lemano discover -f targets
 TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
-web-01   changed   1            root        changed: hostname
+web-01   changed   1            root        changed: hostname; objects: 0 added, 0 removed, 1 changed
 
 $ bin/lemano diff web-01 0 1
 web-01: generation 0 -> 1
@@ -97,10 +99,11 @@ web-01: generation 0 -> 1
 Facts:
   ~ hostname: "web-01" -> "web-01-old"
 
-Objects: no change
+Objects:
+  ~ Sysctl/kernel.hostname
 
 $ bin/lemano verify web-01
-web-01: the chain verifies: 2 generation(s), 0 object(s), 0 blob(s); no errors were found
+web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no errors were found
 ```
 
 `lemano history web-01 --passes` lists every generation and every pass,
@@ -137,8 +140,10 @@ Red Hat families are read in part.
 
 ## Limitations
 
-- Discovery reads the server's identity only; the system resources listed
-  under [Status](#status) are not read yet.
+- On Red Hat family servers, whether a package was installed by hand and
+  the pending updates are not read yet.
+- On a server read without sudo, what only root can read is skipped and
+  listed as such.
 - There are no packages or releases; build from source.
 - The store lives on one machine. The key protects a copied or stolen
   store, not a compromised workstation.
