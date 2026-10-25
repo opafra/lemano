@@ -1,0 +1,6 @@
+{
+  "description": "Debian's sudoers with @includedir and a relative @include; a drop-in of comments only; aliases of every kind, several on a line; Defaults with a scope; rules whose run-as list, options and tags change part way, with several host groups, negation, a digest, an escaped comma, an empty run-as list, a quoted group and a user ID; a continued line; a comment after a rule; files sudo skips (a name with a dot, a name ending in ~); and a line that is not sudoers",
+  "tools": {
+    "sudo": { "stdout": "sudo-V.txt", "exit": 0 }
+  }
+}

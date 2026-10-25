@@ -1,0 +1,276 @@
+{
+  "objects": [
+    {
+      "id": "/etc/sudoers",
+      "status": {
+        "defaults": [
+          "Defaults env_reset",
+          "Defaults mail_badpass",
+          "Defaults secure_path=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\"",
+          "Defaults use_pty"
+        ],
+        "entries": 8,
+        "includes": [
+          "@includedir /etc/sudoers.d",
+          "@include /etc/sudoers.local"
+        ],
+        "rules": [
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "ALL:ALL",
+            "users": [
+              "root"
+            ]
+          },
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "ALL:ALL",
+            "users": [
+              "%sudo"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "/etc/sudoers.d/90-admins",
+      "status": {
+        "aliases": [
+          {
+            "members": [
+              "alice",
+              "bob"
+            ],
+            "name": "ADMINS",
+            "type": "User_Alias"
+          },
+          {
+            "members": [
+              "carol"
+            ],
+            "name": "OPS",
+            "type": "User_Alias"
+          },
+          {
+            "members": [
+              "web1",
+              "web2",
+              "192.0.2.0/24"
+            ],
+            "name": "WEB",
+            "type": "Host_Alias"
+          },
+          {
+            "members": [
+              "/usr/bin/systemctl restart nginx",
+              "/usr/bin/systemctl reload nginx"
+            ],
+            "name": "SERVICES",
+            "type": "Cmnd_Alias"
+          },
+          {
+            "members": [
+              "/bin/sh",
+              "/bin/bash"
+            ],
+            "name": "SHELLS",
+            "type": "Cmnd_Alias"
+          },
+          {
+            "members": [
+              "postgres",
+              "mysql"
+            ],
+            "name": "DB",
+            "type": "Runas_Alias"
+          }
+        ],
+        "defaults": [
+          "Defaults:ADMINS !requiretty",
+          "Defaults\u003eDB env_keep += \"PGDATA PGHOST\""
+        ],
+        "entries": 12,
+        "rules": [
+          {
+            "commands": [
+              "SERVICES",
+              "/usr/bin/tail -f /var/log/nginx/error.log"
+            ],
+            "hosts": [
+              "WEB"
+            ],
+            "nopasswd": true,
+            "runAs": "www-data",
+            "tags": [
+              "NOPASSWD"
+            ],
+            "users": [
+              "ADMINS"
+            ]
+          },
+          {
+            "commands": [
+              "/usr/sbin/reboot"
+            ],
+            "hosts": [
+              "WEB"
+            ],
+            "nopasswd": false,
+            "runAs": "root",
+            "tags": [
+              "PASSWD"
+            ],
+            "users": [
+              "ADMINS"
+            ]
+          },
+          {
+            "commands": [
+              "ALL",
+              "!SHELLS"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "tags": [
+              "NOEXEC",
+              "SETENV"
+            ],
+            "users": [
+              "ADMINS"
+            ]
+          },
+          {
+            "commands": [
+              "/usr/bin/psql"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": true,
+            "options": [
+              "CWD=/srv",
+              "TIMEOUT=10m"
+            ],
+            "runAs": "DB:dbadmins",
+            "tags": [
+              "NOPASSWD"
+            ],
+            "users": [
+              "OPS"
+            ]
+          },
+          {
+            "commands": [
+              "sha256:Mjg5MzEwYWJjZGVm /usr/local/bin/backup -x\\,y"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": ":wheel",
+            "users": [
+              "%admins",
+              "!mallory"
+            ]
+          },
+          {
+            "commands": [
+              "/usr/bin/whoami"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "",
+            "users": [
+              "deploy"
+            ]
+          },
+          {
+            "commands": [
+              "/usr/bin/id"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "users": [
+              "\"%domain users\""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "/etc/sudoers.d/README",
+      "status": {
+        "entries": 0
+      }
+    },
+    {
+      "id": "/etc/sudoers.d/lemano",
+      "status": {
+        "entries": 1,
+        "rules": [
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": true,
+            "runAs": "ALL",
+            "tags": [
+              "NOPASSWD"
+            ],
+            "users": [
+              "lemano"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "/etc/sudoers.local",
+      "status": {
+        "entries": 1,
+        "rules": [
+          {
+            "commands": [
+              "/usr/bin/systemctl restart nginx"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "root",
+            "users": [
+              "#1000"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/etc/sudoers.d/90-admins:19",
+      "message": "line not understood"
+    }
+  ]
+}

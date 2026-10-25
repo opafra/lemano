@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: SudoRule
+version: 1.0.0
+family: linux
+description: A sudoers file sudo reads, with its rules parsed
+
+# The file's path: a file under /etc/sudoers.d, /etc/sudoers itself, or
+# any other file an include directive names.
+identity: [name]
+
+fields:
+  volatile: []
+
+adapters:
+  any:
+    needs: [sudo, awk]
+    # Where rules are written: a drop-in directory every supported
+    # distribution includes from /etc/sudoers.
+    dropInDir: /etc/sudoers.d
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

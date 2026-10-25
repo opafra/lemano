@@ -1,0 +1,6 @@
+{
+  "description": "The RHEL family's sudoers with #includedir, and an #include of a file that does not exist",
+  "tools": {
+    "sudo": { "stdout": "../debian/sudo-V.txt", "exit": 0 }
+  }
+}

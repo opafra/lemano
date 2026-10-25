@@ -1,0 +1,2 @@
+#1000 ALL = (root) /usr/bin/systemctl restart nginx # the web team
+#2024 was the year this file was made

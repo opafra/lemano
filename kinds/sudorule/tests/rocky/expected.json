@@ -1,0 +1,80 @@
+{
+  "objects": [
+    {
+      "id": "/etc/sudoers",
+      "status": {
+        "defaults": [
+          "Defaults !visiblepw",
+          "Defaults always_set_home",
+          "Defaults env_reset",
+          "Defaults env_keep = \"COLORS DISPLAY HOSTNAME HISTSIZE KDEDIR LS_COLORS\"",
+          "Defaults env_keep += \"MAIL PS1 PS2 QTDIR USERNAME LANG LC_ADDRESS LC_CTYPE\"",
+          "Defaults secure_path = /sbin:/bin:/usr/sbin:/usr/bin"
+        ],
+        "entries": 10,
+        "includes": [
+          "#includedir /etc/sudoers.d",
+          "#include /etc/sudoers.missing"
+        ],
+        "rules": [
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "ALL",
+            "users": [
+              "root"
+            ]
+          },
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "ALL",
+            "users": [
+              "%wheel"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "/etc/sudoers.d/lemano",
+      "status": {
+        "entries": 1,
+        "rules": [
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": true,
+            "runAs": "ALL",
+            "tags": [
+              "NOPASSWD"
+            ],
+            "users": [
+              "lemano"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/etc/sudoers.missing",
+      "message": "included file not found"
+    }
+  ]
+}

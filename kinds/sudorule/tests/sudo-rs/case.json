@@ -1,0 +1,6 @@
+{
+  "description": "sudo is sudo-rs and /etc/sudoers-rs exists: sudo-rs reads it instead of /etc/sudoers, and so does the kind",
+  "tools": {
+    "sudo": { "stdout": "sudo-V.txt", "exit": 0 }
+  }
+}

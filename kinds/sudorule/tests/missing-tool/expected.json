@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "sudo",
+      "message": "sudo: command not found"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+# SudoRule
+
+A sudoers file sudo reads (`/etc/sudoers.d/deploy`), with its rules,
+aliases, `Defaults` lines and include directives parsed.
+
+## Identity
+
+The file's path: `/etc/sudoers`, a file under `/etc/sudoers.d`, or any
+other file an include directive names.
+
+## What is read
+
+| Field | Meaning |
+|---|---|
+| `entries` | The number of entries in the file; 0 for a file of comments only. |
+| `rules` | The user specifications, in order, each with `users`, `hosts`, `runAs`, `options`, `tags`, `nopasswd` and `commands`. |
+| `aliases` | The aliases the file defines: `type` (`User_Alias`, `Runas_Alias`, `Host_Alias`, `Cmnd_Alias`), `name` and `members`. |
+| `defaults` | The `Defaults` lines, as written, spaces made single. |
+| `includes` | The include directives, as written, with the absolute path each names. |
+
+In a rule, names are kept as written: users, `%groups`, `#IDs`, aliases
+and negations (`!mallory`). `runAs` is the run-as list without its
+parentheses (`ALL:ALL`, `root`, `:wheel`, empty for `()`), absent when
+the rule has none. A run-as list, options (`CWD=`, `TIMEOUT=`...) and
+tags (`NOPASSWD:`, `SETENV:`...) carry to the commands that follow them on
+the same line, as sudo applies them; a line that changes them part way,
+or names several host lists (`... : HOSTS = ...`), gives one rule per
+part. `nopasswd` says whether `NOPASSWD` is in effect.
+
+The files are found as sudo finds them: `/etc/sudoers` (or
+`/etc/sudoers-rs`, which sudo-rs reads instead when it exists), then
+every file named by `@include` and `@includedir`, or by their older
+spellings `#include` and `#includedir`. A relative path is taken from
+the directory of the file that names it, and `%h` stands for the short
+host name. In an included directory, files are read in lexical order,
+and names that end in `~` or contain a `.` are skipped, as sudo skips
+them.
+
+The content of the files is kept by the `File` kind, encrypted.
+
+The kind has no volatile field.
+
+## What is not parsed
+
+The parser follows the part of the sudoers grammar that sudo and sudo-rs
+both accept, which covers the files the supported distributions ship.
+
+- Aliases are recorded, not expanded, and `Defaults` lines are recorded
+  as text, not interpreted.
+- The effective rights of a user (`sudo -l -U user`) are not read.
+- A line the parser does not understand gives an error naming the file
+  and the line. A line that starts with `#` and a digit and is no rule is
+  taken as a comment.
+- Policies kept outside the sudoers files (LDAP, SSSD) are not read.
+
+## Errors and privilege
+
+- The sudoers files can only be read by root. Without it, the whole kind
+  is reported as `permission denied`.
+- An included file that does not exist gives an error naming it.
+- Without `sudo`, the kind reports the missing tool and records nothing.
+
+## Tests
+
+`tests/<case>/` holds the step's tests, run by `go test ./internal/kinds`:
+`case.json` names the fake tools, `root/` the files read, and
+`expected.json` the objects and errors the step must print. The lab test
+is `test/e2e/accounts_e2e_test.go`.

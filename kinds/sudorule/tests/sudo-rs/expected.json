@@ -1,0 +1,29 @@
+{
+  "objects": [
+    {
+      "id": "/etc/sudoers-rs",
+      "status": {
+        "defaults": [
+          "Defaults secure_path=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\""
+        ],
+        "entries": 2,
+        "rules": [
+          {
+            "commands": [
+              "ALL"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": false,
+            "runAs": "ALL:ALL",
+            "users": [
+              "%sudo"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "errors": []
+}

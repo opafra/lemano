@@ -1,0 +1,19 @@
+# Aliases, several kinds on one line.
+User_Alias	ADMINS = alice, bob : OPS = carol
+Host_Alias WEB = web1, web2, 192.0.2.0/24
+Cmnd_Alias SERVICES = /usr/bin/systemctl restart nginx, \
+	/usr/bin/systemctl reload nginx
+Cmd_Alias SHELLS = /bin/sh, /bin/bash
+Runas_Alias DB = postgres, mysql
+
+Defaults:ADMINS !requiretty
+Defaults>DB    env_keep += "PGDATA PGHOST"
+
+# Run-as and tags carry to the commands that follow them.
+ADMINS WEB = (www-data) NOPASSWD: SERVICES, /usr/bin/tail -f /var/log/nginx/error.log, \
+	(root) PASSWD: /usr/sbin/reboot : ALL = NOEXEC: SETENV: ALL, !SHELLS
+OPS ALL=(DB:dbadmins) CWD=/srv TIMEOUT=10m NOPASSWD: /usr/bin/psql
+%admins,!mallory ALL = (:wheel) sha256:Mjg5MzEwYWJjZGVm /usr/local/bin/backup -x\,y
+deploy ALL=() /usr/bin/whoami
+"%domain users" ALL = /usr/bin/id
+this line is not sudoers
