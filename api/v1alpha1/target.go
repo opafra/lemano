@@ -146,6 +146,12 @@ const (
 	// passes. No ordinary generation is written until the operator
 	// confirms it with `lemano target confirm-identity`.
 	ConditionIdentityChanged = "IdentityChanged"
+	// ConditionHostKeyChanged: the target presented a host key other than
+	// the pinned one, so the pass was refused. A reinstalled host, or a
+	// connection that is being intercepted. It stays until the operator
+	// pins the new key with `lemano target rekey`, or the target presents
+	// the pinned key again.
+	ConditionHostKeyChanged = "HostKeyChanged"
 )
 
 // PassSummary is the short form of a pass, shown with a target.

@@ -97,6 +97,9 @@ func TestChangedHostKeyRefused(t *testing.T) {
 	if got := readFile(t, e.knownHostsPath()); got != line {
 		t.Errorf("a refused connection changed known_hosts:\n%s", got)
 	}
+	if !e.target(h.name).Status.hasCondition("HostKeyChanged") {
+		t.Errorf("the target should carry a HostKeyChanged condition after the refusals")
+	}
 
 	// The human form names both fingerprints and the command to re-pin.
 	human := e.expect(4, "discover", h.name, "-f", e.targetsDir)
@@ -115,6 +118,9 @@ func TestChangedHostKeyRefused(t *testing.T) {
 
 	// The host's own fingerprint re-pins it, and discover works again.
 	e.expect(0, "target", "rekey", h.name, "--fingerprint", hostFP)
+	if e.target(h.name).Status.hasCondition("HostKeyChanged") {
+		t.Errorf("rekey should clear the HostKeyChanged condition")
+	}
 	again := e.discover(0, h.name)
 	if again.Result != "unchanged" || again.HostKey == nil || again.HostKey.Fingerprint != hostFP {
 		t.Errorf("discover after the rekey: result = %q, host key = %+v; want unchanged with %s", again.Result, again.HostKey, hostFP)

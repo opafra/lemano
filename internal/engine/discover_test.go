@@ -241,6 +241,92 @@ func TestTimeoutsArePartial(t *testing.T) {
 	}
 }
 
+// stubRekeyer pins whatever fingerprint it is given.
+type stubRekeyer struct{}
+
+func (stubRekeyer) Rekey(_ context.Context, _ connector.Target, fp string) (connector.HostKey, error) {
+	return connector.HostKey{Type: "ssh-ed25519", Fingerprint: fp, NewlyPinned: true}, nil
+}
+
+// TestHostKeyChangedCondition: a changed host key leaves a HostKeyChanged
+// condition on the target, which keeps the time of the first refusal and
+// goes away when the pinned key is presented again or the new key is
+// pinned. An unknown key, on first contact, raises nothing.
+func TestHostKeyChangedCondition(t *testing.T) {
+	presented := connector.HostKey{Type: "ssh-ed25519", Fingerprint: testutil.Fingerprint("new")}
+	changed := &connector.ChangedHostKeyError{Address: "10.0.0.1:22", Presented: presented, KnownHosts: "known_hosts",
+		Pinned: []connector.HostKey{{Type: "ssh-ed25519", Fingerprint: testutil.Fingerprint("old")}}}
+	facts := testutil.DebianFacts("web-07")
+	ts := []targets.Target{target("web-07", nil)}
+	conditions := func(t *testing.T, h *harness) []v1alpha1.Condition {
+		t.Helper()
+		tgt, err := h.eng.GetTarget(t.Context(), "web-07")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tgt.Status.Conditions
+	}
+	refused := func(t *testing.T) *harness {
+		t.Helper()
+		h := newHarness(t)
+		h.host("web-07", ok(facts))
+		h.discover(t, ts)
+		h.fake.Add("web-07", fake.Host{OpenErr: changed})
+		h.discover(t, ts)
+		conds := conditions(t, h)
+		if len(conds) != 1 || conds[0].Type != v1alpha1.ConditionHostKeyChanged {
+			t.Fatalf("conditions = %+v, want HostKeyChanged", conds)
+		}
+		if want := "lemano target rekey web-07 --fingerprint " + presented.Fingerprint; !strings.Contains(conds[0].Message, want) {
+			t.Errorf("message = %q, want it to name %q", conds[0].Message, want)
+		}
+		return h
+	}
+
+	t.Run("kept while refused, cleared by the pinned key", func(t *testing.T) {
+		h := refused(t)
+		first := conditions(t, h)[0].LastTransitionTime
+		h.discover(t, ts)
+		if again := conditions(t, h); len(again) != 1 || !again[0].LastTransitionTime.Equal(first) {
+			t.Errorf("after a second refusal: conditions = %+v, want the first refusal's time %s", again, first)
+		}
+		h.host("web-07", ok(facts))
+		if got := h.discover(t, ts); got[0].Result != "unchanged" {
+			t.Fatalf("pass with the pinned key: %+v", got[0])
+		}
+		if conds := conditions(t, h); len(conds) != 0 {
+			t.Errorf("conditions after a pass with the pinned key = %+v, want none", conds)
+		}
+	})
+
+	t.Run("cleared by rekey", func(t *testing.T) {
+		h := refused(t)
+		h.eng.rekeyer = stubRekeyer{}
+		if _, err := h.eng.RekeyTarget(t.Context(), TargetFromFile(ts[0]), presented.Fingerprint); err != nil {
+			t.Fatal(err)
+		}
+		if conds := conditions(t, h); len(conds) != 0 {
+			t.Errorf("conditions after rekey = %+v, want none", conds)
+		}
+	})
+
+	t.Run("unknown key raises nothing", func(t *testing.T) {
+		h := newHarness(t)
+		h.fake.Add("web-07", fake.Host{OpenErr: &connector.UnknownHostKeyError{Address: "10.0.0.1:22", Presented: presented, KnownHosts: "known_hosts"}})
+		h.discover(t, ts)
+		if conds := conditions(t, h); len(conds) != 0 {
+			t.Errorf("conditions after an unknown key = %+v, want none", conds)
+		}
+		hist, err := h.eng.History(t.Context(), "web-07", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(hist.Passes) != 1 || len(hist.BlindWindows) != 0 {
+			t.Errorf("history: %d passes, blind windows %+v; want the refused pass listed and no window", len(hist.Passes), hist.BlindWindows)
+		}
+	})
+}
+
 func TestUnreachableAndBlindWindow(t *testing.T) {
 	h := newHarness(t)
 	facts := testutil.DebianFacts("web-07")

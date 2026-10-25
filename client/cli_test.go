@@ -224,6 +224,8 @@ func TestHostKeyRefusals(t *testing.T) {
 		Pinned: []connector.HostKey{{Type: "ssh-ed25519", Fingerprint: testutil.Fingerprint("old")}}}})
 	_, stderr = w.must(cli.ExitIdentity, "discover", "-f", w.targets)
 	contains(t, "changed key", stderr, "has changed", "lemano target rekey web-07 --fingerprint "+presented.Fingerprint)
+	stdout, _ := w.must(cli.ExitOK, "get", "targets")
+	contains(t, "condition", stdout, "HostKeyChanged")
 }
 
 // fakeRekeyer accepts one fingerprint.

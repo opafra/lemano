@@ -225,7 +225,19 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 			p.rec.Result = store.PassPartial
 		}
 		p.addError("connector", "connect", err.Error())
+		var changed *connector.ChangedHostKeyError
+		if errors.As(err, &changed) {
+			if cerr := p.markHostKeyChanged(ctx, &st, changed.Presented.Fingerprint); cerr != nil {
+				return errors.Join(err, cerr)
+			}
+			log.Warn("host key changed: the pass was refused", "presented", changed.Presented.Fingerprint)
+		}
 		return errors.Join(err, p.record(ctx, nil))
+	}
+	// The target presented the pinned key: a changed key reported earlier
+	// has been re-pinned or put back.
+	if err := e.clearCondition(ctx, &st, v1alpha1.ConditionHostKeyChanged); err != nil {
+		return err
 	}
 	defer func() {
 		if cerr := sess.Close(); cerr != nil {

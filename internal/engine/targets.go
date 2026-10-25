@@ -93,7 +93,8 @@ type condition struct {
 	Message            string    `json:"message"`
 	LastTransitionTime time.Time `json:"lastTransitionTime"`
 	// Observed is the value that raised the condition: for
-	// IdentityChanged, the new machine identity.
+	// IdentityChanged, the new machine identity; for HostKeyChanged, the
+	// fingerprint of the key the target presented.
 	Observed string `json:"observed,omitempty"`
 }
 
@@ -135,6 +136,46 @@ func setCondition(conds []condition, c condition) []condition {
 
 func removeCondition(conds []condition, typ string) []condition {
 	return slices.DeleteFunc(slices.Clone(conds), func(x condition) bool { return x.Type == typ })
+}
+
+// markHostKeyChanged records on the target that it presented a host key
+// other than the pinned one. While the same key keeps being presented, the
+// condition keeps the time of the first refusal.
+func (p *pass) markHostKeyChanged(ctx context.Context, st *store.Target, presented string) error {
+	conds, err := readConditions(*st)
+	if err != nil {
+		return err
+	}
+	if c, had := findCondition(conds, v1alpha1.ConditionHostKeyChanged); had && c.Observed == presented {
+		return nil
+	}
+	conds = setCondition(conds, condition{
+		Type:               v1alpha1.ConditionHostKeyChanged,
+		Status:             "True",
+		Reason:             "HostKeyChanged",
+		Message:            "the host key changed (reinstalled, or the connection is intercepted?); after checking it, pin it with: lemano target rekey " + st.Name + " --fingerprint " + presented,
+		LastTransitionTime: p.e.now().UTC(),
+		Observed:           presented,
+	})
+	if st.Conditions, err = writeConditions(conds); err != nil {
+		return err
+	}
+	return p.e.store.PutTarget(ctx, *st)
+}
+
+// clearCondition removes a condition from a stored target, if it has it.
+func (e *Engine) clearCondition(ctx context.Context, st *store.Target, typ string) error {
+	conds, err := readConditions(*st)
+	if err != nil {
+		return err
+	}
+	if _, had := findCondition(conds, typ); !had {
+		return nil
+	}
+	if st.Conditions, err = writeConditions(removeCondition(conds, typ)); err != nil {
+		return err
+	}
+	return e.store.PutTarget(ctx, *st)
 }
 
 // latestFacts returns the facts of a target's latest generation, and
@@ -262,11 +303,29 @@ func (e *Engine) RekeyTarget(ctx context.Context, t v1alpha1.Target, fingerprint
 	if err != nil {
 		return nil, err
 	}
+	name := t.Metadata.Name
+	lk, err := e.locker.Acquire(ctx, name, "rekey")
+	if err != nil {
+		return nil, err
+	}
+	defer e.release(ctx, name, lk)
+
 	k, err := e.rekeyer.Rekey(ctx, ct, fingerprint)
 	if err != nil {
 		return nil, err
 	}
-	e.log.Info("host key pinned", "target", t.Metadata.Name, "fingerprint", k.Fingerprint)
+	e.log.Info("host key pinned", "target", name, "fingerprint", k.Fingerprint)
+	// The key is pinned again: a HostKeyChanged condition is answered.
+	st, err := e.store.Target(ctx, name)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+	case err != nil:
+		return nil, err
+	default:
+		if err := e.clearCondition(ctx, &st, v1alpha1.ConditionHostKeyChanged); err != nil {
+			return nil, err
+		}
+	}
 	return &v1alpha1.RekeyResponse{Target: t.Metadata.Name, HostKey: *apiHostKey(k)}, nil
 }
 
