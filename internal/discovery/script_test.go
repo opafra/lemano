@@ -6,6 +6,7 @@ package discovery
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,7 +15,27 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/opafra/lemano/internal/kinds"
+	"github.com/opafra/lemano/internal/wire"
 )
+
+func builtinKinds(t *testing.T) *kinds.Set {
+	t.Helper()
+	set, err := kinds.Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
+}
+
+func builtinSteps(set *kinds.Set) []Step {
+	var steps []Step
+	for _, k := range set.All() {
+		steps = append(steps, Step{Kind: k.Name, Script: k.ReadScript})
+	}
+	return steps
+}
 
 func TestIdentityScript(t *testing.T) {
 	got, err := IdentityScript(testPass)
@@ -31,25 +52,78 @@ func TestIdentityScript(t *testing.T) {
 	}
 }
 
-// TestScriptConstants keeps the script and the engine in step.
+// TestScriptConstants keeps the scripts and the engine in step.
 func TestScriptConstants(t *testing.T) {
+	script, err := IdentityScript(testPass)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, want := range []string{
-		"\nwire_version=1\n",
-		"\nscript_version=" + ScriptVersion + "\n",
-		"\napp_id=" + AppID + "\n",
-		"\nset -eu\n",
+		"\nLEMANO_WIRE=1\n",
+		"\nLEMANO_SCRIPT_VERSION=" + ScriptVersion + "\n",
+		"\nLEMANO_COMMAND_TIMEOUT=60\n",
+		"\nset -u\n",
 		"\nLC_ALL=C\n",
 	} {
-		if !strings.Contains(identityScript, want) {
-			t.Errorf("identity script lacks %q", strings.TrimSpace(want))
+		if !bytes.Contains(script, []byte(want)) {
+			t.Errorf("script lacks %q", strings.TrimSpace(want))
 		}
 	}
-	if strings.Contains(identityScript, "\r") {
-		t.Error("identity script has carriage returns; sh would fail on the host")
+	if !strings.Contains(factsStep, "\napp_id="+AppID+"\n") {
+		t.Error("the facts step does not hold the application ID")
+	}
+	for _, s := range []string{factsStep, frame} {
+		if strings.Contains(s, "\r") {
+			t.Error("a script has carriage returns; sh would fail on the host")
+		}
 	}
 	for _, name := range []string{wireMachineIDRaw, wireBootIDRaw} {
-		if !strings.Contains(identityScript, " "+name+" ") {
-			t.Errorf("identity script does not send %s", name)
+		if !strings.Contains(factsStep, " "+name+" ") {
+			t.Errorf("the facts step does not send %s", name)
+		}
+	}
+	for _, name := range requiredFacts() {
+		if !strings.Contains(factsStep, " "+name+" ") && !strings.Contains(factsStep, " "+name+"\n") {
+			t.Errorf("the facts step never names %s", name)
+		}
+	}
+}
+
+func TestInventoryScriptRefuses(t *testing.T) {
+	ok := InventoryOptions{PassID: testPass}
+	tests := []struct {
+		name string
+		edit func(o *InventoryOptions)
+	}{
+		{"bad pass ID", func(o *InventoryOptions) { o.PassID = "a b" }},
+		{"bad kind name", func(o *InventoryOptions) { o.Steps = []Step{{Kind: "a;b", Script: ":"}} }},
+		{"kind twice", func(o *InventoryOptions) { o.Steps = []Step{{Kind: "A", Script: ":"}, {Kind: "A", Script: ":"}} }},
+		{"kind named fact", func(o *InventoryOptions) { o.Steps = []Step{{Kind: FactsKind, Script: ":"}} }},
+		{"carriage return", func(o *InventoryOptions) { o.Steps = []Step{{Kind: "A", Script: ":\r\n"}} }},
+		{"relative include", func(o *InventoryOptions) { o.IncludePaths = []string{"etc"} }},
+		{"newline in exclude", func(o *InventoryOptions) { o.ExcludePaths = []string{"/etc/a\nb"} }},
+	}
+	for _, tt := range tests {
+		o := ok
+		tt.edit(&o)
+		if _, err := InventoryScript(o); err == nil {
+			t.Errorf("%s: accepted", tt.name)
+		}
+	}
+	if _, err := ContentScript(testPass, "", 0, []string{"/etc/a\x00"}); err == nil {
+		t.Error("ContentScript accepted a NUL byte in a path")
+	}
+}
+
+func TestShellQuote(t *testing.T) {
+	for _, s := range []string{"", "plain", "it's", "'", "a'b'c", "$(id) `id` \"x\" \\"} {
+		q := shellQuote(s)
+		out, err := exec.Command("sh", "-c", "printf %s "+q).Output() //nolint:gosec // the argument is quoted by the function under test
+		if err != nil {
+			t.Skipf("no sh: %v", err)
+		}
+		if string(out) != s {
+			t.Errorf("shellQuote(%q) gives %q back", s, out)
 		}
 	}
 }
@@ -59,7 +133,7 @@ func TestScriptConstants(t *testing.T) {
 func findShells(t *testing.T) []string {
 	t.Helper()
 	if runtime.GOOS != "linux" {
-		t.Skip("the identity script targets Linux")
+		t.Skip("the scripts target Linux")
 	}
 	var shells []string
 	for _, name := range []string{"sh", "dash"} {
@@ -74,61 +148,103 @@ func findShells(t *testing.T) []string {
 }
 
 func TestScriptSyntax(t *testing.T) {
-	for _, sh := range findShells(t) {
-		cmd := exec.Command(sh, "-n") //nolint:gosec // sh is a shell found by LookPath; the script is the embedded one
-		cmd.Stdin = strings.NewReader(identityScript)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Errorf("%s -n: %v\n%s", sh, err, out)
-		}
+	set := builtinKinds(t)
+	inv, err := InventoryScript(InventoryOptions{PassID: testPass, Helpers: set.Helpers(), Steps: builtinSteps(set)})
+	if err != nil {
+		t.Fatal(err)
 	}
-}
-
-// TestScriptSmoke runs the identity script on the machine running the
-// tests and builds a document from its output. Facts that need files the
-// test machine may lack (a machine ID in a container) may fail, but the
-// stream must be whole and well formed. Only the built document is ever
-// printed, never the raw stream.
-func TestScriptSmoke(t *testing.T) {
-	sch := compileSchema(t)
-	script, err := IdentityScript(testPass)
+	content, err := ContentScript(testPass, set.Helpers(), 0, []string{"/etc/hosts"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, sh := range findShells(t) {
-		t.Run(filepath.Base(sh), func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			cmd := exec.CommandContext(ctx, sh, "-s")
+		for name, script := range map[string][]byte{"inventory": inv, "content": content, "facts": []byte(factsStep)} {
+			cmd := exec.Command(sh, "-n") //nolint:gosec // sh is a shell found by LookPath; the script is the embedded one
 			cmd.Stdin = bytes.NewReader(script)
-			var stderr bytes.Buffer
-			cmd.Stderr = &stderr
-			out, err := cmd.Output()
-			if err != nil {
-				t.Fatalf("%s -s: %v (stderr: %d bytes)", sh, err, stderr.Len())
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Errorf("%s -n %s: %v\n%s", sh, name, err, out)
 			}
-			if stderr.Len() > 0 {
-				t.Errorf("script wrote %d bytes to standard error", stderr.Len())
-			}
+		}
+	}
+}
+
+// runScript runs a script with sh -s on the machine running the tests
+// and returns its standard output. Only built documents are ever printed,
+// never the raw stream.
+func runScript(t *testing.T, sh string, script []byte) []byte {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, sh, "-s")
+	cmd.Stdin = bytes.NewReader(script)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("%s -s: %v (stderr: %d bytes)", sh, err, stderr.Len())
+	}
+	if stderr.Len() > 0 {
+		t.Errorf("script wrote %d bytes to standard error", stderr.Len())
+	}
+	return out
+}
+
+// TestScriptSmoke runs the inventory script with the built-in kinds on
+// the machine running the tests and builds a document from its output.
+// Facts and kinds that need what the test machine may lack (a machine ID,
+// sshd, systemd, sysctl in a container) may fail, but the stream must be
+// whole and well formed.
+func TestScriptSmoke(t *testing.T) {
+	sch := compileSchema(t)
+	set := builtinKinds(t)
+	script, err := InventoryScript(InventoryOptions{PassID: testPass, Helpers: set.Helpers(), Steps: builtinSteps(set)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mayFail := map[string]bool{
+		FactMachineAppID: true, FactBootAppID: true, FactSSHPermitRootLogin: true,
+		FactVirtualization: true, FactKernelInstalled: true,
+	}
+	for _, sh := range findShells(t) {
+		t.Run(filepath.Base(sh), func(t *testing.T) {
+			out := runScript(t, sh, script)
 			in := testInput()
 			in.EndedAt = time.Now()
-			d, err := Build(ctx, bytes.NewReader(out), in)
+			in.Kinds = set
+			in.Ran = set.Names()
+			d, err := Build(context.Background(), bytes.NewReader(out), in)
 			if err != nil {
 				t.Fatalf("Build: %v", err)
 			}
 			for _, e := range d.Errors {
-				if e.Kind != "fact" {
-					t.Errorf("stream problem: %+v", e)
-				}
-				if e.Scope != FactMachineAppID && e.Scope != FactBootAppID {
-					t.Errorf("fact error: %+v", e)
+				switch {
+				case e.Kind == FactsKind && mayFail[e.Scope]:
+				case e.Kind == "Sysctl":
+					t.Logf("Sysctl could not be read here: %s: %s", e.Scope, e.Message)
+				default:
+					t.Errorf("unexpected error: %+v", e)
 				}
 			}
 			if d.Facts.Hostname == "" || d.Facts.OS == nil || d.Facts.Arch == "" ||
-				d.Facts.Kernel == nil || d.Facts.UptimeSeconds == nil {
+				d.Facts.Kernel == nil || d.Facts.UptimeSeconds == nil || d.Facts.CPUs == nil || d.Facts.MemoryBytes == nil {
 				t.Errorf("facts missing: %+v", d.Facts)
 			}
 			if d.FinishedAt == nil || d.FinishedAt.Before(d.StartedAt) {
 				t.Errorf("times: started %v, finished %v", d.StartedAt, d.FinishedAt)
+			}
+			if d.Coverage == nil || len(d.Coverage.KindsRead)+len(d.Coverage.KindsFailed) != len(set.Names()) {
+				t.Errorf("coverage = %+v, want every kind", d.Coverage)
+			}
+			if _, err := exec.LookPath("sysctl"); err == nil && !d.Coverage.Failed("Sysctl") {
+				n := 0
+				for _, o := range d.Objects {
+					if o.Kind == "Sysctl" {
+						n++
+					}
+				}
+				if n == 0 {
+					t.Error("sysctl exists here but no Sysctl object was read")
+				}
 			}
 			if err := validateDocument(t, sch, d); err != nil {
 				t.Errorf("document does not match the schema: %v", err)
@@ -137,13 +253,86 @@ func TestScriptSmoke(t *testing.T) {
 	}
 }
 
-// osValueFunc extracts the os_value function from the script, so it can be
-// tested against os-release files the test machine does not have.
+// TestContentScript reads files of the test machine with the content
+// script: chunks, an empty file, a missing file, a symbolic link, and a
+// path with a newline.
+func TestContentScript(t *testing.T) {
+	dir := t.TempDir()
+	big := bytes.Repeat([]byte("0123456789abcdef"), 7000) // 112000 bytes: 3 chunks
+	files := map[string][]byte{
+		"big":           big,
+		"empty":         {},
+		"line\nbreak":   []byte("odd name\n"),
+		"quote'n\"dol$": []byte("x"),
+	}
+	var paths []string
+	want := map[string]int64{}
+	for name, content := range files {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		paths = append(paths, p)
+		want[p] = 1 << 20
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(filepath.Join(dir, "big"), link); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(dir, "missing")
+	paths = append(paths, link, missing)
+	want[link], want[missing] = 1<<20, 1<<20
+
+	set := builtinKinds(t)
+	script, err := ContentScript(testPass, set.Helpers(), 0, paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sh := range findShells(t) {
+		t.Run(filepath.Base(sh), func(t *testing.T) {
+			out := runScript(t, sh, script)
+			got, err := ReadContent(context.Background(), bytes.NewReader(out), testPass, want, wire.Limits{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !got.Whole {
+				t.Error("stream not whole")
+			}
+			for name, content := range files {
+				p := filepath.Join(dir, name)
+				c, ok := got.Files[p]
+				if len(content) == 0 {
+					if ok {
+						t.Errorf("%q: an empty file sent content", name)
+					}
+					continue
+				}
+				if !ok || !bytes.Equal(c, content) {
+					t.Errorf("%q: content not received whole (%d bytes, want %d)", name, len(c), len(content))
+				}
+			}
+			errs := map[string]string{}
+			for _, e := range got.Errors {
+				errs[e.Scope] = e.Message
+			}
+			if errs[link] != "not a regular file" || errs[missing] != "not a regular file" {
+				t.Errorf("errors = %v, want the link and the missing file refused", errs)
+			}
+		})
+	}
+	// The script carries paths in base64 only.
+	if bytes.Contains(script, []byte("line\nbreak")) || !bytes.Contains(script, []byte(base64.StdEncoding.EncodeToString([]byte(filepath.Join(dir, "big"))))) {
+		t.Error("paths are not carried in base64")
+	}
+}
+
+// osValueFunc extracts the os_value function from the facts step, so it
+// can be tested against os-release files the test machine does not have.
 func osValueFunc(t *testing.T) string {
 	t.Helper()
-	m := regexp.MustCompile(`(?ms)^os_value\(\) \{\n.*?^\}\n`).FindString(identityScript)
+	m := regexp.MustCompile(`(?ms)^os_value\(\) \{\n.*?^\}\n`).FindString(factsStep)
 	if m == "" {
-		t.Fatal("os_value not found in the identity script")
+		t.Fatal("os_value not found in the facts step")
 	}
 	return m
 }

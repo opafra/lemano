@@ -23,10 +23,33 @@ type Document struct {
 	Script     Script     `json:"script"`
 	Privilege  Privilege  `json:"privilege"`
 	Facts      Facts      `json:"facts"`
-	// Objects is empty until the kinds are read; it is always present so
-	// readers can rely on it.
+	// Objects holds one entry per resource read, in the order the kinds
+	// ran; it is always present so readers can rely on it.
 	Objects []Object `json:"objects"`
 	Errors  []Error  `json:"errors"`
+	// Coverage says which kinds were read and which failed; nil when the
+	// script ran no kind.
+	Coverage *Coverage `json:"coverage,omitempty"`
+}
+
+// Coverage lists the kinds a pass ran, split into those read and those
+// that failed, each in reading order.
+type Coverage struct {
+	KindsRead   []string `json:"kindsRead"`
+	KindsFailed []string `json:"kindsFailed"`
+}
+
+// Failed reports whether kind failed in the pass.
+func (c *Coverage) Failed(kind string) bool {
+	if c == nil {
+		return false
+	}
+	for _, k := range c.KindsFailed {
+		if k == kind {
+			return true
+		}
+	}
+	return false
 }
 
 // Result says whether a pass read everything it tried to read.
@@ -69,6 +92,36 @@ type Facts struct {
 	Kernel        *Kernel `json:"kernel,omitempty"`
 	BootAppID     string  `json:"bootAppId,omitempty"`
 	UptimeSeconds *int64  `json:"uptimeSeconds,omitempty"`
+	// RebootRequired is nil when it cannot be known on the host.
+	RebootRequired *bool    `json:"rebootRequired,omitempty"`
+	Updates        *Updates `json:"updates,omitempty"`
+	Virtualization string   `json:"virtualization,omitempty"`
+	CPUs           *int64   `json:"cpus,omitempty"`
+	MemoryBytes    *int64   `json:"memoryBytes,omitempty"`
+	SSH            *SSH     `json:"ssh,omitempty"`
+}
+
+// Updates counts the package updates the host's package cache knows of;
+// a count is nil when it cannot be known.
+type Updates struct {
+	Pending  *int64 `json:"pending,omitempty"`
+	Security *int64 `json:"security,omitempty"`
+}
+
+// SSH holds facts from sshd's effective configuration.
+type SSH struct {
+	// PermitRootLogin is sshd's PermitRootLogin setting, as sshd -T
+	// prints it.
+	PermitRootLogin string `json:"permitRootLogin"`
+}
+
+// VolatileState holds the volatile facts of a pass: shown with the pass,
+// never stored in a generation.
+type VolatileState struct {
+	BootAppID      string   `json:"bootAppId,omitempty"`
+	UptimeSeconds  *int64   `json:"uptimeSeconds,omitempty"`
+	RebootRequired *bool    `json:"rebootRequired,omitempty"`
+	Updates        *Updates `json:"updates,omitempty"`
 }
 
 // OS holds the operating system's identification from os-release.
@@ -79,9 +132,12 @@ type OS struct {
 	PrettyName string   `json:"prettyName"`
 }
 
-// Kernel describes the running kernel.
+// Kernel describes the running kernel and the installed ones.
 type Kernel struct {
 	Running string `json:"running"`
+	// Installed lists the installed kernels in the form uname -r prints,
+	// sorted; empty when the package manager knows none (a container).
+	Installed []string `json:"installed,omitempty"`
 }
 
 // Object is one resource read on the target.

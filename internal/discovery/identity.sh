@@ -1,48 +1,26 @@
 # SPDX-FileCopyrightText: The Lemano Authors
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# The identity pass: prints the facts that identify a Linux host as a
-# wire version 1 record stream. The engine sends this script on standard
-# input to `sh -s`, so nothing is written to the host's disk. It uses only
-# POSIX sh and tools found on minimal Debian, Ubuntu and RHEL-family
-# systems (coreutils, awk); anything it cannot read becomes an E record,
+# The facts step of the discovery script: prints the facts that describe
+# a Linux host as F records. It runs like a kind's step, under the
+# per-command time limit with set -eu and LC_ALL=C, after the helper
+# library. It uses only POSIX sh and tools found on minimal Debian, Ubuntu
+# and RHEL-family systems; anything it cannot read becomes an E record,
 # never a failed pass.
-#
-# The engine prepends an assignment of LEMANO_PASS_ID before running it.
 
-set -eu
-LC_ALL=C
-export LC_ALL
-
-wire_version=1
-script_version=0.1.0
 # Lemano's application ID for systemd's app-specific IDs. It never changes:
 # a host keeps the same Lemano machine ID in every store.
 app_id=0f7d9373-9495-4824-be3c-62f987e548b0
-pass_id=${LEMANO_PASS_ID:--}
-
-n_f=0
-n_e=0
-
-b64() {
-	printf '%s' "$1" | base64 | tr -d '\n'
-}
-
-now() {
-	date -u +%Y-%m-%dT%H:%M:%SZ
-}
 
 # fact NAME VALUE
 fact() {
-	printf 'F\t%s\t%s\n' "$1" "$(b64 "$2")"
-	n_f=$((n_f + 1))
+	printf 'F\t%s\t%s\n' "$1" "$(lemano_b64 "$2")"
 }
 
 # fail SCOPE MESSAGE: an E record for a fact. Messages are fixed text, never
 # command output, so no value read on the host can leak into them.
 fail() {
-	printf 'E\tfact\t%s\t%s\n' "$(b64 "$1")" "$(b64 "$2")"
-	n_e=$((n_e + 1))
+	lemano_emit_error fact "$1" "$2"
 }
 
 # app_specific FACT RAW_FACT SYSTEMD_COMMAND RAW_FILE
@@ -101,8 +79,6 @@ os_value() {
 	' "$2"
 }
 
-printf 'H\t%s\t%s\t%s\t%s\n' "$wire_version" "$script_version" "$pass_id" "$(now)"
-
 app_specific machineAppId machineIdRaw machine-id /etc/machine-id
 
 if v=$(uname -n 2>/dev/null) && [ -n "$v" ]; then
@@ -145,6 +121,26 @@ else
 	fail kernel.running "uname -r failed"
 fi
 
+# Installed kernels, in the form uname -r prints, one per line: the
+# versioned kernel image packages of dpkg, or rpm's kernel packages.
+if command -v dpkg-query >/dev/null 2>&1; then
+	if v=$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'linux-image-[0-9]*' 2>/dev/null |
+		awk '$1 == "ii" { sub(/^linux-image-/, "", $2); print $2 }' | sort -u); then
+		fact kernel.installed "$v"
+	else
+		fail kernel.installed "dpkg-query failed"
+	fi
+elif command -v rpm >/dev/null 2>&1; then
+	if v=$(rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null |
+		awk '$1 == "kernel" || $1 == "kernel-core" { print $2 }' | sort -u); then
+		fact kernel.installed "$v"
+	else
+		fail kernel.installed "rpm -qa failed"
+	fi
+else
+	fail kernel.installed "no package manager found (dpkg or rpm)"
+fi
+
 app_specific bootAppId bootIdRaw boot-id /proc/sys/kernel/random/boot_id
 
 up=
@@ -157,4 +153,99 @@ case $up in
 *) fact uptimeSeconds "$up" ;;
 esac
 
-printf 'Z\tE=%d,F=%d,H=1\t%s\n' "$n_e" "$n_f" "$(now)"
+# Whether a reboot is pending: Debian's marker file, or the RHEL family's
+# needs-restarting (dnf-utils), which exits 1 when one is. Without either
+# tool the answer is unknown, which is not an error.
+if command -v dpkg-query >/dev/null 2>&1; then
+	if [ -e /var/run/reboot-required ]; then
+		fact rebootRequired true
+	else
+		fact rebootRequired false
+	fi
+elif command -v needs-restarting >/dev/null 2>&1; then
+	rc=0
+	lemano_with_timeout 20 needs-restarting -r >/dev/null 2>&1 || rc=$?
+	case $rc in
+	0) fact rebootRequired false ;;
+	1) fact rebootRequired true ;;
+	*) fact rebootRequired unknown ;;
+	esac
+else
+	fact rebootRequired unknown
+fi
+
+# Pending updates, from the package manager's local cache only: nothing is
+# downloaded. Without a cache the counts are unknown.
+if command -v apt-get >/dev/null 2>&1; then
+	if v=$(lemano_with_timeout 30 apt-get -s -q upgrade 2>/dev/null); then
+		fact updates.pending "$(printf '%s\n' "$v" | awk '/^Inst /' | wc -l | tr -d ' ')"
+		fact updates.security "$(printf '%s\n' "$v" | awk '/^Inst / && /-security/' | wc -l | tr -d ' ')"
+	else
+		fact updates.pending unknown
+		fact updates.security unknown
+	fi
+elif command -v dnf >/dev/null 2>&1; then
+	rc=0
+	v=$(lemano_with_timeout 30 dnf -q -C check-update 2>/dev/null) || rc=$?
+	case $rc in
+	0 | 100)
+		fact updates.pending "$(printf '%s\n' "$v" | awk 'NF == 3 && $1 ~ /\./ { n++ } /^Obsoleting/ { exit } END { print n + 0 }')"
+		if s=$(lemano_with_timeout 30 dnf -q -C updateinfo list --security 2>/dev/null); then
+			fact updates.security "$(printf '%s\n' "$s" | awk 'NF >= 3 { print $3 }' | sort -u | wc -l | tr -d ' ')"
+		else
+			fact updates.security unknown
+		fi
+		;;
+	*)
+		fact updates.pending unknown
+		fact updates.security unknown
+		;;
+	esac
+else
+	fact updates.pending unknown
+	fact updates.security unknown
+fi
+
+if command -v systemd-detect-virt >/dev/null 2>&1; then
+	v=$(systemd-detect-virt 2>/dev/null) || :
+	if [ -n "$v" ]; then
+		fact virtualization "$v"
+	else
+		fail virtualization "systemd-detect-virt failed"
+	fi
+else
+	fail virtualization "systemd-detect-virt not found"
+fi
+
+if v=$(nproc 2>/dev/null) && [ -n "$v" ]; then
+	fact cpus "$v"
+else
+	fail cpus "nproc failed"
+fi
+
+v=
+if [ -r /proc/meminfo ]; then
+	v=$(awk '$1 == "MemTotal:" && $3 == "kB" { printf "%.0f", $2 * 1024 }' /proc/meminfo)
+fi
+case $v in
+'' | *[!0-9]*) fail memoryBytes "cannot read /proc/meminfo" ;;
+*) fact memoryBytes "$v" ;;
+esac
+
+# Whether root may log in over SSH, from sshd's effective configuration.
+# sshd -T reads the host keys, so it needs root.
+sshd_bin=$(command -v sshd 2>/dev/null) || sshd_bin=
+for d in /usr/sbin /sbin; do
+	if [ -z "$sshd_bin" ] && [ -x "$d/sshd" ]; then
+		sshd_bin=$d/sshd
+	fi
+done
+if [ -z "$sshd_bin" ]; then
+	fail ssh.permitRootLogin "sshd not found"
+elif [ "$(id -u)" -ne 0 ]; then
+	fail ssh.permitRootLogin "permission denied"
+elif v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null | awk '$1 == "permitrootlogin" { print $2; exit }') && [ -n "$v" ]; then
+	fact ssh.permitRootLogin "$v"
+else
+	fail ssh.permitRootLogin "sshd -T failed"
+fi

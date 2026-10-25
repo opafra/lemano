@@ -5,28 +5,190 @@ package discovery
 
 import (
 	_ "embed"
+	"encoding/base64"
 	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/opafra/lemano/internal/kinds"
+	"github.com/opafra/lemano/internal/wire"
 )
 
-// ScriptVersion is the version of the identity script, sent in the header
-// of its stream. It changes whenever the script's output changes.
-const ScriptVersion = "0.1.0"
+// ScriptVersion is the version of the discovery scripts, sent in the
+// header of their streams. It changes whenever their output changes.
+const ScriptVersion = "0.2.0"
+
+// DefaultStepTimeout is the time limit of one step when none is given.
+const DefaultStepTimeout = 60 * time.Second
+
+// FactsKind is the name under which the facts step runs and reports its
+// errors.
+const FactsKind = "fact"
 
 // maxPassIDLen bounds a pass ID; "pass-" and a UUID take 41 bytes.
 const maxPassIDLen = 128
 
 //go:embed identity.sh
-var identityScript string
+var factsStep string
 
-// IdentityScript returns the identity script for one pass, ready to be
-// sent to `sh -s`. The pass ID is set in the script so the stream's header
-// names the pass it belongs to. It may hold only ASCII letters, digits,
-// '.', '_' and '-', which need no quoting in the shell.
-func IdentityScript(passID string) ([]byte, error) {
+//go:embed frame.sh
+var frame string
+
+// Step is one kind's step in a discovery script.
+type Step struct {
+	// Kind is the kind's name: ASCII letters and digits.
+	Kind string
+	// Script is the step, a POSIX sh fragment.
+	Script string
+}
+
+// InventoryOptions describes the first script of a pass, which reads the
+// facts and every kind.
+type InventoryOptions struct {
+	// PassID names the pass in the stream's header. It may hold only
+	// ASCII letters, digits, '.', '_' and '-'.
+	PassID string
+	// Helpers is the shell helper library placed in front of every step.
+	Helpers string
+	// Steps are the kinds' read steps, in the order they run. The facts
+	// step always runs first.
+	Steps []Step
+	// StepTimeout is the time limit of each step, rounded up to whole
+	// seconds; zero means DefaultStepTimeout.
+	StepTimeout time.Duration
+	// IncludePaths and ExcludePaths are the target's extra paths to read
+	// and paths to leave out, for the kinds that walk files. They are
+	// passed to the steps as LEMANO_INCLUDE_PATHS and
+	// LEMANO_EXCLUDE_PATHS, one absolute path per line.
+	IncludePaths []string
+	ExcludePaths []string
+}
+
+// InventoryScript returns the first script of a pass, ready to be sent to
+// `sh -s`: the facts step, then each kind's read step with
+// LEMANO_OP=discover, each in a child shell under the time limit per
+// step, all printing one record stream.
+func InventoryScript(o InventoryOptions) ([]byte, error) {
+	if !validPassID(o.PassID) {
+		return nil, errors.New("pass ID must be 1 to 128 ASCII letters, digits, '.', '_' or '-'")
+	}
+	var b strings.Builder
+	if err := writePreamble(&b, o.PassID, o.Helpers, o.StepTimeout); err != nil {
+		return nil, err
+	}
+	for _, v := range []struct {
+		name  string
+		paths []string
+	}{{"LEMANO_INCLUDE_PATHS", o.IncludePaths}, {"LEMANO_EXCLUDE_PATHS", o.ExcludePaths}} {
+		for _, p := range v.paths {
+			if !ValidPath(p) {
+				return nil, fmt.Errorf("%s: %q is not an absolute path without control characters", v.name, p)
+			}
+		}
+		b.WriteString(v.name + "=" + shellQuote(strings.Join(v.paths, "\n")) + "\nexport " + v.name + "\n")
+	}
+	b.WriteString(frame)
+	b.WriteString("\nlemano_header\n{\n")
+	b.WriteString("lemano_run " + FactsKind + " " + shellQuote(factsStep) + "\n")
+	seen := map[string]bool{FactsKind: true}
+	for _, s := range o.Steps {
+		if !validKindName(s.Kind) || seen[s.Kind] {
+			return nil, fmt.Errorf("step %q: a kind name is ASCII letters and digits, once per script", s.Kind)
+		}
+		seen[s.Kind] = true
+		if strings.Contains(s.Script, "\r") {
+			return nil, fmt.Errorf("step %s has carriage returns", s.Kind)
+		}
+		b.WriteString("lemano_run " + s.Kind + " " + shellQuote(s.Script) + "\n")
+	}
+	b.WriteString("} </dev/null | lemano_footer\n")
+	return []byte(b.String()), nil
+}
+
+// ContentScript returns the second script of a pass: it prints the
+// content of each listed file as C records, in 48 KiB chunks, and an E
+// record for a file it cannot read. Paths travel base64-encoded, so any
+// byte in a path is safe.
+func ContentScript(passID, helpers string, stepTimeout time.Duration, paths []string) ([]byte, error) {
 	if !validPassID(passID) {
 		return nil, errors.New("pass ID must be 1 to 128 ASCII letters, digits, '.', '_' or '-'")
 	}
-	return []byte("LEMANO_PASS_ID=" + passID + "\n" + identityScript), nil
+	var b strings.Builder
+	if err := writePreamble(&b, passID, helpers, stepTimeout); err != nil {
+		return nil, err
+	}
+	b.WriteString(frame)
+	b.WriteString("\nlemano_header\n{\n")
+	for _, p := range paths {
+		if p == "" || strings.ContainsRune(p, 0) {
+			return nil, errors.New("a content path is empty or holds a NUL byte")
+		}
+		b.WriteString("lemano_content " + base64.StdEncoding.EncodeToString([]byte(p)) + "\n")
+	}
+	b.WriteString("} </dev/null | lemano_footer\n")
+	return []byte(b.String()), nil
+}
+
+// IdentityScript returns an inventory script that reads the facts only,
+// with the built-in helper library.
+func IdentityScript(passID string) ([]byte, error) {
+	set, err := kinds.Builtin()
+	if err != nil {
+		return nil, err
+	}
+	return InventoryScript(InventoryOptions{PassID: passID, Helpers: set.Helpers()})
+}
+
+func writePreamble(b *strings.Builder, passID, helpers string, timeout time.Duration) error {
+	if strings.Contains(helpers, "\r") {
+		return errors.New("the helper library has carriage returns")
+	}
+	if timeout <= 0 {
+		timeout = DefaultStepTimeout
+	}
+	secs := int64(math.Ceil(timeout.Seconds()))
+	b.WriteString("LEMANO_PASS_ID=" + passID + "\n")
+	b.WriteString("LEMANO_WIRE=" + strconv.Itoa(wire.Version) + "\n")
+	b.WriteString("LEMANO_SCRIPT_VERSION=" + ScriptVersion + "\n")
+	b.WriteString("LEMANO_COMMAND_TIMEOUT=" + strconv.FormatInt(secs, 10) + "\nexport LEMANO_COMMAND_TIMEOUT\n")
+	b.WriteString("lemano_lib=" + shellQuote(helpers) + "\n")
+	return nil
+}
+
+// shellQuote quotes s for POSIX sh: in single quotes, with each single
+// quote written as '\”.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// ValidPath reports whether p is an absolute path without control
+// characters, as target files may name for discovery.
+func ValidPath(p string) bool {
+	if !strings.HasPrefix(p, "/") || len(p) > 4096 {
+		return false
+	}
+	for _, r := range p {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+func validKindName(s string) bool {
+	if s == "" || len(s) > 63 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
 }
 
 func validPassID(s string) bool {

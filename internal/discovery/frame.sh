@@ -1,0 +1,105 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The frame of every discovery script. The engine sends a script made of
+# a few assignments (the pass ID, the time limit per step, the helper
+# library in lemano_lib), this frame, and a block of steps whose output
+# goes through lemano_footer:
+#
+#   lemano_header
+#   {
+#   	lemano_run fact '<the facts step>'
+#   	lemano_run Sysctl '<the kind's read.sh>'
+#   } </dev/null | lemano_footer
+#
+# The steps' records pass through lemano_footer, which counts them and
+# prints the footer, so a step may run in a child shell of its own and be
+# stopped by its time limit without losing the count.
+#
+# Nothing is written to the host's disk.
+# shellcheck disable=SC2154 # lemano_lib and LEMANO_* are set before the frame
+
+set -u
+LC_ALL=C
+export LC_ALL
+# An ordinary user's PATH often lacks the sbin directories, where tools
+# such as sysctl and sshd live on the Debian family.
+PATH=${PATH:-/usr/bin:/bin}:/usr/local/sbin:/usr/sbin:/sbin
+export PATH
+# Steps read files under LEMANO_ROOT, which only a kind's own tests set.
+LEMANO_ROOT=
+export LEMANO_ROOT
+
+eval "$lemano_lib"
+
+lemano_now() {
+	date -u +%Y-%m-%dT%H:%M:%SZ
+}
+
+lemano_header() {
+	printf 'H\t%s\t%s\t%s\t%s\n' "$LEMANO_WIRE" "$LEMANO_SCRIPT_VERSION" "$LEMANO_PASS_ID" "$(lemano_now)"
+}
+
+# lemano_run KIND STEP: runs STEP, a kind's step, in a child shell with
+# set -eu, the helper library, LEMANO_KIND and LEMANO_OP=discover, under
+# the time limit per step. A step that runs out of time or fails gets an
+# E record for its whole kind (an empty scope), and the next step runs.
+lemano_run() {
+	LEMANO_KIND=$1
+	LEMANO_OP=discover
+	export LEMANO_KIND LEMANO_OP
+	lemano_rc=0
+	lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" sh -c "set -eu
+$lemano_lib
+$2" "lemano-$1" </dev/null || lemano_rc=$?
+	case $lemano_rc in
+	0) ;;
+	124 | 137) lemano_emit_error "$1" "" "stopped after ${LEMANO_COMMAND_TIMEOUT}s, the time limit per step" ;;
+	*) lemano_emit_error "$1" "" "the step failed with exit status $lemano_rc" ;;
+	esac
+}
+
+# lemano_content PATH_BASE64: prints the content of one file as C records
+# of 48 KiB (65536 base64 characters) each, numbered from 0. An empty
+# file has no record. Symbolic links are not followed.
+lemano_content() {
+	lemano_c_path=$(printf '%s' "$1" | base64 -d && printf x) || lemano_c_path=x
+	lemano_c_path=${lemano_c_path%x}
+	if [ -z "$lemano_c_path" ]; then
+		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a valid path")"
+	elif [ -h "$lemano_c_path" ] || [ ! -f "$lemano_c_path" ]; then
+		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a regular file")"
+	elif [ ! -r "$lemano_c_path" ]; then
+		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "permission denied")"
+	else
+		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" base64 -w 65536 -- "$lemano_c_path" </dev/null |
+			awk -v id="$1" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+	fi
+}
+
+# lemano_footer: passes the records of the steps through, counts them,
+# and prints the footer. A line that is not a record (a step printing
+# stray output) is dropped and reported once.
+lemano_footer() {
+	awk -v dropped_msg="$(lemano_b64 "dropped output lines that are not records")" '
+		/^[FOCE]\t/ { print; n[substr($0, 1, 1)]++; next }
+		/^$/ { next }
+		{ dropped++ }
+		END {
+			if (dropped) {
+				printf "E\tscript\t\t%s\n", dropped_msg
+				n["E"]++
+			}
+			cmd = "date -u +%Y-%m-%dT%H:%M:%SZ"
+			cmd | getline now
+			close(cmd)
+			counts = "H=1"
+			split("C E F O", types, " ")
+			for (i = 1; i <= 4; i++) {
+				t = types[i]
+				if (n[t] > 0) counts = counts "," t "=" n[t]
+			}
+			printf "Z\t%s\t%s\n", counts, now
+		}
+	'
+}

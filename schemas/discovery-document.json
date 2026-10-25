@@ -61,8 +61,9 @@
       "items": { "$ref": "#/$defs/error" }
     },
     "coverage": {
-      "description": "Which kinds were read and which failed.",
+      "description": "Which kinds were read and which failed, in reading order.",
       "type": "object",
+      "required": ["kindsRead", "kindsFailed"],
       "additionalProperties": false,
       "properties": {
         "kindsRead": { "type": "array", "items": { "type": "string", "minLength": 1 } },
@@ -126,7 +127,45 @@
           "required": ["running"],
           "additionalProperties": false,
           "properties": {
-            "running": { "type": "string", "minLength": 1 }
+            "running": { "type": "string", "minLength": 1 },
+            "installed": {
+              "description": "The installed kernels, in the form uname -r prints, sorted. Absent when the package manager knows none.",
+              "type": "array",
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
+        "rebootRequired": {
+          "description": "Whether the host waits for a reboot to complete an update. Volatile. Absent when it cannot be known on the host.",
+          "type": "boolean"
+        },
+        "updates": {
+          "description": "Package updates known to the host's package cache. Volatile. A count is absent when it cannot be known.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "pending": { "type": "integer", "minimum": 0 },
+            "security": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "virtualization": {
+          "description": "The virtualization or container technology the host runs under, as systemd-detect-virt names it; none on bare metal.",
+          "type": "string",
+          "minLength": 1
+        },
+        "cpus": { "description": "The number of processors available.", "type": "integer", "minimum": 0 },
+        "memoryBytes": { "description": "Total memory, in bytes.", "type": "integer", "minimum": 0 },
+        "ssh": {
+          "description": "Facts from sshd's effective configuration.",
+          "type": "object",
+          "required": ["permitRootLogin"],
+          "additionalProperties": false,
+          "properties": {
+            "permitRootLogin": {
+              "description": "sshd's PermitRootLogin setting, as sshd -T prints it.",
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "bootAppId": {

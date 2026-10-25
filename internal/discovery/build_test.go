@@ -48,8 +48,16 @@ func debianFacts() []fact {
 		{FactOSPrettyName, "Debian GNU/Linux 12 (bookworm)"},
 		{FactArch, "x86_64"},
 		{FactKernelRunning, "6.1.0-28-amd64"},
+		{FactKernelInstalled, "6.1.0-28-amd64\n6.1.0-27-amd64"},
 		{FactBootAppID, "f86f9427-a8d5-4407-9139-35992e511fcb"},
 		{FactUptimeSeconds, "1209600"},
+		{FactRebootRequired, "false"},
+		{FactUpdatesPending, "14"},
+		{FactUpdatesSecurity, "unknown"},
+		{FactVirtualization, "kvm"},
+		{FactCPUs, "4"},
+		{FactMemoryBytes, "8589934592"},
+		{FactSSHPermitRootLogin, "no"},
 	}
 }
 
@@ -130,7 +138,8 @@ func replaceFact(name string, with ...fact) func([]fact) []fact {
 }
 
 func debianDocument() *Document {
-	up := int64(1209600)
+	up, pending, cpus, mem := int64(1209600), int64(14), int64(4), int64(8589934592)
+	reboot := false
 	end := testEnd
 	return &Document{
 		Format:     Format,
@@ -142,15 +151,21 @@ func debianDocument() *Document {
 		Script:     Script{Wire: wire.Version, Version: ScriptVersion},
 		Privilege:  PrivilegeRoot,
 		Facts: Facts{
-			MachineAppID:  "3d50e939-717c-4e54-89bc-a853ca72aff7",
-			HostKeySHA256: testFingerprint(),
-			Hostname:      "web-07",
-			OS:            &OS{ID: "debian", IDLike: []string{}, VersionID: "12", PrettyName: "Debian GNU/Linux 12 (bookworm)"},
-			Family:        FamilyDebian,
-			Arch:          "x86_64",
-			Kernel:        &Kernel{Running: "6.1.0-28-amd64"},
-			BootAppID:     "f86f9427-a8d5-4407-9139-35992e511fcb",
-			UptimeSeconds: &up,
+			MachineAppID:   "3d50e939-717c-4e54-89bc-a853ca72aff7",
+			HostKeySHA256:  testFingerprint(),
+			Hostname:       "web-07",
+			OS:             &OS{ID: "debian", IDLike: []string{}, VersionID: "12", PrettyName: "Debian GNU/Linux 12 (bookworm)"},
+			Family:         FamilyDebian,
+			Arch:           "x86_64",
+			Kernel:         &Kernel{Running: "6.1.0-28-amd64", Installed: []string{"6.1.0-27-amd64", "6.1.0-28-amd64"}},
+			BootAppID:      "f86f9427-a8d5-4407-9139-35992e511fcb",
+			UptimeSeconds:  &up,
+			RebootRequired: &reboot,
+			Updates:        &Updates{Pending: &pending},
+			Virtualization: "kvm",
+			CPUs:           &cpus,
+			MemoryBytes:    &mem,
+			SSH:            &SSH{PermitRootLogin: "no"},
 		},
 		Objects: []Object{},
 		Errors:  []Error{},
@@ -246,17 +261,14 @@ func TestBuild(t *testing.T) {
 				ended := testStart.Add(time.Minute)
 				d.FinishedAt = &ended
 				d.Result = ResultPartial
-				d.Facts.Arch = ""
-				d.Facts.Kernel = nil
-				d.Facts.BootAppID = ""
-				d.Facts.UptimeSeconds = nil
-				d.Errors = []Error{
-					{Kind: "fact", Scope: FactArch, Message: "not reported"},
-					{Kind: "fact", Scope: FactKernelRunning, Message: "not reported"},
-					{Kind: "fact", Scope: FactBootAppID, Message: "not reported"},
-					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not reported"},
-					{Kind: "wire", Scope: "stream", Message: wire.ErrTruncated.Error()},
+				f := Facts{MachineAppID: d.Facts.MachineAppID, HostKeySHA256: d.Facts.HostKeySHA256,
+					Hostname: d.Facts.Hostname, OS: d.Facts.OS, Family: d.Facts.Family}
+				d.Facts = f
+				d.Errors = nil
+				for _, name := range requiredFacts()[6:] {
+					d.Errors = append(d.Errors, Error{Kind: "fact", Scope: name, Message: "not reported"})
 				}
+				d.Errors = append(d.Errors, Error{Kind: "wire", Scope: "stream", Message: wire.ErrTruncated.Error()})
 			},
 		},
 		{
@@ -330,7 +342,7 @@ func TestBuild(t *testing.T) {
 		{
 			name: "facts of a newer script are ignored",
 			stream: func(t *testing.T) []byte {
-				return debianStream(t, func(f []fact) []fact { return append(f, fact{"cpus", "4"}) })
+				return debianStream(t, func(f []fact) []fact { return append(f, fact{"futureFact", "4"}) })
 			},
 			want: func(*Document) {},
 		},
@@ -348,7 +360,7 @@ func TestBuild(t *testing.T) {
 				d.Facts.Hostname = ""
 				d.Errors = []Error{
 					{Kind: "fact", Scope: FactHostname, Message: "empty"},
-					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not a whole number of seconds"},
+					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not a whole number"},
 				}
 			},
 		},
@@ -366,24 +378,24 @@ func TestBuild(t *testing.T) {
 		{
 			name: "a line lost on the way",
 			stream: func(t *testing.T) []byte {
-				return writeStream(t, streamSpec{facts: debianFacts(), raw: []string{"F\tcpus\tNA=="}})
+				return writeStream(t, streamSpec{facts: debianFacts(), raw: []string{"F\tfutureFact\tNA=="}})
 			},
 			want: func(d *Document) {
 				d.Result = ResultPartial
-				d.Errors = []Error{{Kind: "wire", Scope: "line 13", Message: "record counts differ from the footer: F: footer says 10, received 11"}}
+				d.Errors = []Error{{Kind: "wire", Scope: "line 21", Message: "record counts differ from the footer: F: footer says 18, received 19"}}
 			},
 		},
 		{
 			name: "malformed line",
 			stream: func(t *testing.T) []byte {
-				return writeStream(t, streamSpec{facts: debianFacts()[:9], raw: []string{"F\tuptimeSeconds\t*"}})
+				return writeStream(t, streamSpec{facts: replaceFact(FactUptimeSeconds)(debianFacts()), raw: []string{"F\tuptimeSeconds\t*"}})
 			},
 			want: func(d *Document) {
 				d.Result = ResultPartial
 				d.Facts.UptimeSeconds = nil
 				d.Errors = []Error{
-					{Kind: "wire", Scope: "line 11", Message: "malformed record: fact value is not valid base64"},
-					{Kind: "wire", Scope: "line 12", Message: "record counts differ from the footer: F: footer says 9, received 10"},
+					{Kind: "wire", Scope: "line 19", Message: "malformed record: fact value is not valid base64"},
+					{Kind: "wire", Scope: "line 20", Message: "record counts differ from the footer: F: footer says 17, received 18"},
 					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not reported"},
 				}
 			},

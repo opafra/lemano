@@ -9,16 +9,19 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/opafra/lemano/internal/kinds"
 	"github.com/opafra/lemano/internal/wire"
 )
 
 // Input is what the caller knows about a pass that the host does not
-// report: the target's name, the pass ID, and what the connection learned.
+// report: the target's name, the pass ID, what the connection learned,
+// and which kinds the script ran.
 type Input struct {
 	// Target is the target's name.
 	Target string
@@ -36,6 +39,12 @@ type Input struct {
 	EndedAt time.Time
 	// Limits bounds the stream; zero fields take the wire defaults.
 	Limits wire.Limits
+	// Kinds types and checks the objects in the stream. Objects of a kind
+	// not in it are refused.
+	Kinds *kinds.Set
+	// Ran lists the kinds the script ran, in order. They make the
+	// document's coverage; none leaves it out.
+	Ran []string
 }
 
 func (in Input) validate() error {
@@ -48,6 +57,14 @@ func (in Input) validate() error {
 		return fmt.Errorf("privilege %q is neither root nor user", in.Privilege)
 	case !validFingerprint(in.HostKeySHA256):
 		return errors.New("host key fingerprint is not SHA256: and 43 base64 characters")
+	}
+	for _, k := range in.Ran {
+		if in.Kinds == nil {
+			return errors.New("kinds ran but no kind set was given")
+		}
+		if _, ok := in.Kinds.Get(k); !ok {
+			return fmt.Errorf("kind %s ran but is not in the kind set", k)
+		}
 	}
 	return nil
 }
@@ -63,12 +80,13 @@ func validFingerprint(s string) bool {
 
 const sha256Size = 32
 
-// Build reads an identity stream and returns its discovery document.
+// Build reads an inventory stream and returns its discovery document.
 //
-// A stream that is cut off, malformed in places, or reports facts it could
-// not read still gives a document, with result "partial" and the problems
-// in Errors. Build returns an error only when there is nothing to build
-// on: invalid input, or a stream that ends or fails before its header.
+// A stream that is cut off, malformed in places, or reports facts or
+// kinds it could not read still gives a document, with result "partial"
+// and the problems in Errors. Build returns an error only when there is
+// nothing to build on: invalid input, or a stream that ends or fails
+// before its header.
 //
 // Build stops reading when ctx is done and records the pass as partial,
 // but it cannot interrupt a Read that blocks: the caller closes r (the SSH
@@ -82,7 +100,7 @@ func Build(ctx context.Context, r io.Reader, in Input) (*Document, error) {
 	for {
 		if err := ctx.Err(); err != nil {
 			if !b.header {
-				return nil, fmt.Errorf("read identity stream: %w", err)
+				return nil, fmt.Errorf("read inventory stream: %w", err)
 			}
 			b.addError("wire", "stream", "stopped before the end: "+err.Error())
 			break
@@ -98,7 +116,7 @@ func Build(ctx context.Context, r io.Reader, in Input) (*Document, error) {
 		}
 		if err != nil {
 			if !b.header {
-				return nil, fmt.Errorf("read identity stream: %w", err)
+				return nil, fmt.Errorf("read inventory stream: %w", err)
 			}
 			if !errors.Is(err, wire.ErrTruncated) {
 				// finish reports the missing footer itself.
@@ -111,14 +129,25 @@ func Build(ctx context.Context, r io.Reader, in Input) (*Document, error) {
 	return b.finish(), nil
 }
 
+// MaxObjects bounds the objects one stream may report; a host with more
+// resources than this is not something a pass can hold in memory safely.
+const MaxObjects = 1_000_000
+
+// objectKey identifies an object in a stream.
+type objectKey struct{ kind, id string }
+
 // builder collects one stream into a document.
 type builder struct {
-	in     Input
-	doc    *Document
-	header bool
-	footer bool
-	seen   map[string]bool
-	os     map[string]string
+	in        Input
+	doc       *Document
+	header    bool
+	footer    bool
+	seen      map[string]bool
+	os        map[string]string
+	installed []string
+	objects   map[objectKey][]kinds.Field
+	order     []objectKey
+	tooMany   bool
 }
 
 func newBuilder(in Input) *builder {
@@ -133,8 +162,9 @@ func newBuilder(in Input) *builder {
 			Objects:   []Object{},
 			Errors:    []Error{},
 		},
-		seen: map[string]bool{},
-		os:   map[string]string{},
+		seen:    map[string]bool{},
+		os:      map[string]string{},
+		objects: map[objectKey][]kinds.Field{},
 	}
 }
 
@@ -153,6 +183,20 @@ func (b *builder) record(rec wire.Record) {
 		}
 	case *wire.Fact:
 		b.fact(r.Name, r.Value)
+	case *wire.Object:
+		key := objectKey{r.Kind, r.Identity}
+		fields, ok := b.objects[key]
+		if !ok {
+			if len(b.order) >= MaxObjects {
+				if !b.tooMany {
+					b.tooMany = true
+					b.addError("wire", "stream", "more than "+strconv.Itoa(MaxObjects)+" objects; the rest is ignored")
+				}
+				return
+			}
+			b.order = append(b.order, key)
+		}
+		b.objects[key] = append(fields, kinds.Field{Name: r.Field, Value: r.Value})
 	case *wire.ErrorRecord:
 		b.addError(r.Kind, r.Scope, r.Message)
 	case *wire.Footer:
@@ -160,8 +204,8 @@ func (b *builder) record(rec wire.Record) {
 		t := r.EndedAt
 		b.doc.FinishedAt = &t
 	default:
-		// The identity pass reads no objects or content; records of other
-		// types belong to later scripts and are ignored here.
+		// Content chunks belong to the content script; they are read by
+		// ReadContent, not here.
 	}
 }
 
@@ -197,7 +241,7 @@ func (b *builder) fact(name string, value []byte) {
 			return
 		}
 		b.setID(target, id)
-	case FactHostname, FactArch, FactKernelRunning:
+	case FactHostname, FactArch, FactKernelRunning, FactVirtualization, FactSSHPermitRootLogin:
 		s, ok := b.text(name, value)
 		if !ok {
 			return
@@ -207,22 +251,67 @@ func (b *builder) fact(name string, value []byte) {
 			f.Hostname = s
 		case FactArch:
 			f.Arch = s
+		case FactVirtualization:
+			f.Virtualization = s
+		case FactSSHPermitRootLogin:
+			f.SSH = &SSH{PermitRootLogin: s}
 		default:
 			f.Kernel = &Kernel{Running: s}
 		}
+	case FactKernelInstalled:
+		if !utf8.Valid(value) {
+			b.addError("fact", name, "not valid UTF-8")
+			return
+		}
+		list := strings.Fields(string(value))
+		slices.Sort(list)
+		b.installed = slices.Compact(list)
 	case FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName:
 		if !utf8.Valid(value) {
 			b.addError("fact", name, "not valid UTF-8")
 			return
 		}
 		b.os[name] = string(value)
-	case FactUptimeSeconds:
+	case FactUptimeSeconds, FactCPUs, FactMemoryBytes:
 		n, err := strconv.ParseInt(string(value), 10, 64)
 		if err != nil || n < 0 {
-			b.addError("fact", name, "not a whole number of seconds")
+			b.addError("fact", name, "not a whole number")
 			return
 		}
-		f.UptimeSeconds = &n
+		switch name {
+		case FactUptimeSeconds:
+			f.UptimeSeconds = &n
+		case FactCPUs:
+			f.CPUs = &n
+		default:
+			f.MemoryBytes = &n
+		}
+	case FactUpdatesPending, FactUpdatesSecurity:
+		if string(value) != unknownValue {
+			n, err := strconv.ParseInt(string(value), 10, 64)
+			if err != nil || n < 0 {
+				b.addError("fact", name, "not a whole number")
+				return
+			}
+			if f.Updates == nil {
+				f.Updates = &Updates{}
+			}
+			if name == FactUpdatesPending {
+				f.Updates.Pending = &n
+			} else {
+				f.Updates.Security = &n
+			}
+		}
+	case FactRebootRequired:
+		switch string(value) {
+		case "true", "false":
+			v := string(value) == "true"
+			f.RebootRequired = &v
+		case unknownValue:
+		default:
+			b.addError("fact", name, "not true, false or unknown")
+			return
+		}
 	default:
 		// A fact from a newer script: ignored.
 		return
@@ -251,13 +340,15 @@ func (b *builder) text(name string, value []byte) (string, bool) {
 	return string(value), true
 }
 
-// requiredFacts are the facts the identity script always reports, as a
-// value or as an error.
+// requiredFacts are the facts the facts step always reports, as a value
+// or as an error.
 func requiredFacts() []string {
 	return []string{
 		FactMachineAppID, FactHostname,
 		FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName,
-		FactArch, FactKernelRunning, FactBootAppID, FactUptimeSeconds,
+		FactArch, FactKernelRunning, FactKernelInstalled, FactBootAppID, FactUptimeSeconds,
+		FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity,
+		FactVirtualization, FactCPUs, FactMemoryBytes, FactSSHPermitRootLogin,
 	}
 }
 
@@ -285,18 +376,23 @@ func (b *builder) finish() *Document {
 	} else {
 		d.Facts.Family = FamilyUnknown
 	}
+	if d.Facts.Kernel != nil && len(b.installed) > 0 {
+		d.Facts.Kernel.Installed = b.installed
+	}
 
 	reported := map[string]bool{}
 	for _, e := range d.Errors {
-		if e.Kind == "fact" {
+		if e.Kind == FactsKind {
 			reported[e.Scope] = true
 		}
 	}
 	for _, name := range requiredFacts() {
 		if !b.seen[name] && !reported[name] {
-			b.addError("fact", name, "not reported")
+			b.addError(FactsKind, name, "not reported")
 		}
 	}
+
+	b.objectsAndCoverage()
 
 	if !b.footer {
 		b.addError("wire", "stream", wire.ErrTruncated.Error())
@@ -310,4 +406,65 @@ func (b *builder) finish() *Document {
 		d.Result = ResultPartial
 	}
 	return d
+}
+
+// objectsAndCoverage types and checks each object against its kind, and
+// decides which kinds were read and which failed. A kind failed when its
+// step stopped (an error with an empty scope), when it reported errors and
+// no object, or when one of its objects does not match its schema. An
+// error about one path or identity alone leaves the kind read.
+func (b *builder) objectsAndCoverage() {
+	d := b.doc
+	bad := map[string]bool{}
+	count := map[string]int{}
+	for _, key := range b.order {
+		var k *kinds.Kind
+		if b.in.Kinds != nil {
+			k, _ = b.in.Kinds.Get(key.kind)
+		}
+		switch {
+		case k == nil:
+			b.addError(key.kind, "", "objects of a kind this engine does not know")
+			continue
+		case !slices.Contains(b.in.Ran, key.kind):
+			b.addError(key.kind, "", "objects of a kind the script did not run")
+			continue
+		case key.id == "" || !utf8.ValidString(key.id):
+			b.addError(key.kind, "", "an object without a valid identity")
+			bad[key.kind] = true
+			continue
+		}
+		status, err := k.DecodeStatus(b.objects[key])
+		if err == nil {
+			err = k.ValidateStatus(status)
+		}
+		if err != nil {
+			b.addError(key.kind, key.id, err.Error())
+			bad[key.kind] = true
+			continue
+		}
+		count[key.kind]++
+		d.Objects = append(d.Objects, Object{Kind: key.kind, ID: key.id, Status: status})
+	}
+	b.objects = nil
+	if len(b.in.Ran) == 0 {
+		return
+	}
+	stopped := map[string]bool{}
+	reported := map[string]bool{}
+	for _, e := range d.Errors {
+		reported[e.Kind] = true
+		if e.Scope == "" {
+			stopped[e.Kind] = true
+		}
+	}
+	cov := &Coverage{KindsRead: []string{}, KindsFailed: []string{}}
+	for _, kind := range b.in.Ran {
+		if bad[kind] || stopped[kind] || (reported[kind] && count[kind] == 0) {
+			cov.KindsFailed = append(cov.KindsFailed, kind)
+		} else {
+			cov.KindsRead = append(cov.KindsRead, kind)
+		}
+	}
+	d.Coverage = cov
 }

@@ -3,21 +3,36 @@
 
 package discovery
 
-// Fact names, as the identity script sends them and as paths into Facts.
+import "slices"
+
+// Fact names, as the facts step sends them and as paths into Facts.
 const (
-	FactMachineAppID  = "machineAppId"
-	FactHostKeySHA256 = "hostKeySha256"
-	FactHostname      = "hostname"
-	FactOSID          = "os.id"
-	FactOSVersionID   = "os.versionId"
-	FactOSIDLike      = "os.idLike"
-	FactOSPrettyName  = "os.prettyName"
-	FactFamily        = "family"
-	FactArch          = "arch"
-	FactKernelRunning = "kernel.running"
-	FactBootAppID     = "bootAppId"
-	FactUptimeSeconds = "uptimeSeconds"
+	FactMachineAppID       = "machineAppId"
+	FactHostKeySHA256      = "hostKeySha256"
+	FactHostname           = "hostname"
+	FactOSID               = "os.id"
+	FactOSVersionID        = "os.versionId"
+	FactOSIDLike           = "os.idLike"
+	FactOSPrettyName       = "os.prettyName"
+	FactFamily             = "family"
+	FactArch               = "arch"
+	FactKernelRunning      = "kernel.running"
+	FactKernelInstalled    = "kernel.installed"
+	FactBootAppID          = "bootAppId"
+	FactUptimeSeconds      = "uptimeSeconds"
+	FactRebootRequired     = "rebootRequired"
+	FactUpdatesPending     = "updates.pending"
+	FactUpdatesSecurity    = "updates.security"
+	FactVirtualization     = "virtualization"
+	FactCPUs               = "cpus"
+	FactMemoryBytes        = "memoryBytes"
+	FactSSHPermitRootLogin = "ssh.permitRootLogin"
 )
+
+// unknownValue is what the facts step sends for a fact it could not
+// determine without it being an error (no package cache, no
+// needs-restarting tool).
+const unknownValue = "unknown"
 
 // Names under which the script sends a raw ID when the host cannot derive
 // the application-specific one. Distinct names make the raw value fail
@@ -34,21 +49,23 @@ func CountedFacts() []string {
 	return []string{
 		FactMachineAppID, FactHostKeySHA256, FactHostname,
 		FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName,
-		FactFamily, FactArch, FactKernelRunning,
+		FactFamily, FactArch, FactKernelRunning, FactKernelInstalled,
+		FactVirtualization, FactCPUs, FactMemoryBytes, FactSSHPermitRootLogin,
 	}
 }
 
-// VolatileFacts returns the facts that change without the target
-// changing: the uptime grows by itself and the boot ID changes at every
-// reboot. They are kept with each pass, never a reason for a generation;
-// a changed boot ID tells the engine the host rebooted.
+// VolatileFacts returns the facts that change without the target's
+// configuration changing: the uptime grows by itself, the boot ID changes
+// at every reboot, and pending updates and a pending reboot follow the
+// package archives. They are reported with each pass, never a reason for
+// a generation; a changed boot ID tells the engine the host rebooted.
 func VolatileFacts() []string {
-	return []string{FactBootAppID, FactUptimeSeconds}
+	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity}
 }
 
 // IsVolatile reports whether the named fact is volatile.
 func IsVolatile(name string) bool {
-	return name == FactBootAppID || name == FactUptimeSeconds
+	return slices.Contains(VolatileFacts(), name)
 }
 
 // Counted returns a copy of f without its volatile facts, the part to
@@ -57,6 +74,8 @@ func (f Facts) Counted() Facts {
 	c := f
 	c.BootAppID = ""
 	c.UptimeSeconds = nil
+	c.RebootRequired = nil
+	c.Updates = nil
 	if f.OS != nil {
 		o := *f.OS
 		o.IDLike = append([]string{}, f.OS.IDLike...)
@@ -64,7 +83,20 @@ func (f Facts) Counted() Facts {
 	}
 	if f.Kernel != nil {
 		k := *f.Kernel
+		k.Installed = slices.Clone(f.Kernel.Installed)
 		c.Kernel = &k
 	}
+	if f.SSH != nil {
+		s := *f.SSH
+		c.SSH = &s
+	}
 	return c
+}
+
+// Volatile returns only the volatile facts of f.
+func (f Facts) Volatile() VolatileState {
+	return VolatileState{
+		BootAppID: f.BootAppID, UptimeSeconds: f.UptimeSeconds,
+		RebootRequired: f.RebootRequired, Updates: f.Updates,
+	}
 }

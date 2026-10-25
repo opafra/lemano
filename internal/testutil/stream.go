@@ -44,8 +44,16 @@ func DebianFacts(hostname string) []Fact {
 		{discovery.FactOSPrettyName, "Debian GNU/Linux 12 (bookworm)"},
 		{discovery.FactArch, "x86_64"},
 		{discovery.FactKernelRunning, "6.1.0-28-amd64"},
+		{discovery.FactKernelInstalled, "6.1.0-27-amd64\n6.1.0-28-amd64"},
 		{discovery.FactBootAppID, BootAppID},
 		{discovery.FactUptimeSeconds, "1209600"},
+		{discovery.FactRebootRequired, "false"},
+		{discovery.FactUpdatesPending, "14"},
+		{discovery.FactUpdatesSecurity, "3"},
+		{discovery.FactVirtualization, "kvm"},
+		{discovery.FactCPUs, "4"},
+		{discovery.FactMemoryBytes, "8589934592"},
+		{discovery.FactSSHPermitRootLogin, "no"},
 	}
 }
 
@@ -77,11 +85,33 @@ func DropFact(facts []Fact, name string) []Fact {
 	return out
 }
 
-// Stream describes a recorded identity stream.
+// Object is one object of a recorded stream: its kind, its identity and
+// its fields as name and value, in order.
+type Object struct {
+	Kind, ID string
+	Fields   [][2]string
+}
+
+// KindError is an E record of a kind.
+type KindError struct{ Kind, Scope, Message string }
+
+// Content is the content of one file in a recorded content stream.
+type Content struct {
+	Path string
+	Data []byte
+}
+
+// Stream describes a recorded inventory or content stream.
 type Stream struct {
 	Facts []Fact
 	// Errors are fact errors as scope and message.
 	Errors [][2]string
+	// Objects are written after the facts.
+	Objects []Object
+	// KindErrors are written after the objects.
+	KindErrors []KindError
+	// Contents are written as C records, in 48 KiB chunks.
+	Contents []Content
 	// NoFooter cuts the stream before its footer.
 	NoFooter bool
 }
@@ -98,6 +128,20 @@ func (s Stream) Bytes() []byte {
 	}
 	for _, e := range s.Errors {
 		must(w.Error("fact", e[0], e[1]))
+	}
+	for _, o := range s.Objects {
+		for _, f := range o.Fields {
+			must(w.Object(o.Kind, o.ID, f[0], []byte(f[1])))
+		}
+	}
+	for _, e := range s.KindErrors {
+		must(w.Error(e.Kind, e.Scope, e.Message))
+	}
+	for _, c := range s.Contents {
+		for i := 0; i*wire.MaxChunkBytes < len(c.Data); i++ {
+			end := min((i+1)*wire.MaxChunkBytes, len(c.Data))
+			must(w.Chunk(c.Path, i, c.Data[i*wire.MaxChunkBytes:end]))
+		}
 	}
 	if !s.NoFooter {
 		must(w.Footer(start.Add(2 * time.Second)))
