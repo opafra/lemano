@@ -67,6 +67,61 @@ func (s *Store) PutObject(ctx context.Context, record any) (canonical.Digest, er
 	return h, nil
 }
 
+// PutObjects stores many object records in one transaction, as PutObject
+// stores one, and returns their hashes in order. A pass stores every
+// object it read this way: one commit instead of one per object.
+func (s *Store) PutObjects(ctx context.Context, records []any) ([]canonical.Digest, error) {
+	type prepared struct {
+		h    canonical.Digest
+		doc  []byte
+		refs []crypto.KeyedHash
+	}
+	all := make([]prepared, len(records))
+	for i, record := range records {
+		doc, err := canonical.Marshal(record)
+		if err != nil {
+			return nil, fmt.Errorf("put objects: %w: %w", ErrInvalid, err)
+		}
+		if !bytes.HasPrefix(doc, []byte("{")) {
+			return nil, fmt.Errorf("put objects: %w: a record is a JSON object", ErrInvalid)
+		}
+		h := canonical.Sum(doc)
+		refs, err := blobRefs(doc)
+		if err != nil {
+			return nil, fmt.Errorf("put object %s: %w: %w", h, ErrInvalid, err)
+		}
+		all[i] = prepared{h: h, doc: doc, refs: refs}
+	}
+
+	tx, err := s.writer.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, fmt.Errorf("put objects: %w", err)
+	}
+	defer rollback(tx)
+	out := make([]canonical.Digest, len(all))
+	for i, p := range all {
+		for _, ref := range p.refs {
+			ok, err := exists(ctx, tx, "SELECT 1 FROM blobs WHERE hash = ?", ref.String())
+			if err != nil {
+				return nil, fmt.Errorf("put object %s: %w", p.h, err)
+			}
+			if !ok {
+				return nil, fmt.Errorf("put object %s: blob %s: %w", p.h, ref, ErrNotFound)
+			}
+		}
+		if _, err := tx.ExecContext(ctx,
+			"INSERT INTO objects (hash, document) VALUES (?, ?) ON CONFLICT (hash) DO NOTHING",
+			p.h.String(), string(p.doc)); err != nil {
+			return nil, fmt.Errorf("put object %s: %w", p.h, err)
+		}
+		out[i] = p.h
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, fmt.Errorf("put objects: commit: %w", err)
+	}
+	return out, nil
+}
+
 // Object returns the canonical JSON of the object record with hash h, or
 // an error wrapping ErrNotFound. A record that no longer matches its hash
 // gives ErrCorrupt.

@@ -153,3 +153,38 @@ func TestBlobRefs(t *testing.T) {
 		})
 	}
 }
+
+func TestPutObjects(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	recs := []any{
+		map[string]any{"kind": "Sysctl", "id": "a", "status": map[string]any{"live": "1"}},
+		map[string]any{"kind": "Sysctl", "id": "b", "status": map[string]any{"live": "2"}},
+		map[string]any{"kind": "Sysctl", "id": "a", "status": map[string]any{"live": "1"}},
+	}
+	hashes, err := s.PutObjects(ctx, recs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hashes) != 3 || hashes[0] != hashes[2] || hashes[0] == hashes[1] {
+		t.Errorf("hashes = %v, want one per record, equal for equal records", hashes)
+	}
+	one, err := s.PutObject(ctx, recs[1])
+	if err != nil || one != hashes[1] {
+		t.Errorf("PutObject gives %s, %v; PutObjects gave %s", one, err, hashes[1])
+	}
+	if n := countRows(t, s, "objects"); n != 2 {
+		t.Errorf("%d object rows, want 2", n)
+	}
+
+	// A record that refers to a missing blob stores nothing at all.
+	missing := map[string]any{"kind": "File", "id": "/etc/x", "status": map[string]any{
+		"content": map[string]any{"ref": "blob:hmac-sha256:" + strings.Repeat("ab", 32)},
+	}}
+	if _, err := s.PutObjects(ctx, []any{map[string]any{"kind": "Sysctl", "id": "c"}, missing}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("PutObjects with a missing blob: %v, want ErrNotFound", err)
+	}
+	if n := countRows(t, s, "objects"); n != 2 {
+		t.Errorf("%d object rows after a failed batch, want 2", n)
+	}
+}
