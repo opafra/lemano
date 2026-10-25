@@ -22,6 +22,14 @@ RUN dnf install --assumeyes --setopt=install_weak_deps=False \
     && dnf clean all \
     && systemctl enable sshd.service
 
+# The tools the kinds read: sysctl (procps-ng), the nftables firewall,
+# cron (cronie) and firewalld, the family's default firewall service. A
+# separate layer, so that the layer above stays cached.
+RUN dnf install --assumeyes --setopt=install_weak_deps=False \
+        procps-ng nftables cronie firewalld \
+    && dnf clean all \
+    && systemctl enable crond.service firewalld.service
+
 COPY common/ /tmp/lab/
 RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
 

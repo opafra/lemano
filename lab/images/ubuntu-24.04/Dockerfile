@@ -21,6 +21,13 @@ RUN apt-get update \
         systemd systemd-sysv libpam-systemd dbus openssh-server sudo \
     && rm -rf /var/lib/apt/lists/*
 
+# The tools the kinds read: sysctl (procps), the nftables firewall, cron,
+# and ufw, installed but inactive as on a fresh Ubuntu server. A separate
+# layer, so that the layer above stays cached.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends procps nftables cron ufw \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY common/ /tmp/lab/
 RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
 
