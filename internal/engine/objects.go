@@ -132,6 +132,13 @@ func (p *pass) prepareFiles(in []discovery.Object) []discovery.Object {
 			paths = append(paths, o.ID)
 		}
 		o.Status = maps.Clone(o.Status)
+		if o.Kind == discovery.ContentKind {
+			// What describes the stored content is the engine's to say,
+			// never the host's.
+			for _, f := range files.EngineFields {
+				delete(o.Status, f)
+			}
+		}
 		kept = append(kept, o)
 	}
 	drop, parked := files.FoldParked(paths)
@@ -192,6 +199,12 @@ func (p *pass) planContent(ctx context.Context, objs []discovery.Object, latest 
 		}
 		mac := p.e.store.BlobHash(digest[:])
 		o.Status[files.SHA256MacField] = mac.String()
+		if files.MatchPaths(p.target.Discovery.ContentExcludePaths, o.ID) {
+			// The target keeps this file's content out of the store: the
+			// keyed hash still shows when it changes.
+			o.Status[files.ContentExcludedField] = true
+			continue
+		}
 		if size, _ := o.Status[files.SizeField].(int64); size > limit {
 			o.Status[files.OversizeField] = true
 			continue
@@ -247,7 +260,12 @@ func (p *pass) knownContent(ctx context.Context, latest *store.Generation) (map[
 			json.Unmarshal(rec.Status[files.ContentField], &content) != nil {
 			continue
 		}
-		out[mac] = map[string]any{files.ContentHashField: hash, files.ContentField: content}
+		fields := map[string]any{files.ContentHashField: hash, files.ContentField: content}
+		var binary bool
+		if json.Unmarshal(rec.Status[files.BinaryField], &binary) == nil && binary {
+			fields[files.BinaryField] = true
+		}
+		out[mac] = fields
 	}
 	return out, nil
 }
@@ -316,6 +334,9 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 			p.addError(o.Kind, path, "the content changed during the pass")
 			o.Status[files.SHA256MacField] = p.e.store.BlobHash(sum[:]).String()
 			o.Status[files.SizeField] = int64(len(content))
+		}
+		if files.Binary(content) {
+			o.Status[files.BinaryField] = true
 		}
 		id, err := p.e.store.PutBlob(ctx, content)
 		clear(content)

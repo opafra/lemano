@@ -61,7 +61,7 @@ Packages marked *planned* do not exist yet.
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
 | `internal/discovery` | The scripts a pass sends (the frame, the facts step, the assembly of the inventory and content scripts) and the builder of the discovery document. |
 | `internal/kinds` | Loading and checking the kinds: declarations, schemas, reading order; typing, validating and splitting an object's fields. |
-| `internal/files` | The rules for `File` objects: the shipped exclusion list, a target's exclusions, parked package copies, the content size limit. |
+| `internal/files` | The rules for `File` objects: the shipped exclusion list, a target's exclusions and content exclusions, parked package copies, the content size limit. |
 | `kinds` | The built-in kinds, one folder each, and the shell helper library, embedded for the engine, under Apache-2.0. |
 | `internal/targets` | Loading and validating target files; derived labels and selectors. |
 | `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
