@@ -1,0 +1,10 @@
+{
+  "description": "cronie: the spool directly in /var/spool/cron, a cron.d file with a dot in its name, leftovers of the package manager and an editor that cronie ignores, and periodic scripts with the suffixes its run-parts skips",
+  "tools": {},
+  "executable": [
+    "etc/cron.hourly/0anacron",
+    "etc/cron.daily/cleanup.cron",
+    "etc/cron.daily/cleanup.cron.rpmnew",
+    "etc/cron.daily/swapfile.swp"
+  ]
+}

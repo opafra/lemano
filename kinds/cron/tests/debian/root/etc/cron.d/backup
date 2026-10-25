@@ -1,0 +1,8 @@
+# Nightly backup. The credentials variable is not recorded.
+MAILTO="ops@example.org"
+RESTIC_PASSWORD=do-not-record-this
+0 2 * * * backup /usr/local/bin/backup.sh --full
+0 2 * * * backup /usr/local/bin/backup.sh --full
+*/15 8-18 * * mon-fri www-data  echo 'it'"'"'s $(whoami) `id`' >> /var/log/tick.log
+@reboot root /usr/local/bin/on-boot
+this line is not a crontab entry

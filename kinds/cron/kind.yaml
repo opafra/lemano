@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Cron
+version: 1.0.0
+family: linux
+description: A scheduled command in a crontab, or a script in a periodic cron directory
+
+# Where the entry is kept (a user name, or the path of /etc/crontab or of a
+# file in /etc/cron.d) and a short hash of what it runs and when. A script
+# in /etc/cron.daily and its siblings is named by its path alone.
+identity: [scope, entry]
+
+fields:
+  # Nothing the step reads changes without the entry changing. The last
+  # runs of a command are not read.
+  volatile: []
+
+adapters:
+  any:
+    # The crontabs are read as files: no crontab command is needed, and
+    # the same code reads the spool of both cron implementations.
+    needs: []
+    # Where Lemano's own entries go, for the later apply step.
+    persistDir: /etc/cron.d
+    spool: /var/spool/cron
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/cron/schema.json",
+  "title": "Cron",
+  "description": "A scheduled command: one line of a crontab, or one script of /etc/cron.hourly, daily, weekly, monthly or yearly.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the entry.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present adds or updates the entry; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "user": {
+          "description": "The account the command runs as.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "The name that marks the entry as Lemano's in the crontab.",
+          "type": "string",
+          "minLength": 1
+        },
+        "minute": { "type": "string", "minLength": 1 },
+        "hour": { "type": "string", "minLength": 1 },
+        "day": { "type": "string", "minLength": 1 },
+        "month": { "type": "string", "minLength": 1 },
+        "weekday": { "type": "string", "minLength": 1 },
+        "special": {
+          "description": "A schedule written @daily, @reboot and so on, instead of the five fields.",
+          "enum": ["@reboot", "@yearly", "@annually", "@monthly", "@weekly", "@daily", "@midnight", "@hourly"]
+        },
+        "command": {
+          "description": "The command line.",
+          "type": "string",
+          "minLength": 1
+        },
+        "env": {
+          "description": "Environment settings placed before the entry.",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
+        },
+        "location": {
+          "description": "Where the entry is kept: the user's crontab or a file in /etc/cron.d.",
+          "enum": ["usercrontab", "cron.d"],
+          "default": "usercrontab"
+        }
+      }
+    },
+    "status": {
+      "description": "The entry as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "user", "file", "command"],
+      "properties": {
+        "source": {
+          "description": "usercrontab (a user's crontab in the cron spool), crontab (/etc/crontab), cron.d (a file in /etc/cron.d) or periodic (a script in a periodic directory).",
+          "enum": ["usercrontab", "crontab", "cron.d", "periodic"]
+        },
+        "user": {
+          "description": "The account the command runs as: the owner of a user crontab, the user column of a system crontab, root for a periodic script.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "The file that holds the entry.",
+          "type": "string",
+          "minLength": 1
+        },
+        "schedule": {
+          "description": "The five time fields separated by single spaces, or the @name form. Absent for a periodic script, whose time is set by the system crontab or by anacron.",
+          "type": "string",
+          "minLength": 1
+        },
+        "period": {
+          "description": "For a periodic script, the directory it is in: hourly, daily, weekly, monthly or yearly.",
+          "enum": ["hourly", "daily", "weekly", "monthly", "yearly"]
+        },
+        "command": {
+          "description": "The command line as written; for a periodic script, the script's path.",
+          "type": "string",
+          "minLength": 1
+        },
+        "env": {
+          "description": "The settings of SHELL, PATH, MAILTO, CRON_TZ, HOME and LOGNAME in effect for the entry. Other variables are not recorded, since a crontab sometimes holds credentials there.",
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "SHELL": { "type": "string" },
+            "PATH": { "type": "string" },
+            "MAILTO": { "type": "string" },
+            "CRON_TZ": { "type": "string" },
+            "HOME": { "type": "string" },
+            "LOGNAME": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

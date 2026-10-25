@@ -1,0 +1,4 @@
+{
+  "description": "A host with no cron at all: no object and no error",
+  "tools": {}
+}

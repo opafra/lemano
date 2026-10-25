@@ -1,0 +1,180 @@
+{
+  "objects": [
+    {
+      "id": "/etc/cron.d/backup/1b9b75003acc",
+      "status": {
+        "command": "/usr/local/bin/backup.sh --full",
+        "env": {
+          "MAILTO": "ops@example.org"
+        },
+        "file": "/etc/cron.d/backup",
+        "schedule": "0 2 * * *",
+        "source": "cron.d",
+        "user": "backup"
+      }
+    },
+    {
+      "id": "/etc/cron.d/backup/1b9b75003acc#2",
+      "status": {
+        "command": "/usr/local/bin/backup.sh --full",
+        "env": {
+          "MAILTO": "ops@example.org"
+        },
+        "file": "/etc/cron.d/backup",
+        "schedule": "0 2 * * *",
+        "source": "cron.d",
+        "user": "backup"
+      }
+    },
+    {
+      "id": "/etc/cron.d/backup/44cb2df8c9d9",
+      "status": {
+        "command": "echo 'it'\"'\"'s $(whoami) `id`' \u003e\u003e /var/log/tick.log",
+        "env": {
+          "MAILTO": "ops@example.org"
+        },
+        "file": "/etc/cron.d/backup",
+        "schedule": "*/15 8-18 * * mon-fri",
+        "source": "cron.d",
+        "user": "www-data"
+      }
+    },
+    {
+      "id": "/etc/cron.d/backup/8f83a2ae22fc",
+      "status": {
+        "command": "/usr/local/bin/on-boot",
+        "env": {
+          "MAILTO": "ops@example.org"
+        },
+        "file": "/etc/cron.d/backup",
+        "schedule": "@reboot",
+        "source": "cron.d",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.d/e2scrub_all/c30c4a8edb18",
+      "status": {
+        "command": "/bin/true",
+        "file": "/etc/cron.d/e2scrub_all",
+        "schedule": "0 1 * * *",
+        "source": "cron.d",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.daily/dpkg",
+      "status": {
+        "command": "/etc/cron.daily/dpkg",
+        "file": "/etc/cron.daily/dpkg",
+        "period": "daily",
+        "source": "periodic",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.daily/logrotate",
+      "status": {
+        "command": "/etc/cron.daily/logrotate",
+        "file": "/etc/cron.daily/logrotate",
+        "period": "daily",
+        "source": "periodic",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.weekly/man-db",
+      "status": {
+        "command": "/etc/cron.weekly/man-db",
+        "file": "/etc/cron.weekly/man-db",
+        "period": "weekly",
+        "source": "periodic",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/crontab/085cdee39cdb",
+      "status": {
+        "command": "test -x /usr/sbin/anacron || { cd / \u0026\u0026 run-parts --report /etc/cron.weekly; }",
+        "env": {
+          "PATH": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin",
+          "SHELL": "/bin/sh"
+        },
+        "file": "/etc/crontab",
+        "schedule": "47 6 * * 7",
+        "source": "crontab",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/crontab/316589531514",
+      "status": {
+        "command": "test -x /usr/sbin/anacron || { cd / \u0026\u0026 run-parts --report /etc/cron.daily; }",
+        "env": {
+          "PATH": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin",
+          "SHELL": "/bin/sh"
+        },
+        "file": "/etc/crontab",
+        "schedule": "25 6 * * *",
+        "source": "crontab",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/crontab/4099b5b0bcc8",
+      "status": {
+        "command": "cd / \u0026\u0026 run-parts --report /etc/cron.hourly",
+        "env": {
+          "PATH": "/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin",
+          "SHELL": "/bin/sh"
+        },
+        "file": "/etc/crontab",
+        "schedule": "17 * * * *",
+        "source": "crontab",
+        "user": "root"
+      }
+    },
+    {
+      "id": "alice/68c40df6da55",
+      "status": {
+        "command": "/home/alice/bin/daily.sh",
+        "env": {
+          "SHELL": "/bin/bash"
+        },
+        "file": "/var/spool/cron/crontabs/alice",
+        "schedule": "@daily",
+        "source": "usercrontab",
+        "user": "alice"
+      }
+    },
+    {
+      "id": "alice/b065b334f396",
+      "status": {
+        "command": "/home/alice/bin/weekly.sh \u003e/dev/null 2\u003e\u00261",
+        "env": {
+          "SHELL": "/bin/bash"
+        },
+        "file": "/var/spool/cron/crontabs/alice",
+        "schedule": "30 4 * * 1",
+        "source": "usercrontab",
+        "user": "alice"
+      }
+    },
+    {
+      "id": "root/b353585a1c36",
+      "status": {
+        "command": "/root/rotate",
+        "file": "/var/spool/cron/crontabs/root",
+        "schedule": "0 0 1 * *",
+        "source": "usercrontab",
+        "user": "root"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/etc/cron.d/backup",
+      "message": "1 line(s) could not be parsed"
+    }
+  ]
+}

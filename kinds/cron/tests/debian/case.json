@@ -1,0 +1,10 @@
+{
+  "description": "Debian's cron: /etc/crontab, a cron.d file with environment settings, a duplicate line, a quote and shell syntax in a command, a line that is not an entry, names the cron ignores, two users' crontabs and an editor's temporary file, and periodic scripts (executable or not, with names run-parts skips)",
+  "tools": {},
+  "executable": [
+    "etc/cron.daily/logrotate",
+    "etc/cron.daily/dpkg",
+    "etc/cron.daily/apt.compat",
+    "etc/cron.weekly/man-db"
+  ]
+}

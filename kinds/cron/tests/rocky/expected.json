@@ -1,0 +1,60 @@
+{
+  "objects": [
+    {
+      "id": "/etc/cron.d/0hourly/4ab52e1feecb",
+      "status": {
+        "command": "run-parts /etc/cron.hourly",
+        "env": {
+          "MAILTO": "root",
+          "PATH": "/sbin:/bin:/usr/sbin:/usr/bin",
+          "SHELL": "/bin/bash"
+        },
+        "file": "/etc/cron.d/0hourly",
+        "schedule": "01 * * * *",
+        "source": "cron.d",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.d/nightly.job/420494bc0be5",
+      "status": {
+        "command": "/usr/local/bin/nightly",
+        "file": "/etc/cron.d/nightly.job",
+        "schedule": "0 5 * * *",
+        "source": "cron.d",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.daily/cleanup.cron",
+      "status": {
+        "command": "/etc/cron.daily/cleanup.cron",
+        "file": "/etc/cron.daily/cleanup.cron",
+        "period": "daily",
+        "source": "periodic",
+        "user": "root"
+      }
+    },
+    {
+      "id": "/etc/cron.hourly/0anacron",
+      "status": {
+        "command": "/etc/cron.hourly/0anacron",
+        "file": "/etc/cron.hourly/0anacron",
+        "period": "hourly",
+        "source": "periodic",
+        "user": "root"
+      }
+    },
+    {
+      "id": "bob/7d3830696e03",
+      "status": {
+        "command": "/usr/local/bin/mine",
+        "file": "/var/spool/cron/bob",
+        "schedule": "30 3 * * *",
+        "source": "usercrontab",
+        "user": "bob"
+      }
+    }
+  ],
+  "errors": []
+}
