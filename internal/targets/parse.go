@@ -225,6 +225,7 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 			Port:       connector.DefaultPort,
 			User:       connector.DefaultUser,
 			Credential: stringField(conn, "credential"),
+			Privilege:  PrivilegeRoot,
 		},
 		File: file,
 		Line: line,
@@ -238,6 +239,9 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	}
 	if u := stringField(conn, "user"); u != "" {
 		t.Connector.User = u
+	}
+	if p := stringField(conn, "privilege"); p != "" {
+		t.Connector.Privilege = p
 	}
 
 	var issues []issue

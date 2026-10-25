@@ -45,9 +45,10 @@ type objectDiff struct {
 }
 
 type coverage struct {
-	KindsRead   []string       `json:"kindsRead"`
-	KindsFailed []string       `json:"kindsFailed"`
-	Objects     map[string]int `json:"objects"`
+	KindsRead    []string       `json:"kindsRead"`
+	KindsFailed  []string       `json:"kindsFailed"`
+	KindsSkipped []string       `json:"kindsSkipped"`
+	Objects      map[string]int `json:"objects"`
 }
 
 type hostKey struct {
@@ -57,9 +58,10 @@ type hostKey struct {
 }
 
 type passError struct {
-	Kind    string `json:"kind"`
-	Scope   string `json:"scope"`
-	Message string `json:"message"`
+	Kind     string `json:"kind"`
+	Scope    string `json:"scope"`
+	Message  string `json:"message"`
+	Expected bool   `json:"expected"`
 }
 
 type apiError struct {
@@ -82,6 +84,11 @@ type targetObject struct {
 	Metadata   struct {
 		Name string `json:"name"`
 	} `json:"metadata"`
+	Spec struct {
+		Connector struct {
+			Privilege string `json:"privilege"`
+		} `json:"connector"`
+	} `json:"spec"`
 	Status *targetStatus `json:"status"`
 }
 
@@ -94,8 +101,10 @@ type targetStatus struct {
 	DerivedLabels map[string]string `json:"derivedLabels"`
 	Facts         *facts            `json:"facts"`
 	LastPass      *struct {
-		ID     string `json:"id"`
-		Result string `json:"result"`
+		ID        string      `json:"id"`
+		Result    string      `json:"result"`
+		Privilege string      `json:"privilege"`
+		Errors    []passError `json:"errors"`
 	} `json:"lastPass"`
 	LatestGeneration *struct {
 		Seq int64 `json:"seq"`

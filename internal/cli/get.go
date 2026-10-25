@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -57,7 +58,11 @@ from discovered facts (os, os.version, family, arch).`,
 				if output != outputTable {
 					return printObject(out, output, t)
 				}
-				return printTargets(cmd, []v1alpha1.Target{*t})
+				if err := printTargets(cmd, []v1alpha1.Target{*t}); err != nil {
+					return err
+				}
+				printLastPassErrors(cmd, *t)
+				return nil
 			}
 			list, err := c.GetTargets(cmd.Context(), v1alpha1.GetTargetsRequest{Selector: selector})
 			if err != nil {
@@ -75,10 +80,10 @@ from discovered facts (os, os.version, family, arch).`,
 }
 
 func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
-	t := newTable(cmd.OutOrStdout(), "NAME", "HOST", "FAMILY", "LAST PASS", "RESULT", "GENERATION", "CONDITIONS")
+	t := newTable(cmd.OutOrStdout(), "NAME", "HOST", "FAMILY", "LAST PASS", "RESULT", "GENERATION", "CONDITIONS", "NOTE")
 	now := time.Now()
 	for _, tg := range items {
-		family, last, result, gen, conds := "-", "-", "-", "-", "-"
+		family, last, result, gen, conds, note := "-", "-", "-", "-", "-", "-"
 		if s := tg.Status; s != nil {
 			if s.Facts != nil {
 				family = orDash(s.Facts.Family)
@@ -86,6 +91,7 @@ func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
 			if s.LastPass != nil {
 				last = age(s.LastPass.StartedAt, now)
 				result = string(s.LastPass.Result)
+				note = orDash(passNote(*s.LastPass, s.Coverage))
 			}
 			if s.LatestGeneration != nil {
 				gen = seqOrDash(&s.LatestGeneration.Seq)
@@ -98,7 +104,40 @@ func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
 				conds = strings.Join(names, ",")
 			}
 		}
-		t.row(tg.Metadata.Name, tg.Spec.Connector.Host, family, last, result, gen, conds)
+		t.row(tg.Metadata.Name, tg.Spec.Connector.Host, family, last, result, gen, conds, note)
 	}
 	return t.flush()
+}
+
+// printLastPassErrors names, below the table of one target, each thing its
+// last pass did not read, so that no gap is silent.
+func printLastPassErrors(cmd *cobra.Command, t v1alpha1.Target) {
+	if t.Status == nil || t.Status.LastPass == nil {
+		return
+	}
+	out := cmd.OutOrStdout()
+	for _, e := range t.Status.LastPass.Errors {
+		if e.Expected {
+			_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s\n", errorSubject(e), e.Message)
+		} else {
+			_, _ = fmt.Fprintf(out, "read error: %s: %s\n", errorSubject(e), e.Message)
+		}
+	}
+}
+
+// passNote sums up what the last pass did not read: its read errors, what
+// it skipped because it needs root, and the kinds the latest generation
+// skipped for that reason.
+func passNote(p v1alpha1.PassSummary, c *v1alpha1.Coverage) string {
+	var notes []string
+	if _, other := countErrors(p.Errors); other > 0 {
+		notes = append(notes, fmt.Sprintf("%d read error(s)", other))
+	}
+	if n := skippedNote(p.Errors); n != "" {
+		notes = append(notes, n)
+	}
+	if c != nil && len(c.KindsSkipped) > 0 {
+		notes = append(notes, "kinds skipped: "+strings.Join(c.KindsSkipped, ","))
+	}
+	return strings.Join(notes, "; ")
 }

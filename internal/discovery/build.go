@@ -45,6 +45,12 @@ type Input struct {
 	// Ran lists the kinds the script ran, in order. They make the
 	// document's coverage; none leaves it out.
 	Ran []string
+	// GapsExpected says the target runs without root on purpose and the
+	// script ran as the login user. An error the host reports for a fact
+	// or a kind that ran, with a message that reports a privilege gap
+	// (see PermissionDenied), is then expected: it is kept in Errors,
+	// marked Expected, and does not make the document partial.
+	GapsExpected bool
 }
 
 func (in Input) validate() error {
@@ -84,7 +90,8 @@ const sha256Size = 32
 //
 // A stream that is cut off, malformed in places, or reports facts or
 // kinds it could not read still gives a document, with result "partial"
-// and the problems in Errors. Build returns an error only when there is
+// and the problems in Errors; with Input.GapsExpected, privilege gaps
+// alone leave it complete. Build returns an error only when there is
 // nothing to build on: invalid input, or a stream that ends or fails
 // before its header.
 //
@@ -172,6 +179,16 @@ func (b *builder) addError(kind, scope, message string) {
 	b.doc.Errors = append(b.doc.Errors, Error{Kind: kind, Scope: scope, Message: message})
 }
 
+// expectedGap reports whether an error the host reported is a privilege
+// gap the target expects: only for facts and the kinds the script ran, so
+// a problem with the stream or the script itself always counts.
+func (b *builder) expectedGap(kind, message string) bool {
+	if !b.in.GapsExpected || !PermissionDenied(message) {
+		return false
+	}
+	return kind == FactsKind || slices.Contains(b.in.Ran, kind)
+}
+
 func (b *builder) record(rec wire.Record) {
 	switch r := rec.(type) {
 	case *wire.Header:
@@ -199,6 +216,9 @@ func (b *builder) record(rec wire.Record) {
 		b.objects[key] = append(fields, kinds.Field{Name: r.Field, Value: r.Value})
 	case *wire.ErrorRecord:
 		b.addError(r.Kind, r.Scope, r.Message)
+		if b.expectedGap(r.Kind, r.Message) {
+			b.doc.Errors[len(b.doc.Errors)-1].Expected = true
+		}
 	case *wire.Footer:
 		b.footer = true
 		t := r.EndedAt
@@ -402,17 +422,31 @@ func (b *builder) finish() *Document {
 		}
 	}
 	d.Result = ResultComplete
-	if len(d.Errors) > 0 {
+	if Unexpected(d.Errors) > 0 {
 		d.Result = ResultPartial
 	}
 	return d
 }
 
+// Unexpected counts the errors that are not expected privilege gaps.
+func Unexpected(errs []Error) int {
+	n := 0
+	for _, e := range errs {
+		if !e.Expected {
+			n++
+		}
+	}
+	return n
+}
+
 // objectsAndCoverage types and checks each object against its kind, and
-// decides which kinds were read and which failed. A kind failed when its
-// step stopped (an error with an empty scope), when it reported errors and
-// no object, or when one of its objects does not match its schema. An
-// error about one path or identity alone leaves the kind read.
+// decides which kinds were read, which failed and which were skipped by
+// design. A kind failed when its step stopped (an error with an empty
+// scope), when it reported errors and no object, or when one of its
+// objects does not match its schema. An error about one path or identity
+// alone leaves the kind read. Expected privilege gaps never fail a kind:
+// a kind whose only problems are such gaps is read when it printed
+// objects, and skipped (it needs root) when it printed none.
 func (b *builder) objectsAndCoverage() {
 	d := b.doc
 	bad := map[string]bool{}
@@ -452,7 +486,12 @@ func (b *builder) objectsAndCoverage() {
 	}
 	stopped := map[string]bool{}
 	reported := map[string]bool{}
+	gaps := map[string]bool{}
 	for _, e := range d.Errors {
+		if e.Expected {
+			gaps[e.Kind] = true
+			continue
+		}
 		reported[e.Kind] = true
 		if e.Scope == "" {
 			stopped[e.Kind] = true
@@ -460,9 +499,12 @@ func (b *builder) objectsAndCoverage() {
 	}
 	cov := &Coverage{KindsRead: []string{}, KindsFailed: []string{}}
 	for _, kind := range b.in.Ran {
-		if bad[kind] || stopped[kind] || (reported[kind] && count[kind] == 0) {
+		switch {
+		case bad[kind] || stopped[kind] || (reported[kind] && count[kind] == 0):
 			cov.KindsFailed = append(cov.KindsFailed, kind)
-		} else {
+		case gaps[kind] && count[kind] == 0:
+			cov.KindsSkipped = append(cov.KindsSkipped, kind)
+		default:
 			cov.KindsRead = append(cov.KindsRead, kind)
 		}
 	}

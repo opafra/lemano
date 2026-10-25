@@ -146,10 +146,50 @@ type pass struct {
 	rec    store.Pass
 	start  time.Time
 	result v1alpha1.DiscoverResult
+	// gapsExpected is set once the script ran as the login user on a
+	// target whose privilege is user: privilege gaps are then not read by
+	// design.
+	gapsExpected bool
 }
 
+// addError records something the pass could not read or do. A privilege
+// gap of a fact or a kind is marked expected when the target runs without
+// root on purpose.
 func (p *pass) addError(kind, scope, message string) {
-	p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: kind, Scope: scope, Message: message})
+	expected := p.gapsExpected && discovery.PermissionDenied(message) && p.readsFor(kind)
+	p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: kind, Scope: scope, Message: message, Expected: expected})
+}
+
+// readsFor reports whether kind names something the pass reads on the
+// host, a fact or an object kind, rather than the stream, the script or
+// the connection.
+func (p *pass) readsFor(kind string) bool {
+	if kind == discovery.FactsKind {
+		return true
+	}
+	_, ok := p.e.kinds.Get(kind)
+	return ok
+}
+
+// unexpectedErrors counts the recorded errors that are not expected
+// privilege gaps.
+func (p *pass) unexpectedErrors() int {
+	n := 0
+	for _, e := range p.rec.Errors {
+		if !e.Expected {
+			n++
+		}
+	}
+	return n
+}
+
+// sudo is how the target's scripts are run: under sudo -n when it is
+// permitted, unless the target is run without sudo on purpose.
+func (p *pass) sudo() connector.SudoMode {
+	if p.target.Connector.Privilege == targets.PrivilegeUser {
+		return connector.SudoNever
+	}
+	return connector.SudoIfPermitted
 }
 
 // discoverOne runs one pass on one target and records it. It never
@@ -180,9 +220,7 @@ func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Con
 	p.result.Rebooted = p.rec.Rebooted
 	p.result.Privilege = string(p.rec.Privilege)
 	p.result.Generation = p.rec.Generation
-	for _, pe := range p.rec.Errors {
-		p.result.Errors = append(p.result.Errors, v1alpha1.PassError{Kind: pe.Kind, Scope: pe.Scope, Message: pe.Message})
-	}
+	p.result.Errors = apiPassErrors(p.rec.Errors)
 	attrs := []any{"result", p.rec.Result, "privilege", p.rec.Privilege, "rebooted", p.rec.Rebooted, "duration", p.rec.Duration}
 	if p.rec.Generation != nil {
 		attrs = append(attrs, "generation", *p.rec.Generation)
@@ -270,7 +308,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	var out bytes.Buffer
 	// Each step has its own time limit inside the script; the script as a
 	// whole is bounded by the pass.
-	res, runErr := sess.Run(ctx, connector.Request{Script: script, Sudo: connector.SudoIfPermitted, Stdout: &out, Timeout: timeouts.Pass})
+	res, runErr := sess.Run(ctx, connector.Request{Script: script, Sudo: p.sudo(), Stdout: &out, Timeout: timeouts.Pass})
 	if runErr != nil {
 		// Timed out, interrupted or cut: what was read is not a whole
 		// observation, so no generation is written from it.
@@ -280,6 +318,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return p.record(ctx, nil)
 	}
 	p.rec.Privilege = store.PassPrivilege(res.Privilege)
+	// Only a script that ran as the login user on purpose has expected
+	// gaps; a login that is root itself has none to expect.
+	p.gapsExpected = p.target.Connector.Privilege == targets.PrivilegeUser && res.Privilege == connector.PrivilegeUser
 	log.Debug("script finished", "exit", res.ExitStatus, "stdout_bytes", out.Len(), "stderr_bytes", len(res.Stderr))
 
 	doc, err := discovery.Build(ctx, &out, discovery.Input{
@@ -290,6 +331,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		EndedAt:       e.now(),
 		Kinds:         e.kinds,
 		Ran:           e.kinds.Names(),
+		GapsExpected:  p.gapsExpected,
 	})
 	if err != nil {
 		p.rec.Result = store.PassPartial
@@ -297,7 +339,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return p.record(ctx, nil)
 	}
 	for _, de := range doc.Errors {
-		p.addError(de.Kind, de.Scope, de.Message)
+		p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: de.Kind, Scope: de.Scope, Message: de.Message, Expected: de.Expected})
 	}
 	p.rec.BootAppID = doc.Facts.BootAppID
 	p.rec.UptimeSeconds = doc.Facts.UptimeSeconds
@@ -331,14 +373,14 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	if err != nil {
 		return err
 	}
-	before := len(p.rec.Errors)
+	before := p.unexpectedErrors()
 	obs, whole, err := p.observe(ctx, sess, doc, latest)
 	if err != nil {
 		return err
 	}
-	if len(p.rec.Errors) > before {
-		// Some file content could not be read: the pass read part of the
-		// target.
+	if p.unexpectedErrors() > before {
+		// Some file content could not be read, and not because it needs
+		// root: the pass read part of the target.
 		doc.Result = discovery.ResultPartial
 	}
 	if !whole {
@@ -514,6 +556,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if obs.coverage != nil {
 		g.Observation.KindsRead = obs.coverage.KindsRead
 		g.Observation.KindsFailed = obs.coverage.KindsFailed
+		g.Observation.KindsSkipped = obs.coverage.KindsSkipped
 	}
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}

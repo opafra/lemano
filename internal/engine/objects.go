@@ -51,7 +51,11 @@ type observation struct {
 // blob: content the store already holds is reused, and only the rest is
 // fetched by a second script on the same session. Objects of a kind that
 // failed in this pass are taken from the latest generation, so a failed
-// read never looks like resources removed.
+// read never looks like resources removed. A kind skipped because it
+// needs root (a target that runs without root on purpose, where the kind
+// could read nothing) keeps none: the host is never read for it in this
+// mode, so objects carried over would be stale forever; the generation's
+// coverage says the kind was skipped.
 //
 // whole is false when the content could not be fetched; the caller then
 // writes no generation.
@@ -263,7 +267,7 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 	}
 	var out bytes.Buffer
 	res, runErr := sess.Run(ctx, connector.Request{
-		Script: script, Sudo: connector.SudoIfPermitted, Stdout: &out,
+		Script: script, Sudo: p.sudo(), Stdout: &out,
 		Timeout: p.target.Connector.Timeouts.WithDefaults().Pass,
 	})
 	if runErr != nil {

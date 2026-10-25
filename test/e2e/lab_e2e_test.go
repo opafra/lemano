@@ -44,6 +44,16 @@ type labHost struct {
 	// conn reaches the host. Its credential names a private copy of the lab's
 	// key, with the file mode the connector demands.
 	conn connector.Target
+	// privilege is the target file's spec.connector.privilege: user for
+	// the host the lab declares to run without sudo, root otherwise.
+	privilege string
+}
+
+// partialWithoutSudo reports whether a pass on the host is partial: it
+// has no sudo and its target file does not declare that it runs without
+// root on purpose.
+func (h labHost) partialWithoutSudo() bool {
+	return !h.hasSudo() && h.privilege != targets.PrivilegeUser
 }
 
 // platform is what the tests expect to find on a lab host.
@@ -115,7 +125,7 @@ func labHosts(t *testing.T) []labHost {
 			conn := tgt.ToConnector()
 			conn.Credential = privateKeyCopy(t, conn.Credential)
 			conn.Timeouts = connector.Timeouts{Connect: 20 * time.Second, Command: time.Minute, Pass: 3 * time.Minute}
-			hosts = append(hosts, labHost{name: tgt.Name, conn: conn})
+			hosts = append(hosts, labHost{name: tgt.Name, conn: conn, privilege: tgt.Connector.Privilege})
 		}
 	}
 	if len(hosts) == 0 {
@@ -230,11 +240,14 @@ type targetSpec struct {
 	credential string
 	// connect is the connect timeout, for example "5s"; empty for the default.
 	connect string
+	// privilege is spec.connector.privilege; empty leaves it out.
+	privilege string
 }
 
-// specOf describes how to reach a lab host, under its own name.
+// specOf describes how to reach a lab host, under its own name, as its
+// target file declares it.
 func specOf(h labHost) targetSpec {
-	return targetSpec{name: h.name, host: h.conn.Host, port: h.conn.Port, user: h.conn.User, credential: h.conn.Credential}
+	return targetSpec{name: h.name, host: h.conn.Host, port: h.conn.Port, user: h.conn.User, credential: h.conn.Credential, privilege: h.privilege}
 }
 
 // writeTarget writes the target file for s into the test's targets folder,
@@ -247,6 +260,9 @@ func (e *env) writeTarget(s targetSpec) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "apiVersion: lemano.dev/v1alpha1\nkind: Target\nmetadata:\n  name: %s\nspec:\n  connector:\n    type: ssh\n", s.name)
 	fmt.Fprintf(&b, "    host: %s\n    port: %d\n    user: %s\n    credential: %s\n", strconv.Quote(s.host), s.port, strconv.Quote(s.user), strconv.Quote(s.credential))
+	if s.privilege != "" {
+		fmt.Fprintf(&b, "    privilege: %s\n", s.privilege)
+	}
 	if s.connect != "" {
 		fmt.Fprintf(&b, "    timeouts:\n      connect: %s\n", strconv.Quote(s.connect))
 	}

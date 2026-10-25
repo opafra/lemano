@@ -74,7 +74,24 @@ type ConnectorSpec struct {
 	Credential string `json:"credential"`
 	// Timeouts bounds the connection, each command and the whole pass.
 	Timeouts Timeouts `json:"timeouts"`
+	// Privilege is what a pass runs as: PrivilegeRoot or PrivilegeUser.
+	// Empty in the copies of targets stored before it existed, which
+	// means PrivilegeRoot.
+	Privilege string `json:"privilege,omitempty"`
 }
+
+// The values of a connector's privilege.
+const (
+	// PrivilegeRoot: the pass runs as root through sudo -n, falling back
+	// to the login user when sudo is refused; what it then cannot read
+	// makes the pass partial. The default.
+	PrivilegeRoot = "root"
+	// PrivilegeUser: the target is run without sudo on purpose. The pass
+	// runs as the login user, and what it cannot read for lack of
+	// privilege is skipped because it needs root: listed as expected,
+	// never partial.
+	PrivilegeUser = "user"
+)
 
 // Timeouts are durations written as Go durations, for example "10s".
 type Timeouts struct {
@@ -101,8 +118,9 @@ type TargetStatus struct {
 	LastPass *PassSummary `json:"lastPass,omitempty"`
 	// LatestGeneration is the newest generation.
 	LatestGeneration *GenerationRef `json:"latestGeneration,omitempty"`
-	// Coverage says which kinds the latest generation read and which
-	// failed, and how many objects it holds.
+	// Coverage says which kinds the latest generation read, which failed
+	// and which were skipped because they need root, and how many objects
+	// it holds.
 	Coverage *Coverage `json:"coverage,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
@@ -140,12 +158,18 @@ type SSH struct {
 	PermitRootLogin string `json:"permitRootLogin"`
 }
 
-// Coverage is what a generation read: the kinds read and failed, in
-// reading order, and the number of objects of each kind.
+// Coverage is what a generation read: the kinds read, failed and skipped
+// because they need root, in reading order, and the number of objects of
+// each kind.
 type Coverage struct {
-	KindsRead   []string       `json:"kindsRead"`
-	KindsFailed []string       `json:"kindsFailed"`
-	Objects     map[string]int `json:"objects"`
+	KindsRead   []string `json:"kindsRead"`
+	KindsFailed []string `json:"kindsFailed"`
+	// KindsSkipped are the kinds skipped because they need root: on a
+	// target whose privilege is user, every problem they reported is an
+	// expected privilege gap and they read nothing. Their objects are absent from
+	// the generation.
+	KindsSkipped []string       `json:"kindsSkipped,omitempty"`
+	Objects      map[string]int `json:"objects"`
 }
 
 // OS is the operating system's identification from os-release.
@@ -196,6 +220,11 @@ type PassSummary struct {
 	ID        string     `json:"id"`
 	StartedAt time.Time  `json:"startedAt"`
 	Result    PassResult `json:"result"`
+	// Privilege is root or user; empty when the script never ran.
+	Privilege string `json:"privilege,omitempty"`
+	// Errors lists what the pass could not read, expected privilege gaps
+	// included, so that no gap is silent.
+	Errors []PassError `json:"errors,omitempty"`
 }
 
 // GenerationRef names one generation.

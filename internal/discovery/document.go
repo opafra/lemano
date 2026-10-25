@@ -27,16 +27,21 @@ type Document struct {
 	// ran; it is always present so readers can rely on it.
 	Objects []Object `json:"objects"`
 	Errors  []Error  `json:"errors"`
-	// Coverage says which kinds were read and which failed; nil when the
-	// script ran no kind.
+	// Coverage says which kinds were read, which failed and which were
+	// skipped because they need root; nil when the script ran no kind.
 	Coverage *Coverage `json:"coverage,omitempty"`
 }
 
-// Coverage lists the kinds a pass ran, split into those read and those
-// that failed, each in reading order.
+// Coverage lists the kinds a pass ran, split into those read, those that
+// failed and those skipped because they need root, each in reading
+// order.
 type Coverage struct {
 	KindsRead   []string `json:"kindsRead"`
 	KindsFailed []string `json:"kindsFailed"`
+	// KindsSkipped are the kinds that read nothing because every problem
+	// they reported is an expected privilege gap: the target runs without
+	// root on purpose (see Input.GapsExpected). Never set otherwise.
+	KindsSkipped []string `json:"kindsSkipped,omitempty"`
 }
 
 // Failed reports whether kind failed in the pass.
@@ -58,10 +63,11 @@ type Result string
 // Pass results. A pass that never connected is recorded by the engine
 // without a document.
 const (
-	// ResultComplete: the stream was whole and nothing failed.
+	// ResultComplete: the stream was whole and nothing failed. Errors may
+	// still list expected privilege gaps, each marked Expected.
 	ResultComplete Result = "complete"
 	// ResultPartial: the stream was cut off or something could not be
-	// read; Errors says what.
+	// read that should have been; Errors says what.
 	ResultPartial Result = "partial"
 )
 
@@ -153,6 +159,18 @@ type Error struct {
 	Kind    string `json:"kind"`
 	Scope   string `json:"scope"`
 	Message string `json:"message"`
+	// Expected marks a privilege gap on a target that runs without root
+	// on purpose: skipped because it needs root, so it does not make the
+	// pass partial.
+	Expected bool `json:"expected,omitempty"`
+}
+
+// PermissionDenied reports whether an error message reports a privilege
+// gap. Kinds and facts say so with the words "permission denied" in the
+// message, which is how the engine tells such a gap from any other
+// failure.
+func PermissionDenied(message string) bool {
+	return strings.Contains(strings.ToLower(message), "permission denied")
 }
 
 // Family is a group of distributions that share package and service

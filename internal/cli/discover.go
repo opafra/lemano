@@ -29,7 +29,13 @@ recursively; default the current directory). Name targets, select them by
 label with -l, or give neither to read every target found.
 
 An unknown host key is refused unless --accept-new-host-key is given; a
-changed host key is always refused.`,
+changed host key is always refused.
+
+A pass runs as root through sudo -n; when sudo is refused it runs as the
+login user, and what it cannot read makes it partial (exit code 7). A
+target declared with spec.connector.privilege: user is read as the login
+user without trying sudo: what it cannot read for lack of privilege is
+listed as skipped (needs root), and does not make the pass partial.`,
 		Example: `  lemano discover web-07
   lemano discover -l role=web,env=prod -f targets/
   lemano discover -f lab/.state --accept-new-host-key`,
@@ -81,7 +87,50 @@ func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 		}
 		t.row(r.Target, result, seqOrDash(r.Generation), orDash(r.Privilege), discoverNote(r))
 	}
-	return t.flush()
+	if err := t.flush(); err != nil {
+		return err
+	}
+	// What was skipped because it needs root is information, not a
+	// failure: it goes with the results, never to standard error.
+	out := cmd.OutOrStdout()
+	for _, r := range resp.Results {
+		for _, e := range r.Errors {
+			if e.Expected {
+				_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s: %s\n", r.Target, errorSubject(e), e.Message)
+			}
+		}
+	}
+	return nil
+}
+
+// errorSubject names what a pass error is about: its kind and scope.
+func errorSubject(e v1alpha1.PassError) string {
+	if e.Scope == "" {
+		return e.Kind
+	}
+	return e.Kind + " " + e.Scope
+}
+
+// countErrors counts a pass's expected privilege gaps and its other
+// errors.
+func countErrors(errs []v1alpha1.PassError) (expected, other int) {
+	for _, e := range errs {
+		if e.Expected {
+			expected++
+		} else {
+			other++
+		}
+	}
+	return expected, other
+}
+
+// skippedNote says how many things a pass skipped because they need
+// root, or "" for none.
+func skippedNote(errs []v1alpha1.PassError) string {
+	if n, _ := countErrors(errs); n > 0 {
+		return fmt.Sprintf("%d skipped (needs root)", n)
+	}
+	return ""
 }
 
 // discoverNote says in a few words what a pass found.
@@ -106,8 +155,11 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 	if r.HostKey != nil && r.HostKey.NewlyPinned {
 		notes = append(notes, "pinned "+r.HostKey.Fingerprint)
 	}
-	if r.Result == v1alpha1.PassPartial && r.Error == nil {
-		notes = append(notes, fmt.Sprintf("%d read error(s)", len(r.Errors)))
+	if _, other := countErrors(r.Errors); r.Result == v1alpha1.PassPartial && r.Error == nil {
+		notes = append(notes, fmt.Sprintf("%d read error(s)", other))
+	}
+	if n := skippedNote(r.Errors); n != "" {
+		notes = append(notes, n)
 	}
 	if len(notes) == 0 {
 		return "-"
@@ -122,7 +174,9 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error
 	for _, r := range resp.Results {
 		if r.Result == v1alpha1.PassPartial && r.Error == nil {
 			for _, e := range r.Errors {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+				if !e.Expected {
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+				}
 			}
 			code = max(code, ExitPartial)
 		}

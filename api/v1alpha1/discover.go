@@ -59,7 +59,8 @@ type DiscoverResult struct {
 	// latest generation; nil for a first discovery or a pass that wrote
 	// nothing.
 	Objects *ObjectDiff `json:"objects,omitempty"`
-	// Coverage says which kinds the pass read and which failed.
+	// Coverage says which kinds the pass read, which failed and which
+	// were skipped because they need root.
 	Coverage *Coverage `json:"coverage,omitempty"`
 	// Content counts the file content fetched by the pass: only content
 	// the store does not hold yet is fetched.
@@ -69,7 +70,8 @@ type DiscoverResult struct {
 	Volatile *Volatile `json:"volatile,omitempty"`
 	// HostKey is the host key the target presented.
 	HostKey *HostKey `json:"hostKey,omitempty"`
-	// Errors lists what the pass could not read.
+	// Errors lists what the pass could not read, expected privilege gaps
+	// included.
 	Errors []PassError `json:"errors,omitempty"`
 	// Error is why the pass failed or was not attempted.
 	Error *Error `json:"error,omitempty"`
@@ -113,7 +115,11 @@ const (
 	PassUnchanged PassResult = "unchanged"
 	// PassUnreachable: no session could be opened.
 	PassUnreachable PassResult = "unreachable"
-	// PassPartial: the pass ran but did not read everything.
+	// PassPartial: the pass ran but did not read everything it was meant
+	// to read. A changed or unchanged pass on a target whose privilege is
+	// user may still list expected privilege gaps; on a target whose
+	// privilege is root, any permission gap (sudo refused, say) makes the
+	// pass partial.
 	PassPartial PassResult = "partial"
 )
 
@@ -141,4 +147,8 @@ type PassError struct {
 	Kind    string `json:"kind"`
 	Scope   string `json:"scope"`
 	Message string `json:"message"`
+	// Expected marks a privilege gap on a target whose privilege is user:
+	// skipped because it needs root. Expected errors never make a pass
+	// partial.
+	Expected bool `json:"expected,omitempty"`
 }

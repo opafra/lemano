@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -32,6 +33,7 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 			Timeouts: v1alpha1.Timeouts{
 				Connect: to.Connect.String(), Command: to.Command.String(), Pass: to.Pass.String(),
 			},
+			Privilege: cmp.Or(c.Privilege, targets.PrivilegeRoot),
 		}},
 	}
 	if len(t.Labels) > 0 {
@@ -264,7 +266,10 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 	p, err := e.store.LatestPass(ctx, st.Name)
 	switch {
 	case err == nil:
-		status.LastPass = &v1alpha1.PassSummary{ID: p.ID, StartedAt: p.StartedAt, Result: v1alpha1.PassResult(p.Result)}
+		status.LastPass = &v1alpha1.PassSummary{
+			ID: p.ID, StartedAt: p.StartedAt, Result: v1alpha1.PassResult(p.Result),
+			Privilege: string(p.Privilege), Errors: apiPassErrors(p.Errors),
+		}
 	case !errors.Is(err, store.ErrNotFound):
 		return v1alpha1.Target{}, err
 	}

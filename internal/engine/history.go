@@ -84,8 +84,8 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 			Result: v1alpha1.PassResult(p.Result), Rebooted: p.Rebooted, Privilege: string(p.Privilege),
 			Generation: p.Generation, KindsFailed: slices.Clone(p.KindsFailed), Errors: []v1alpha1.PassError{},
 		}
-		for _, pe := range p.Errors {
-			ap.Errors = append(ap.Errors, v1alpha1.PassError{Kind: pe.Kind, Scope: pe.Scope, Message: pe.Message})
+		if errs := apiPassErrors(p.Errors); errs != nil {
+			ap.Errors = errs
 		}
 		h.Passes = append(h.Passes, ap)
 	}

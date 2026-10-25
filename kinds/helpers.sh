@@ -13,6 +13,7 @@
 #   lemano_emit_object KIND ID [FIELD VALUE]...  one object, field by field
 #   lemano_emit_field KIND ID FIELD VALUE        one field of one object
 #   lemano_emit_error KIND SCOPE MESSAGE         something that could not be read
+#   lemano_emit_denied KIND SCOPE                not read for lack of privilege
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
 #
@@ -27,10 +28,20 @@
 #
 #   lemano_b64(s)                       base64 of s
 #   lemano_o(kind, id, field, value)    print one field of one object
-#   lemano_e(kind, scope, message)      print an error
+#   lemano_e(kind, scope, message)      print an error ("permission denied"
+#                                       in message for a privilege gap)
 #
 # Messages are fixed text written by the kind, never content read on the
 # host, so that no secret can reach an error.
+#
+# Something that cannot be read for lack of privilege (a file only root
+# may read, a command that needs root) is reported with a message that
+# contains "permission denied", and nothing else is: lemano_emit_denied
+# writes such a record. The engine tells a privilege gap from any other
+# failure by these words. On a target declared to run without root, a gap
+# is skipped (needs root) and the pass stays complete; on a target that
+# expects root, it makes the pass partial. An empty SCOPE says the whole
+# kind needs root.
 #
 # A step runs in a shell of its own with set -eu, LC_ALL=C, standard
 # input from /dev/null, and these variables:
@@ -74,6 +85,13 @@ lemano_emit_field() {
 # identity), MESSAGE fixed text. An empty SCOPE means the whole kind.
 lemano_emit_error() {
 	printf 'E\t%s\t%s\t%s\n' "$1" "$(lemano_b64 "$2")" "$(lemano_b64 "$3")"
+}
+
+# lemano_emit_denied KIND SCOPE: prints the E record of something that
+# could not be read for lack of privilege, with the message "permission
+# denied".
+lemano_emit_denied() {
+	lemano_emit_error "$1" "$2" "permission denied"
 }
 
 # lemano_need TOOL...: returns 0 when every TOOL is found in PATH;

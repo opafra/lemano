@@ -76,7 +76,11 @@ func printHistory(cmd *cobra.Command, h *v1alpha1.History, passes bool) error {
 		}
 		var errs []string
 		for _, e := range p.Errors {
-			errs = append(errs, e.Kind+" "+e.Scope)
+			if e.Expected {
+				errs = append(errs, errorSubject(e)+": skipped (needs root)")
+			} else {
+				errs = append(errs, errorSubject(e))
+			}
 		}
 		t.row(p.ID, timestamp(p.StartedAt), (time.Duration(p.DurationMs) * time.Millisecond).String(),
 			string(p.Result), orDash(p.Privilege), rebooted, seqOrDash(p.Generation), orDash(strings.Join(errs, ", ")))

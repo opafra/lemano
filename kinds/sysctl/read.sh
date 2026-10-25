@@ -70,7 +70,7 @@ $real
 $real"
 		shown=${real#"$root"}
 		if [ ! -r "$real" ]; then
-			lemano_emit_error Sysctl "$shown" "permission denied"
+			lemano_emit_denied Sysctl "$shown"
 			continue
 		fi
 		# One line per setting: P, the file, the key, the value. The path

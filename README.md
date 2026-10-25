@@ -112,7 +112,8 @@ Run `bin/lemano --help` for every command and the exit codes.
 
 - **Agentless.** Each pass opens one SSH session and sends a POSIX `sh`
   script on standard input. It runs under `sudo -n` when the account may,
-  and as the login user otherwise. Lemano writes no files on the server.
+  and as the login user otherwise, or always when the target file says
+  `privilege: user`. Lemano writes no files on the server.
 - **Host keys are pinned.** An unknown key is refused unless you accept it
   with `--accept-new-host-key`; a changed key is always refused and flagged
   on the target until you re-pin it with `lemano target rekey`.

@@ -19,6 +19,18 @@ const (
 // only one.
 const ConnectorSSH = "ssh"
 
+// The values of spec.connector.privilege: what a pass runs as.
+const (
+	// PrivilegeRoot: the pass runs as root through sudo -n, falling back
+	// to the login user when sudo is refused. What it then cannot read
+	// makes the pass partial. The default.
+	PrivilegeRoot = "root"
+	// PrivilegeUser: the target is run without sudo on purpose. The pass
+	// runs as the login user and never tries sudo; what it cannot read
+	// for lack of privilege is recorded as skipped (needs root).
+	PrivilegeUser = "user"
+)
+
 // Target is one server, as a target file declares it. Defaults are
 // applied: Port, User, Credential and the timeouts are never empty.
 type Target struct {
@@ -53,6 +65,9 @@ type Connector struct {
 	Credential string
 	// Timeouts are the target's limits, each defaulted.
 	Timeouts connector.Timeouts
+	// Privilege is what a pass runs as: [PrivilegeRoot] (the default) or
+	// [PrivilegeUser].
+	Privilege string
 }
 
 // Discovery is a target's spec.discovery: what to read beyond the

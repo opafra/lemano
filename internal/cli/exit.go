@@ -34,6 +34,8 @@ const (
 	ExitIntegrity = 6
 	// ExitPartial: a pass completed but could not read everything (result
 	// partial: a stream cut off, a timeout, or facts it could not read).
+	// Privilege gaps on a target with privilege user are not read by
+	// design and never give this code.
 	ExitPartial = 7
 	// ExitInterrupted: the command was interrupted (Ctrl-C), as 128 plus
 	// SIGINT.

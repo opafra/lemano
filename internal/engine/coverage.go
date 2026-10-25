@@ -20,9 +20,10 @@ func apiCoverage(c *discovery.Coverage, objects map[string]canonical.Digest) *v1
 		return nil
 	}
 	return &v1alpha1.Coverage{
-		KindsRead:   slices.Clone(c.KindsRead),
-		KindsFailed: slices.Clone(c.KindsFailed),
-		Objects:     countObjects(objects),
+		KindsRead:    slices.Clone(c.KindsRead),
+		KindsFailed:  slices.Clone(c.KindsFailed),
+		KindsSkipped: slices.Clone(c.KindsSkipped),
+		Objects:      countObjects(objects),
 	}
 }
 
@@ -30,14 +31,27 @@ func apiCoverage(c *discovery.Coverage, objects map[string]canonical.Digest) *v1
 // generation written before kinds were read.
 func generationCoverage(g store.Generation) *v1alpha1.Coverage {
 	o := g.Observation
-	if o == nil || (len(o.KindsRead) == 0 && len(o.KindsFailed) == 0) {
+	if o == nil || (len(o.KindsRead) == 0 && len(o.KindsFailed) == 0 && len(o.KindsSkipped) == 0) {
 		return nil
 	}
 	return &v1alpha1.Coverage{
-		KindsRead:   slices.Clone(o.KindsRead),
-		KindsFailed: slices.Clone(o.KindsFailed),
-		Objects:     countObjects(g.Objects),
+		KindsRead:    slices.Clone(o.KindsRead),
+		KindsFailed:  slices.Clone(o.KindsFailed),
+		KindsSkipped: slices.Clone(o.KindsSkipped),
+		Objects:      countObjects(g.Objects),
 	}
+}
+
+// apiPassErrors turns a pass's errors into their API form; nil for none.
+func apiPassErrors(errs []store.PassError) []v1alpha1.PassError {
+	if len(errs) == 0 {
+		return nil
+	}
+	out := make([]v1alpha1.PassError, len(errs))
+	for i, e := range errs {
+		out[i] = v1alpha1.PassError{Kind: e.Kind, Scope: e.Scope, Message: e.Message, Expected: e.Expected}
+	}
+	return out
 }
 
 func countObjects(objects map[string]canonical.Digest) map[string]int {

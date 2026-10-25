@@ -108,7 +108,9 @@ Exit codes:
        or a changed machine identity
   5    lock held: another command holds a target's lock
   6    integrity: the recorded history does not verify
-  7    partial: a pass completed but could not read everything
+  7    partial: a pass completed but could not read everything (on a
+       target with privilege: user, what it cannot read for lack of
+       privilege is skipped (needs root) and does not count)
   130  interrupted
 With several targets the highest code is returned. New codes may be added;
 treat any code not listed here as a failure.`,

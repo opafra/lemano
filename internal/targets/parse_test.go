@@ -45,13 +45,16 @@ func metaDoc(meta ...string) string {
 
 var defaultTimeouts = connector.Timeouts{}.WithDefaults()
 
-// withDefaultDiscovery returns ts with the default content limit where
-// none is set, as Parse fills it in.
+// withDefaultDiscovery returns ts with the default content limit and
+// privilege where none is set, as Parse fills them in.
 func withDefaultDiscovery(ts []Target) []Target {
 	out := make([]Target, len(ts))
 	for i, t := range ts {
 		if t.Discovery.ContentLimit == 0 {
 			t.Discovery.ContentLimit = files.DefaultContentLimit
+		}
+		if t.Connector.Privilege == "" {
+			t.Connector.Privilege = PrivilegeRoot
 		}
 		out[i] = t
 	}
@@ -140,6 +143,7 @@ func TestParseValid(t *testing.T) {
 				"    port: 2222",
 				"    user: deploy",
 				"    credential: env:WEB_KEY",
+				"    privilege: user",
 				"    timeouts: { connect: 5s, command: 1m30s, pass: 1h }",
 			),
 			want: []Target{{
@@ -147,7 +151,8 @@ func TestParseValid(t *testing.T) {
 				Labels: map[string]string{"env": "prod", "site": "ams"},
 				Connector: Connector{ //nolint:gosec // G101: Credential is a reference such as env:WEB_KEY, not a secret
 					Type: "ssh", Host: "web-07.example.com", Port: 2222, User: "deploy", Credential: "env:WEB_KEY",
-					Timeouts: connector.Timeouts{Connect: 5 * time.Second, Command: 90 * time.Second, Pass: time.Hour},
+					Timeouts:  connector.Timeouts{Connect: 5 * time.Second, Command: 90 * time.Second, Pass: time.Hour},
+					Privilege: PrivilegeUser,
 				},
 				File: file, Line: 2,
 			}},
@@ -386,6 +391,11 @@ func TestParseErrors(t *testing.T) {
 			name:  "unknown connector type",
 			input: lines(apiLine, kindLine, "metadata: { name: t }", "spec:", "  connector:", "    type: telnet", "    host: h"),
 			want:  []wantErr{{6, 11, "spec.connector.type", ""}},
+		},
+		{
+			name:  "unknown privilege",
+			input: connDoc("    privilege: admin"),
+			want:  []wantErr{{9, 16, "spec.connector.privilege", ""}},
 		},
 		{
 			name:  "duration without a unit",

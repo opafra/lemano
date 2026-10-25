@@ -54,6 +54,9 @@ type PassError struct {
 	Kind    string `json:"kind"`
 	Scope   string `json:"scope"`
 	Message string `json:"message"`
+	// Expected marks a privilege gap on a target that runs without root
+	// on purpose: skipped because it needs root. Left out when false.
+	Expected bool `json:"expected,omitempty"`
 }
 
 // PassResult is the outcome of a pass.

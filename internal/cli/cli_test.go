@@ -234,6 +234,66 @@ func TestDiscoverPartialExitsSeven(t *testing.T) {
 	}
 }
 
+func TestDiscoverExpectedGapsAreNotFailures(t *testing.T) {
+	gap := v1alpha1.PassError{Kind: "fact", Scope: "ssh.permitRootLogin", Message: "permission denied", Expected: true}
+	fc := &fakeClient{t: t, discover: func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+		return &v1alpha1.DiscoverResponse{Run: "run-1", Results: []v1alpha1.DiscoverResult{
+			{Target: "nosudo", Result: v1alpha1.PassUnchanged, Privilege: "user", Errors: []v1alpha1.PassError{gap}},
+		}}, nil
+	}}
+	code, stdout, stderr := run(t, fc, "discover")
+	if code != ExitOK || stderr != "" {
+		t.Errorf("exit code = %d, stderr = %q; want 0 and nothing on stderr", code, stderr)
+	}
+	for _, want := range []string{"1 skipped (needs root)", "skipped (needs root): nosudo: fact ssh.permitRootLogin: permission denied"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+
+	// A partial pass reports only its other errors on standard error.
+	fc.discover = func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+		return &v1alpha1.DiscoverResponse{Run: "run-1", Results: []v1alpha1.DiscoverResult{
+			{Target: "nosudo", Result: v1alpha1.PassPartial, Privilege: "user", Errors: []v1alpha1.PassError{
+				gap, {Kind: "Sysctl", Scope: "sysctl", Message: "sysctl: command not found"},
+			}},
+		}}, nil
+	}
+	code, stdout, stderr = run(t, fc, "discover")
+	if code != ExitPartial || !strings.Contains(stderr, "partial: nosudo: Sysctl sysctl: sysctl: command not found") || strings.Contains(stderr, "permitRootLogin") {
+		t.Errorf("exit code = %d, stderr:\n%s\nwant 7 and only the unexpected error", code, stderr)
+	}
+	if !strings.Contains(stdout, "1 read error(s)") || !strings.Contains(stdout, "skipped (needs root): nosudo: fact ssh.permitRootLogin") {
+		t.Errorf("stdout:\n%s", stdout)
+	}
+}
+
+func TestGetTargetNamesEveryGap(t *testing.T) {
+	tg := &v1alpha1.Target{
+		Metadata: v1alpha1.ObjectMeta{Name: "nosudo"},
+		Spec:     v1alpha1.TargetSpec{Connector: v1alpha1.ConnectorSpec{Host: "10.0.0.5", Privilege: v1alpha1.PrivilegeUser}},
+		Status: &v1alpha1.TargetStatus{
+			LastPass: &v1alpha1.PassSummary{ID: "pass-1", Result: v1alpha1.PassChanged, Privilege: "user", Errors: []v1alpha1.PassError{
+				{Kind: "fact", Scope: "ssh.permitRootLogin", Message: "permission denied", Expected: true},
+			}},
+			Coverage: &v1alpha1.Coverage{KindsRead: []string{"Sysctl"}, KindsFailed: []string{}, KindsSkipped: []string{"FirewallRule"}},
+		},
+	}
+	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return tg, nil }}
+	code, stdout, _ := run(t, fc, "get", "target", "nosudo")
+	if code != ExitOK {
+		t.Fatalf("exit code = %d", code)
+	}
+	for _, want := range []string{
+		"1 skipped (needs root); kinds skipped: FirewallRule",
+		"skipped (needs root): fact ssh.permitRootLogin: permission denied",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+}
+
 func TestHelpListsExitCodes(t *testing.T) {
 	code, out, _ := run(t, &fakeClient{t: t}, "--help")
 	if code != ExitOK {

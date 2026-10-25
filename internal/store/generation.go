@@ -132,6 +132,11 @@ type Observation struct {
 	FinishedAt  time.Time `json:"finishedAt"`
 	KindsRead   []string  `json:"kindsRead"`
 	KindsFailed []string  `json:"kindsFailed"`
+	// KindsSkipped are the kinds skipped because they need root, on a
+	// target that runs without root on purpose; their objects are absent. Left out when
+	// there are none, so a generation of a target read as root has no
+	// such field.
+	KindsSkipped []string `json:"kindsSkipped,omitempty"`
 	// Facts are the target's facts as the engine records them. The store
 	// keeps them as given, in canonical form.
 	Facts json.RawMessage `json:"facts"`

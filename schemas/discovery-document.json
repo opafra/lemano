@@ -61,13 +61,18 @@
       "items": { "$ref": "#/$defs/error" }
     },
     "coverage": {
-      "description": "Which kinds were read and which failed, in reading order.",
+      "description": "Which kinds were read, which failed and which were skipped because they need root, in reading order.",
       "type": "object",
       "required": ["kindsRead", "kindsFailed"],
       "additionalProperties": false,
       "properties": {
         "kindsRead": { "type": "array", "items": { "type": "string", "minLength": 1 } },
-        "kindsFailed": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+        "kindsFailed": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "kindsSkipped": {
+          "description": "Kinds that read nothing because every problem they reported is an expected privilege gap, on a target that runs without root on purpose.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
       }
     }
   },
@@ -77,7 +82,10 @@
   "then": {
     "required": ["finishedAt"],
     "properties": {
-      "errors": { "maxItems": 0 },
+      "errors": {
+        "description": "A complete pass lists only expected privilege gaps.",
+        "items": { "required": ["expected"], "properties": { "expected": { "const": true } } }
+      },
       "facts": {
         "required": ["machineAppId", "hostKeySha256", "hostname", "os", "family", "arch", "kernel", "bootAppId", "uptimeSeconds"]
       }
@@ -200,7 +208,11 @@
           "minLength": 1
         },
         "scope": { "type": "string" },
-        "message": { "type": "string" }
+        "message": { "type": "string" },
+        "expected": {
+          "description": "True for a privilege gap on a target that runs without root on purpose (its message contains \"permission denied\"): skipped because it needs root. Absent otherwise.",
+          "const": true
+        }
       }
     }
   }

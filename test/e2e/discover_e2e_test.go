@@ -21,10 +21,11 @@ func TestFirstDiscover(t *testing.T) {
 		e.initStore()
 		e.addHost(h)
 
-		// Without sudo, what needs root is reported and the pass is
-		// partial (TestNoSudoHost).
+		// Without sudo, what needs root is reported, and the pass is
+		// partial unless the target declares that it runs without root
+		// (TestNoSudoHost).
 		code, want := 0, "changed"
-		if !h.hasSudo() {
+		if h.partialWithoutSudo() {
 			code, want = 7, "partial"
 		}
 		res := e.discover(code, h.name, "--accept-new-host-key")
@@ -36,6 +37,9 @@ func TestFirstDiscover(t *testing.T) {
 		}
 		if h.hasSudo() && len(res.Errors) != 0 {
 			t.Errorf("first discover: errors = %+v, want none", res.Errors)
+		}
+		if !h.hasSudo() && !h.partialWithoutSudo() && !onlyExpected(res.Errors) {
+			t.Errorf("first discover: errors = %+v, want only expected gaps", res.Errors)
 		}
 		if known := readFile(t, e.knownHostsPath()); !strings.Contains(known, h.conn.Host) {
 			t.Errorf("the host key was not pinned in known_hosts; the file reads:\n%s", known)
@@ -113,7 +117,7 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 		e.initStore()
 		e.addHost(h)
 		code, wantFirst, wantSecond := 0, "changed", "unchanged"
-		if !h.hasSudo() {
+		if h.partialWithoutSudo() {
 			code, wantFirst, wantSecond = 7, "partial", "partial"
 		}
 		first := e.discover(code, h.name, "--accept-new-host-key")
@@ -201,43 +205,123 @@ func TestHostnameChange(t *testing.T) {
 	e.expect(0, "verify", h.name)
 }
 
-// TestNoSudoHost is acceptance item 15: on the host where lemano has no
-// sudo, the pass completes as the login user and says so.
-func TestNoSudoHost(t *testing.T) {
-	t.Parallel()
-	var h labHost
-	for _, candidate := range labHosts(t) {
-		if !candidate.hasSudo() {
-			h = candidate
+// onlyExpected reports whether errs holds errors and every one of them is
+// an expected privilege gap.
+func onlyExpected(errs []passError) bool {
+	for _, pe := range errs {
+		if !pe.Expected {
+			return false
 		}
 	}
-	if h.name == "" {
-		t.Skip("the lab has no host without sudo")
+	return len(errs) > 0
+}
+
+// hasRootLoginGap reports whether errs says sshd's settings could not be
+// read for lack of privilege, marked expected or not as expected says.
+func hasRootLoginGap(errs []passError, expected bool) bool {
+	for _, pe := range errs {
+		if pe.Kind == "fact" && pe.Scope == "ssh.permitRootLogin" && pe.Message == "permission denied" && pe.Expected == expected {
+			return true
+		}
+	}
+	return false
+}
+
+// noSudoHost returns the lab host where lemano has no sudo, or skips.
+func noSudoHost(t *testing.T) labHost {
+	t.Helper()
+	for _, h := range labHosts(t) {
+		if !h.hasSudo() {
+			return h
+		}
+	}
+	t.Skip("the lab has no host without sudo")
+	return labHost{}
+}
+
+// TestNoSudoHost is acceptance item 15: on the host where lemano has no
+// sudo, the pass runs as the login user and says so. The lab declares the
+// host with privilege: user, so what needs root is skipped and
+// the pass is complete.
+func TestNoSudoHost(t *testing.T) {
+	t.Parallel()
+	h := noSudoHost(t)
+	if h.privilege != "user" {
+		t.Fatalf("the lab's target file for %s declares privilege %q, want user", h.name, h.privilege)
 	}
 	e := newEnv(t)
 	e.initStore()
 	e.addHost(h)
 
 	// Acceptance item 9 of L1.1: what needs root is reported as permission
-	// denied, the rest is read, and the pass is partial (exit code 7).
+	// denied, marked expected, and the rest is read; exit code 0.
+	res := e.discover(0, h.name, "--accept-new-host-key")
+	if res.Privilege != "user" || res.Result != "changed" || res.Generation == nil {
+		t.Errorf("no-sudo host: privilege = %q, result = %q, generation = %v; want user, changed, generation 0", res.Privilege, res.Result, res.Generation)
+	}
+	if !onlyExpected(res.Errors) || !hasRootLoginGap(res.Errors, true) {
+		t.Errorf("errors = %+v, want only expected gaps, ssh.permitRootLogin among them", res.Errors)
+	}
+	if res.Coverage == nil || !slices.Contains(res.Coverage.KindsRead, "Sysctl") || res.Coverage.Objects["Sysctl"] == 0 || len(res.Coverage.KindsFailed) != 0 {
+		t.Errorf("coverage = %+v, want Sysctl read without root and nothing failed", res.Coverage)
+	}
+	second := e.discover(0, h.name)
+	if second.Result != "unchanged" || !onlyExpected(second.Errors) {
+		t.Errorf("second pass: result = %q, errors = %+v; want unchanged with expected gaps", second.Result, second.Errors)
+	}
+
+	hist := e.history(h.name, true)
+	if len(hist.Passes) != 2 || hist.Passes[0].Privilege != "user" || !onlyExpected(hist.Passes[0].Errors) {
+		t.Errorf("history --passes: passes = %+v, want two passes with privilege user and expected gaps", hist.Passes)
+	}
+	if len(hist.Generations) != 1 || hist.Generations[0].Status != "complete" {
+		t.Errorf("history: generations = %+v, want generation 0, complete", hist.Generations)
+	}
+	tgt := e.target(h.name)
+	if tgt.Spec.Connector.Privilege != "user" || tgt.Status == nil || tgt.Status.LastPass == nil ||
+		tgt.Status.LastPass.Privilege != "user" || !onlyExpected(tgt.Status.LastPass.Errors) {
+		t.Errorf("get target: spec privilege %q, status %+v; want user and the last pass's expected gaps", tgt.Spec.Connector.Privilege, tgt.Status)
+	}
+
+	// The people's view says the same, without a failure.
+	human := e.expect(0, "discover", h.name, "-f", e.targetsDir)
+	if !strings.Contains(human.Stdout, "skipped (needs root)") ||
+		!strings.Contains(human.Stdout, "skipped (needs root): "+h.name+": fact ssh.permitRootLogin: permission denied") || human.Stderr != "" {
+		t.Errorf("discover table:\nstdout:\n%s\nstderr:\n%s", human.Stdout, human.Stderr)
+	}
+	if out := e.expect(0, "get", "target", h.name).Stdout; !strings.Contains(out, "skipped (needs root): fact ssh.permitRootLogin: permission denied") {
+		t.Errorf("get target table:\n%s", out)
+	}
+	if out := e.expect(0, "history", h.name, "--passes").Stdout; !strings.Contains(out, "fact ssh.permitRootLogin: skipped (needs root)") {
+		t.Errorf("history --passes table:\n%s", out)
+	}
+}
+
+// TestNoSudoHostUndeclared reads the same host through a target file that
+// does not declare privilege: user. The target then expects root, sudo is
+// refused, and what the pass cannot read makes it partial (exit code 7).
+func TestNoSudoHostUndeclared(t *testing.T) {
+	t.Parallel()
+	h := noSudoHost(t)
+	e := newEnv(t)
+	e.initStore()
+	s := specOf(h)
+	s.privilege = ""
+	e.writeTarget(s)
+
 	res := e.discover(7, h.name, "--accept-new-host-key")
 	if res.Privilege != "user" || res.Result != "partial" || res.Generation == nil {
-		t.Errorf("no-sudo host: privilege = %q, result = %q, generation = %v; want user, partial, generation 0", res.Privilege, res.Result, res.Generation)
+		t.Errorf("undeclared no-sudo host: privilege = %q, result = %q, generation = %v; want user, partial, generation 0", res.Privilege, res.Result, res.Generation)
 	}
-	denied := false
+	if !hasRootLoginGap(res.Errors, false) {
+		t.Errorf("errors = %+v, want ssh.permitRootLogin: permission denied, not expected", res.Errors)
+	}
 	for _, pe := range res.Errors {
-		if pe.Kind == "fact" && pe.Scope == "ssh.permitRootLogin" && pe.Message == "permission denied" {
-			denied = true
+		if pe.Expected {
+			t.Errorf("error %+v is expected on a target that expects root", pe)
 		}
 	}
-	if !denied {
-		t.Errorf("errors = %+v, want ssh.permitRootLogin: permission denied", res.Errors)
-	}
-	if res.Coverage == nil || !slices.Contains(res.Coverage.KindsRead, "Sysctl") || res.Coverage.Objects["Sysctl"] == 0 {
-		t.Errorf("coverage = %+v, want Sysctl read without root", res.Coverage)
-	}
-	hist := e.history(h.name, true)
-	if len(hist.Passes) != 1 || hist.Passes[0].Privilege != "user" {
-		t.Errorf("history --passes: passes = %+v, want one pass with privilege user", hist.Passes)
+	if tgt := e.target(h.name); tgt.Spec.Connector.Privilege != "root" {
+		t.Errorf("spec.connector.privilege = %q, want root by default", tgt.Spec.Connector.Privilege)
 	}
 }

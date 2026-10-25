@@ -107,6 +107,14 @@ whatever else it fixes.
   lacks its tool gives error records for its kind; the other kinds are
   still read. The objects of a kind that failed are carried from the
   previous generation, never recorded as removed.
+- **No gap is silent.** Everything a pass could not read is listed with
+  the pass, by kind and scope, and the pass is partial. The one exception
+  is a target declared with `spec.connector.privilege: user`, run without
+  sudo on purpose: there a privilege gap (an error whose message contains
+  "permission denied") is still listed, marked expected, but the pass stays
+  complete. A kind that read nothing for that reason is skipped (it needs
+  root), and its objects are absent from the generation rather than
+  carried over.
 - **Content is stored only encrypted.** Object records hold keyed hashes
   of file content, never a plain hash, and volatile fields are never
   stored, so they never cause a generation.

@@ -18,6 +18,15 @@ describes the functions and variables a step can use. A step prints one
 record per field of each object it finds, and an error record for what it
 cannot read; it never stops the pass.
 
+What a step cannot read for lack of privilege is reported with a message
+containing "permission denied" (`lemano_emit_denied` writes one), and no
+other failure uses these words. The engine relies on them: on a target
+whose `spec.connector.privilege` is `user` (run without sudo on purpose),
+such a gap is recorded as skipped (needs root) and the pass stays
+complete; a kind whose only problems are such gaps counts as read when it
+printed objects, and as skipped when it printed none. On a target that
+expects root, the same gap makes the pass partial.
+
 The engine embeds the declarations, schemas, read steps and the library,
 and checks them when it starts. Every `.sh` file passes ShellCheck in
 POSIX mode.
