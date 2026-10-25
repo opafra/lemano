@@ -1,0 +1,35 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Service
+version: 1.0.0
+family: linux
+description: A systemd service unit, its state and its merged settings
+
+# The unit name without the .service suffix (ssh, getty@tty1). A template
+# is named with its trailing @ (getty@).
+identity: [name]
+
+fields:
+  # Counters and timestamps that move while the unit runs. subState is
+  # the detail of activeState (running, exited, dead).
+  volatile: [subState, nRestarts, execMainStartTimestamp]
+
+adapters:
+  any:
+    needs: [systemctl]
+    # Where a unit file and a drop-in of the administrator go: systemd
+    # reads /etc/systemd/system before the packages' units, and applies
+    # the drop-ins of a directory in lexical order, the last value winning.
+    unitDir: /etc/systemd/system
+    dropInFile: 99-lemano.conf
+
+# systemctl show prints the merged settings of a unit, whichever files
+# they come from.
+effectiveRead: systemctl show {name}.service
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

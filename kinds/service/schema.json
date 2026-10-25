@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/service/schema.json",
+  "title": "Service",
+  "description": "A systemd service unit, identified by its name without the .service suffix (ssh, getty@tty1).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the service.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "description": "running or stopped.",
+          "enum": ["running", "stopped"]
+        },
+        "enabled": {
+          "description": "Whether the unit starts at boot.",
+          "type": "boolean"
+        },
+        "masked": {
+          "description": "Whether the unit is masked, so nothing can start it.",
+          "type": "boolean"
+        },
+        "unitFile": {
+          "description": "The content of /etc/systemd/system/<name>.service.",
+          "type": "string"
+        },
+        "dropIn": {
+          "description": "The content of /etc/systemd/system/<name>.service.d/99-lemano.conf.",
+          "type": "string"
+        },
+        "restartOn": {
+          "description": "Identities of resources whose change restarts the service.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "restartMethod": {
+          "description": "How a change is applied to a running service.",
+          "enum": ["restart", "reload"],
+          "default": "restart"
+        }
+      }
+    },
+    "status": {
+      "description": "The unit as systemd reports it. A template (getty@) has only unitFileState.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "loadState": {
+          "description": "Whether systemd loaded the unit: loaded, masked, bad-setting, error or merged.",
+          "type": "string",
+          "minLength": 1
+        },
+        "activeState": {
+          "description": "active, inactive, failed, activating, deactivating, reloading or maintenance. A failed service is reported, not judged.",
+          "type": "string",
+          "minLength": 1
+        },
+        "subState": {
+          "description": "The detail of activeState (running, exited, dead, auto-restart...). Volatile.",
+          "type": "string",
+          "minLength": 1
+        },
+        "unitFileState": {
+          "description": "enabled, disabled, static, masked, indirect, generated, linked or alias; absent for a unit without a file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "fragmentPath": {
+          "description": "The unit file that defines the unit.",
+          "type": "string",
+          "minLength": 1
+        },
+        "dropIns": {
+          "description": "The drop-in files merged into the unit, in the order systemd applies them.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "triggeredBy": {
+          "description": "The socket, timer or path units that start this service on demand, sorted (systemd lists them in an order that changes after a reload). A service that is inactive because a socket starts it when needed (ssh.service behind ssh.socket) is not broken.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "needsDaemonReload": {
+          "description": "Whether a unit file changed on disk since systemd loaded it.",
+          "type": "boolean"
+        },
+        "restart": {
+          "description": "The effective Restart= setting (no, on-failure, always...).",
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "description": "The effective Type= setting (simple, forking, oneshot, notify...).",
+          "type": "string",
+          "minLength": 1
+        },
+        "user": {
+          "description": "The effective User= setting; absent when the service runs as the manager's user.",
+          "type": "string",
+          "minLength": 1
+        },
+        "nRestarts": {
+          "description": "How many times systemd restarted the service by its Restart= policy. Volatile.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "execMainStartTimestamp": {
+          "description": "When the main process last started, as systemd prints it. Volatile.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

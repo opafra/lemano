@@ -1,0 +1,125 @@
+{
+  "objects": [
+    {
+      "id": "apt-daily",
+      "status": {
+        "activeState": "inactive",
+        "execMainStartTimestamp": "Sun 2026-10-25 06:00:12 UTC",
+        "fragmentPath": "/lib/systemd/system/apt-daily.service",
+        "loadState": "loaded",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "no",
+        "subState": "dead",
+        "triggeredBy": [
+          "apt-daily.socket",
+          "apt-daily.timer"
+        ],
+        "type": "oneshot",
+        "unitFileState": "static"
+      }
+    },
+    {
+      "id": "console-getty",
+      "status": {
+        "activeState": "inactive",
+        "fragmentPath": "/etc/systemd/system/console-getty.service",
+        "loadState": "masked",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "no",
+        "subState": "dead",
+        "unitFileState": "masked"
+      }
+    },
+    {
+      "id": "cron",
+      "status": {
+        "activeState": "active",
+        "dropIns": [
+          "/etc/systemd/system/cron.service.d/10-restart.conf",
+          "/etc/systemd/system/cron.service.d/20-nice.conf"
+        ],
+        "execMainStartTimestamp": "Sun 2026-10-25 10:41:09 UTC",
+        "fragmentPath": "/lib/systemd/system/cron.service",
+        "loadState": "loaded",
+        "nRestarts": 3,
+        "needsDaemonReload": true,
+        "restart": "always",
+        "subState": "running",
+        "type": "simple",
+        "unitFileState": "enabled"
+      }
+    },
+    {
+      "id": "getty@",
+      "status": {
+        "unitFileState": "enabled"
+      }
+    },
+    {
+      "id": "getty@tty1",
+      "status": {
+        "activeState": "active",
+        "execMainStartTimestamp": "Sun 2026-10-25 10:41:09 UTC",
+        "fragmentPath": "/lib/systemd/system/getty@.service",
+        "loadState": "loaded",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "no",
+        "subState": "running",
+        "type": "idle",
+        "unitFileState": "enabled"
+      }
+    },
+    {
+      "id": "nftables",
+      "status": {
+        "activeState": "inactive",
+        "fragmentPath": "/lib/systemd/system/nftables.service",
+        "loadState": "loaded",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "no",
+        "subState": "dead",
+        "unitFileState": "disabled"
+      }
+    },
+    {
+      "id": "ssh",
+      "status": {
+        "activeState": "active",
+        "execMainStartTimestamp": "Sun 2026-10-25 10:41:09 UTC",
+        "fragmentPath": "/lib/systemd/system/ssh.service",
+        "loadState": "loaded",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "on-failure",
+        "subState": "running",
+        "triggeredBy": [
+          "ssh.socket"
+        ],
+        "type": "notify",
+        "unitFileState": "enabled"
+      }
+    },
+    {
+      "id": "user-runtime-dir@",
+      "status": {
+        "unitFileState": "static"
+      }
+    },
+    {
+      "id": "user@",
+      "status": {
+        "unitFileState": "static"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "broken.service",
+      "message": "systemctl show could not read the unit"
+    }
+  ]
+}

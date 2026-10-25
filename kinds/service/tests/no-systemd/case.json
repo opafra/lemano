@@ -1,0 +1,6 @@
+{
+  "description": "A host where systemd is not PID 1: systemctl list-units fails; one error, no object",
+  "tools": {
+    "systemctl": { "stdout": "empty.txt", "exit": 1 }
+  }
+}

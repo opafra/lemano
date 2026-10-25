@@ -1,0 +1,11 @@
+apt-daily.service                      static          -
+autovt@.service                        alias           -
+broken.service                         static          -
+console-getty.service                  masked          disabled
+cron.service                           enabled         enabled
+getty@.service                         enabled         enabled
+nftables.service                       disabled        disabled
+ssh.service                            enabled         enabled
+sshd.service                           alias           -
+user-runtime-dir@.service              static          -
+user@.service                          static          -

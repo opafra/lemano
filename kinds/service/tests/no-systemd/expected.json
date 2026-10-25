@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "systemctl list-units",
+      "message": "systemctl could not list the units; systemd may not be running"
+    }
+  ]
+}

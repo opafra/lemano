@@ -1,0 +1,18 @@
+#!/bin/sh
+# A fake systemctl for the Service step's test: it answers list-units and
+# list-unit-files from the case's files, and show from show.txt, a block
+# per unit as systemctl prints it. Like the real one, a show that names a
+# unit it cannot read fails after printing the units before it.
+case $1 in
+list-units) cat "$LEMANO_CASE/list-units.txt" ;;
+list-unit-files) cat "$LEMANO_CASE/list-unit-files.txt" ;;
+show)
+	shift
+	while [ "$1" != "--" ]; do shift; done
+	shift
+	for u in "$@"; do
+		awk -v id="$u" 'BEGIN { RS = ""; ORS = "\n\n" } $0 ~ "(^|\n)Id=" id "(\n|$)" { print; found = 1 } END { exit !found }' "$LEMANO_CASE/show.txt" || exit 1
+	done
+	;;
+*) exit 1 ;;
+esac

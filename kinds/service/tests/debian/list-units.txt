@@ -1,0 +1,10 @@
+apt-daily.service                    loaded    inactive dead    Daily apt download activities
+auditd.service                       not-found inactive dead    auditd.service
+console-getty.service                masked    inactive dead    console-getty.service
+cron.service                         loaded    active   running Regular background program processing daemon
+getty@tty1.service                   loaded    active   running Getty on tty1
+run-u123.service                     loaded    active   running /usr/bin/true
+ssh.service                          loaded    active   running OpenBSD Secure Shell server
+sshd@3-10.0.0.1:22-10.0.0.2:50000.service loaded active running OpenSSH per-connection server daemon (10.0.0.2:50000)
+user-runtime-dir@1000.service        loaded    active   exited  User Runtime Directory /run/user/1000
+user@1000.service                    loaded    active   running User Manager for UID 1000
