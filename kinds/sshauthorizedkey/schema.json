@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/sshauthorizedkey/schema.json",
+  "title": "SshAuthorizedKey",
+  "description": "A public key in a file sshd reads for an account, identified by the account and the key's fingerprint in OpenSSH's form (deploy/SHA256:...).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the key.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present adds the key; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "user": { "description": "The account the key logs in as.", "type": "string", "minLength": 1 },
+        "key": { "description": "The public key: its type and its base64 text.", "type": "string", "minLength": 1 },
+        "options": {
+          "description": "The key's options, as written in authorized_keys (no-pty, from=\"...\", command=\"...\").",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "exclusive": {
+          "description": "The account's file holds only the declared keys; others are reported.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "status": {
+      "description": "The key as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "bits", "file"],
+      "properties": {
+        "type": {
+          "description": "The key type, as written on the line (ssh-ed25519, ssh-rsa, ecdsa-sha2-nistp256, sk-ssh-ed25519@openssh.com...).",
+          "type": "string",
+          "minLength": 1
+        },
+        "bits": { "description": "The key size in bits, as ssh-keygen reports it.", "type": "integer", "minimum": 0 },
+        "options": {
+          "description": "The line's options, in order, as written; for environment=\"NAME=value\" only the name is recorded (environment=\"NAME\"). Absent when the line has none.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "comment": { "description": "The comment at the end of the line. Absent when the line has none.", "type": "string", "minLength": 1 },
+        "file": { "description": "The file that holds the line.", "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

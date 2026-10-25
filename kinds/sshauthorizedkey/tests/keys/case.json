@@ -1,0 +1,8 @@
+{
+  "description": "Keys from the files sshd -T names: two files in the home directory, a file named by %u and one found by a glob pattern; options with quoted commas, spaces and escaped quotes; an environment option whose value is not recorded; a key listed twice; a line that is not a key and a key ssh-keygen refuses; a home directory with a trailing slash and one that does not exist",
+  "tools": {
+    "id": { "stdout": "id.txt", "exit": 0 },
+    "sshd": { "stdout": "sshd-T.txt", "exit": 0 },
+    "ssh-keygen": { "stdout": "ssh-keygen-l.txt", "exit": 0 }
+  }
+}

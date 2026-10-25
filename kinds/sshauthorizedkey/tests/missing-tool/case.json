@@ -1,0 +1,6 @@
+{
+  "description": "A host without sshd: an error naming the tool, and no object",
+  "tools": {
+    "ssh-keygen": { "stdout": "../keys/ssh-keygen-l.txt", "exit": 0 }
+  }
+}

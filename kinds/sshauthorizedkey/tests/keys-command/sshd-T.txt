@@ -1,0 +1,4 @@
+port 22
+authorizedkeysfile .ssh/authorized_keys
+authorizedkeyscommand /usr/share/ec2-instance-connect/eic_run_authorized_keys %u %f
+authorizedkeyscommanduser ec2-instance-connect

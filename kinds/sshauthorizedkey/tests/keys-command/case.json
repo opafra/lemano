@@ -1,0 +1,8 @@
+{
+  "description": "sshd also takes keys from AuthorizedKeysCommand: the keys in files are read, the command is not run, and no error is reported",
+  "tools": {
+    "id": { "stdout": "../keys/id.txt", "exit": 0 },
+    "sshd": { "stdout": "sshd-T.txt", "exit": 0 },
+    "ssh-keygen": { "stdout": "../keys/ssh-keygen-l.txt", "exit": 0 }
+  }
+}

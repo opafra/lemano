@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "sshd",
+      "message": "sshd: command not found"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "description": "Run without root: sshd -T cannot read the host keys, so the whole kind is reported as not read for lack of privilege",
+  "tools": {
+    "id": { "stdout": "id.txt", "exit": 0 },
+    "sshd": { "stdout": "id.txt", "exit": 255 },
+    "ssh-keygen": { "stdout": "id.txt", "exit": 0 }
+  }
+}

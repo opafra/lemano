@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: SshAuthorizedKey
+version: 1.0.0
+family: linux
+description: A public key that lets someone log in as a local account over SSH
+
+# The account and the key's SHA-256 fingerprint, so the same key under two
+# accounts is two resources.
+identity: [user, fingerprint]
+
+fields:
+  volatile: []
+
+adapters:
+  any:
+    needs: [sshd, ssh-keygen, awk]
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

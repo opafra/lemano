@@ -1,0 +1,14 @@
+{
+  "objects": [
+    {
+      "id": "bob/SHA256:tfCdoYTQv7CQTeBmPozqtOejJqJGoPsej3mKBZDc7+c",
+      "status": {
+        "bits": 1024,
+        "comment": "old",
+        "file": "/home/bob/.ssh/authorized_keys",
+        "type": "ssh-rsa"
+      }
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,89 @@
+{
+  "objects": [
+    {
+      "id": "alice/SHA256:Z8qc2bsOmw66Qq+pbJAFPgz0bGQR65K2CTBzMLnQEn8",
+      "status": {
+        "bits": 256,
+        "comment": "alice@laptop",
+        "file": "/home/alice/.ssh/authorized_keys",
+        "type": "ssh-ed25519"
+      }
+    },
+    {
+      "id": "alice/SHA256:Z8qc2bsOmw66Qq+pbJAFPgz0bGQR65K2CTBzMLnQEn8#2",
+      "status": {
+        "bits": 256,
+        "comment": "alice@laptop again",
+        "file": "/home/alice/.ssh/authorized_keys",
+        "type": "ssh-ed25519"
+      }
+    },
+    {
+      "id": "alice/SHA256:b8akR/k8lq3n/HRAtsEc2pEfq8LADhwCoWd5RUZ/BKE",
+      "status": {
+        "bits": 3072,
+        "comment": "backup  key",
+        "file": "/home/alice/.ssh/authorized_keys",
+        "options": [
+          "no-pty",
+          "from=\"10.0.0.0/8,192.168.1.1\"",
+          "command=\"/usr/bin/rsync --server . /backup\"",
+          "environment=\"TOKEN\""
+        ],
+        "type": "ssh-rsa"
+      }
+    },
+    {
+      "id": "alice/SHA256:r/byqu4YBD5EW+52JpDOwCvJnqEYhg0JDbhZ4hezhdA",
+      "status": {
+        "bits": 256,
+        "file": "/home/alice/.ssh/authorized_keys2",
+        "options": [
+          "restrict",
+          "command=\"echo \\\"hi, there\\\"\""
+        ],
+        "type": "ssh-ed25519"
+      }
+    },
+    {
+      "id": "bob/SHA256:tfCdoYTQv7CQTeBmPozqtOejJqJGoPsej3mKBZDc7+c",
+      "status": {
+        "bits": 1024,
+        "comment": "old",
+        "file": "/home/bob/.ssh/authorized_keys",
+        "type": "ssh-rsa"
+      }
+    },
+    {
+      "id": "root/SHA256:r/byqu4YBD5EW+52JpDOwCvJnqEYhg0JDbhZ4hezhdA",
+      "status": {
+        "bits": 256,
+        "comment": "ci",
+        "file": "/etc/ssh/keys.d/root-ci",
+        "options": [
+          "from=\"192.0.2.0/24\""
+        ],
+        "type": "ssh-ed25519"
+      }
+    },
+    {
+      "id": "svc/SHA256:xR85AcdnyPbZGz8qS/n9OfdLVJcdSHQxxv5icXzZ/Gs",
+      "status": {
+        "bits": 256,
+        "comment": "svc",
+        "file": "/etc/ssh/keys/svc",
+        "type": "ecdsa-sha2-nistp256"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/home/alice/.ssh/authorized_keys:6",
+      "message": "not a public key line"
+    },
+    {
+      "scope": "/home/alice/.ssh/authorized_keys:7",
+      "message": "not a valid public key"
+    }
+  ]
+}
