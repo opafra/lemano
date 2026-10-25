@@ -1,0 +1,138 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The checks every change must pass. Each job is a required status check on
+# main, so this workflow has no path filters: a skipped workflow would leave
+# a required check pending forever.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read-only token for every job. No job here needs more.
+permissions:
+  contents: read
+
+# A new push to a pull request replaces the run in progress; runs on main
+# always finish, so every commit there has a result.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The exact toolchain named in go.mod. GOTOOLCHAIN=local stops the go
+  # command from downloading a different compiler on its own.
+  GO_VERSION: "1.27.3"
+  GOTOOLCHAIN: local
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Build
+        run: make build
+
+      - name: Unit tests with the race detector
+        run: make test
+
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      # The version is exact, and the action also checks .golangci.yml
+      # against the linter's schema before it runs.
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+
+  checks:
+    name: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Formatting
+        run: make fmt-check
+
+      - name: go.mod and go.sum are tidy
+        run: make tidy-check
+
+      # Downloads the modules, then compares them with go.sum.
+      - name: Modules match go.sum
+        run: make deps verify
+
+      - name: Licence headers
+        run: make headers
+
+  # Static binaries for the platforms Lemano ships for. Cross-compiling needs
+  # no C toolchain because cgo is off.
+  build:
+    name: build (${{ matrix.goarch }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        goarch: [amd64, arm64]
+    env:
+      CGO_ENABLED: "0"
+      GOOS: linux
+      GOARCH: ${{ matrix.goarch }}
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Build linux/${{ matrix.goarch }}
+        run: make build BIN="bin/lemano-linux-${GOARCH}"
+
+      # The binary records how it was built; a static build has cgo off.
+      - name: Check that the binary is static
+        run: |
+          go version -m "bin/lemano-linux-${GOARCH}" | tee build-info.txt
+          grep -q 'build[[:space:]]CGO_ENABLED=0' build-info.txt

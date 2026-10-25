@@ -1,0 +1,134 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Boots a real Debian 12 virtual machine with QEMU and runs the end-to-end
+# tests against it, including the reboot test that containers cannot do (they
+# share the host kernel's boot ID). It runs nightly and on demand, not on
+# pull requests, and is not a required check.
+name: VM smoke
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: "1.27.3"
+  GOTOOLCHAIN: local
+  # A dated build of the Debian 12 generic cloud image, not "latest", so the
+  # checksum below stays valid. To move to a newer build, pick a directory on
+  # cloud.debian.org/images/cloud/bookworm/ and copy the SHA512 of the .qcow2
+  # file from its SHA512SUMS.
+  IMAGE_URL: https://cloud.debian.org/images/cloud/bookworm/20261015-2632/debian-12-genericcloud-amd64-20261015-2632.qcow2
+  IMAGE_SHA512: 56c0bd55b6623f2739f377e983d2872e7b208d0cb9c3ba4e93d3f72929026da03637c598b3bd472b29998c31c8a4c17d8e6ae1c556852a8b83a66a09bf5c2b37
+  # The VM's SSH port on the runner, forwarded to the guest's port 22.
+  VM_PORT: "2222"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  vm:
+    name: vm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      # /dev/kvm exists on these runners but is not open to the runner
+      # account; this udev rule opens it. Without /dev/kvm, QEMU falls back to
+      # software emulation, which works but is much slower.
+      - name: Allow the runner to use KVM
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+              sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            ls -l /dev/kvm
+          else
+            echo "::warning::/dev/kvm is not available; the VM will run without hardware acceleration"
+          fi
+
+      - name: Install QEMU and cloud-localds
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes qemu-system-x86 qemu-utils cloud-image-utils
+
+      - name: Download the Debian 12 cloud image
+        run: |
+          curl --fail --location --silent --show-error --retry 3 \
+            --output "$RUNNER_TEMP/debian-12.qcow2" "$IMAGE_URL"
+          echo "$IMAGE_SHA512  $RUNNER_TEMP/debian-12.qcow2" | sha512sum --check --strict -
+
+      # Writes the throwaway SSH key, the cloud-init data and the target file
+      # into lab/.state/vm/, then the seed disk that cloud-init reads.
+      - name: Prepare the VM's key and seed disk
+        run: |
+          bash lab/vm/seed.sh "$VM_PORT"
+          cd lab/.state/vm
+          cloud-localds seed.img user-data meta-data
+          qemu-img create -f qcow2 -F qcow2 -b "$RUNNER_TEMP/debian-12.qcow2" disk.qcow2 4G
+
+      - name: Boot the VM
+        run: |
+          vm=$PWD/lab/.state/vm
+          qemu-system-x86_64 \
+            -machine q35,accel=kvm:tcg -cpu max -smp 2 -m 2048 \
+            -display none -serial "file:$vm/console.log" \
+            -daemonize -pidfile "$vm/qemu.pid" \
+            -drive "file=$vm/disk.qcow2,if=virtio,format=qcow2" \
+            -drive "file=$vm/seed.img,if=virtio,format=raw,readonly=on" \
+            -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:${VM_PORT}-:22"
+
+      # Only a readiness probe: it accepts any host key and stores none. The
+      # tests pin the key themselves.
+      - name: Wait for SSH
+        run: |
+          for _ in $(seq 1 180); do
+            if ssh -i lab/.state/vm/id_ed25519 -p "$VM_PORT" \
+              -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=5 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              lemano@127.0.0.1 true 2>/dev/null; then
+              echo "the VM accepts SSH"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "the VM did not accept SSH within 15 minutes" >&2
+          exit 1
+
+      # Depends on the end-to-end suite and its test-e2e target.
+      - name: End-to-end tests, including the reboot test
+        env:
+          LEMANO_E2E_REBOOT: "1"
+        run: |
+          LEMANO_LAB_STATE="$PWD/lab/.state/vm" make test-e2e
+
+      - name: Show the VM's console
+        if: failure()
+        run: tail -n 100 lab/.state/vm/console.log || true
+
+      - name: Stop the VM
+        if: always()
+        run: |
+          if [ -f lab/.state/vm/qemu.pid ]; then
+            kill "$(cat lab/.state/vm/qemu.pid)" || true
+          fi
+          rm -rf lab/.state

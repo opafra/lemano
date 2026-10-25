@@ -121,6 +121,22 @@ The test that reboots the virtual machine runs only with
 `LEMANO_E2E_REBOOT=1`, against the machine's target files; containers cannot
 reboot.
 
+## Continuous integration
+
+Every pull request runs the workflows in [.github/workflows](.github/workflows):
+
+- **CI**: build, unit tests with the race detector, golangci-lint, formatting,
+  `go.mod` and `go.sum` tidiness, `go mod verify`, licence headers, and static
+  builds for `linux/amd64` and `linux/arm64`.
+- **govulncheck**: known vulnerabilities in the code and its dependencies. It
+  also runs every night, so a new advisory can fail a build with no code change.
+- **Lab**: starts the test lab and runs the integration and end-to-end tests.
+
+These must pass before a pull request is merged. A separate nightly job boots
+a Debian 12 virtual machine for the reboot tests; it does not run on pull
+requests. Workflows run with a read-only token, and every action is pinned to a
+full commit SHA; keep it that way in changes to the workflow files.
+
 ## Dependencies
 
 Lemano holds SSH access to servers, so new dependencies are added with
