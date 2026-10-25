@@ -78,8 +78,24 @@ type Diff struct {
 	ToTargetUID   string `json:"toTargetUid"`
 	// Facts lists each fact that differs, by its dotted name.
 	Facts []FactChange `json:"facts"`
-	// Objects compares the two generations' object maps.
+	// Objects compares the two generations' object maps. The objects of a
+	// kind listed in Kinds are left out: the generation that did not read
+	// the kind holds none of them, so they would show as removed or added
+	// without any change on the host.
 	Objects ObjectDiff `json:"objects"`
+	// Kinds lists each kind that was skipped (it needs root) or not
+	// supported on the host in one generation and read in the other, in
+	// the order of the kind names.
+	Kinds []KindChange `json:"kinds,omitempty"`
+}
+
+// KindChange is a kind whose coverage state differs between two
+// generations, one of them being skipped or unsupported. From and To are
+// KindStateRead, KindStateSkipped or KindStateUnsupported.
+type KindChange struct {
+	Kind string `json:"kind"`
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // FactChange is one fact that differs. Old is absent for a fact that

@@ -42,6 +42,7 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		prev     discovery.Facts
 		prevUID  string
 		prevObjs map[string]canonical.Digest
+		prevKind map[string]string
 	)
 	for _, s := range sums {
 		g, err := e.store.Generation(ctx, name, s.Seq)
@@ -57,18 +58,26 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 			Trigger: string(s.Trigger), Status: string(s.Status), PassID: s.PassID,
 			Changed: []string{},
 		}
+		kindState := generationKindStates(g)
 		if s.Seq == 0 {
 			gs.Summary = "first discovery"
+			if note := kindsNote(firstKindChanges(kindState)); note != "" {
+				gs.Summary += "; " + note
+			}
 		} else {
 			changes, err := diffFacts(prev, facts)
 			if err != nil {
 				return nil, err
 			}
 			gs.Changed = changedNames(changes)
-			gs.Summary = summarise(gs.Changed, diffObjects(prevObjs, g.Objects), prevUID != g.TargetUID, g.TargetUID)
+			objs, kinds := diffObjectsByKind(prevObjs, g.Objects, prevKind, kindState)
+			gs.Summary = summarise(gs.Changed, objs, prevUID != g.TargetUID, g.TargetUID)
+			if note := kindsNote(kinds); note != "" {
+				gs.Summary += "; " + note
+			}
 		}
 		h.Generations = append(h.Generations, gs)
-		prev, prevUID, prevObjs = facts, g.TargetUID, g.Objects
+		prev, prevUID, prevObjs, prevKind = facts, g.TargetUID, g.Objects, kindState
 	}
 	if !withPasses {
 		return h, nil
@@ -109,6 +118,35 @@ func summarise(changed []string, objs v1alpha1.ObjectDiff, newLife bool, uid str
 		s = "new machine identity, targetUid " + uid + "; " + s
 	}
 	return s
+}
+
+// firstKindChanges lists, for a first generation, the kinds it did not
+// read because they need root or because the host cannot have them, as
+// changes from nothing.
+func firstKindChanges(states map[string]string) []v1alpha1.KindChange {
+	var out []v1alpha1.KindChange
+	for _, kind := range slices.Sorted(maps.Keys(states)) {
+		out = append(out, v1alpha1.KindChange{Kind: kind, To: states[kind]})
+	}
+	return out
+}
+
+// kindsNote says in a few words which kinds a generation did not read or
+// began to read again, or "" when there are none: "Sysctl now skipped
+// (needs root)", "Package not supported on this host".
+func kindsNote(changes []v1alpha1.KindChange) string {
+	var parts []string
+	for _, c := range changes {
+		switch {
+		case c.To == v1alpha1.KindStateRead:
+			parts = append(parts, c.Kind+" now read")
+		case c.From == "":
+			parts = append(parts, c.Kind+" "+v1alpha1.KindStateText(c.To))
+		default:
+			parts = append(parts, c.Kind+" now "+v1alpha1.KindStateText(c.To))
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // blindWindows returns the periods in which the target was not seen: each
@@ -184,10 +222,11 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 	if err != nil {
 		return nil, err
 	}
+	objs, kinds := diffObjectsByKind(a.Objects, b.Objects, generationKindStates(a), generationKindStates(b))
 	return &v1alpha1.Diff{
 		Target: name, From: from, To: to,
 		FromTargetUID: a.TargetUID, ToTargetUID: b.TargetUID,
-		Facts: facts, Objects: diffObjects(a.Objects, b.Objects),
+		Facts: facts, Objects: objs, Kinds: kinds,
 	}, nil
 }
 

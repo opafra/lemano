@@ -193,8 +193,14 @@ func TestSkippedKindKeepsNoObjects(t *testing.T) {
 	if c := res.Coverage; c == nil || !slices.Equal(c.KindsSkipped, []string{"Sysctl"}) || slices.Contains(c.KindsRead, "Sysctl") || len(c.KindsFailed) != 0 {
 		t.Errorf("coverage = %+v, want Sysctl skipped", c)
 	}
-	if res.Objects == nil || !slices.Equal(res.Objects.Removed, []string{"Sysctl/vm.swappiness"}) {
-		t.Errorf("objects = %+v, want the skipped kind's object gone from the generation", res.Objects)
+	// The object is gone from the generation, but it is not listed as
+	// removed: the kind change says why.
+	if res.Objects == nil || len(res.Objects.Removed)+len(res.Objects.Added)+len(res.Objects.Changed) != 0 {
+		t.Errorf("objects = %+v, want no object listed for the skipped kind", res.Objects)
+	}
+	wantKinds := []v1alpha1.KindChange{{Kind: "Sysctl", From: v1alpha1.KindStateRead, To: v1alpha1.KindStateSkipped}}
+	if !slices.Equal(res.Kinds, wantKinds) {
+		t.Errorf("kinds = %+v, want %+v", res.Kinds, wantKinds)
 	}
 	g, err := h.store.Generation(t.Context(), "web-07", 1)
 	if err != nil {

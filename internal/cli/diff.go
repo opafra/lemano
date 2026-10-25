@@ -18,7 +18,12 @@ func (a *app) diffCommand() *cobra.Command {
 		Use:   "diff NAME SEQ_A SEQ_B",
 		Short: "Show what changed between two generations of a target",
 		Long: `Show what changed between two generations of a target: the facts that
-differ, and the objects added (+), removed (-) or changed (~).`,
+differ, and the objects added (+), removed (-) or changed (~).
+
+A kind that one of the two generations did not read, because it needs root
+and the target runs without, or because the host cannot have it, holds no
+objects there. It is named under "Kinds not compared", and its objects are
+not listed as added or removed.`,
 		Example: `  lemano diff web-07 0 1`,
 		Args:    exactArgs("NAME", "SEQ_A", "SEQ_B"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -80,6 +85,16 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 			default:
 				_, _ = fmt.Fprintf(out, "  ~ %s: %s -> %s\n", f.Name, jsonText(f.Old), jsonText(f.New))
 			}
+		}
+	}
+	if len(d.Kinds) > 0 {
+		// A kind that one generation did not read holds no objects there:
+		// its objects are not compared, so they never show as added or
+		// removed without a change on the host.
+		_, _ = fmt.Fprintln(out, "\nKinds not compared:")
+		for _, k := range d.Kinds {
+			_, _ = fmt.Fprintf(out, "  %s: %s in generation %d, %s in generation %d\n",
+				k.Kind, v1alpha1.KindStateText(k.From), d.From, v1alpha1.KindStateText(k.To), d.To)
 		}
 	}
 	o := d.Objects

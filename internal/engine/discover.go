@@ -509,11 +509,18 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	// A confirmed new identity starts a new life, which its first
 	// generation records even if no fact had changed.
 	newLife := hasGen && latest.TargetUID != st.UID
-	var objDiff v1alpha1.ObjectDiff
+	var (
+		objDiff v1alpha1.ObjectDiff
+		kinds   []v1alpha1.KindChange
+	)
 	if hasGen {
-		objDiff = diffObjects(latest.Objects, obs.objects)
+		// The objects of a kind read in only one of the two are not listed
+		// as added or removed: the kind change says so instead. It counts
+		// as a change, since the generation records which kinds were read.
+		objDiff, kinds = diffObjectsByKind(latest.Objects, obs.objects,
+			generationKindStates(*latest), coverageKindStates(obs.coverage))
 	}
-	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed) > 0
+	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(kinds) > 0
 	if hasGen && len(changes) == 0 && !objectsChanged && !newLife {
 		if p.rec.Result == "" {
 			p.rec.Result = store.PassUnchanged
@@ -523,6 +530,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if hasGen {
 		p.result.Changed = changedNames(changes)
 		p.result.Objects = &objDiff
+		p.result.Kinds = kinds
 	}
 	if p.rec.Result == "" {
 		p.rec.Result = store.PassChanged

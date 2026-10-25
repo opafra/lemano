@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -42,6 +43,97 @@ func generationCoverage(g store.Generation) *v1alpha1.Coverage {
 		KindsUnsupported: slices.Clone(o.KindsUnsupported),
 		Objects:          countObjects(g.Objects),
 	}
+}
+
+// kindStates maps each kind a pass did not read, because it needs root
+// (skipped) or because the host cannot have it (unsupported), to that
+// state. A kind that is not in the map was read or failed. It is nil when
+// the coverage records nothing at all (a generation written before kinds
+// were read), so that nothing can be said about any kind.
+func kindStates(read, failed, skipped, unsupported []string) map[string]string {
+	if len(read)+len(failed)+len(skipped)+len(unsupported) == 0 {
+		return nil
+	}
+	states := map[string]string{}
+	for _, k := range skipped {
+		states[k] = v1alpha1.KindStateSkipped
+	}
+	for _, k := range unsupported {
+		states[k] = v1alpha1.KindStateUnsupported
+	}
+	return states
+}
+
+// generationKindStates is the kindStates of a stored generation.
+func generationKindStates(g store.Generation) map[string]string {
+	o := g.Observation
+	if o == nil {
+		return nil
+	}
+	return kindStates(o.KindsRead, o.KindsFailed, o.KindsSkipped, o.KindsUnsupported)
+}
+
+// coverageKindStates is the kindStates of a pass's coverage.
+func coverageKindStates(c *discovery.Coverage) map[string]string {
+	if c == nil {
+		return nil
+	}
+	return kindStates(c.KindsRead, c.KindsFailed, c.KindsSkipped, c.KindsUnsupported)
+}
+
+// diffKindStates lists the kinds that are skipped or unsupported in one of
+// two generations and in another state in the other, sorted by kind. It
+// lists nothing when either generation recorded no coverage.
+func diffKindStates(a, b map[string]string) []v1alpha1.KindChange {
+	if a == nil || b == nil {
+		return nil
+	}
+	state := func(m map[string]string, kind string) string {
+		if s, ok := m[kind]; ok {
+			return s
+		}
+		return v1alpha1.KindStateRead
+	}
+	kinds := map[string]bool{}
+	for k := range a {
+		kinds[k] = true
+	}
+	for k := range b {
+		kinds[k] = true
+	}
+	var out []v1alpha1.KindChange
+	for _, kind := range slices.Sorted(maps.Keys(kinds)) {
+		if from, to := state(a, kind), state(b, kind); from != to {
+			out = append(out, v1alpha1.KindChange{Kind: kind, From: from, To: to})
+		}
+	}
+	return out
+}
+
+// diffObjectsByKind compares two object maps like diffObjects, but leaves
+// out the objects of a kind that one side did not read because it needs
+// root or because the host cannot have it: that side holds none, so they
+// would show as removed or added though nothing changed on the host. The
+// kinds concerned are returned instead. sa and sb are the kindStates of
+// the two sides.
+func diffObjectsByKind(a, b map[string]canonical.Digest, sa, sb map[string]string) (v1alpha1.ObjectDiff, []v1alpha1.KindChange) {
+	d := diffObjects(a, b)
+	kinds := diffKindStates(sa, sb)
+	if len(kinds) == 0 {
+		return d, nil
+	}
+	hidden := map[string]bool{}
+	for _, k := range kinds {
+		hidden[k.Kind] = true
+	}
+	keep := func(ids []string) []string {
+		return slices.DeleteFunc(ids, func(id string) bool {
+			kind, _, _ := strings.Cut(id, "/")
+			return hidden[kind]
+		})
+	}
+	d.Added, d.Removed, d.Changed = keep(d.Added), keep(d.Removed), keep(d.Changed)
+	return d, kinds
 }
 
 // apiPassErrors turns a pass's errors into their API form; nil for none.

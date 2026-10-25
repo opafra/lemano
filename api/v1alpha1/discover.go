@@ -59,6 +59,10 @@ type DiscoverResult struct {
 	// latest generation; nil for a first discovery or a pass that wrote
 	// nothing.
 	Objects *ObjectDiff `json:"objects,omitempty"`
+	// Kinds lists the kinds whose coverage state changed since the latest
+	// generation between read and skipped or unsupported; the objects of
+	// these kinds are not in Objects.
+	Kinds []KindChange `json:"kinds,omitempty"`
 	// Coverage says which kinds the pass read, which failed, which were
 	// skipped because they need root and which are not supported on the
 	// host.

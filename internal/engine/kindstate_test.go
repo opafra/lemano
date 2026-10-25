@@ -12,6 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/connector/fake"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/testutil"
@@ -26,9 +27,22 @@ func unsupportedStream() fake.Response {
 	}.Bytes()}
 }
 
+// userSkippedStream is what a target declared to run without root prints when
+// Sysctl needs root and prints nothing.
+func userSkippedStream() fake.Response {
+	return fake.Response{
+		Stdout: testutil.Stream{
+			Facts:      testutil.DropFact(testutil.DebianFacts("web-07"), discovery.FactSSHPermitRootLogin),
+			Errors:     [][2]string{{discovery.FactSSHPermitRootLogin, "permission denied"}},
+			KindErrors: []testutil.KindError{{Kind: "Sysctl", Scope: "", Message: "permission denied"}},
+		}.Bytes(),
+		Privilege: connector.PrivilegeUser,
+	}
+}
+
 func TestUnsupportedKindLeavesThePassComplete(t *testing.T) {
 	h := newHarness(t)
-	h.host("web-07", unsupportedStream(), unsupportedStream())
+	h.host("web-07", unsupportedStream())
 
 	res := h.discoverFull(t, target("web-07", nil))
 	if res.Result != v1alpha1.PassChanged || res.Generation == nil || *res.Generation != 0 || len(res.Errors) != 0 {
@@ -53,10 +67,12 @@ func TestUnsupportedKindLeavesThePassComplete(t *testing.T) {
 	if c := st.Status.Coverage; c == nil || !slices.Equal(c.KindsUnsupported, []string{"Sysctl"}) {
 		t.Errorf("get target coverage = %+v, want Sysctl unsupported", c)
 	}
-
-	// Nothing changed on the second pass: no generation.
-	if again := h.discoverFull(t, target("web-07", nil)); again.Result != v1alpha1.PassUnchanged || again.Generation != nil {
-		t.Errorf("second pass = %s, generation %v; want unchanged", again.Result, again.Generation)
+	hist, err := h.eng.History(t.Context(), "web-07", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hist.Generations[0].Summary; got != "first discovery; Sysctl not supported on this host" {
+		t.Errorf("history summary = %q", got)
 	}
 }
 
@@ -76,5 +92,103 @@ func TestGenerationWithoutUnsupportedKindsIsUnchanged(t *testing.T) {
 	}
 	if strings.Contains(string(b), "kindsUnsupported") || strings.Contains(string(b), "kindsSkipped") {
 		t.Errorf("the observation of a generation read in full mentions a kind state: %s", b)
+	}
+}
+
+func TestUnsupportedKindThenRead(t *testing.T) {
+	h := newHarness(t)
+	h.host("web-07", unsupportedStream(), unsupportedStream(), inventory(sysctl("vm.swappiness", "60")))
+
+	h.discoverFull(t, target("web-07", nil))
+	// Still unsupported: nothing changed, no generation.
+	if res := h.discoverFull(t, target("web-07", nil)); res.Result != v1alpha1.PassUnchanged || res.Generation != nil {
+		t.Fatalf("second pass = %s, generation %v; want unchanged", res.Result, res.Generation)
+	}
+	// The host now has what the kind reads (a package manager was
+	// installed): a generation, and the kind change instead of an added
+	// object.
+	res := h.discoverFull(t, target("web-07", nil))
+	if res.Generation == nil || *res.Generation != 1 {
+		t.Fatalf("third pass = %+v, want generation 1", res)
+	}
+	wantKinds := []v1alpha1.KindChange{{Kind: "Sysctl", From: v1alpha1.KindStateUnsupported, To: v1alpha1.KindStateRead}}
+	if diff := cmp.Diff(wantKinds, res.Kinds); diff != "" {
+		t.Errorf("kinds (-want +got):\n%s", diff)
+	}
+	if res.Objects == nil || len(res.Objects.Added) != 0 {
+		t.Errorf("objects = %+v, want none listed as added", res.Objects)
+	}
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(wantKinds, d.Kinds); diff != "" {
+		t.Errorf("diff kinds (-want +got):\n%s", diff)
+	}
+	if len(d.Objects.Added)+len(d.Objects.Removed)+len(d.Objects.Changed) != 0 {
+		t.Errorf("diff objects = %+v, want none listed", d.Objects)
+	}
+	hist, err := h.eng.History(t.Context(), "web-07", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hist.Generations[1].Summary; !strings.Contains(got, "Sysctl now read") || strings.Contains(got, "1 added") {
+		t.Errorf("history summary = %q", got)
+	}
+}
+
+func TestDiffNamesAKindSkippedInOneGeneration(t *testing.T) {
+	h := newHarness(t)
+	h.host("web-07",
+		inventory(sysctl("vm.swappiness", "60"), sysctl("net.ipv4.ip_forward", "0")),
+		userSkippedStream(),
+		inventory(sysctl("vm.swappiness", "10"), sysctl("net.ipv4.ip_forward", "0")))
+
+	h.discoverFull(t, target("web-07", nil))
+	h.discoverFull(t, userTarget("web-07"))
+	h.discoverFull(t, target("web-07", nil))
+
+	// Generation 0 read as root, 1 skipped, 2 read again with a change.
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []v1alpha1.KindChange{{Kind: "Sysctl", From: v1alpha1.KindStateRead, To: v1alpha1.KindStateSkipped}}
+	if diff := cmp.Diff(want, d.Kinds); diff != "" {
+		t.Errorf("diff 0 1 kinds (-want +got):\n%s", diff)
+	}
+	if n := len(d.Objects.Added) + len(d.Objects.Removed) + len(d.Objects.Changed); n != 0 {
+		t.Errorf("diff 0 1 objects = %+v, want none: the kind was not read in generation 1", d.Objects)
+	}
+
+	// The other direction, and across the skipped generation.
+	d, err = h.eng.Diff(t.Context(), "web-07", 1, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = []v1alpha1.KindChange{{Kind: "Sysctl", From: v1alpha1.KindStateSkipped, To: v1alpha1.KindStateRead}}
+	if diff := cmp.Diff(want, d.Kinds); diff != "" {
+		t.Errorf("diff 1 2 kinds (-want +got):\n%s", diff)
+	}
+	if n := len(d.Objects.Added); n != 0 {
+		t.Errorf("diff 1 2 objects = %+v, want none added", d.Objects)
+	}
+
+	// Two generations that both read the kind compare their objects, and
+	// name no kind.
+	d, err = h.eng.Diff(t.Context(), "web-07", 0, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Kinds) != 0 || !slices.Equal(d.Objects.Changed, []string{"Sysctl/vm.swappiness"}) {
+		t.Errorf("diff 0 2 = kinds %+v, objects %+v; want the changed object and no kind", d.Kinds, d.Objects)
+	}
+
+	hist, err := h.eng.History(t.Context(), "web-07", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hist.Generations[1].Summary; !strings.Contains(got, "Sysctl now skipped (needs root)") || strings.Contains(got, "removed") {
+		t.Errorf("history summary of generation 1 = %q", got)
 	}
 }
