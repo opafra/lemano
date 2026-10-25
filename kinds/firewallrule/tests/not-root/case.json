@@ -1,0 +1,8 @@
+{
+  "description": "A login without root: each source that needs it is a privilege gap, and no tool runs",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 1 },
+    "firewall-cmd": { "stdout": "nft.json", "exit": 1 },
+    "id": { "stdout": "id-user.txt", "exit": 0 }
+  }
+}

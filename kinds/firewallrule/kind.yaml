@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: FirewallRule
+version: 1.0.0
+family: linux
+description: A firewall rule, or the default policy of a base chain, as nftables, ufw or firewalld hold it
+
+# A rule is named by its comment when it has one. Without a comment, a rule
+# that maps onto (direction, protocol, port, source) is named by that tuple;
+# any other rule by where it lives and a short hash of its normalised
+# expression ("family/table/chain/<hash>"). A second rule with a name already
+# taken gets "#2", "#3"... A base chain's default policy is named by the
+# chain, ending in "/" ("inet/filter/input/").
+identity: [comment]
+
+fields:
+  # A rule's handle changes whenever the ruleset is loaded; the counters
+  # change with the traffic.
+  volatile: [handle, packets, bytes]
+
+adapters:
+  any:
+    # nftables holds the kernel's rules, whatever front end wrote them.
+    # ufw and firewalld are read when they are there.
+    needs: [nft]
+
+safety:
+  # A firewall that heals itself can lock its owner out: drift is reported
+  # and a change proposed.
+  heal: false
+  delete: false
+  # Rules belong to the network namespace, so a container shows only its
+  # own, and a rule that cuts the connection cannot be tried in one.
+  needsVM: true

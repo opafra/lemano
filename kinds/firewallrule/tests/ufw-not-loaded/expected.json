@@ -1,0 +1,22 @@
+{
+  "objects": [
+    {
+      "id": "ssh",
+      "status": {
+        "action": "accept",
+        "active": false,
+        "backend": "ufw",
+        "comment": "ssh",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in",
+        "family": "ip",
+        "port": "22",
+        "position": 1,
+        "protocol": "tcp"
+      }
+    }
+  ],
+  "errors": []
+}

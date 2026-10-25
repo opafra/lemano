@@ -1,0 +1,6 @@
+{
+  "description": "ufw enabled on a host without nft: its rules are listed from the files, and active is absent since no view of the live ruleset was read",
+  "tools": {
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

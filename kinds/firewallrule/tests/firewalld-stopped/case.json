@@ -1,0 +1,8 @@
+{
+  "description": "firewalld installed but not running (firewall-cmd exits 252): nothing from firewalld, no error",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "firewall-cmd": { "stdout": "zones.txt", "exit": 252 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

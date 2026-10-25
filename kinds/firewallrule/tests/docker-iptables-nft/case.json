@@ -1,0 +1,7 @@
+{
+  "description": "Rules written by iptables-nft (Docker's DNS rules): extensions known by name only, in the order nft lists them",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

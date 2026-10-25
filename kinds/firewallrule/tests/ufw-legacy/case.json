@@ -1,0 +1,8 @@
+{
+  "description": "ufw loaded through iptables-legacy: its chains are not in nftables but in the legacy tables, so it is active; the legacy rules are reported as a gap",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "iptables-legacy-save": { "stdout": "legacy-save.txt", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

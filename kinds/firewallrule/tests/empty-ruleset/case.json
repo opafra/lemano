@@ -1,0 +1,7 @@
+{
+  "description": "A host with nftables and no rules: no object and no error",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

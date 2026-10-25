@@ -1,0 +1,374 @@
+{
+  "objects": [
+    {
+      "id": "in/any/53/",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow any 53 0.0.0.0/0 any 0.0.0.0/0 in",
+        "family": "ip",
+        "port": "53",
+        "position": 7,
+        "protocol": "any"
+      }
+    },
+    {
+      "id": "in/any/53/#2",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow any 53 ::/0 any ::/0 in",
+        "family": "ip6",
+        "port": "53",
+        "position": 18,
+        "protocol": "any"
+      }
+    },
+    {
+      "id": "in/tcp/2222/",
+      "status": {
+        "action": "limit",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "limit tcp 2222 0.0.0.0/0 any 0.0.0.0/0 in",
+        "family": "ip",
+        "port": "2222",
+        "position": 8,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "in/tcp/2222/#2",
+      "status": {
+        "action": "limit",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "limit tcp 2222 ::/0 any ::/0 in",
+        "family": "ip6",
+        "port": "2222",
+        "position": 19,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "in/tcp/5432/10.0.0.0/8",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 5432 0.0.0.0/0 any 10.0.0.0/8 in",
+        "family": "ip",
+        "port": "5432",
+        "position": 3,
+        "protocol": "tcp",
+        "source": "10.0.0.0/8"
+      }
+    },
+    {
+      "id": "in/tcp/6000-6007/",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 6000:6007 0.0.0.0/0 any 0.0.0.0/0 in",
+        "family": "ip",
+        "port": "6000-6007",
+        "position": 6,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "in/tcp/6000-6007/#2",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 6000:6007 ::/0 any ::/0 in",
+        "family": "ip6",
+        "port": "6000-6007",
+        "position": 17,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "in/tcp/80/",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 80 0.0.0.0/0 any 0.0.0.0/0 in",
+        "family": "ip",
+        "port": "80",
+        "position": 2,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "in/tcp/80/#2",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 80 ::/0 any ::/0 in",
+        "family": "ip6",
+        "port": "80",
+        "position": 14,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "out/tcp/25/",
+      "status": {
+        "action": "drop",
+        "active": true,
+        "backend": "ufw",
+        "direction": "out",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "deny tcp 25 0.0.0.0/0 any 0.0.0.0/0 out",
+        "family": "ip",
+        "port": "25",
+        "position": 5,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "out/tcp/25/#2",
+      "status": {
+        "action": "drop",
+        "active": true,
+        "backend": "ufw",
+        "direction": "out",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "deny tcp 25 ::/0 any ::/0 out",
+        "family": "ip6",
+        "port": "25",
+        "position": 16,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "ssh",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "comment": "ssh",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in",
+        "family": "ip",
+        "port": "22",
+        "position": 1,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "ssh#2",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "comment": "ssh",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 22 ::/0 any ::/0 in",
+        "family": "ip6",
+        "port": "22",
+        "position": 13,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "ufw/incoming/",
+      "status": {
+        "active": true,
+        "backend": "ufw",
+        "chain": "incoming",
+        "enabled": true,
+        "entry": "policy",
+        "policy": "drop"
+      }
+    },
+    {
+      "id": "ufw/outgoing/",
+      "status": {
+        "active": true,
+        "backend": "ufw",
+        "chain": "outgoing",
+        "enabled": true,
+        "entry": "policy",
+        "policy": "accept"
+      }
+    },
+    {
+      "id": "ufw/routed/",
+      "status": {
+        "active": true,
+        "backend": "ufw",
+        "chain": "routed",
+        "enabled": true,
+        "entry": "policy",
+        "policy": "drop"
+      }
+    },
+    {
+      "id": "ufw/rules/197c2cd3cad6",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow any any 0.0.0.0/0 any 192.168.1.5 in",
+        "family": "ip",
+        "position": 10,
+        "source": "192.168.1.5"
+      }
+    },
+    {
+      "id": "ufw/rules/675a315afee3",
+      "status": {
+        "action": "drop",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "deny any any 0.0.0.0/0 any 203.0.113.9 in",
+        "family": "ip",
+        "position": 12,
+        "source": "203.0.113.9"
+      }
+    },
+    {
+      "id": "ufw/rules/85c39ac11f63",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow any any 0.0.0.0/0 any 0.0.0.0/0 in_lo",
+        "family": "ip",
+        "position": 9
+      }
+    },
+    {
+      "id": "ufw/rules/ab399cdd19ff",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "destination": "10.1.0.0/16",
+        "direction": "forward",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "route:allow tcp 80 10.1.0.0/16 any 0.0.0.0/0 in_eth0!out_eth1",
+        "family": "ip",
+        "port": "80",
+        "position": 11,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "ufw/rules/c09c83e84b00",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow any any ::/0 any ::/0 in_lo",
+        "family": "ip6",
+        "position": 20
+      }
+    },
+    {
+      "id": "ufw/rules/df9875060b82",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 22 ::/0 any ::/0 OpenSSH - in",
+        "family": "ip6",
+        "port": "22",
+        "position": 15,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "ufw/rules/f15ba54c1bff",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 OpenSSH - in",
+        "family": "ip",
+        "port": "22",
+        "position": 4,
+        "protocol": "tcp"
+      }
+    },
+    {
+      "id": "v6 web",
+      "status": {
+        "action": "accept",
+        "active": true,
+        "backend": "ufw",
+        "comment": "v6 web",
+        "direction": "in",
+        "enabled": true,
+        "entry": "rule",
+        "expression": "allow tcp 443 ::/0 any 2001:db8::/32 in",
+        "family": "ip6",
+        "port": "443",
+        "position": 21,
+        "protocol": "tcp",
+        "source": "2001:db8::/32"
+      }
+    }
+  ],
+  "errors": []
+}

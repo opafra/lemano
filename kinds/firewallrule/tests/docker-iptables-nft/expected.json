@@ -1,0 +1,125 @@
+{
+  "objects": [
+    {
+      "id": "ip/nat/DOCKER_OUTPUT/959e0fcdeb11",
+      "status": {
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "DOCKER_OUTPUT",
+        "entry": "rule",
+        "expression": "ip daddr 127.0.0.11 udp dport 53 xt(name=DNAT,type=target)",
+        "family": "ip",
+        "handle": 7,
+        "packets": 0,
+        "position": 2,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/DOCKER_OUTPUT/b4e8760e713a",
+      "status": {
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "DOCKER_OUTPUT",
+        "entry": "rule",
+        "expression": "ip daddr 127.0.0.11 tcp dport 53 xt(name=DNAT,type=target)",
+        "family": "ip",
+        "handle": 9,
+        "packets": 0,
+        "position": 1,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/DOCKER_POSTROUTING/963277101509",
+      "status": {
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "DOCKER_POSTROUTING",
+        "entry": "rule",
+        "expression": "ip saddr 127.0.0.11 tcp sport 45549 xt(name=SNAT,type=target)",
+        "family": "ip",
+        "handle": 10,
+        "packets": 0,
+        "position": 1,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/DOCKER_POSTROUTING/eadce58c1749",
+      "status": {
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "DOCKER_POSTROUTING",
+        "entry": "rule",
+        "expression": "ip saddr 127.0.0.11 udp sport 50903 xt(name=SNAT,type=target)",
+        "family": "ip",
+        "handle": 8,
+        "packets": 0,
+        "position": 2,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/OUTPUT/",
+      "status": {
+        "backend": "nftables",
+        "chain": "OUTPUT",
+        "chainType": "nat",
+        "entry": "policy",
+        "family": "ip",
+        "hook": "output",
+        "policy": "accept",
+        "priority": -100,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/OUTPUT/03a930ae6e84",
+      "status": {
+        "action": "jump",
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "OUTPUT",
+        "entry": "rule",
+        "expression": "ip daddr 127.0.0.11 jump DOCKER_OUTPUT",
+        "family": "ip",
+        "handle": 3,
+        "packets": 0,
+        "position": 1,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/POSTROUTING/",
+      "status": {
+        "backend": "nftables",
+        "chain": "POSTROUTING",
+        "chainType": "nat",
+        "entry": "policy",
+        "family": "ip",
+        "hook": "postrouting",
+        "policy": "accept",
+        "priority": 100,
+        "table": "nat"
+      }
+    },
+    {
+      "id": "ip/nat/POSTROUTING/eaff607fcafe",
+      "status": {
+        "action": "jump",
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "POSTROUTING",
+        "entry": "rule",
+        "expression": "ip daddr 127.0.0.11 jump DOCKER_POSTROUTING",
+        "family": "ip",
+        "handle": 6,
+        "packets": 0,
+        "position": 1,
+        "table": "nat"
+      }
+    }
+  ],
+  "errors": []
+}

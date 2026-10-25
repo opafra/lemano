@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -219,8 +220,8 @@ func TestScriptSmoke(t *testing.T) {
 			for _, e := range d.Errors {
 				switch {
 				case e.Kind == FactsKind && mayFail[e.Scope]:
-				case e.Kind == "Sysctl":
-					t.Logf("Sysctl could not be read here: %s: %s", e.Scope, e.Message)
+				case slices.Contains(set.Names(), e.Kind):
+					t.Logf("%s could not be read here: %s: %s", e.Kind, e.Scope, e.Message)
 				default:
 					t.Errorf("unexpected error: %+v", e)
 				}

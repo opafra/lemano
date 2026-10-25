@@ -1,0 +1,8 @@
+{
+  "description": "firewalld running: each zone's target, services, ports, protocols, source ports, forward ports, ICMP blocks, masquerade and rich rules",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "firewall-cmd": { "stdout": "zones.txt", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

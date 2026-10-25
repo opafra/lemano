@@ -1,0 +1,528 @@
+{
+  "objects": [
+    {
+      "id": "dup counter",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "bytes": 300,
+        "chain": "input",
+        "comment": "dup counter",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 9443 accept",
+        "family": "inet",
+        "handle": 21,
+        "packets": 5,
+        "port": "9443",
+        "position": 13,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "in/tcp/443/2001:db8::/32",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "ip6 saddr 2001:db8::/32 tcp dport 443 accept",
+        "family": "inet",
+        "handle": 17,
+        "port": "443",
+        "position": 9,
+        "protocol": "tcp",
+        "source": "2001:db8::/32",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "in/tcp/5432/10.0.0.0/8",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "ip saddr 10.0.0.0/8 tcp dport 5432 accept",
+        "family": "inet",
+        "handle": 13,
+        "port": "5432",
+        "position": 6,
+        "protocol": "tcp",
+        "source": "10.0.0.0/8",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "in/tcp/80/",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 80 accept",
+        "family": "inet",
+        "handle": 11,
+        "port": "80",
+        "position": 4,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "in/tcp/80/#2",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 80 accept",
+        "family": "inet",
+        "handle": 12,
+        "port": "80",
+        "position": 5,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "in/tcp/80/#3",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 80 accept",
+        "family": "ip6",
+        "handle": 3,
+        "port": "80",
+        "position": 2,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "in/udp/6000-6010/",
+      "status": {
+        "action": "drop",
+        "backend": "nftables",
+        "chain": "input",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "udp dport 6000-6010 drop",
+        "family": "inet",
+        "handle": 16,
+        "port": "6000-6010",
+        "position": 8,
+        "protocol": "udp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/custom/7187f0675eb3",
+      "status": {
+        "action": "return",
+        "backend": "nftables",
+        "chain": "custom",
+        "entry": "rule",
+        "expression": "return",
+        "family": "inet",
+        "handle": 30,
+        "position": 3,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/custom/8517f298a15e",
+      "status": {
+        "action": "goto",
+        "backend": "nftables",
+        "chain": "custom",
+        "entry": "rule",
+        "expression": "tcp dport 80 goto input_extra",
+        "family": "inet",
+        "handle": 29,
+        "position": 2,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/custom/8b60995bfcea",
+      "status": {
+        "action": "jump",
+        "backend": "nftables",
+        "chain": "custom",
+        "entry": "rule",
+        "expression": "tcp dport 22 jump input_extra",
+        "family": "inet",
+        "handle": 28,
+        "position": 1,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/forward/",
+      "status": {
+        "backend": "nftables",
+        "chain": "forward",
+        "chainType": "filter",
+        "entry": "policy",
+        "family": "inet",
+        "hook": "forward",
+        "policy": "accept",
+        "priority": 0,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/forward/47a905839f68",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "forward",
+        "entry": "rule",
+        "expression": "tcp dport 8000 accept",
+        "family": "inet",
+        "handle": 22,
+        "position": 1,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input/",
+      "status": {
+        "backend": "nftables",
+        "chain": "input",
+        "chainType": "filter",
+        "entry": "policy",
+        "family": "inet",
+        "hook": "input",
+        "policy": "drop",
+        "priority": 0,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input/2678eaa422e3",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "entry": "rule",
+        "expression": "tcp dport {8080,8081} accept",
+        "family": "inet",
+        "handle": 15,
+        "position": 7,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input/4d7f168d09df",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "entry": "rule",
+        "expression": "icmp type echo-request limit(burst=5,per=second,rate=5) accept",
+        "family": "inet",
+        "handle": 18,
+        "position": 10,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input/80686e46aa79",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "entry": "rule",
+        "expression": "ct state in {established,related} accept",
+        "family": "inet",
+        "handle": 8,
+        "position": 1,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input/889af83b6763",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "entry": "rule",
+        "expression": "meta iifname lo accept",
+        "family": "inet",
+        "handle": 9,
+        "position": 2,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input/a1e05b985137",
+      "status": {
+        "action": "drop",
+        "backend": "nftables",
+        "bytes": 0,
+        "chain": "input",
+        "comment": "naïve ü",
+        "entry": "rule",
+        "expression": "log(prefix=it's: ) drop",
+        "family": "inet",
+        "handle": 19,
+        "packets": 0,
+        "position": 11,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/input_extra/6fd2f30bc38d",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input_extra",
+        "entry": "rule",
+        "expression": "meta mark 16 accept",
+        "family": "inet",
+        "handle": 27,
+        "position": 1,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/output/",
+      "status": {
+        "backend": "nftables",
+        "chain": "output",
+        "chainType": "filter",
+        "entry": "policy",
+        "family": "inet",
+        "hook": "output",
+        "policy": "accept",
+        "priority": 0,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/output/05d2084c2fde",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "output",
+        "entry": "rule",
+        "expression": "ip saddr 10.1.1.1 tcp dport 123 accept",
+        "family": "inet",
+        "handle": 26,
+        "position": 4,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/output/abae0945d495",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "output",
+        "entry": "rule",
+        "expression": "meta oifname eth0 ip daddr 192.168.0.0/16 accept",
+        "family": "inet",
+        "handle": 25,
+        "position": 3,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/pre/",
+      "status": {
+        "backend": "nftables",
+        "chain": "pre",
+        "chainType": "nat",
+        "entry": "policy",
+        "family": "inet",
+        "hook": "prerouting",
+        "policy": "accept",
+        "priority": -100,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/pre/0b3ee61ab8df",
+      "status": {
+        "action": "redirect",
+        "backend": "nftables",
+        "chain": "pre",
+        "entry": "rule",
+        "expression": "tcp dport 9000 redirect(port=9001)",
+        "family": "inet",
+        "handle": 33,
+        "position": 3,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/pre/ddff3bd2edc4",
+      "status": {
+        "action": "drop",
+        "backend": "nftables",
+        "chain": "pre",
+        "entry": "rule",
+        "expression": "ip saddr @blocked drop",
+        "family": "inet",
+        "handle": 32,
+        "position": 2,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "inet/filter/pre/fa413e88be29",
+      "status": {
+        "action": "dnat",
+        "backend": "nftables",
+        "chain": "pre",
+        "entry": "rule",
+        "expression": "tcp dport 8080 dnat(addr=10.0.0.5,family=ip,port=80)",
+        "family": "inet",
+        "handle": 31,
+        "position": 1,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "ip6/filter/input/",
+      "status": {
+        "backend": "nftables",
+        "chain": "input",
+        "chainType": "filter",
+        "entry": "policy",
+        "family": "ip6",
+        "hook": "input",
+        "policy": "accept",
+        "priority": 0,
+        "table": "filter"
+      }
+    },
+    {
+      "id": "netdev/nd/ingress/",
+      "status": {
+        "backend": "nftables",
+        "chain": "ingress",
+        "chainType": "filter",
+        "entry": "policy",
+        "family": "netdev",
+        "hook": "ingress",
+        "policy": "accept",
+        "priority": 0,
+        "table": "nd"
+      }
+    },
+    {
+      "id": "netdev/nd/ingress/b699f60cf08d",
+      "status": {
+        "action": "drop",
+        "backend": "nftables",
+        "chain": "ingress",
+        "entry": "rule",
+        "expression": "udp dport 53 drop",
+        "family": "netdev",
+        "handle": 2,
+        "position": 1,
+        "table": "nd"
+      }
+    },
+    {
+      "id": "out/tcp/25/",
+      "status": {
+        "action": "reject",
+        "backend": "nftables",
+        "chain": "output",
+        "direction": "out",
+        "entry": "rule",
+        "expression": "tcp dport 25 reject(type=tcp reset)",
+        "family": "inet",
+        "handle": 23,
+        "port": "25",
+        "position": 1,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "out/tcp/53/",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "output",
+        "direction": "out",
+        "entry": "rule",
+        "expression": "tcp dport 53 accept",
+        "family": "inet",
+        "handle": 24,
+        "port": "53",
+        "position": 2,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "ssh",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "comment": "ssh",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 22 accept",
+        "family": "inet",
+        "handle": 10,
+        "port": "22",
+        "position": 3,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "ssh#2",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "comment": "ssh",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 8443 accept",
+        "family": "inet",
+        "handle": 20,
+        "port": "8443",
+        "position": 12,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    },
+    {
+      "id": "ssh#3",
+      "status": {
+        "action": "accept",
+        "backend": "nftables",
+        "chain": "input",
+        "comment": "ssh",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "tcp dport 22 accept",
+        "family": "ip6",
+        "handle": 2,
+        "port": "22",
+        "position": 1,
+        "protocol": "tcp",
+        "table": "filter"
+      }
+    }
+  ],
+  "errors": []
+}

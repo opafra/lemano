@@ -1,0 +1,7 @@
+{
+  "description": "ufw installed but not enabled: nothing from ufw",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

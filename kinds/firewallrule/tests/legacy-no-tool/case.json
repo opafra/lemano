@@ -1,0 +1,7 @@
+{
+  "description": "iptables-legacy tables are loaded and the tool to read them is missing: reported as a gap",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

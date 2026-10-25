@@ -1,0 +1,8 @@
+{
+  "description": "iptables-legacy has loaded a table and holds a rule and a chain that nftables does not show: reported as a gap",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "iptables-legacy-save": { "stdout": "legacy-save.txt", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

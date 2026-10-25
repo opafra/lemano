@@ -1,0 +1,7 @@
+{
+  "description": "ufw enabled in its configuration but its chains are not in the live ruleset: its rules are listed from the files, active false",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

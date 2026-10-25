@@ -1,0 +1,6 @@
+{
+  "description": "A host without nft: an error naming the tool, and no object",
+  "tools": {
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

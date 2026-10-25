@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "iptables-legacy",
+      "message": "iptables-legacy tables are loaded and are not read"
+    }
+  ]
+}

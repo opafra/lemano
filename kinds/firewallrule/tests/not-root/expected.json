@@ -1,0 +1,17 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "nft",
+      "message": "permission denied"
+    },
+    {
+      "scope": "iptables-legacy",
+      "message": "permission denied"
+    },
+    {
+      "scope": "firewalld",
+      "message": "permission denied"
+    }
+  ]
+}

@@ -119,6 +119,7 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{store: st, fake: fake.New(), locker: newMemLocker(), dir: dir, logs: &syncBuffer{}}
 	h.eng, err = New(Config{
 		Store:   st,
+		Kinds:   sysctlKinds(t),
 		Locker:  h.locker,
 		Connect: func(bool) (connector.Connector, error) { return testutil.WithPassIDs(h.fake), nil },
 		Logger:  slog.New(slog.NewTextHandler(h.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),

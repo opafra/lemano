@@ -1,0 +1,7 @@
+{
+  "description": "Base chains with policies, a comment, a duplicate comment, rules that map onto the tuple (one with a source, one on output), identical rules, a set, a range, jump and goto, NAT statements, a non-ASCII comment, a quote in a log prefix, and three families",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

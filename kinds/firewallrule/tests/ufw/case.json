@@ -1,0 +1,7 @@
+{
+  "description": "ufw enabled: its defaults and its rules from user.rules and user6.rules, with a comment, an application profile, a range, an interface, a route and a limit; the live ruleset holds ufw's user chains (and no rule), so ufw is active",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

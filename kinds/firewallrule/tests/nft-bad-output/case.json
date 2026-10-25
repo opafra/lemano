@@ -1,0 +1,7 @@
+{
+  "description": "nft succeeds but prints something that is not a ruleset: a fixed error",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 0 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

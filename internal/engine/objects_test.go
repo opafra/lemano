@@ -65,11 +65,23 @@ const testFileSchema = `{
 // testKinds is the built-in Sysctl kind and the test File kind.
 func testKinds(t *testing.T) *kinds.Set {
 	t.Helper()
-	m := fstest.MapFS{
+	return loadTestKinds(t, fstest.MapFS{
 		"file/kind.yaml":   {Data: []byte(testFileKind)},
 		"file/schema.json": {Data: []byte(testFileSchema)},
 		"file/read.sh":     {Data: []byte(":\n")},
-	}
+	})
+}
+
+// sysctlKinds is the built-in Sysctl kind alone. The harness feeds the
+// engine recorded streams that speak of Sysctl and the test File kind
+// only, so the other built-in kinds stay out of these tests.
+func sysctlKinds(t *testing.T) *kinds.Set {
+	t.Helper()
+	return loadTestKinds(t, fstest.MapFS{})
+}
+
+func loadTestKinds(t *testing.T, m fstest.MapFS) *kinds.Set {
+	t.Helper()
 	for _, name := range []string{"helpers.sh", "sysctl/kind.yaml", "sysctl/schema.json", "sysctl/read.sh"} {
 		b, err := fs.ReadFile(builtin.FS, name)
 		if err != nil {

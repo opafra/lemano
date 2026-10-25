@@ -1,0 +1,7 @@
+{
+  "description": "nft fails (no permission on the network namespace, no kernel support): a fixed error, never the tool's message",
+  "tools": {
+    "nft": { "stdout": "nft.json", "exit": 1 },
+    "id": { "stdout": "id-root.txt", "exit": 0 }
+  }
+}

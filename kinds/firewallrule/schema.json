@@ -1,0 +1,175 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/firewallrule/schema.json",
+  "title": "FirewallRule",
+  "description": "A firewall rule, or the default policy of a base chain. Named by its comment, else by (direction, protocol, port, source), else by where it lives and a hash of its expression.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the rule.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "direction": {
+          "enum": ["in", "out"]
+        },
+        "protocol": {
+          "enum": ["tcp", "udp", "any"],
+          "default": "any"
+        },
+        "port": {
+          "description": "A port, or a range written 6000-6010.",
+          "type": "string",
+          "pattern": "^[0-9]{1,5}(-[0-9]{1,5})?$"
+        },
+        "source": {
+          "description": "An address or a CIDR block.",
+          "type": "string"
+        },
+        "destination": {
+          "description": "An address or a CIDR block.",
+          "type": "string"
+        },
+        "action": {
+          "enum": ["accept", "drop", "reject"]
+        },
+        "comment": {
+          "description": "The rule's name: a comment on the rule.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "backend": {
+          "description": "Which of nftables, ufw and firewalld writes the rule; by default the front end that is active, else nftables.",
+          "enum": ["nftables", "ufw", "firewalld"]
+        }
+      }
+    },
+    "status": {
+      "description": "The rule, or the base chain's default policy, as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["backend", "entry"],
+      "properties": {
+        "backend": {
+          "description": "Which view the object comes from: the kernel's nftables ruleset (including what iptables-nft and the front ends load into it), ufw's own rules, or firewalld's zones.",
+          "enum": ["nftables", "ufw", "firewalld"]
+        },
+        "entry": {
+          "description": "rule for a rule; policy for the default policy of a base chain, of a ufw direction or of a firewalld zone.",
+          "enum": ["rule", "policy"]
+        },
+        "position": {
+          "description": "The rule's place in its chain (nftables) or in ufw's numbering, from 1. Moving a rule changes what the firewall does, so it counts.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "family": {
+          "description": "nftables family (ip, ip6, inet, arp, bridge, netdev); for ufw, ip or ip6.",
+          "type": "string",
+          "minLength": 1
+        },
+        "table": {
+          "description": "The nftables table.",
+          "type": "string",
+          "minLength": 1
+        },
+        "chain": {
+          "description": "The nftables chain; for a ufw policy, incoming, outgoing or routed.",
+          "type": "string",
+          "minLength": 1
+        },
+        "zone": {
+          "description": "The firewalld zone.",
+          "type": "string",
+          "minLength": 1
+        },
+        "hook": {
+          "description": "The hook of a base chain (input, output, forward, prerouting, postrouting...). Policies of nftables only.",
+          "type": "string",
+          "minLength": 1
+        },
+        "chainType": {
+          "description": "The type of a base chain (filter, nat, route). Policies of nftables only.",
+          "type": "string",
+          "minLength": 1
+        },
+        "priority": {
+          "description": "The priority of a base chain. Policies of nftables only.",
+          "type": "integer"
+        },
+        "policy": {
+          "description": "The default policy: accept, drop or reject; for a firewalld zone, its target (default, accept, drop or reject). Policies only.",
+          "type": "string",
+          "minLength": 1
+        },
+        "expression": {
+          "description": "The rule in a normalised form: handles, counters and positions left out. For nftables, the matches and statements as written by nft, with a statement's arguments as name(key=value,...); a rule written through iptables-nft shows its extensions by name only (nft does not decode them). For ufw, the tuple ufw stores; for firewalld, the entry of the zone.",
+          "type": "string"
+        },
+        "action": {
+          "description": "What the rule does: accept, drop, reject, jump, goto, return, a NAT statement... For ufw, limit as well.",
+          "type": "string",
+          "minLength": 1
+        },
+        "comment": {
+          "description": "The comment on the rule, with control characters replaced by spaces. nft does not report the comment of a rule written through iptables-nft; ufw's is read from its own files.",
+          "type": "string",
+          "minLength": 1
+        },
+        "direction": {
+          "description": "in or out; forward for a ufw route. Set for a nftables rule only when it maps onto the tuple: it sits in an input or output base chain and matches one destination port and, on input, one source.",
+          "enum": ["in", "out", "forward"]
+        },
+        "protocol": {
+          "description": "tcp, udp or any, for a rule that maps onto the tuple.",
+          "type": "string",
+          "minLength": 1
+        },
+        "port": {
+          "description": "A port, or a range written 6000-6010, for a rule that maps onto the tuple.",
+          "type": "string",
+          "pattern": "^[0-9]{1,5}(-[0-9]{1,5})?$"
+        },
+        "source": {
+          "description": "The source address or CIDR block a rule is limited to; absent for any.",
+          "type": "string",
+          "minLength": 1
+        },
+        "destination": {
+          "description": "The destination address or CIDR block a ufw rule is limited to; absent for any.",
+          "type": "string",
+          "minLength": 1
+        },
+        "active": {
+          "description": "ufw only: whether ufw's rules are loaded in the kernel now, as ufw itself decides it: its ufw-user-input chain is in the live ruleset. false for a ufw enabled in its configuration whose rules are not loaded. Absent when the live ruleset could not be read.",
+          "type": "boolean"
+        },
+        "enabled": {
+          "description": "ufw only: whether ufw is enabled in its configuration (ENABLED=yes in /etc/ufw/ufw.conf), so that it loads its rules at boot.",
+          "type": "boolean"
+        },
+        "handle": {
+          "description": "The nftables handle. Volatile: it changes whenever the ruleset is loaded.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "packets": {
+          "description": "The packets the rule counted. Volatile.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes": {
+          "description": "The bytes the rule counted. Volatile.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}
