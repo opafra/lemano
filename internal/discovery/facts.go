@@ -6,6 +6,7 @@ package discovery
 import (
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Fact names, as the facts step sends them and as paths into Facts.
@@ -44,6 +45,34 @@ const unknownValue = "unknown"
 // reads. The facts step sends it in place of the pending update counts of
 // the RHEL family, and the Package kind records it the same way.
 const ReasonNeedsDnf = "NeedsDnf"
+
+// sensitiveSSHSettings are the keywords of ssh.effective whose values hold
+// a command line or free text, which can carry a secret: they are kept as
+// keyed hashes, so a change still shows and the value is never stored.
+var sensitiveSSHSettings = []string{
+	"authorizedkeyscommand", "authorizedprincipalscommand", "forcecommand",
+	"setenv", "subsystem", "versionaddendum",
+}
+
+// SensitiveSSHSettings returns the keywords of ssh.effective whose values
+// are kept as keyed hashes.
+func SensitiveSSHSettings() []string { return slices.Clone(sensitiveSSHSettings) }
+
+// sealSSHSetting returns the value of one setting of ssh.effective as it
+// is kept: as sent for most settings and for "none" (not set); sealed for
+// a sensitive one. A subsystem keeps its name, which is not free text
+// ("sftp"), and seals its command.
+func sealSSHSetting(key, value string, seal func([]byte) string) string {
+	if value == "none" || !slices.Contains(sensitiveSSHSettings, key) {
+		return value
+	}
+	if key == "subsystem" {
+		if name, command, ok := strings.Cut(value, " "); ok && name != "" {
+			return name + " " + seal([]byte(command))
+		}
+	}
+	return seal([]byte(value))
+}
 
 // Names under which the script sends a raw ID when the host cannot derive
 // the application-specific one. Distinct names make the raw value fail

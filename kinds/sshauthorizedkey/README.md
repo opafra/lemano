@@ -17,8 +17,9 @@ for one account gives one object per line, the later ones with `#2`,
 |---|---|
 | `type` | The key type as written on the line (`ssh-ed25519`, `ssh-rsa`, `ecdsa-sha2-nistp256`, `sk-ssh-ed25519@openssh.com`...). |
 | `bits` | The key size, as `ssh-keygen -l` reports it. |
-| `options` | The line's options, in order, as written (`no-pty`, `from="10.0.0.0/8"`, `command="..."`). Absent when the line has none. |
+| `options` | The line's options, in order, as written (`no-pty`, `from="10.0.0.0/8"`); `command="..."` appears as `command`. Absent when the line has none. |
 | `comment` | The comment at the end of the line. Absent when there is none. |
+| `command` | The command of a `command="..."` option, unquoted as sshd reads it. Sensitive: stored as its keyed hash (see below). Absent when the line has none. |
 | `file` | The file that holds the line. |
 
 For each account in `/etc/passwd`, the files are those sshd uses:
@@ -32,6 +33,16 @@ and the comment are taken from the line itself.
 The content of the files is kept by the `File` kind, encrypted.
 
 The kind has no volatile field.
+
+## Sensitive fields
+
+The command a `command="..."` option forces can hold a credential (a
+backup script given a password or a token). It is a sensitive field: the
+engine stores the keyed hash of the command (`hmac-sha256:...`, under the
+store's key) in place of its text, and the option stays in `options` as
+`command`, so the other options stay readable. The same command gives
+the same hash in one store, and a changed command changes the object; the
+text stays in the file's content, kept encrypted.
 
 ## What is left out
 

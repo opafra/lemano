@@ -302,7 +302,9 @@ function alias(   type, name, n, j, a) {
 		a = "aliases." naliases
 		o(a ".type", AT[j])
 		o(a ".name", AN[j])
-		emitlist(a ".members", AM[j])
+		# A command alias lists commands, which the engine keeps apart
+		# from names: they can hold a credential.
+		emitlist(a (AT[j] == "Cmnd_Alias" ? ".commands" : ".members"), AM[j])
 		naliases++
 	}
 	return 1

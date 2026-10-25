@@ -54,6 +54,9 @@ type Kind struct {
 	Identity []string
 	// Volatile lists the status fields that are never stored.
 	Volatile []string
+	// Sensitive lists the paths of the status fields whose values are
+	// stored only as keyed hashes (see SealSensitive).
+	Sensitive []string
 	// Adapters holds what the kind needs on each family ("any", "debian",
 	// "rhel").
 	Adapters map[string]Adapter
@@ -172,16 +175,22 @@ func Load(fsys fs.FS) (*Set, error) {
 
 // declaration is kind.yaml as decoded after validation.
 type declaration struct {
-	Format      int                         `json:"format"`
-	Kind        string                      `json:"kind"`
-	Version     string                      `json:"version"`
-	Family      string                      `json:"family"`
-	Description string                      `json:"description"`
-	Identity    []string                    `json:"identity"`
-	Fields      struct{ Volatile []string } `json:"fields"`
-	Adapters    map[string]map[string]any   `json:"adapters"`
-	Effective   string                      `json:"effectiveRead"`
-	Safety      Safety                      `json:"safety"`
+	Format      int                       `json:"format"`
+	Kind        string                    `json:"kind"`
+	Version     string                    `json:"version"`
+	Family      string                    `json:"family"`
+	Description string                    `json:"description"`
+	Identity    []string                  `json:"identity"`
+	Fields      declaredFields            `json:"fields"`
+	Adapters    map[string]map[string]any `json:"adapters"`
+	Effective   string                    `json:"effectiveRead"`
+	Safety      Safety                    `json:"safety"`
+}
+
+// declaredFields is the fields part of kind.yaml.
+type declaredFields struct {
+	Volatile  []string `json:"volatile"`
+	Sensitive []string `json:"sensitive"`
 }
 
 func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, error) {
@@ -232,6 +241,11 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 			return nil, fmt.Errorf("volatile field %s is not a status field of schema.json", v)
 		}
 	}
+	for _, p := range d.Fields.Sensitive {
+		if err := checkSensitive(p, status, d.Fields.Volatile, d.Identity); err != nil {
+			return nil, err
+		}
+	}
 	script, err := readFile(fsys, path.Join(dir, "read.sh"))
 	if err != nil {
 		return nil, err
@@ -242,7 +256,7 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 
 	k := &Kind{
 		Name: d.Kind, Version: d.Version, Family: d.Family, Description: d.Description,
-		Identity: d.Identity, Volatile: d.Fields.Volatile, EffectiveRead: d.Effective,
+		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, EffectiveRead: d.Effective,
 		Safety: d.Safety, ReadScript: string(script), Dir: dir,
 		Adapters: map[string]Adapter{}, schema: sch, status: status,
 	}

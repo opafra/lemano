@@ -185,7 +185,7 @@
               "minLength": 1
             },
             "effective": {
-              "description": "Every setting sshd -T reports, by lower-case keyword, with its values in the order sshd printed them. A setting that holds a command or free text is recorded as (set), or none.",
+              "description": "Every setting sshd -T reports, by lower-case keyword, with its values in the order sshd printed them. A setting that holds a command or free text (authorizedkeyscommand, authorizedprincipalscommand, forcecommand, setenv, subsystem, versionaddendum) is kept as the keyed hash of its value (hmac-sha256:...), or none; a subsystem keeps its name before the keyed hash of its command.",
               "type": "object",
               "minProperties": 1,
               "additionalProperties": {

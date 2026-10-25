@@ -24,7 +24,9 @@
 # once more for each repetition, with "#2", "#3"... after the fingerprint;
 # sshd uses the first. The options and the comment are taken from the line
 # itself. The value of an environment="NAME=value" option is not recorded,
-# only the name: such values can hold credentials.
+# only the name: such values can hold credentials. The command of a
+# command="..." option is sent as a field of its own, which the engine
+# keeps as a keyed hash; the option stays in the list as "command".
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library
@@ -77,7 +79,8 @@ expand() {
 
 # parse FILE SHOWN USER: one P record per key line of FILE, in order:
 # P, user, file, line number, key type, key, options and comment in
-# base64. Lines that hold no key give an E record.
+# base64, and the command of a command="..." option as "=" and its
+# base64 (empty without one). Lines that hold no key give an E record.
 parse() {
 	LEMANO_SHOWN=$2 LEMANO_USER=$3 awk "$lemano_awk"'
 		BEGIN { shown = ENVIRON["LEMANO_SHOWN"]; user = ENVIRON["LEMANO_USER"] }
@@ -122,6 +125,8 @@ parse() {
 			}
 			# Split the options at commas outside double quotes.
 			list = ""
+			command = ""
+			hascommand = 0
 			n = length(opts)
 			q = 0
 			cur = ""
@@ -134,14 +139,26 @@ parse() {
 						eq = index(substr(cur, 14), "=")
 						if (eq > 0) cur = substr(cur, 1, 13 + eq - 1) "\""
 					}
+					# The command of command="..." goes to a field of its
+					# own, unquoted as sshd reads it; the option keeps its
+					# name and place.
+					if (tolower(substr(cur, 1, 9)) == "command=\"") {
+						if (!hascommand) {
+							command = substr(cur, 10)
+							sub(/"$/, "", command)
+							gsub(/\\"/, "\"", command)
+							hascommand = 1
+						}
+						cur = "command"
+					}
 					if (cur != "") list = list "\n" cur
 					cur = ""
 					continue
 				}
 				cur = cur c
 			}
-			printf "P\t%s\t%s\t%d\t%s\t%s\t%s\t%s\n", lemano_b64(user), lemano_b64(shown), NR, type, blob,
-				lemano_b64(substr(list, 2)), lemano_b64(comment)
+			printf "P\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", lemano_b64(user), lemano_b64(shown), NR, type, blob,
+				lemano_b64(substr(list, 2)), lemano_b64(comment), hascommand ? "=" lemano_b64(command) : ""
 		}
 	' "$1"
 }
@@ -256,6 +273,7 @@ awk -F : '$1 != "" && $1 !~ /^[#+-]/ && $3 ~ /^[0-9]+$/ && !seen[$1]++ { printf 
 					for (j = 1; j <= k; j++) lemano_o("SshAuthorizedKey", id, "options." (j - 1), o[j])
 				}
 				if (r[8] != "") lemano_o("SshAuthorizedKey", id, "comment", d64(r[8]))
+				if (r[9] != "") lemano_o("SshAuthorizedKey", id, "command", d64(substr(r[9], 2)))
 			}
 		}
 	'

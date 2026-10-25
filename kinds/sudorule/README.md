@@ -14,7 +14,7 @@ other file an include directive names.
 |---|---|
 | `entries` | The number of entries in the file; 0 for a file of comments only. |
 | `rules` | The user specifications, in order, each with `users`, `hosts`, `runAs`, `options`, `tags`, `nopasswd` and `commands`. |
-| `aliases` | The aliases the file defines: `type` (`User_Alias`, `Runas_Alias`, `Host_Alias`, `Cmnd_Alias`), `name` and `members`. |
+| `aliases` | The aliases the file defines: `type` (`User_Alias`, `Runas_Alias`, `Host_Alias`, `Cmnd_Alias`), `name`, and `members` or, for a `Cmnd_Alias`, `commands`. |
 | `defaults` | The `Defaults` lines, as written, spaces made single. |
 | `includes` | The include directives, as written, with the absolute path each names. |
 
@@ -39,6 +39,18 @@ them.
 The content of the files is kept by the `File` kind, encrypted.
 
 The kind has no volatile field.
+
+## Sensitive fields
+
+A command with its arguments can hold a credential (a password or a
+token passed to a script). The commands of each rule (`rules.*.commands`)
+and of each command alias (`aliases.*.commands`) are sensitive fields:
+the engine stores the keyed hash of each command (`hmac-sha256:...`,
+under the store's key) in place of its text. Their number and order stay
+visible, the same command gives the same hash in one store, and a changed
+command changes the object; the text stays in the file's content, kept
+encrypted. Users, hosts, run-as lists, options, tags and `Defaults`
+lines are recorded as written.
 
 ## What is not parsed
 

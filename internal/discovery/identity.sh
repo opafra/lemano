@@ -287,9 +287,10 @@ esac
 # sshd's effective configuration, from sshd -T: whether root may log in,
 # and every setting as sshd resolves it from its files and their includes
 # (Match blocks are not applied without a connection to match). It needs
-# root, because sshd reads the host keys. A setting that holds a command
-# or free text is recorded as "(set)" instead of its value, so that
-# nothing a command line carries is stored.
+# root, because sshd reads the host keys. Every setting is sent as sshd
+# prints it; the engine keeps those that hold a command or free text as
+# keyed hashes, so that nothing a command line carries is stored and a
+# change still shows.
 sshd_bin=$(command -v sshd 2>/dev/null) || sshd_bin=
 for d in /usr/sbin /sbin; do
 	if [ -z "$sshd_bin" ] && [ -x "$d/sshd" ]; then
@@ -312,12 +313,7 @@ elif v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null) && [ -n "$v" ]; then
 	fact ssh.effective "$(printf '%s\n' "$v" | awk '
 		NF >= 2 && $1 ~ /^[a-z0-9]+$/ {
 			key = $1
-			value = substr($0, length(key) + 2)
-			if (key == "authorizedkeyscommand" || key == "authorizedprincipalscommand" || key == "forcecommand" ||
-				key == "subsystem" || key == "versionaddendum" || key == "setenv") {
-				if (value != "none") value = "(set)"
-			}
-			print key " " value
+			print key " " substr($0, length(key) + 2)
 		}
 	')"
 else

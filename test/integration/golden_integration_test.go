@@ -125,7 +125,7 @@ func runInventory(t *testing.T, h labHost, set *kinds.Set) *discovery.Document {
 	}
 	doc, err := discovery.Build(t.Context(), &stream, discovery.Input{
 		Target: h.name, PassID: passID, Privilege: discovery.Privilege(res.Privilege),
-		HostKeySHA256: s.HostKey().Fingerprint, EndedAt: time.Now(), Kinds: set, Ran: set.Names(),
+		HostKeySHA256: s.HostKey().Fingerprint, EndedAt: time.Now(), Kinds: set, Ran: set.Names(), Seal: testSeal,
 	})
 	if err != nil {
 		t.Fatalf("build the discovery document of %s: %v", h.name, err)

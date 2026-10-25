@@ -16,6 +16,9 @@ fields:
   # Nothing the step reads changes without the entry changing. The last
   # runs of a command are not read.
   volatile: []
+  # A command line can hold a credential (a password given as an
+  # argument): it is stored as its keyed hash, never as written.
+  sensitive: [command]
 
 adapters:
   any:

@@ -17,3 +17,6 @@ OPS ALL=(DB:dbadmins) CWD=/srv TIMEOUT=10m NOPASSWD: /usr/bin/psql
 deploy ALL=() /usr/bin/whoami
 "%domain users" ALL = /usr/bin/id
 this line is not sudoers
+# Commands can hold a credential.
+Cmnd_Alias PUSH = /usr/local/bin/push --token hunter2-secret
+backup ALL = NOPASSWD: PUSH, /usr/local/bin/backup --password hunter2-secret

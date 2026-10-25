@@ -27,6 +27,40 @@ complete; a kind whose only problems are such gaps counts as read when it
 printed objects, and as skipped when it printed none. On a target that
 expects root, the same gap makes the pass partial.
 
+## Sensitive fields
+
+No secret is ever stored in plain text, yet some fields are free text an
+administrator may have put a secret in: a cron command run with
+`-pPASSWORD`, a sudo command given a token, the command an SSH key is
+forced to run. A kind lists such fields in `kind.yaml`, next to the
+volatile ones:
+
+```yaml
+fields:
+  volatile: []
+  sensitive: [rules.*.commands.*, aliases.*.commands.*]
+```
+
+A path names a string field of `schema.json`'s status: dots go into
+nested fields, and `*` stands for every element of an array. A
+sensitive field is neither volatile nor part of the identity, since both
+are shown in plain text.
+
+The step prints the value as it is: it travels over the SSH session like
+file content does. Before the object goes any further, the engine replaces
+each value by its keyed hash, `hmac-sha256:` and 64 hexadecimal digits:
+an HMAC-SHA-256, under the store's own hash key, of the value's SHA-256,
+the form file content has in the `File` kind's records. The hash is the
+same for the same value in one store, so an unchanged value never writes
+a generation and a changed one shows as a changed object; without the
+store's key it cannot be checked against a guess, so records can be read
+and shared without the value. The text itself is kept only where it
+already is, in the encrypted content of the file that holds it, so a
+kind marks a field sensitive only when that file is read as a `File`.
+
+The identity of an object is shown wherever the object is named, so it
+never holds such a value.
+
 The engine embeds the declarations, schemas, read steps and the library,
 and checks them when it starts. Every `.sh` file passes ShellCheck in
 POSIX mode.
@@ -44,5 +78,8 @@ records it as a status field next to the file-based one (`Sysctl` keeps
 `live` and `persisted`) and names the command in `effectiveRead`. Where it
 belongs to no kind, the facts step records it as a fact: sshd's settings,
 from `sshd -T`, are the fact `ssh.effective`. A setting that holds a command
-or free text is recorded as `(set)` and never with its value, so that
-nothing a command line carries is stored.
+or free text (`AuthorizedKeysCommand`, `AuthorizedPrincipalsCommand`,
+`ForceCommand`, `SetEnv`, `Subsystem`, `VersionAddendum`) is kept as the
+keyed hash of its value, as a sensitive field is, so that nothing a
+command line carries is stored and a change still shows; a subsystem
+keeps its name (`sftp`) before the keyed hash of its command.

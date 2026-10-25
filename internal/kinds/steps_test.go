@@ -132,6 +132,38 @@ func TestKindSteps(t *testing.T) {
 }
 
 func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
+	c, stdout := execStepCase(t, set, k, dir)
+	got := parseStepOutput(t, k, stdout)
+	for _, o := range got.Objects {
+		for _, f := range c.Normalize {
+			if _, ok := o.Status[f]; ok {
+				o.Status[f] = "*"
+			}
+		}
+	}
+
+	expected := filepath.Join(dir, "expected.json")
+	if *update {
+		b, err := json.MarshalIndent(got, "", "  ")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(expected, append(b, '\n'), 0o644); err != nil { //nolint:gosec // a test fixture checked into the repository
+			t.Fatal(err)
+		}
+		return
+	}
+	var want stepOutput
+	readJSON(t, expected, &want)
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("%s: output (-want +got):\n%s", c.Description, diff)
+	}
+}
+
+// execStepCase runs the step of kind k on the step test in dir and returns
+// the case and what the step printed.
+func execStepCase(t *testing.T, set *Set, k *Kind, dir string) (stepCase, []byte) {
+	t.Helper()
 	var c stepCase
 	readJSON(t, filepath.Join(dir, "case.json"), &c)
 
@@ -274,31 +306,7 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 	if stderr.Len() > 0 {
 		t.Errorf("step wrote to standard error:\n%s", stderr.String())
 	}
-	got := parseStepOutput(t, k, stdout)
-	for _, o := range got.Objects {
-		for _, f := range c.Normalize {
-			if _, ok := o.Status[f]; ok {
-				o.Status[f] = "*"
-			}
-		}
-	}
-
-	expected := filepath.Join(dir, "expected.json")
-	if *update {
-		b, err := json.MarshalIndent(got, "", "  ")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(expected, append(b, '\n'), 0o644); err != nil { //nolint:gosec // a test fixture checked into the repository
-			t.Fatal(err)
-		}
-		return
-	}
-	var want stepOutput
-	readJSON(t, expected, &want)
-	if diff := cmp.Diff(want, got); diff != "" {
-		t.Errorf("%s: output (-want +got):\n%s", c.Description, diff)
-	}
+	return c, stdout
 }
 
 // parseStepOutput reads the records a step printed: every line must be an

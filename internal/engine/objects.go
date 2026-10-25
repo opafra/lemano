@@ -34,6 +34,16 @@ type objectRecord struct {
 	Status      map[string]any `json:"status"`
 }
 
+// seal returns what a sensitive value is stored as: the keyed hash of its
+// SHA-256 under the store's hash key, the form a file's content has in its
+// record (sha256Mac). It is deterministic, so an unchanged value leaves
+// its record unchanged, and without the store's key it cannot be checked
+// against a guess.
+func (e *Engine) seal(value []byte) string {
+	sum := sha256.Sum256(value)
+	return e.store.BlobHash(sum[:]).String()
+}
+
 // objectKey is an object's identity in a generation: "Kind/identity".
 func objectKey(kind, id string) string { return kind + "/" + id }
 

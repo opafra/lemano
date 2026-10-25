@@ -169,6 +169,16 @@
         "source": "usercrontab",
         "user": "root"
       }
+    },
+    {
+      "id": "root/e5e07bada6ec",
+      "status": {
+        "command": "mysqldump -uroot -phunter2-secret --all-databases \u003e /root/db.sql",
+        "file": "/var/spool/cron/crontabs/root",
+        "schedule": "30 2 * * *",
+        "source": "usercrontab",
+        "user": "root"
+      }
     }
   ],
   "errors": [

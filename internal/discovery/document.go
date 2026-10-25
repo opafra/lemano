@@ -125,7 +125,9 @@ type SSH struct {
 	PermitRootLogin string `json:"permitRootLogin,omitempty"`
 	// Effective holds every setting sshd -T reports, by lower-case
 	// keyword, with its values in the order sshd printed them. A setting
-	// that holds a command or free text is recorded as "(set)", or "none".
+	// that holds a command or free text (SensitiveSSHSettings) is kept as
+	// the keyed hash of its value, or "none"; a subsystem keeps its name
+	// before the keyed hash of its command.
 	Effective map[string][]string `json:"effective,omitempty"`
 }
 

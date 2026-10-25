@@ -13,6 +13,9 @@ identity: [name]
 
 fields:
   volatile: []
+  # Commands with their arguments can hold a credential: each is stored
+  # as its keyed hash, never as written, in rules and in command aliases.
+  sensitive: [rules.*.commands.*, aliases.*.commands.*]
 
 adapters:
   any:

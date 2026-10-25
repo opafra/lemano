@@ -332,6 +332,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		Kinds:         e.kinds,
 		Ran:           e.kinds.Names(),
 		GapsExpected:  p.gapsExpected,
+		Seal:          e.seal,
 	})
 	if err != nil {
 		p.rec.Result = store.PassPartial

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -293,17 +294,40 @@ EOF`
 	if got.Values[FactSSHPermitRootLogin] != "without-password" {
 		t.Errorf("ssh.permitRootLogin = %q", got.Values[FactSSHPermitRootLogin])
 	}
-	want := strings.Join([]string{
-		"port 22", "permitrootlogin without-password", "passwordauthentication no",
-		"acceptenv LANG", "acceptenv LC_*", "authorizedkeyscommand (set)",
-		"authorizedkeyscommanduser nobody", "authorizedprincipalscommand (set)", "subsystem (set)",
-		"forcecommand (set)", "versionaddendum (set)", "setenv (set)",
-	}, "\n")
-	if diff := cmp.Diff(want, got.Values[FactSSHEffective]); diff != "" {
+	// The step sends every setting as sshd prints it, over the session.
+	sent := got.Values[FactSSHEffective]
+	if !strings.Contains(sent, "forcecommand /usr/local/bin/backup --password hunter2-secret") ||
+		!strings.Contains(sent, "subsystem sftp /usr/lib/openssh/sftp-server -l INFO") {
+		t.Errorf("ssh.effective = %q, want each setting as sshd printed it", sent)
+	}
+
+	// The document keeps those that hold a command or free text as keyed
+	// hashes: no secret token is left in it.
+	b := newBuilder(testInput())
+	b.fact(FactSSHEffective, []byte(sent))
+	want := map[string][]string{
+		"port": {"22"}, "permitrootlogin": {"without-password"}, "passwordauthentication": {"no"},
+		"acceptenv":                   {"LANG", "LC_*"},
+		"authorizedkeyscommand":       {testSeal([]byte("/usr/local/bin/keys --token hunter2-secret"))},
+		"authorizedkeyscommanduser":   {"nobody"},
+		"authorizedprincipalscommand": {testSeal([]byte("/usr/local/bin/principals --token hunter2-secret"))},
+		"subsystem":                   {"sftp " + testSeal([]byte("/usr/lib/openssh/sftp-server -l INFO"))},
+		"forcecommand":                {testSeal([]byte("/usr/local/bin/backup --password hunter2-secret"))},
+		"versionaddendum":             {testSeal([]byte("hunter2-secret"))},
+		"setenv":                      {testSeal([]byte("API_KEY=hunter2-secret"))},
+	}
+	if b.doc.Facts.SSH == nil {
+		t.Fatalf("no ssh facts; errors %+v", b.doc.Errors)
+	}
+	if diff := cmp.Diff(want, b.doc.Facts.SSH.Effective); diff != "" {
 		t.Errorf("ssh.effective (-want +got):\n%s", diff)
 	}
-	if strings.Contains(got.Values[FactSSHEffective], "hunter2") {
-		t.Error("a command line or a value that may hold a secret was recorded")
+	doc, err := json.Marshal(b.finish())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(doc), "hunter2") {
+		t.Error("a command line or a value that may hold a secret is in the document")
 	}
 }
 

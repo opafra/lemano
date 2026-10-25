@@ -7,6 +7,9 @@ package integration
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io/fs"
 	"os"
@@ -226,9 +229,19 @@ func runIdentity(t *testing.T, h labHost) identity {
 		Privilege:     discovery.Privilege(res.Privilege),
 		HostKeySHA256: s.HostKey().Fingerprint,
 		EndedAt:       time.Now(),
+		Seal:          testSeal,
 	})
 	if err != nil {
 		t.Fatalf("build the discovery document for %s: %v", h.name, err)
 	}
 	return identity{doc: doc, result: res, hostKey: s.HostKey()}
+}
+
+// testSeal stands for the store's keyed hash of a sensitive value: an
+// HMAC-SHA-256 under a fixed key, in the stored form, so that documents
+// built here hold no sensitive value and are the same on every run.
+func testSeal(value []byte) string {
+	m := hmac.New(sha256.New, []byte("a test hash key"))
+	m.Write(value)
+	return "hmac-sha256:" + hex.EncodeToString(m.Sum(nil))
 }

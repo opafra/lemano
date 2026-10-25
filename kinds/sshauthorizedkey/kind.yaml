@@ -13,6 +13,9 @@ identity: [user, fingerprint]
 
 fields:
   volatile: []
+  # The command a command="..." option forces can hold a credential: it
+  # is stored as its keyed hash, never as written.
+  sensitive: [command]
 
 adapters:
   any:

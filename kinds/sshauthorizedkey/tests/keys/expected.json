@@ -22,12 +22,13 @@
       "id": "alice/SHA256:b8akR/k8lq3n/HRAtsEc2pEfq8LADhwCoWd5RUZ/BKE",
       "status": {
         "bits": 3072,
+        "command": "/usr/bin/rsync --server --token=hunter2-secret \"a b\" . /backup",
         "comment": "backup  key",
         "file": "/home/alice/.ssh/authorized_keys",
         "options": [
           "no-pty",
           "from=\"10.0.0.0/8,192.168.1.1\"",
-          "command=\"/usr/bin/rsync --server . /backup\"",
+          "command",
           "environment=\"TOKEN\""
         ],
         "type": "ssh-rsa"
@@ -37,10 +38,11 @@
       "id": "alice/SHA256:r/byqu4YBD5EW+52JpDOwCvJnqEYhg0JDbhZ4hezhdA",
       "status": {
         "bits": 256,
+        "command": "echo \"hi, there\"",
         "file": "/home/alice/.ssh/authorized_keys2",
         "options": [
           "restrict",
-          "command=\"echo \\\"hi, there\\\"\""
+          "command"
         ],
         "type": "ssh-ed25519"
       }

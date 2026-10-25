@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://lemano.dev/schemas/kind.json",
   "title": "Kind declaration",
-  "description": "The kind.yaml file of a script kind, contract format 1: what the kind is, how its resources are identified, which of its fields are volatile, which tools it needs on each family, and its safety defaults. Types, defaults and descriptions of the fields live in the kind's schema.json.",
+  "description": "The kind.yaml file of a script kind, contract format 1: what the kind is, how its resources are identified, which of its fields are volatile or sensitive, which tools it needs on each family, and its safety defaults. Types, defaults and descriptions of the fields live in the kind's schema.json.",
   "type": "object",
   "required": ["format", "kind", "version", "family", "description", "identity", "fields", "adapters", "safety"],
   "additionalProperties": false,
@@ -49,6 +49,12 @@
           "type": "array",
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/fieldName" }
+        },
+        "sensitive": {
+          "description": "Status fields of free text that can hold a secret typed by an administrator, such as a command line. The engine stores the keyed hash of each value (hmac-sha256:...) in place of the value, so a change still shows and the value is never stored in plain text. A path names a string field; dots go into nested fields, and * stands for every element of an array (rules.*.commands.*).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/fieldPath" }
         },
         "compare": {
           "description": "Reserved: how declared values are compared with status, per field.",
@@ -101,6 +107,10 @@
     "fieldName": {
       "type": "string",
       "pattern": "^[a-z][A-Za-z0-9]*$"
+    },
+    "fieldPath": {
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*(\\.([a-z][A-Za-z0-9]*|\\*))*$"
     }
   }
 }

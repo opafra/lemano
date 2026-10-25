@@ -51,10 +51,17 @@ type Input struct {
 	// (see PermissionDenied), is then expected: it is kept in Errors,
 	// marked Expected, and does not make the document partial.
 	GapsExpected bool
+	// Seal turns a sensitive value into the keyed hash kept in its place:
+	// the sensitive fields of each kind (Kind.Sensitive) and the settings
+	// of ssh.effective that hold a command or free text. The document
+	// never holds those values in plain text. Required.
+	Seal kinds.Seal
 }
 
 func (in Input) validate() error {
 	switch {
+	case in.Seal == nil:
+		return errors.New("no seal for sensitive values")
 	case in.Target == "":
 		return errors.New("target name is empty")
 	case !validPassID(in.PassID):
@@ -272,8 +279,10 @@ func (b *builder) fact(name string, value []byte) {
 			if !ok || key == "" {
 				continue
 			}
-			eff[key] = append(eff[key], val)
+			eff[key] = append(eff[key], sealSSHSetting(key, val, b.in.Seal))
 		}
+		// The values just sealed are not kept in plain text.
+		clear(value)
 		if len(eff) == 0 {
 			b.addError("fact", name, "no setting reported")
 			return
@@ -511,6 +520,7 @@ func (b *builder) objectsAndCoverage() {
 			bad[key.kind] = true
 			continue
 		}
+		k.SealSensitive(status, b.in.Seal)
 		count[key.kind]++
 		d.Objects = append(d.Objects, Object{Kind: key.kind, ID: key.id, Status: status})
 	}

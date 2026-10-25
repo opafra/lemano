@@ -30,9 +30,10 @@ A pass runs two scripts on the same connection:
    store already holds and fetches only the rest, in 48 KiB chunks. A host
    that did not change sends no content.
 
-The engine then checks each object against its kind's schema, stores file
-content as encrypted blobs, and writes one object record per resource,
-without the fields the kind marks volatile. A generation maps each
+The engine then checks each object against its kind's schema, replaces the
+fields the kind marks sensitive by their keyed hashes, stores file content
+as encrypted blobs, and writes one object record per resource, without the
+fields the kind marks volatile. A generation maps each
 `Kind/identity` to the hash of its record.
 
 The command-line tool and the engine are separate parts. The CLI builds
@@ -82,7 +83,11 @@ whatever else it fixes.
 - **Secrets are never in plaintext** in the store, in logs, in error
   messages or in test fixtures. Target files hold references to
   credentials, not the credentials themselves. Logs carry target names,
-  kinds, paths and errors only.
+  kinds, paths and errors only. Free text that can hold a secret typed by
+  an administrator (a cron command, a sudo command, a forced SSH command,
+  sshd's command settings) is a sensitive field: the discovery document
+  holds the keyed hash of its value, never the value, so no record, output
+  or fixture made from it can hold the text, and a change still shows.
 - **Host keys are pinned.** An unknown host key is refused unless the
   operator accepts it explicitly; a changed host key is always refused.
 - **History is append-only.** Generations are numbered and chained by
@@ -116,5 +121,6 @@ whatever else it fixes.
   root), and its objects are absent from the generation rather than
   carried over.
 - **Content is stored only encrypted.** Object records hold keyed hashes
-  of file content, never a plain hash, and volatile fields are never
-  stored, so they never cause a generation.
+  of file content and of sensitive fields, never a plain hash or the
+  text, and volatile fields are never stored, so they never cause a
+  generation.

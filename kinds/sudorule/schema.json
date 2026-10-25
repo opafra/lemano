@@ -54,7 +54,7 @@
               "options": { "description": "Options such as CWD=, CHROOT=, TIMEOUT=, NOTBEFORE=, as written.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
               "tags": { "description": "The tags in effect (NOPASSWD, SETENV, NOEXEC...).", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
               "nopasswd": { "description": "Whether the NOPASSWD tag is in effect.", "type": "boolean" },
-              "commands": { "description": "Commands and command aliases with their arguments, as written; a leading ! denies.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+              "commands": { "description": "Commands and command aliases with their arguments, as written; a leading ! denies. Sensitive: a command line can hold a credential, so the engine stores the keyed hash of each (hmac-sha256:...), never the text, which stays in the file's encrypted content.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
             }
           }
         },
@@ -65,12 +65,16 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["type", "name", "members"],
+            "required": ["type", "name"],
             "properties": {
               "type": { "enum": ["User_Alias", "Runas_Alias", "Host_Alias", "Cmnd_Alias"] },
               "name": { "type": "string", "minLength": 1 },
-              "members": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
-            }
+              "members": { "description": "The members of a user, run-as or host alias, as written.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "commands": { "description": "The commands of a command alias, as written. Sensitive, as the commands of a rule: each is stored as its keyed hash.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            },
+            "if": { "properties": { "type": { "const": "Cmnd_Alias" } } },
+            "then": { "required": ["commands"], "not": { "required": ["members"] } },
+            "else": { "required": ["members"], "not": { "required": ["commands"] } }
           }
         },
         "defaults": {

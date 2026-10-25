@@ -6,8 +6,10 @@ package discovery
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -33,7 +35,15 @@ func testFingerprint() string {
 }
 
 func testInput() Input {
-	return Input{Target: "web-07", PassID: testPass, Privilege: PrivilegeRoot, HostKeySHA256: testFingerprint()}
+	return Input{Target: "web-07", PassID: testPass, Privilege: PrivilegeRoot, HostKeySHA256: testFingerprint(), Seal: testSeal}
+}
+
+// testSeal stands for the store's keyed hash of a sensitive value: an
+// HMAC-SHA-256 under a fixed key, in the stored form.
+func testSeal(value []byte) string {
+	m := hmac.New(sha256.New, []byte("a test hash key"))
+	m.Write(value)
+	return "hmac-sha256:" + hex.EncodeToString(m.Sum(nil))
 }
 
 type fact struct{ name, value string }
@@ -425,10 +435,11 @@ func TestBuild(t *testing.T) {
 
 func TestBuildSSHEffective(t *testing.T) {
 	stream := debianStream(t, replaceFact(FactSSHEffective,
-		fact{FactSSHEffective, "port 22\nacceptenv LANG\nacceptenv LC_*\nsubsystem (set)\n"}))
+		fact{FactSSHEffective, "port 22\nacceptenv LANG\nacceptenv LC_*\nsubsystem sftp internal-sftp\nforcecommand none\n"}))
 	d := buildFrom(t, stream, testInput())
 	want := map[string][]string{
-		"port": {"22"}, "acceptenv": {"LANG", "LC_*"}, "subsystem": {"(set)"},
+		"port": {"22"}, "acceptenv": {"LANG", "LC_*"},
+		"subsystem": {"sftp " + testSeal([]byte("internal-sftp"))}, "forcecommand": {"none"},
 	}
 	if d.Facts.SSH == nil || d.Facts.SSH.PermitRootLogin != "no" || !cmp.Equal(d.Facts.SSH.Effective, want) {
 		t.Errorf("ssh = %+v, want permitRootLogin no and effective %v", d.Facts.SSH, want)

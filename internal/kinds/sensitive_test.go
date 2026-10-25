@@ -1,0 +1,220 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package kinds
+
+import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"io/fs"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/google/go-cmp/cmp"
+
+	builtin "github.com/opafra/lemano/kinds"
+)
+
+// marker is the secret the step tests' fixtures hide in a cron command, in
+// sudo commands and in an authorized_keys command="..." option.
+const marker = "hunter2-secret"
+
+// testSeal stands for the store's keyed hash: an HMAC-SHA-256 under a
+// fixed key, in the stored form.
+func testSeal(value []byte) string {
+	m := hmac.New(sha256.New, []byte("a test hash key"))
+	m.Write(value)
+	return "hmac-sha256:" + hex.EncodeToString(m.Sum(nil))
+}
+
+// sudoRuleFS returns the helper library and the built-in SudoRule kind,
+// with its kind.yaml changed by edit.
+func sudoRuleFS(t *testing.T, edit func(yaml string) string) fstest.MapFS {
+	t.Helper()
+	m := fstest.MapFS{}
+	for _, name := range []string{"helpers.sh", "sudorule/kind.yaml", "sudorule/schema.json", "sudorule/read.sh"} {
+		b, err := fs.ReadFile(builtin.FS, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m[name] = &fstest.MapFile{Data: b}
+	}
+	m["sudorule/kind.yaml"] = &fstest.MapFile{Data: []byte(edit(string(m["sudorule/kind.yaml"].Data)))}
+	return m
+}
+
+func TestSensitiveDeclarations(t *testing.T) {
+	const line = "sensitive: [rules.*.commands.*, aliases.*.commands.*]"
+	tests := []struct {
+		name, sensitive, want string
+	}{
+		{"a field that does not exist", "sensitive: [entries2]", "sensitive field entries2 is not a status field"},
+		{"a nested field that does not exist", "sensitive: [rules.*.command.*]", "sensitive field rules.*.command.* is not a status field"},
+		{"an array without *", "sensitive: [rules.commands]", "is not a status field"},
+		{"* on an object", "sensitive: [rules.*.*]", "* must follow an array"},
+		{"a path ending on an array", "sensitive: [rules.*.commands]", "must be a string"},
+		{"a path ending on an integer", "sensitive: [entries]", "must be a string"},
+		{"a path ending on a boolean", "sensitive: [rules.*.nopasswd]", "must be a string"},
+		{"not a path", "sensitive: [rules..commands]", "does not match the contract"},
+		{"a capital letter", "sensitive: [Rules]", "does not match the contract"},
+		{"twice", "sensitive: [rules.*.commands.*, rules.*.commands.*]", "does not match the contract"},
+		{"volatile as well", "sensitive: [defaults.*]\n  volatile: [defaults]", "also volatile"},
+		{"part of the identity", "sensitive: [name]", "part of the identity"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := sudoRuleFS(t, func(y string) string {
+				y = strings.Replace(y, line, tt.sensitive, 1)
+				if strings.Contains(tt.sensitive, "volatile:") {
+					y = strings.Replace(y, "  volatile: []\n", "", 1)
+				}
+				return y
+			})
+			_, err := Load(m)
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("Load error = %v, want one containing %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestSensitiveBuiltin(t *testing.T) {
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]string{
+		"Cron":             {"command"},
+		"SudoRule":         {"rules.*.commands.*", "aliases.*.commands.*"},
+		"SshAuthorizedKey": {"command"},
+	}
+	for _, k := range set.All() {
+		if diff := cmp.Diff(want[k.Name], k.Sensitive); diff != "" {
+			t.Errorf("%s: sensitive fields (-want +got):\n%s", k.Name, diff)
+		}
+	}
+}
+
+func TestSealSensitive(t *testing.T) {
+	set, err := Load(sudoRuleFS(t, func(y string) string { return y }))
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, _ := set.Get("SudoRule")
+	status := map[string]any{
+		"entries": int64(3),
+		"rules": []any{
+			map[string]any{"users": []any{"alice"}, "hosts": []any{"ALL"}, "nopasswd": true, "commands": []any{"/bin/a " + marker, "ALL"}},
+			map[string]any{"users": []any{"bob"}, "hosts": []any{"ALL"}, "nopasswd": false, "commands": []any{"/bin/b"}},
+		},
+		"aliases": []any{
+			map[string]any{"type": "User_Alias", "name": "ADMINS", "members": []any{"carol"}},
+			map[string]any{"type": "Cmnd_Alias", "name": "PUSH", "commands": []any{"/bin/push " + marker}},
+		},
+		"defaults": []any{"Defaults env_reset"},
+	}
+	k.SealSensitive(status, testSeal)
+	want := map[string]any{
+		"entries": int64(3),
+		"rules": []any{
+			map[string]any{"users": []any{"alice"}, "hosts": []any{"ALL"}, "nopasswd": true,
+				"commands": []any{testSeal([]byte("/bin/a " + marker)), testSeal([]byte("ALL"))}},
+			map[string]any{"users": []any{"bob"}, "hosts": []any{"ALL"}, "nopasswd": false, "commands": []any{testSeal([]byte("/bin/b"))}},
+		},
+		"aliases": []any{
+			map[string]any{"type": "User_Alias", "name": "ADMINS", "members": []any{"carol"}},
+			map[string]any{"type": "Cmnd_Alias", "name": "PUSH", "commands": []any{testSeal([]byte("/bin/push " + marker))}},
+		},
+		"defaults": []any{"Defaults env_reset"},
+	}
+	if diff := cmp.Diff(want, status); diff != "" {
+		t.Errorf("sealed status (-want +got):\n%s", diff)
+	}
+	// A status without the sensitive fields is left as it is.
+	plain := map[string]any{"entries": int64(0)}
+	k.SealSensitive(plain, testSeal)
+	if diff := cmp.Diff(map[string]any{"entries": int64(0)}, plain); diff != "" {
+		t.Errorf("status without sensitive fields (-want +got):\n%s", diff)
+	}
+}
+
+// TestSensitiveStepsSealed runs the steps of the kinds with sensitive
+// fields on fixtures that hide a marker secret in them, and checks that
+// the marker, which the host does send, is gone once the fields are
+// sealed: from every status, whole, and that each sealed value is a keyed
+// hash. Without the replacement the marker stays and the test fails.
+func TestSensitiveStepsSealed(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the steps target Linux")
+	}
+	if _, err := exec.LookPath("sh"); err != nil {
+		t.Skip("no sh")
+	}
+	set, err := Builtin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ kind, test string }{
+		{"Cron", "debian"},
+		{"SudoRule", "debian"},
+		{"SshAuthorizedKey", "keys"},
+	}
+	for _, c := range cases {
+		t.Run(c.kind, func(t *testing.T) {
+			k, ok := set.Get(c.kind)
+			if !ok {
+				t.Fatalf("no kind %s", c.kind)
+			}
+			dir := filepath.Join("..", "..", "kinds", k.Dir, "tests", c.test)
+			_, out := execStepCase(t, set, k, dir)
+			if !bytes.Contains(decodedFields(out), []byte(marker)) {
+				t.Fatalf("the fixture's step output does not hold %q: the test proves nothing", marker)
+			}
+			got := parseStepOutput(t, k, out)
+			sealed := 0
+			for _, o := range got.Objects {
+				before, err := json.Marshal(o.Status)
+				if err != nil {
+					t.Fatal(err)
+				}
+				k.SealSensitive(o.Status, testSeal)
+				after, err := json.Marshal(o.Status)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if bytes.Contains(after, []byte(marker)) {
+					t.Errorf("%s: the marker is still in the sealed status %s", o.ID, after)
+				}
+				if !bytes.Equal(before, after) {
+					sealed++
+				}
+			}
+			if sealed == 0 {
+				t.Error("no status was sealed")
+			}
+		})
+	}
+}
+
+// decodedFields returns every base64 field of a step's output, decoded,
+// one per line.
+func decodedFields(out []byte) []byte {
+	var decoded bytes.Buffer
+	for _, line := range bytes.Split(out, []byte("\n")) {
+		for _, field := range bytes.Split(line, []byte("\t")) {
+			if v, err := base64.StdEncoding.DecodeString(string(field)); err == nil {
+				decoded.Write(v)
+				decoded.WriteByte('\n')
+			}
+		}
+	}
+	return decoded.Bytes()
+}

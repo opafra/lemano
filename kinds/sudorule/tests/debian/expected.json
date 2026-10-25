@@ -73,7 +73,7 @@
             "type": "Host_Alias"
           },
           {
-            "members": [
+            "commands": [
               "/usr/bin/systemctl restart nginx",
               "/usr/bin/systemctl reload nginx"
             ],
@@ -81,7 +81,7 @@
             "type": "Cmnd_Alias"
           },
           {
-            "members": [
+            "commands": [
               "/bin/sh",
               "/bin/bash"
             ],
@@ -95,13 +95,20 @@
             ],
             "name": "DB",
             "type": "Runas_Alias"
+          },
+          {
+            "commands": [
+              "/usr/local/bin/push --token hunter2-secret"
+            ],
+            "name": "PUSH",
+            "type": "Cmnd_Alias"
           }
         ],
         "defaults": [
           "Defaults:ADMINS !requiretty",
           "Defaults\u003eDB env_keep += \"PGDATA PGHOST\""
         ],
-        "entries": 12,
+        "entries": 14,
         "rules": [
           {
             "commands": [
@@ -210,6 +217,22 @@
             "nopasswd": false,
             "users": [
               "\"%domain users\""
+            ]
+          },
+          {
+            "commands": [
+              "PUSH",
+              "/usr/local/bin/backup --password hunter2-secret"
+            ],
+            "hosts": [
+              "ALL"
+            ],
+            "nopasswd": true,
+            "tags": [
+              "NOPASSWD"
+            ],
+            "users": [
+              "backup"
             ]
           }
         ]

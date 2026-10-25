@@ -142,9 +142,49 @@ func TestBuildRefusesObjects(t *testing.T) {
 		t.Errorf("errors:\n%s", joined)
 	}
 	if _, err := Build(context.Background(), bytes.NewReader(stream), Input{
-		Target: "t", PassID: testPass, Privilege: PrivilegeRoot, HostKeySHA256: testFingerprint(), Ran: []string{"Sysctl"},
+		Target: "t", PassID: testPass, Privilege: PrivilegeRoot, HostKeySHA256: testFingerprint(), Ran: []string{"Sysctl"}, Seal: testSeal,
 	}); err == nil {
 		t.Error("Build accepted kinds that ran without a kind set")
+	}
+}
+
+// TestBuildSealsSensitiveFields checks that the document holds the keyed
+// hash of each sensitive field, never the value the host sent, and that
+// the other fields stay as sent.
+func TestBuildSealsSensitiveFields(t *testing.T) {
+	const command = "mysqldump -uroot -phunter2-secret --all-databases"
+	stream := objectStream(t, true, func(w *wire.Writer) {
+		for _, f := range [][2]string{
+			{"source", "usercrontab"}, {"user", "root"}, {"file", "/var/spool/cron/crontabs/root"},
+			{"schedule", "30 2 * * *"}, {"command", command},
+		} {
+			_ = w.Object("Cron", "root/0123456789ab", f[0], []byte(f[1]))
+		}
+	})
+	in := testInput()
+	in.Kinds = builtinKinds(t)
+	in.Ran = []string{"Cron"}
+	d := buildFrom(t, stream, in)
+	want := []Object{{Kind: "Cron", ID: "root/0123456789ab", Status: map[string]any{
+		"source": "usercrontab", "user": "root", "file": "/var/spool/cron/crontabs/root",
+		"schedule": "30 2 * * *", "command": testSeal([]byte(command)),
+	}}}
+	if diff := cmp.Diff(want, d.Objects); diff != "" {
+		t.Errorf("objects (-want +got):\n%s", diff)
+	}
+	if d.Result != ResultComplete {
+		t.Errorf("result = %s, errors %+v", d.Result, d.Errors)
+	}
+	if err := validateDocument(t, compileSchema(t), d); err != nil {
+		t.Errorf("document does not match the schema: %v", err)
+	}
+}
+
+func TestBuildNeedsSeal(t *testing.T) {
+	in := testInput()
+	in.Seal = nil
+	if _, err := Build(context.Background(), bytes.NewReader(nil), in); err == nil || !strings.Contains(err.Error(), "no seal") {
+		t.Errorf("Build without a seal: error = %v, want one", err)
 	}
 }
 

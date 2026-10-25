@@ -27,13 +27,19 @@ command is edited is a new object and the old one is removed.
 | `file` | The file that holds the entry. |
 | `schedule` | The five time fields separated by single spaces, or `@daily` and the like. Absent for a periodic script. |
 | `period` | For a periodic script: `hourly`, `daily`, `weekly`, `monthly` or `yearly`. |
-| `command` | The command line as written; for a periodic script, its path. |
+| `command` | The command line as written; for a periodic script, its path. Sensitive: stored as its keyed hash (see below). |
 | `env` | The `SHELL`, `PATH`, `MAILTO`, `CRON_TZ`, `HOME` and `LOGNAME` settings in effect for the entry. |
 
 Other environment settings are not recorded: a crontab sometimes holds
 credentials there. They stay in the file's content, which is kept
-encrypted as a `File`. The command itself can hold a credential too; a
-command is recorded as written, since the kind exists to track it.
+encrypted as a `File`.
+
+The command itself can hold a credential too (`mysqldump -pPASSWORD`), so
+it is a sensitive field: the engine stores the keyed hash of the command
+(`hmac-sha256:...`, under the store's key) in place of the text. The same
+command gives the same hash in one store, so an unchanged entry writes no
+generation; the full text stays in the crontab's content, kept encrypted
+as a `File`.
 
 The last runs of a command are not read, and the kind has no volatile
 field. `anacron`'s own table and systemd timers are not read.
