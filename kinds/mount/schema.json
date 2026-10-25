@@ -58,9 +58,11 @@
             },
             "fstype": { "type": "string" },
             "options": {
-              "description": "The mount options, as the kernel prints them (in its order).",
+              "description": "The mount options, as the kernel prints them (in its order); an option that carries a password keeps only its name.",
               "type": "string"
-            }
+            },
+            "password": { "description": "The value of a password= or pass= option, out of options. Sensitive: the engine stores its keyed hash (hmac-sha256:...), never the password.", "type": "string" },
+            "password2": { "description": "The value of a password2= or pass2= option, kept as password is. Sensitive.", "type": "string" }
           }
         },
         "fstab": {
@@ -71,7 +73,9 @@
           "properties": {
             "device": { "type": "string" },
             "fstype": { "type": "string" },
-            "options": { "type": "string" },
+            "options": { "description": "The options as written; an option that carries a password keeps only its name.", "type": "string" },
+            "password": { "description": "The value of a password= or pass= option (a CIFS share's password), out of options. Sensitive: the engine stores its keyed hash (hmac-sha256:...), never the password.", "type": "string" },
+            "password2": { "description": "The value of a password2= or pass2= option (the next CIFS password during a rotation), kept as password is. Sensitive.", "type": "string" },
             "dump": { "type": "integer", "minimum": 0 },
             "pass": { "type": "integer", "minimum": 0 }
           }

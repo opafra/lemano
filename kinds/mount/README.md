@@ -14,8 +14,23 @@ The mount point, without a trailing slash (`/`, `/data`, `/mnt/a b`).
 | `inFstab` | `/etc/fstab` has a line for this mount point. |
 | `live.device`, `live.fstype`, `live.options` | The mount as the kernel lists it. The device of a bind mount of a directory is followed by the directory in brackets. |
 | `fstab.device`, `fstab.fstype`, `fstab.options`, `fstab.dump`, `fstab.pass` | The fstab line. |
+| `live.password`, `live.password2`, `fstab.password`, `fstab.password2` | The value of an option that carries a password. Sensitive: stored as its keyed hash (see below). |
 
 `live` is absent when nothing is mounted, `fstab` when there is no line.
+
+## Sensitive fields
+
+An fstab line of a CIFS share can hold the share's password in its
+options (`password=` or `pass=`, and `password2=` or `pass2=` for the next
+password during a rotation). The value leaves `options`, where the option
+keeps its name (`username=backup,password,uid=1000`), and goes to
+`password` or `password2`, which are sensitive fields: the engine stores
+their keyed hash (`hmac-sha256:...`, under the store's key) in place of
+the password, so a changed password still changes the object. The text
+stays in `/etc/fstab`'s content, kept encrypted as a `File`. A
+`credentials=` file, the safer way to give a CIFS password, is a path and
+is recorded as written. The kernel's own options are treated the same
+way, in case they ever show a password.
 The device is recorded as written: `UUID=...` stays `UUID=...`, and is not
 resolved to the block device it names.
 

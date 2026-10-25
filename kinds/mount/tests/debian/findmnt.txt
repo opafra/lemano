@@ -16,3 +16,4 @@ TARGET="/srv/nfs" SOURCE="fileserver:/export/home" FSTYPE="nfs4" OPTIONS="rw,rel
 TARGET="/snap/core/1234" SOURCE="/dev/loop0" FSTYPE="squashfs" OPTIONS="ro,nodev,relatime"
 TARGET="/var/lib/docker/overlay2/x/merged" SOURCE="overlay" FSTYPE="overlay" OPTIONS="rw,relatime"
 TARGET="/sys/kernel/tracing" SOURCE="tracefs" FSTYPE="tracefs" OPTIONS="rw,nosuid,nodev,noexec,relatime"
+TARGET="/mnt/live" SOURCE="//nas/live" FSTYPE="cifs" OPTIONS="rw,relatime,vers=3.1.1,username=backup,password=hunter2-live"

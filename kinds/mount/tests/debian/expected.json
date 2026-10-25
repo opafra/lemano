@@ -80,6 +80,56 @@
       }
     },
     {
+      "id": "/mnt/live",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "//nas/live",
+          "fstype": "cifs",
+          "options": "rw,relatime,vers=3.1.1,username=backup,password",
+          "password": "hunter2-live"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    },
+    {
+      "id": "/mnt/other",
+      "status": {
+        "fstab": {
+          "device": "//nas/other",
+          "dump": 0,
+          "fstype": "cifs",
+          "options": "username=backup,pass,password2,noauto",
+          "pass": 0,
+          "password": "hunter2-short",
+          "password2": "hunter2-rotate"
+        },
+        "inFstab": true,
+        "mounted": false
+      }
+    },
+    {
+      "id": "/mnt/share",
+      "status": {
+        "fstab": {
+          "device": "//nas/share",
+          "dump": 0,
+          "fstype": "cifs",
+          "options": "username=backup,password,pass2,uid=1000,noauto",
+          "pass": 0,
+          "password": "hunter2-secret",
+          "password2": "hunter2-next"
+        },
+        "inFstab": true,
+        "mounted": false
+      }
+    },
+    {
       "id": "/mnt/win disk",
       "status": {
         "fstab": {

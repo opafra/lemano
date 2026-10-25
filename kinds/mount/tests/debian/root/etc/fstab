@@ -7,3 +7,5 @@ UUID=1111-2222 /boot ext4 defaults 0 2
 UUID=aaaa-bbbb /var ext4 defaults
 UUID=cccc-dddd /var ext4 defaults 0 1
 # a comment
+//nas/share /mnt/share cifs username=backup,password=hunter2-secret,pass2=hunter2-next,uid=1000,noauto 0 0
+//nas/other /mnt/other cifs username=backup,pass=hunter2-short,password2=hunter2-rotate,noauto 0 0

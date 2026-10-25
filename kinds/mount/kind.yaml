@@ -13,6 +13,9 @@ identity: [path]
 fields:
   # Usage moves with every write to the filesystem.
   volatile: [usage]
+  # A CIFS line can hold its password: the value is stored as its keyed
+  # hash, never as written.
+  sensitive: [live.password, live.password2, fstab.password, fstab.password2]
 
 adapters:
   any:

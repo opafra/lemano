@@ -173,6 +173,7 @@ func TestSensitiveBuiltin(t *testing.T) {
 		"Cron":             {"command"},
 		"SudoRule":         {"rules.*.commands.*", "aliases.*.commands.*"},
 		"SshAuthorizedKey": {"command"},
+		"Mount":            {"live.password", "live.password2", "fstab.password", "fstab.password2"},
 	}
 	for _, k := range set.All() {
 		if diff := cmp.Diff(want[k.Name], k.Sensitive); diff != "" {
@@ -244,6 +245,7 @@ func TestSensitiveStepsSealed(t *testing.T) {
 		{"Cron", "debian"},
 		{"SudoRule", "debian"},
 		{"SshAuthorizedKey", "keys"},
+		{"Mount", "debian"},
 	}
 	for _, c := range cases {
 		t.Run(c.kind, func(t *testing.T) {

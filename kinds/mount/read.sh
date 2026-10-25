@@ -26,6 +26,12 @@
 #   - bind mounts of single files (a container's /etc/hosts).
 # swap lines of fstab are not mounts and are skipped.
 #
+# An fstab line of a CIFS share can hold its password (password= or pass=,
+# and password2= or pass2= for the next one during a rotation). The value
+# is printed as a field of its own, which the engine keeps as a keyed
+# hash; the option keeps its name in the list. The kernel's own list is
+# treated the same way, in case it ever shows one.
+#
 # Usage (size, used, available) is read with stat -f under a time limit of
 # five seconds per mount point, so a network filesystem that hangs cannot
 # stall the step: after three timeouts the rest is not read and one error
@@ -101,6 +107,29 @@ fi
 			}
 		}
 		return out s
+	}
+	# options(t, part, opts): prints the options of mount point t for part
+	# (live or fstab). The value of an option that carries a password
+	# (password=, pass=, password2=, pass2=) leaves the list, which keeps
+	# the option name, and is printed as a field of its own, which the
+	# engine keeps as a keyed hash.
+	function options(t, part, opts,   n, o, i, name, eq, out, field) {
+		n = split(opts, o, ",")
+		out = ""
+		for (i = 1; i <= n; i++) {
+			eq = index(o[i], "=")
+			name = eq ? substr(o[i], 1, eq - 1) : o[i]
+			field = ""
+			if (eq && (name == "password" || name == "pass")) field = "password"
+			if (eq && (name == "password2" || name == "pass2")) field = "password2"
+			if (field != "") {
+				if (!((t, part, field) in sealed)) lemano_o("Mount", t, part "." field, substr(o[i], eq + 1))
+				sealed[t, part, field] = 1
+				o[i] = name
+			}
+			out = (i == 1) ? o[i] : out "," o[i]
+		}
+		lemano_o("Mount", t, part ".options", out)
 	}
 	function under(path, dir) {
 		return path == dir || index(path, dir "/") == 1
@@ -192,12 +221,12 @@ fi
 			if (t in ldev) {
 				lemano_o("Mount", t, "live.device", ldev[t])
 				lemano_o("Mount", t, "live.fstype", ltype[t])
-				lemano_o("Mount", t, "live.options", lopts[t])
+				options(t, "live", lopts[t])
 			}
 			if (t in fdev) {
 				lemano_o("Mount", t, "fstab.device", fdev[t])
 				lemano_o("Mount", t, "fstab.fstype", ftype[t])
-				lemano_o("Mount", t, "fstab.options", fopts[t])
+				options(t, "fstab", fopts[t])
 				lemano_o("Mount", t, "fstab.dump", fdump[t])
 				lemano_o("Mount", t, "fstab.pass", fpass[t])
 			}
