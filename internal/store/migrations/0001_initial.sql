@@ -24,12 +24,14 @@ CREATE TABLE keyring (
 
 -- Targets as last loaded from their files, which stay the source, and the
 -- identity the engine has seen. spec holds credential references, never
--- credentials.
+-- credentials. target_uid names the target's current life: set at its
+-- first discovery, replaced when a new machine identity is confirmed.
 CREATE TABLE targets (
     name            TEXT    NOT NULL PRIMARY KEY,
     spec            TEXT    NOT NULL CHECK (json_valid(spec)),
     machine_app_id  TEXT,
     host_key_sha256 TEXT,
+    target_uid      TEXT,
     conditions      TEXT    NOT NULL DEFAULT '[]' CHECK (json_valid(conditions)),
     created_at      INTEGER NOT NULL,
     updated_at      INTEGER NOT NULL

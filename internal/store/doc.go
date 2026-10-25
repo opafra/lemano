@@ -27,7 +27,10 @@
 // signatures, and chained to its parent by the parent's hash.
 // [Store.AppendGeneration] numbers and chains it inside the write
 // transaction. The document is the only source of truth; the other columns
-// of its row are copies for listing, which [Store.Verify] checks.
+// of its row are copies for listing, which [Store.Verify] checks. Each
+// generation names the life of its target it belongs to (targetUid, a
+// UUID); the target's current one is kept on its row in the targets
+// table.
 //
 // Object records are stored once under the SHA-256 of their canonical
 // JSON. Blobs, the content of files, are encrypted by package crypto with

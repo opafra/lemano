@@ -63,6 +63,10 @@ func parseSeq(s string) (int64, error) {
 func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	out := cmd.OutOrStdout()
 	_, _ = fmt.Fprintf(out, "%s: generation %d -> %d\n", d.Target, d.From, d.To)
+	if d.FromTargetUID != d.ToTargetUID {
+		_, _ = fmt.Fprintf(out, "\nThe generations belong to different lives of the target (a new machine identity was confirmed in between):\n  targetUid %s -> %s\n",
+			d.FromTargetUID, d.ToTargetUID)
+	}
 	if len(d.Facts) == 0 {
 		_, _ = fmt.Fprintln(out, "\nFacts: no change")
 	} else {

@@ -29,7 +29,8 @@ new identity in its history.`,
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Confirmed the new identity of %s; the next discover records it as a generation\n", resp.Target)
+			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Confirmed the new identity of %s: new targetUid %s (was %s); the next discover records it as a generation\n",
+				resp.Target, resp.TargetUID, resp.PreviousTargetUID)
 			return err
 		},
 	}

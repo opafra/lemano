@@ -91,4 +91,8 @@ type ConfirmIdentityResponse struct {
 	// Previous and Current are the machine identities before and after.
 	Previous string `json:"previous"`
 	Current  string `json:"current"`
+	// PreviousTargetUID is the life that ends; TargetUID the one that
+	// starts, carried by the generations written from now on.
+	PreviousTargetUID string `json:"previousTargetUid"`
+	TargetUID         string `json:"targetUid"`
 }

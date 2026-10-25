@@ -253,10 +253,17 @@ func TestRekeyAndConfirmIdentity(t *testing.T) {
 	stdout, _ = w.must(cli.ExitOK, "get", "targets")
 	contains(t, "condition", stdout, "IdentityChanged")
 	stdout, _ = w.must(cli.ExitOK, "target", "confirm-identity", "web-07")
-	contains(t, "confirm", stdout, "Confirmed the new identity of web-07")
+	contains(t, "confirm", stdout, "Confirmed the new identity of web-07: new targetUid ")
 	stdout, _ = w.must(cli.ExitOK, "discover", "-f", w.targets)
 	contains(t, "after confirmation", stdout, "changed: machineAppId")
 	w.must(cli.ExitError, "target", "confirm-identity", "web-07")
+	stdout, _ = w.must(cli.ExitOK, "history", "web-07")
+	contains(t, "history across lives", stdout, "new machine identity, targetUid ")
+	stdout, _ = w.must(cli.ExitOK, "diff", "web-07", "0", "1")
+	contains(t, "diff across lives", stdout, "different lives of the target", "targetUid ")
+	stdout, _ = w.must(cli.ExitOK, "history", "web-07", "-o", "json")
+	contains(t, "history json", stdout, `"targetUid": "`)
+	w.must(cli.ExitOK, "verify", "web-07")
 }
 
 func TestLockHeldAndUnlock(t *testing.T) {

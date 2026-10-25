@@ -37,7 +37,10 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		return nil, err
 	}
 	h := &v1alpha1.History{Target: name, Generations: []v1alpha1.GenerationSummary{}}
-	var prev discovery.Facts
+	var (
+		prev    discovery.Facts
+		prevUID string
+	)
 	for _, s := range sums {
 		g, err := e.store.Generation(ctx, name, s.Seq)
 		if err != nil {
@@ -48,7 +51,7 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 			return nil, err
 		}
 		gs := v1alpha1.GenerationSummary{
-			Seq: s.Seq, Hash: s.Hash.String(), CreatedAt: s.CreatedAt,
+			Seq: s.Seq, TargetUID: g.TargetUID, Hash: s.Hash.String(), CreatedAt: s.CreatedAt,
 			Trigger: string(s.Trigger), Status: string(s.Status), PassID: s.PassID,
 			Changed: []string{},
 		}
@@ -60,10 +63,10 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 				return nil, err
 			}
 			gs.Changed = changedNames(changes)
-			gs.Summary = summarise(gs.Changed)
+			gs.Summary = summarise(gs.Changed, prevUID != g.TargetUID, g.TargetUID)
 		}
 		h.Generations = append(h.Generations, gs)
-		prev = facts
+		prev, prevUID = facts, g.TargetUID
 	}
 	if !withPasses {
 		return h, nil
@@ -88,14 +91,16 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 	return h, nil
 }
 
-// summarise says in a few words which facts changed.
-func summarise(changed []string) string {
-	if len(changed) == 0 {
-		return "no fact changed"
+// summarise says in a few words which facts changed and whether the
+// generation starts a new life of the target (its targetUid differs from
+// the previous generation's).
+func summarise(changed []string, newLife bool, uid string) string {
+	s := "no fact changed"
+	if len(changed) > 0 {
+		s = "changed: " + strings.Join(changed, ", ")
 	}
-	s := "changed: " + strings.Join(changed, ", ")
-	if slices.Contains(changed, discovery.FactMachineAppID) {
-		s = "new machine identity; " + s
+	if newLife {
+		s = "new machine identity, targetUid " + uid + "; " + s
 	}
 	return s
 }
@@ -173,7 +178,11 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 	if err != nil {
 		return nil, err
 	}
-	return &v1alpha1.Diff{Target: name, From: from, To: to, Facts: facts, Objects: diffObjects(a.Objects, b.Objects)}, nil
+	return &v1alpha1.Diff{
+		Target: name, From: from, To: to,
+		FromTargetUID: a.TargetUID, ToTargetUID: b.TargetUID,
+		Facts: facts, Objects: diffObjects(a.Objects, b.Objects),
+	}, nil
 }
 
 // diffObjects compares two object maps: identities only in b are added,

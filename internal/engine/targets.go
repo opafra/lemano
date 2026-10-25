@@ -199,7 +199,7 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 	if err != nil {
 		return v1alpha1.Target{}, err
 	}
-	status := &v1alpha1.TargetStatus{Conditions: []v1alpha1.Condition{}}
+	status := &v1alpha1.TargetStatus{TargetUID: st.UID, Conditions: []v1alpha1.Condition{}}
 	if st.MachineAppID != "" || st.HostKeySHA256 != "" {
 		status.Identity = &v1alpha1.Identity{MachineAppID: st.MachineAppID, HostKeySHA256: st.HostKeySHA256}
 	}
@@ -208,7 +208,7 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 		return v1alpha1.Target{}, err
 	}
 	if ok {
-		status.LatestGeneration = &v1alpha1.GenerationRef{Seq: g.Seq, Hash: g.Hash.String(), CreatedAt: g.CreatedAt}
+		status.LatestGeneration = &v1alpha1.GenerationRef{Seq: g.Seq, TargetUID: g.TargetUID, Hash: g.Hash.String(), CreatedAt: g.CreatedAt}
 		status.Facts = apiFacts(facts)
 		if labels := targets.DerivedLabels(facts); len(labels) > 0 {
 			status.DerivedLabels = labels
@@ -289,8 +289,8 @@ func TargetFromFile(t targets.Target) v1alpha1.Target {
 }
 
 // ConfirmIdentity accepts the new machine identity of a target whose
-// identity changed. The next discover then records the new facts as a
-// generation, which starts the target's new identity epoch.
+// identity changed and gives the target a new targetUid: a new life. The
+// next discover records the new facts as a generation carrying that UID.
 func (e *Engine) ConfirmIdentity(ctx context.Context, name string) (*v1alpha1.ConfirmIdentityResponse, error) {
 	lk, err := e.locker.Acquire(ctx, name, "confirm-identity")
 	if err != nil {
@@ -313,8 +313,12 @@ func (e *Engine) ConfirmIdentity(ctx context.Context, name string) (*v1alpha1.Co
 	if !ok || c.Observed == "" {
 		return nil, fmt.Errorf("target %s: %w: it has no %s condition to confirm", name, ErrNotFound, v1alpha1.ConditionIdentityChanged)
 	}
-	resp := &v1alpha1.ConfirmIdentityResponse{Target: name, Previous: st.MachineAppID, Current: c.Observed}
+	resp := &v1alpha1.ConfirmIdentityResponse{
+		Target: name, Previous: st.MachineAppID, Current: c.Observed,
+		PreviousTargetUID: st.UID, TargetUID: newUID(),
+	}
 	st.MachineAppID = c.Observed
+	st.UID = resp.TargetUID
 	if st.Conditions, err = writeConditions(removeCondition(conds, v1alpha1.ConditionIdentityChanged)); err != nil {
 		return nil, err
 	}

@@ -25,6 +25,7 @@ func TestTargetJSON(t *testing.T) {
 			Timeouts: Timeouts{Connect: "10s", Command: "1m0s", Pass: "10m0s"},
 		}},
 		Status: &TargetStatus{
+			TargetUID:  "019a4b2c-7e10-7c4d-9a51-3f0e2b6d8c11",
 			Identity:   &Identity{MachineAppID: "3d50e939-717c-4e54-89bc-a853ca72aff7"},
 			LastPass:   &PassSummary{ID: "pass-x", StartedAt: seen, Result: PassUnchanged},
 			Conditions: []Condition{},
@@ -38,7 +39,7 @@ func TestTargetJSON(t *testing.T) {
 		`"metadata":{"name":"web-07","labels":{"role":"web"}},` +
 		`"spec":{"connector":{"type":"ssh","host":"10.0.4.17","port":22,"user":"lemano","credential":"agent",` +
 		`"timeouts":{"connect":"10s","command":"1m0s","pass":"10m0s"}}},` +
-		`"status":{"identity":{"machineAppId":"3d50e939-717c-4e54-89bc-a853ca72aff7"},` +
+		`"status":{"targetUid":"019a4b2c-7e10-7c4d-9a51-3f0e2b6d8c11","identity":{"machineAppId":"3d50e939-717c-4e54-89bc-a853ca72aff7"},` +
 		`"lastPass":{"id":"pass-x","startedAt":"2026-11-04T09:12:20Z","result":"unchanged"},"conditions":[]}}`
 	if diff := cmp.Diff(want, string(got)); diff != "" {
 		t.Errorf("Target JSON (-want +got):\n%s", diff)

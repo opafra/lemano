@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/opafra/lemano/internal/canonical"
 )
@@ -25,6 +26,11 @@ type Generation struct {
 	Format int `json:"format"`
 	// Target is the target's name.
 	Target string `json:"target"`
+	// TargetUID says which life of the target the generation belongs to:
+	// a UUID set at the target's first discovery and replaced when a new
+	// machine identity is confirmed. Generations before and after a
+	// reinstall share the name and the chain but not the UID.
+	TargetUID string `json:"targetUid"`
 	// Seq numbers the target's generations from 0, by one.
 	Seq int64 `json:"seq"`
 	// Parent is the previous generation; nil for generation 0.
@@ -240,6 +246,13 @@ func checkCanonical(doc []byte) error {
 	return nil
 }
 
+// validUID reports whether s is a UUID written in its canonical form:
+// lowercase hexadecimal in groups of 8, 4, 4, 4 and 12.
+func validUID(s string) bool {
+	u, err := uuid.Parse(s)
+	return err == nil && u.String() == s
+}
+
 // prepare checks what the caller filled in and sets the fields the store
 // owns, except seq, parent and hash, which are set inside the write
 // transaction.
@@ -253,6 +266,8 @@ func (g *Generation) prepare() error {
 		return fmt.Errorf("%w: signatures are not written yet", ErrInvalid)
 	case g.Target == "":
 		return fmt.Errorf("%w: target is empty", ErrInvalid)
+	case !validUID(g.TargetUID):
+		return fmt.Errorf("%w: targetUid %q is not a UUID in canonical form", ErrInvalid, g.TargetUID)
 	case g.CreatedAt.IsZero():
 		return fmt.Errorf("%w: createdAt is not set", ErrInvalid)
 	case !g.Trigger.Type.valid():

@@ -111,6 +111,12 @@ func Version(engineVersion string) v1alpha1.VersionInfo {
 	}
 }
 
+// newUID returns a new targetUid: a version 7 UUID, so that each life of
+// a target has its own identifier.
+func newUID() string {
+	return uuid.NewV7().String()
+}
+
 // newID returns a time-ordered ID with the given prefix: "pass-<uuid>" or
 // "run-<uuid>", with a version 7 UUID (RFC 9562).
 func newID(prefix string) string {

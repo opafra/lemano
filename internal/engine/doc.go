@@ -19,11 +19,16 @@
 //     partial pass and no generation;
 //   - a changed machine identity raises the IdentityChanged condition on
 //     the target and writes no generation until the operator confirms it
-//     ([Engine.ConfirmIdentity]); the next pass then records the new
-//     identity as a generation;
+//     ([Engine.ConfirmIdentity]), which gives the target a new targetUid;
+//     the next pass then records the new identity as a generation that
+//     carries it;
 //   - otherwise, when a counted fact differs from the latest generation,
 //     or the target has none, a new generation is written; when nothing
 //     counted changed, none is.
+//
+// Every generation carries the targetUid of the target's current life, a
+// version 7 UUID set at the first discovery, so history and diff show
+// where a reinstalled or replaced machine begins.
 //
 // The volatile facts (boot identity, uptime) are kept with the pass, never
 // in a generation. A boot identity that differs from the previous pass's

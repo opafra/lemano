@@ -370,7 +370,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		conds = removeCondition(conds, v1alpha1.ConditionIdentityChanged)
 	}
 
-	_, prev, hasGen, err := e.latestFacts(ctx, name)
+	latest, prev, hasGen, err := e.latestFacts(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -381,6 +381,10 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if st.MachineAppID == "" {
 		st.MachineAppID = facts.MachineAppID
 	}
+	if st.UID == "" {
+		// The target's first discovery starts its first life.
+		st.UID = newUID()
+	}
 	st.HostKeySHA256 = facts.HostKeySHA256
 	if st.Conditions, err = writeConditions(conds); err != nil {
 		return err
@@ -389,7 +393,10 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		return err
 	}
 
-	if hasGen && len(changes) == 0 {
+	// A confirmed new identity starts a new life, which its first
+	// generation records even if no fact had changed.
+	newLife := hasGen && latest.TargetUID != st.UID
+	if hasGen && len(changes) == 0 && !newLife {
 		if p.rec.Result == "" {
 			p.rec.Result = store.PassUnchanged
 		}
@@ -415,6 +422,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	}
 	g := store.Generation{
 		Target:    name,
+		TargetUID: st.UID,
 		CreatedAt: e.now(),
 		Engine:    store.Engine{Version: e.version},
 		Trigger:   store.Trigger{Type: store.TriggerDiscover, Run: p.rec.Run, Via: e.via},

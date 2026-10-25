@@ -29,7 +29,11 @@ type History struct {
 
 // GenerationSummary is one line of a history.
 type GenerationSummary struct {
-	Seq       int64     `json:"seq"`
+	Seq int64 `json:"seq"`
+	// TargetUID is the life of the target the generation belongs to; it
+	// differs from the previous generation's after a confirmed new
+	// machine identity.
+	TargetUID string    `json:"targetUid"`
 	Hash      string    `json:"hash"`
 	CreatedAt time.Time `json:"createdAt"`
 	// Trigger is what wrote the generation, for example discover.
@@ -67,6 +71,11 @@ type Diff struct {
 	Target string `json:"target"`
 	From   int64  `json:"from"`
 	To     int64  `json:"to"`
+	// FromTargetUID and ToTargetUID are the two generations' targetUid;
+	// they differ when the generations belong to different lives of the
+	// target (a reinstall or a replacement in between).
+	FromTargetUID string `json:"fromTargetUid"`
+	ToTargetUID   string `json:"toTargetUid"`
 	// Facts lists each fact that differs, by its dotted name.
 	Facts []FactChange `json:"facts"`
 	// Objects compares the two generations' object maps.

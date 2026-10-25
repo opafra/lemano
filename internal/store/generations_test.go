@@ -170,6 +170,7 @@ func TestGenerationHashCoverage(t *testing.T) {
 		modify func(g *Generation)
 	}{
 		{"target", func(g *Generation) { g.Target = "web-08" }},
+		{"target uid", func(g *Generation) { g.TargetUID = "019a4b2c-0000-7000-8000-0000000000bb" }},
 		{"seq", func(g *Generation) { g.Seq = 1 }},
 		{"parent hash", func(g *Generation) { g.Parent = &Parent{Seq: 0, Hash: canonical.Sum([]byte("x"))} }},
 		{"created at", func(g *Generation) { g.CreatedAt = g.CreatedAt.Add(time.Second) }},
@@ -233,6 +234,9 @@ func TestAppendGenerationRejects(t *testing.T) {
 		{"signatures set", func(g *Generation) { g.Signatures = []json.RawMessage{json.RawMessage(`{}`)} }, ErrInvalid},
 		{"other format", func(g *Generation) { g.Format = 2 }, ErrInvalid},
 		{"no target", func(g *Generation) { g.Target = "" }, ErrInvalid},
+		{"no target uid", func(g *Generation) { g.TargetUID = "" }, ErrInvalid},
+		{"target uid not a UUID", func(g *Generation) { g.TargetUID = "web-07-life-2" }, ErrInvalid},
+		{"target uid not canonical", func(g *Generation) { g.TargetUID = "019A4B2C-0000-7000-8000-0000000000AA" }, ErrInvalid},
 		{"no time", func(g *Generation) { g.CreatedAt = time.Time{} }, ErrInvalid},
 		{"unknown trigger", func(g *Generation) { g.Trigger.Type = "rollback" }, ErrInvalid},
 		{"unknown status", func(g *Generation) { g.Status = "done" }, ErrInvalid},

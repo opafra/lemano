@@ -73,6 +73,10 @@ type Timeouts struct {
 
 // TargetStatus is what the engine has recorded about a target.
 type TargetStatus struct {
+	// TargetUID names the target's current life: set at its first
+	// discovery and replaced when a new machine identity is confirmed. It
+	// is the targetUid of the generations written since.
+	TargetUID string `json:"targetUid,omitempty"`
 	// Identity is the target's identity, once a pass has seen it.
 	Identity *Identity `json:"identity,omitempty"`
 	// DerivedLabels are the labels derived from the latest facts (os,
@@ -154,6 +158,7 @@ type PassSummary struct {
 // GenerationRef names one generation.
 type GenerationRef struct {
 	Seq       int64     `json:"seq"`
+	TargetUID string    `json:"targetUid"`
 	Hash      string    `json:"hash"`
 	CreatedAt time.Time `json:"createdAt"`
 }

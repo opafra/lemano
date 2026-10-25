@@ -62,11 +62,15 @@ func putTestTarget(t testing.TB, s *Store, name string) {
 	}
 }
 
+// testUID is the targetUid of the test generations.
+const testUID = "019a4b2c-0000-7000-8000-0000000000aa"
+
 // testGeneration returns a discover generation of target with the given
 // hostname fact and objects.
 func testGeneration(target, hostname string, objects map[string]canonical.Digest) Generation {
 	return Generation{
 		Target:    target,
+		TargetUID: testUID,
 		CreatedAt: testTime,
 		Engine:    Engine{Version: "0.1.0"},
 		Trigger:   Trigger{Type: TriggerDiscover, Run: "run-019a4b2c-0000-7000-8000-000000000001", Via: "cli"},
