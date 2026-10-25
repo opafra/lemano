@@ -1,8 +1,3 @@
-<!--
-SPDX-FileCopyrightText: The Lemano Authors
-SPDX-License-Identifier: AGPL-3.0-only
--->
-
 # Instructions for coding agents
 
 This file tells automated coding agents how to work in this repository.
@@ -18,14 +13,14 @@ make deps        # download modules (needs network)
 make build       # static binary in bin/lemano
 make test        # unit tests with the race detector
 make lint        # golangci-lint with .golangci.yml
-make check       # every check, including fmt-check, tidy-check, verify, vuln, reuse
+make check       # every check, including fmt-check, tidy-check, verify, vuln, headers
 make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker)
 make test-integration   # integration tests against the running lab
 make lab-down    # stop the lab
 ```
 
 They need Go at the version in `go.mod`, a C compiler for the race
-detector, golangci-lint v2 and the REUSE tool. A change is ready when
+detector and golangci-lint v2. A change is ready when
 `make check` passes.
 
 ## Commits and pull requests
@@ -87,11 +82,14 @@ The rules that must never be broken:
 
 ## Licensing
 
-Every new file starts with an SPDX header:
+Every new source file (Go, shell, YAML, SQL, Dockerfile, Makefile) starts
+with an SPDX header:
 
 ```go
 // SPDX-FileCopyrightText: The Lemano Authors
 // SPDX-License-Identifier: AGPL-3.0-only
 ```
 
-Files under `schemas/` use `Apache-2.0` instead. `make reuse` checks this.
+Files under `schemas/` use `Apache-2.0` instead. Documentation and test
+data carry no header; the `LICENSE` file of their directory applies.
+`make headers` checks this.

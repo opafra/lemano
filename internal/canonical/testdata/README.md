@@ -1,13 +1,9 @@
-<!--
-SPDX-FileCopyrightText: The Lemano Authors
-SPDX-License-Identifier: AGPL-3.0-only
--->
-
 # Test data for internal/canonical
 
 Everything under `cyberphone/` comes from the repository of the author of
 RFC 8785, <https://github.com/cyberphone/json-canonicalization>, and keeps
-that project's licence (Apache-2.0, copyright WebPKI.org).
+that project's licence (Apache-2.0, copyright 2018 Anders Rundgren): see
+[cyberphone/LICENSE](cyberphone/LICENSE).
 
 - `cyberphone/input/*.json`, `cyberphone/output/*.json`,
   `cyberphone/outhex/*.txt`: the files of the same names in that

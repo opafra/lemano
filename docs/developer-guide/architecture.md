@@ -1,8 +1,3 @@
-<!--
-SPDX-FileCopyrightText: The Lemano Authors
-SPDX-License-Identifier: AGPL-3.0-only
--->
-
 # Architecture
 
 This page is a map of the code for contributors: where things live and

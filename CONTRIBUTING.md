@@ -1,8 +1,3 @@
-<!--
-SPDX-FileCopyrightText: The Lemano Authors
-SPDX-License-Identifier: AGPL-3.0-only
--->
-
 # Contributing to Lemano
 
 Thank you for your interest in Lemano. This page explains how to build and
@@ -32,7 +27,7 @@ golangci-lint run ./...
 ### Using make
 
 The [Makefile](Makefile) wraps the same commands. `make lint` needs
-golangci-lint and `make reuse` needs the [REUSE tool](https://reuse.software).
+golangci-lint.
 
 | Target | What it does |
 |---|---|
@@ -44,7 +39,7 @@ golangci-lint and `make reuse` needs the [REUSE tool](https://reuse.software).
 | `make tidy-check` | Fails if `go mod tidy` would change `go.mod` or `go.sum` |
 | `make verify` | Checks downloaded modules against `go.sum` |
 | `make vuln` | Runs `govulncheck` at a pinned version |
-| `make reuse` | Checks licence and copyright headers with the REUSE tool |
+| `make headers` | Checks that source files carry the licence header |
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
 | `make test-integration` | Runs the integration tests against the running lab |

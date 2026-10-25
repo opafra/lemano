@@ -1,8 +1,3 @@
-<!--
-SPDX-FileCopyrightText: The Lemano Authors
-SPDX-License-Identifier: AGPL-3.0-only
--->
-
 # Getting help
 
 - **Questions and ideas:** ask in

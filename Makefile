@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test test-integration lab-up lab-down lint fmt-check tidy-check verify vuln reuse check clean
+.PHONY: help deps build test test-integration lab-up lab-down lint fmt-check tidy-check verify vuln headers check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -48,10 +48,10 @@ verify: ## Check the module cache against go.sum
 vuln: ## Scan for known vulnerabilities with govulncheck
 	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
-reuse: ## Check licence and copyright information with the REUSE tool
-	reuse lint
+headers: ## Check that source files carry the licence header
+	bash scripts/validate-license.sh
 
-check: build test lint fmt-check tidy-check verify vuln reuse ## Run every check
+check: build test lint fmt-check tidy-check verify vuln headers ## Run every check
 
 clean: ## Remove build outputs
 	rm -rf bin

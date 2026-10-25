@@ -1,8 +1,3 @@
-<!--
-SPDX-FileCopyrightText: The Lemano Authors
-SPDX-License-Identifier: AGPL-3.0-only
--->
-
 # Lemano
 
 Lemano records what is on a Linux server and how it changes over time.
@@ -30,6 +25,5 @@ described in [SECURITY.md](SECURITY.md).
 The Lemano engine and command-line tool are licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
 The JSON Schemas in `schemas/` are licensed under the
-[Apache License 2.0](LICENSES/Apache-2.0.txt), so that other tools can use
-them freely. Every file carries an SPDX header naming its licence, and the
-full licence texts are in [LICENSES/](LICENSES/).
+[Apache License 2.0](schemas/LICENSE), so that other tools can use them
+freely. Source files carry an SPDX header naming their licence.
