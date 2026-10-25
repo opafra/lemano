@@ -82,6 +82,8 @@ mapfile -t all < <("${compose[@]}" --profile '*' config --services)
 # Hosts that were not started, and why, for the tests to report.
 : >"$state/skipped"
 for service in "${all[@]}"; do
+	# The services of the test profile run the tests; they are not hosts.
+	case "$service" in tests | tests-deps) continue ;; esac
 	found=0
 	for s in "${started[@]}"; do
 		[ "$s" = "$service" ] && found=1

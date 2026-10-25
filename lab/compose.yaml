@@ -88,9 +88,56 @@ services:
       context: ./images
       dockerfile: rocky-9/Dockerfile
 
+  # The end-to-end tests of the binary, run in the Go toolchain's image on the
+  # lab's network: Docker Desktop and similar setups cannot reach that network
+  # from the host. Start them with `make test-e2e-docker`, once the lab is
+  # up. The repository is mounted read-only, there is no Docker socket, and
+  # the tests have no route to the outside: the modules are fetched first by
+  # tests-deps, which has one.
+  tests-deps:
+    profiles: ["test"]
+    image: golang:1.27.3@sha256:f20d83a83e18dbd2a4714b8ffd4b30b287b6243962dd75608e86abcc63ba4efc
+    working_dir: /src
+    environment:
+      GOTOOLCHAIN: local
+    volumes:
+      - ..:/src:ro
+      - gomod:/go/pkg/mod
+    command: go mod download
+
+  tests:
+    profiles: ["test"]
+    image: golang:1.27.3@sha256:f20d83a83e18dbd2a4714b8ffd4b30b287b6243962dd75608e86abcc63ba4efc
+    working_dir: /src
+    depends_on:
+      tests-deps:
+        condition: service_completed_successfully
+    environment:
+      GOTOOLCHAIN: local
+      GOPROXY: "off"
+      LEMANO_LAB_STATE: ${LEMANO_LAB_STATE:-}
+    volumes:
+      - ..:/src:ro
+      - gomod:/go/pkg/mod
+      - gocache:/root/.cache/go-build
+    networks:
+      - lab
+    command: make test-e2e
+
 networks:
   # No route to the outside, no published ports. The integration tests join
   # this network by name.
   lab:
     name: lemano-lab
     internal: true
+
+volumes:
+  # The Go module and build caches outlive the lab: lab/down.sh removes the
+  # lab's own volumes, and these are not to be downloaded again each time.
+  # `make test-e2e-docker` creates them.
+  gomod:
+    name: lemano-e2e-gomod
+    external: true
+  gocache:
+    name: lemano-e2e-gocache
+    external: true
