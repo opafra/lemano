@@ -153,7 +153,17 @@
           "additionalProperties": false,
           "properties": {
             "pending": { "type": "integer", "minimum": 0 },
-            "security": { "type": "integer", "minimum": 0 }
+            "security": { "type": "integer", "minimum": 0 },
+            "unavailable": {
+              "description": "The counts that cannot be read on this family at all, each with a fixed reason, as in the Package kind's status. NeedsDnf: reading the count needs dnf, which writes on the host even when it only reads.",
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "pending": { "enum": ["NeedsDnf"] },
+                "security": { "enum": ["NeedsDnf"] }
+              }
+            }
           }
         },
         "virtualization": {
@@ -166,13 +176,23 @@
         "ssh": {
           "description": "Facts from sshd's effective configuration.",
           "type": "object",
-          "required": ["permitRootLogin"],
           "additionalProperties": false,
+          "minProperties": 1,
           "properties": {
             "permitRootLogin": {
               "description": "sshd's PermitRootLogin setting, as sshd -T prints it.",
               "type": "string",
               "minLength": 1
+            },
+            "effective": {
+              "description": "Every setting sshd -T reports, by lower-case keyword, with its values in the order sshd printed them. A setting that holds a command or free text is recorded as (set), or none.",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" }
+              }
             }
           }
         },

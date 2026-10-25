@@ -155,7 +155,11 @@ type Facts struct {
 type SSH struct {
 	// PermitRootLogin is sshd's PermitRootLogin setting, as sshd -T
 	// prints it.
-	PermitRootLogin string `json:"permitRootLogin"`
+	PermitRootLogin string `json:"permitRootLogin,omitempty"`
+	// Effective holds every setting sshd -T reports, by lower-case
+	// keyword, with its values in the order sshd printed them. A setting
+	// that holds a command or free text is recorded as "(set)".
+	Effective map[string][]string `json:"effective,omitempty"`
 }
 
 // Coverage is what a generation read: the kinds read, failed and skipped

@@ -54,6 +54,7 @@ func DebianFacts(hostname string) []Fact {
 		{discovery.FactCPUs, "4"},
 		{discovery.FactMemoryBytes, "8589934592"},
 		{discovery.FactSSHPermitRootLogin, "no"},
+		{discovery.FactSSHEffective, "permitrootlogin no\npasswordauthentication no"},
 	}
 }
 

@@ -112,13 +112,21 @@ type Facts struct {
 type Updates struct {
 	Pending  *int64 `json:"pending,omitempty"`
 	Security *int64 `json:"security,omitempty"`
+	// Unavailable maps each count that cannot be read on this family at
+	// all ("pending", "security") to its fixed reason (ReasonNeedsDnf);
+	// nil when they can.
+	Unavailable map[string]string `json:"unavailable,omitempty"`
 }
 
 // SSH holds facts from sshd's effective configuration.
 type SSH struct {
 	// PermitRootLogin is sshd's PermitRootLogin setting, as sshd -T
 	// prints it.
-	PermitRootLogin string `json:"permitRootLogin"`
+	PermitRootLogin string `json:"permitRootLogin,omitempty"`
+	// Effective holds every setting sshd -T reports, by lower-case
+	// keyword, with its values in the order sshd printed them. A setting
+	// that holds a command or free text is recorded as "(set)", or "none".
+	Effective map[string][]string `json:"effective,omitempty"`
 }
 
 // VolatileState holds the volatile facts of a pass: shown with the pass,

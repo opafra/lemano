@@ -261,6 +261,24 @@ func (b *builder) fact(name string, value []byte) {
 			return
 		}
 		b.setID(target, id)
+	case FactSSHEffective:
+		if !utf8.Valid(value) {
+			b.addError("fact", name, "not valid UTF-8")
+			return
+		}
+		eff := map[string][]string{}
+		for _, line := range strings.Split(string(value), "\n") {
+			key, val, ok := strings.Cut(line, " ")
+			if !ok || key == "" {
+				continue
+			}
+			eff[key] = append(eff[key], val)
+		}
+		if len(eff) == 0 {
+			b.addError("fact", name, "no setting reported")
+			return
+		}
+		b.ssh().Effective = eff
 	case FactHostname, FactArch, FactKernelRunning, FactVirtualization, FactSSHPermitRootLogin:
 		s, ok := b.text(name, value)
 		if !ok {
@@ -274,7 +292,7 @@ func (b *builder) fact(name string, value []byte) {
 		case FactVirtualization:
 			f.Virtualization = s
 		case FactSSHPermitRootLogin:
-			f.SSH = &SSH{PermitRootLogin: s}
+			b.ssh().PermitRootLogin = s
 		default:
 			f.Kernel = &Kernel{Running: s}
 		}
@@ -307,7 +325,15 @@ func (b *builder) fact(name string, value []byte) {
 			f.MemoryBytes = &n
 		}
 	case FactUpdatesPending, FactUpdatesSecurity:
-		if string(value) != unknownValue {
+		if string(value) == ReasonNeedsDnf {
+			if f.Updates == nil {
+				f.Updates = &Updates{}
+			}
+			if f.Updates.Unavailable == nil {
+				f.Updates.Unavailable = map[string]string{}
+			}
+			f.Updates.Unavailable[strings.TrimPrefix(name, "updates.")] = ReasonNeedsDnf
+		} else if string(value) != unknownValue {
 			n, err := strconv.ParseInt(string(value), 10, 64)
 			if err != nil || n < 0 {
 				b.addError("fact", name, "not a whole number")
@@ -339,6 +365,14 @@ func (b *builder) fact(name string, value []byte) {
 	b.seen[target] = true
 }
 
+// ssh returns the document's ssh facts, created when first needed.
+func (b *builder) ssh() *SSH {
+	if b.doc.Facts.SSH == nil {
+		b.doc.Facts.SSH = &SSH{}
+	}
+	return b.doc.Facts.SSH
+}
+
 func (b *builder) setID(name string, id ID128) {
 	if name == FactMachineAppID {
 		b.doc.Facts.MachineAppID = id.String()
@@ -368,7 +402,7 @@ func requiredFacts() []string {
 		FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName,
 		FactArch, FactKernelRunning, FactKernelInstalled, FactBootAppID, FactUptimeSeconds,
 		FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity,
-		FactVirtualization, FactCPUs, FactMemoryBytes, FactSSHPermitRootLogin,
+		FactVirtualization, FactCPUs, FactMemoryBytes, FactSSHPermitRootLogin, FactSSHEffective,
 	}
 }
 

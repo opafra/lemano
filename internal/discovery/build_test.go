@@ -58,6 +58,7 @@ func debianFacts() []fact {
 		{FactCPUs, "4"},
 		{FactMemoryBytes, "8589934592"},
 		{FactSSHPermitRootLogin, "no"},
+		{FactSSHEffective, "permitrootlogin no\npasswordauthentication no"},
 	}
 }
 
@@ -165,7 +166,9 @@ func debianDocument() *Document {
 			Virtualization: "kvm",
 			CPUs:           &cpus,
 			MemoryBytes:    &mem,
-			SSH:            &SSH{PermitRootLogin: "no"},
+			SSH: &SSH{PermitRootLogin: "no", Effective: map[string][]string{
+				"permitrootlogin": {"no"}, "passwordauthentication": {"no"},
+			}},
 		},
 		Objects: []Object{},
 		Errors:  []Error{},
@@ -382,7 +385,7 @@ func TestBuild(t *testing.T) {
 			},
 			want: func(d *Document) {
 				d.Result = ResultPartial
-				d.Errors = []Error{{Kind: "wire", Scope: "line 21", Message: "record counts differ from the footer: F: footer says 18, received 19"}}
+				d.Errors = []Error{{Kind: "wire", Scope: "line 22", Message: "record counts differ from the footer: F: footer says 19, received 20"}}
 			},
 		},
 		{
@@ -394,8 +397,8 @@ func TestBuild(t *testing.T) {
 				d.Result = ResultPartial
 				d.Facts.UptimeSeconds = nil
 				d.Errors = []Error{
-					{Kind: "wire", Scope: "line 19", Message: "malformed record: fact value is not valid base64"},
-					{Kind: "wire", Scope: "line 20", Message: "record counts differ from the footer: F: footer says 17, received 18"},
+					{Kind: "wire", Scope: "line 20", Message: "malformed record: fact value is not valid base64"},
+					{Kind: "wire", Scope: "line 21", Message: "record counts differ from the footer: F: footer says 18, received 19"},
 					{Kind: "fact", Scope: FactUptimeSeconds, Message: "not reported"},
 				}
 			},
@@ -417,6 +420,55 @@ func TestBuild(t *testing.T) {
 				t.Errorf("document does not match the schema: %v", err)
 			}
 		})
+	}
+}
+
+func TestBuildSSHEffective(t *testing.T) {
+	stream := debianStream(t, replaceFact(FactSSHEffective,
+		fact{FactSSHEffective, "port 22\nacceptenv LANG\nacceptenv LC_*\nsubsystem (set)\n"}))
+	d := buildFrom(t, stream, testInput())
+	want := map[string][]string{
+		"port": {"22"}, "acceptenv": {"LANG", "LC_*"}, "subsystem": {"(set)"},
+	}
+	if d.Facts.SSH == nil || d.Facts.SSH.PermitRootLogin != "no" || !cmp.Equal(d.Facts.SSH.Effective, want) {
+		t.Errorf("ssh = %+v, want permitRootLogin no and effective %v", d.Facts.SSH, want)
+	}
+	if d.Result != ResultComplete {
+		t.Errorf("result = %q, errors %+v", d.Result, d.Errors)
+	}
+	// The settings are counted: a change of one is a change of the target.
+	other := d.Facts
+	other.SSH = &SSH{PermitRootLogin: "no", Effective: map[string][]string{"port": {"2222"}}}
+	if cmp.Equal(d.Facts.Counted(), other.Counted()) {
+		t.Error("a change of an effective setting is not a counted change")
+	}
+
+	empty := buildFrom(t, debianStream(t, replaceFact(FactSSHEffective, fact{FactSSHEffective, "\n"})), testInput())
+	if empty.Result != ResultPartial {
+		t.Errorf("an empty ssh.effective: result = %q, want partial", empty.Result)
+	}
+}
+
+func TestBuildUpdatesUnavailable(t *testing.T) {
+	stream := debianStream(t, func(f []fact) []fact {
+		f = replaceFact(FactUpdatesPending, fact{FactUpdatesPending, ReasonNeedsDnf})(f)
+		return replaceFact(FactUpdatesSecurity, fact{FactUpdatesSecurity, ReasonNeedsDnf})(f)
+	})
+	d := buildFrom(t, stream, testInput())
+	want := map[string]string{"pending": ReasonNeedsDnf, "security": ReasonNeedsDnf}
+	if d.Facts.Updates == nil || !cmp.Equal(d.Facts.Updates.Unavailable, want) ||
+		d.Facts.Updates.Pending != nil || d.Facts.Updates.Security != nil {
+		t.Errorf("updates = %+v, want the reason %s for both counts and no count", d.Facts.Updates, ReasonNeedsDnf)
+	}
+	if d.Result != ResultComplete {
+		t.Errorf("result = %q, errors %+v", d.Result, d.Errors)
+	}
+	if err := validateDocument(t, compileSchema(t), d); err != nil {
+		t.Errorf("document does not match the schema: %v", err)
+	}
+	// Unavailable is volatile like the counts: no generation.
+	if d.Facts.Counted().Updates != nil {
+		t.Error("the updates are counted")
 	}
 }
 

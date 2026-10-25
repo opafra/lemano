@@ -115,7 +115,9 @@ else
 	fail arch "uname -m failed"
 fi
 
+kernel_running=
 if v=$(uname -r 2>/dev/null) && [ -n "$v" ]; then
+	kernel_running=$v
 	fact kernel.running "$v"
 else
 	fail kernel.running "uname -r failed"
@@ -123,22 +125,36 @@ fi
 
 # Installed kernels, in the form uname -r prints, one per line: the
 # versioned kernel image packages of dpkg, or rpm's kernel packages.
+kernel_installed=
+kernel_known=0
 if command -v dpkg-query >/dev/null 2>&1; then
-	if v=$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'linux-image-[0-9]*' 2>/dev/null |
-		awk '$1 == "ii" { sub(/^linux-image-/, "", $2); print $2 }' | sort -u); then
-		fact kernel.installed "$v"
+	# dpkg-query exits with 1 when a pattern matches no package, which is
+	# not a failure here: most hosts have no linux-image-unsigned package.
+	rc=0
+	v=$(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' 'linux-image-[0-9]*' 'linux-image-unsigned-[0-9]*' 2>/dev/null) || rc=$?
+	if [ "$rc" -le 1 ]; then
+		kernel_installed=$(printf '%s\n' "$v" |
+			awk '$1 == "ii" { sub(/^linux-image-(unsigned-)?/, "", $2); print $2 }' | sort -u)
+		kernel_known=1
+		fact kernel.installed "$kernel_installed"
 	else
 		fail kernel.installed "dpkg-query failed"
 	fi
 elif command -v rpm >/dev/null 2>&1; then
-	if v=$(rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null |
-		awk '$1 == "kernel" || $1 == "kernel-core" { print $2 }' | sort -u); then
-		fact kernel.installed "$v"
+	if v=$(rpm -qa --qf '%{NAME} %{VERSION}-%{RELEASE}.%{ARCH}\n' 2>/dev/null); then
+		kernel_installed=$(printf '%s\n' "$v" |
+			awk '$1 == "kernel" || $1 == "kernel-core" { print $2 }' | sort -u)
+		kernel_known=1
+		fact kernel.installed "$kernel_installed"
 	else
 		fail kernel.installed "rpm -qa failed"
 	fi
 else
-	fail kernel.installed "no package manager found (dpkg or rpm)"
+	# A host outside the Debian and RHEL families: no package manager
+	# this step reads, so no installed kernel is known. That is no
+	# failure; the Package kind says the same thing as "not supported on
+	# this host", and the pass stays complete.
+	fact kernel.installed ""
 fi
 
 app_specific bootAppId bootIdRaw boot-id /proc/sys/kernel/random/boot_id
@@ -153,54 +169,90 @@ case $up in
 *) fact uptimeSeconds "$up" ;;
 esac
 
-# Whether a reboot is pending: Debian's marker file, or the RHEL family's
-# needs-restarting (dnf-utils), which exits 1 when one is. Without either
-# tool the answer is unknown, which is not an error.
-if command -v dpkg-query >/dev/null 2>&1; then
-	if [ -e /var/run/reboot-required ]; then
-		fact rebootRequired true
-	else
-		fact rebootRequired false
-	fi
-elif command -v needs-restarting >/dev/null 2>&1; then
-	rc=0
-	lemano_with_timeout 20 needs-restarting -r >/dev/null 2>&1 || rc=$?
-	case $rc in
-	0) fact rebootRequired false ;;
-	1) fact rebootRequired true ;;
-	*) fact rebootRequired unknown ;;
+# Whether a reboot is pending. Debian's marker file says yes when it is
+# there; its absence says nothing, because the file only exists where
+# update-notifier-common is installed. The running kernel against the
+# newest installed one gives the other answer: yes when a newer kernel is
+# installed, no when the running one is the newest. Kernels of another
+# flavour do not compete on the Debian family (the part of the name after
+# the version: -amd64, -cloud-amd64, -generic); on the RHEL family all
+# kernel packages do. When the running kernel is not among the installed
+# ones (a container on the host's kernel, a removed package) or sort cannot
+# order versions, and there is no marker, the answer is unknown. Nothing
+# here writes on the host: needs-restarting belongs to dnf, which does.
+reboot=unknown
+if [ -e "${LEMANO_ROOT:-}/var/run/reboot-required" ]; then
+	reboot=true
+elif [ "$kernel_known" = 1 ] && [ -n "$kernel_running" ] && printf '1\n2\n' | sort -V >/dev/null 2>&1; then
+	flavour_of() {
+		if command -v dpkg-query >/dev/null 2>&1; then
+			printf '%s\n' "$1" | sed 's/^[0-9][0-9.]*-[0-9][0-9.]*//'
+		else
+			printf '\n'
+		fi
+	}
+	running_flavour=$(flavour_of "$kernel_running")
+	same=
+	while IFS= read -r k; do
+		[ -n "$k" ] || continue
+		if [ "$(flavour_of "$k")" = "$running_flavour" ]; then
+			same="$same$k
+"
+		fi
+	done <<EOF
+$kernel_installed
+EOF
+	case "
+$same" in
+	*"
+$kernel_running
+"*)
+		newest=$(printf '%s' "$same" | sort -V | tail -n 1)
+		if [ "$newest" = "$kernel_running" ]; then
+			reboot=false
+		else
+			reboot=true
+		fi
+		;;
 	esac
-else
-	fact rebootRequired unknown
 fi
+fact rebootRequired "$reboot"
 
-# Pending updates, from the package manager's local cache only: nothing is
-# downloaded. Without a cache the counts are unknown.
+# Pending updates on the Debian family, from apt's local lists only:
+# nothing is downloaded. The simulation is an apt-get that changes
+# nothing; as root it would still write its planner log, so the log and
+# the cache files are turned off. A package counts as a security update
+# when the archive that provides its candidate version ends in -security
+# (Debian's stable-security, Ubuntu's noble-security and the ESM archives).
+# On the RHEL family the counts are sent as the reason NeedsDnf: dnf
+# writes its history and logs on the host even when it only reads, and
+# nothing is run.
 if command -v apt-get >/dev/null 2>&1; then
-	if v=$(lemano_with_timeout 30 apt-get -s -q upgrade 2>/dev/null); then
-		fact updates.pending "$(printf '%s\n' "$v" | awk '/^Inst /' | wc -l | tr -d ' ')"
-		fact updates.security "$(printf '%s\n' "$v" | awk '/^Inst / && /-security/' | wc -l | tr -d ' ')"
+	if v=$(lemano_with_timeout 30 apt-get -s -q -o Dir::Log::Planner= -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= upgrade 2>/dev/null); then
+		counts=$(printf '%s\n' "$v" | awk '
+			/^Inst / {
+				pending++
+				p = index($0, " (")
+				if (p == 0) next
+				rest = substr($0, p + 2)
+				sub(/^[^ ]+ /, "", rest)
+				sub(/ \[[^]]*\]\)$/, "", rest)
+				n = split(rest, rel, ", ")
+				for (i = 1; i <= n; i++) {
+					if (rel[i] ~ /-security$/) { security++; break }
+				}
+			}
+			END { print pending + 0, security + 0 }
+		')
+		fact updates.pending "${counts% *}"
+		fact updates.security "${counts#* }"
 	else
 		fact updates.pending unknown
 		fact updates.security unknown
 	fi
 elif command -v dnf >/dev/null 2>&1; then
-	rc=0
-	v=$(lemano_with_timeout 30 dnf -q -C check-update 2>/dev/null) || rc=$?
-	case $rc in
-	0 | 100)
-		fact updates.pending "$(printf '%s\n' "$v" | awk 'NF == 3 && $1 ~ /\./ { n++ } /^Obsoleting/ { exit } END { print n + 0 }')"
-		if s=$(lemano_with_timeout 30 dnf -q -C updateinfo list --security 2>/dev/null); then
-			fact updates.security "$(printf '%s\n' "$s" | awk 'NF >= 3 { print $3 }' | sort -u | wc -l | tr -d ' ')"
-		else
-			fact updates.security unknown
-		fi
-		;;
-	*)
-		fact updates.pending unknown
-		fact updates.security unknown
-		;;
-	esac
+	fact updates.pending NeedsDnf
+	fact updates.security NeedsDnf
 else
 	fact updates.pending unknown
 	fact updates.security unknown
@@ -232,8 +284,12 @@ case $v in
 *) fact memoryBytes "$v" ;;
 esac
 
-# Whether root may log in over SSH, from sshd's effective configuration.
-# sshd -T reads the host keys, so it needs root.
+# sshd's effective configuration, from sshd -T: whether root may log in,
+# and every setting as sshd resolves it from its files and their includes
+# (Match blocks are not applied without a connection to match). It needs
+# root, because sshd reads the host keys. A setting that holds a command
+# or free text is recorded as "(set)" instead of its value, so that
+# nothing a command line carries is stored.
 sshd_bin=$(command -v sshd 2>/dev/null) || sshd_bin=
 for d in /usr/sbin /sbin; do
 	if [ -z "$sshd_bin" ] && [ -x "$d/sshd" ]; then
@@ -242,10 +298,29 @@ for d in /usr/sbin /sbin; do
 done
 if [ -z "$sshd_bin" ]; then
 	fail ssh.permitRootLogin "sshd not found"
+	fail ssh.effective "sshd not found"
 elif [ "$(id -u)" -ne 0 ]; then
 	fail ssh.permitRootLogin "permission denied"
-elif v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null | awk '$1 == "permitrootlogin" { print $2; exit }') && [ -n "$v" ]; then
-	fact ssh.permitRootLogin "$v"
+	fail ssh.effective "permission denied"
+elif v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null) && [ -n "$v" ]; then
+	root_login=$(printf '%s\n' "$v" | awk '$1 == "permitrootlogin" { print $2; exit }')
+	if [ -n "$root_login" ]; then
+		fact ssh.permitRootLogin "$root_login"
+	else
+		fail ssh.permitRootLogin "sshd -T did not report permitrootlogin"
+	fi
+	fact ssh.effective "$(printf '%s\n' "$v" | awk '
+		NF >= 2 && $1 ~ /^[a-z0-9]+$/ {
+			key = $1
+			value = substr($0, length(key) + 2)
+			if (key == "authorizedkeyscommand" || key == "authorizedprincipalscommand" || key == "forcecommand" ||
+				key == "subsystem" || key == "versionaddendum" || key == "setenv") {
+				if (value != "none") value = "(set)"
+			}
+			print key " " value
+		}
+	')"
 else
 	fail ssh.permitRootLogin "sshd -T failed"
+	fail ssh.effective "sshd -T failed"
 fi

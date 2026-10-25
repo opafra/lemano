@@ -3,7 +3,10 @@
 
 package discovery
 
-import "slices"
+import (
+	"maps"
+	"slices"
+)
 
 // Fact names, as the facts step sends them and as paths into Facts.
 const (
@@ -27,12 +30,20 @@ const (
 	FactCPUs               = "cpus"
 	FactMemoryBytes        = "memoryBytes"
 	FactSSHPermitRootLogin = "ssh.permitRootLogin"
+	FactSSHEffective       = "ssh.effective"
 )
 
 // unknownValue is what the facts step sends for a fact it could not
 // determine without it being an error (no package cache, no
 // needs-restarting tool).
 const unknownValue = "unknown"
+
+// ReasonNeedsDnf is the reason recorded for data that cannot be read on
+// this family at all, as opposed to data that could not be read this time:
+// only dnf could read it, and dnf writes on the host even when it only
+// reads. The facts step sends it in place of the pending update counts of
+// the RHEL family, and the Package kind records it the same way.
+const ReasonNeedsDnf = "NeedsDnf"
 
 // Names under which the script sends a raw ID when the host cannot derive
 // the application-specific one. Distinct names make the raw value fail
@@ -88,6 +99,7 @@ func (f Facts) Counted() Facts {
 	}
 	if f.SSH != nil {
 		s := *f.SSH
+		s.Effective = maps.Clone(f.SSH.Effective)
 		c.SSH = &s
 	}
 	return c

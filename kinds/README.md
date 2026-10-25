@@ -34,3 +34,15 @@ POSIX mode.
 Unlike the engine, everything in this directory is licensed under the
 [Apache License 2.0](LICENSE), so kinds can be written, copied and
 shared by software under any licence.
+
+## Effective reads
+
+Where software can report the value it actually uses, as opposed to what
+its files say, the pass records that value beside the files, so that drift
+can be judged on it. Where the value belongs to a resource of a kind, the kind
+records it as a status field next to the file-based one (`Sysctl` keeps
+`live` and `persisted`) and names the command in `effectiveRead`. Where it
+belongs to no kind, the facts step records it as a fact: sshd's settings,
+from `sshd -T`, are the fact `ssh.effective`. A setting that holds a command
+or free text is recorded as `(set)` and never with its value, so that
+nothing a command line carries is stored.

@@ -204,7 +204,7 @@ func TestScriptSmoke(t *testing.T) {
 	}
 	mayFail := map[string]bool{
 		FactMachineAppID: true, FactBootAppID: true, FactSSHPermitRootLogin: true,
-		FactVirtualization: true, FactKernelInstalled: true,
+		FactVirtualization: true, FactKernelInstalled: true, FactSSHEffective: true,
 	}
 	for _, sh := range findShells(t) {
 		t.Run(filepath.Base(sh), func(t *testing.T) {

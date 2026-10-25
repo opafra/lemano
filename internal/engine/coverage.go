@@ -82,6 +82,9 @@ func apiVolatile(f discovery.Facts, objects map[string]map[string]any) *v1alpha1
 		if f.Updates.Security != nil {
 			v.Facts[discovery.FactUpdatesSecurity] = *f.Updates.Security
 		}
+		for count, reason := range f.Updates.Unavailable {
+			v.Facts["updates.unavailable."+count] = reason
+		}
 	}
 	if len(objects) > 0 {
 		v.Objects = objects
