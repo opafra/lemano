@@ -3,8 +3,10 @@
 
 # Boots a real Debian 12 virtual machine with QEMU and runs the end-to-end
 # tests against it, including the reboot test that containers cannot do (they
-# share the host kernel's boot ID). It runs nightly and on demand, not on
-# pull requests, and is not a required check.
+# share the host kernel's boot ID), then reads the kinds marked needsVM
+# (FirewallRule, Mount, Sysctl) after changing each by hand, with a CIFS
+# mount that carries a password. It runs nightly and on demand, not on pull
+# requests, and is not a required check.
 name: VM smoke
 
 on:
@@ -114,12 +116,29 @@ jobs:
           echo "the VM did not accept SSH within 15 minutes" >&2
           exit 1
 
+      # The kinds that containers cannot test faithfully (firewall rules,
+      # mounts, kernel parameters) read tools the cloud image does not
+      # ship: nft for the rules, the CIFS client for the mount scenario.
+      - name: Install what the kinds read on the VM
+        run: sh lab/vm/kinds.sh provision "$VM_PORT"
+
       # Depends on the end-to-end suite and its test-e2e target.
       - name: End-to-end tests, including the reboot test
         env:
           LEMANO_E2E_REBOOT: "1"
         run: |
           LEMANO_LAB_STATE="$PWD/lab/.state/vm" make test-e2e
+
+      - name: Build the binary
+        run: make build
+
+      # Reads FirewallRule, Mount and Sysctl on the VM after changing each
+      # by hand, mounts a CIFS share whose password is in /etc/fstab, and
+      # checks that the password is in neither the kernel's options nor the
+      # store nor any output. Needs the VM as the tests left it, with its
+      # SSH key and target file in lab/.state/vm.
+      - name: Read the kinds that need a VM
+        run: sh lab/vm/kinds.sh check "$VM_PORT"
 
       - name: Show the VM's console
         if: failure()
