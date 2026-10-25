@@ -246,7 +246,8 @@ func TestRekeyAndConfirmIdentity(t *testing.T) {
 	w.must(cli.ExitOK, "discover", "-f", w.targets)
 
 	stdout, _ := w.must(cli.ExitOK, "target", "rekey", "web-07", "--fingerprint", testutil.Fingerprint("new"))
-	contains(t, "rekey", stdout, "Pinned ssh-ed25519 "+testutil.Fingerprint("new")+" for web-07")
+	contains(t, "rekey", stdout, "Pinned ssh-ed25519 "+testutil.Fingerprint("new")+" for web-07",
+		"usually has a new machine ID as well", "IdentityChanged", "lemano target confirm-identity web-07")
 
 	_, stderr := w.must(cli.ExitIdentity, "discover", "-f", w.targets)
 	contains(t, "identity changed", stderr, "lemano target confirm-identity web-07")

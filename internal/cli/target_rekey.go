@@ -22,7 +22,11 @@ fingerprint from a trusted channel, for example by running
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub on the host's console.
 
 The target's connection settings come from the copy the store keeps from
-its last discover, or from the target files with -f.`,
+its last discover, or from the target files with -f.
+
+A new host key and a new machine ID are confirmed separately: if the
+machine was reinstalled, the next discover also reports IdentityChanged,
+to be confirmed with lemano target confirm-identity.`,
 		Example: `  lemano target rekey web-07 --fingerprint SHA256:Qx3...`,
 		Args:    exactArgs("NAME"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -38,7 +42,11 @@ its last discover, or from the target files with -f.`,
 			if err != nil {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Pinned %s %s for %s\n", resp.HostKey.Type, resp.HostKey.Fingerprint, resp.Target)
+			out := cmd.OutOrStdout()
+			_, _ = fmt.Fprintf(out, "Pinned %s %s for %s\n", resp.HostKey.Type, resp.HostKey.Fingerprint, resp.Target)
+			_, err = fmt.Fprintf(out, "\nNote: a reinstalled or replaced machine usually has a new machine ID as well.\n"+
+				"If so, the next discover reports IdentityChanged and records nothing until\n"+
+				"you confirm the new identity with: lemano target confirm-identity %s\n", resp.Target)
 			return err
 		},
 	}

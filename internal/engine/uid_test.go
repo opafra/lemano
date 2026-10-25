@@ -9,6 +9,9 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/connector/fake"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
@@ -23,6 +26,28 @@ func (h *harness) generationUID(t *testing.T, seq int64) string {
 		t.Fatal(err)
 	}
 	return g.TargetUID
+}
+
+// After a re-pinned host key, a changed machine identity still needs its
+// own confirmation: the two proofs of identity are confirmed separately.
+func TestIdentityChangedAfterNewHostKey(t *testing.T) {
+	h := newHarness(t)
+	facts := testutil.DebianFacts("web-07")
+	h.host("web-07", ok(facts))
+	ts := []targets.Target{target("web-07", nil)}
+	h.discover(t, ts)
+	reinstalled := testutil.SetFact(facts, discovery.FactMachineAppID, "6c1f4a2e-9b3d-4e5f-a1b2-c3d4e5f60718")
+	h.fake.Add("web-07", fake.Host{
+		HostKey:   connector.HostKey{Type: "ssh-ed25519", Fingerprint: testutil.Fingerprint("re-pinned")},
+		Responses: []fake.Response{ok(reinstalled)},
+	})
+	got := h.discover(t, ts)
+	if got[0].Reason != string(v1alpha1.ReasonIdentityChanged) || got[0].Generation != -1 {
+		t.Errorf("result = %+v, want IdentityChanged and no generation", got[0])
+	}
+	if !strings.Contains(got[0].Message, "lemano target confirm-identity web-07") {
+		t.Errorf("message %q does not name confirm-identity", got[0].Message)
+	}
 }
 
 func TestTargetUIDMarksEachLife(t *testing.T) {
