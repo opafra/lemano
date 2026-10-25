@@ -1,0 +1,8 @@
+.M.......    /
+S.5....T.  c /etc/dnf/dnf.conf
+.M.......  c /etc/machine-id
+........P    /usr/bin/newuidmap
+missing   c /etc/sysconfig/gone
+missing     /etc/firewalld/zones/public.xml (Permission denied)
+Unsatisfied dependencies for x-1.0-1.el9.x86_64:
+	libfoo.so.1()(64bit) is needed by x-1.0-1.el9.x86_64

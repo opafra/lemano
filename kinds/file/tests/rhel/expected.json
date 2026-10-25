@@ -1,0 +1,112 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/dnf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/dnf/dnf.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "dnf-data",
+        "sha256": "dc17a98b3a162b5624cd8be99ba2fd15afeccb6289d4c49d9665302692b1e83f",
+        "size": 33,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/machine-id",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": false,
+        "packageOwner": "systemd",
+        "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+        "size": 1,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/sysconfig/gone",
+      "status": {
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "initscripts",
+        "type": "missing"
+      }
+    },
+    {
+      "id": "/etc/yum.conf.rpmnew",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "c43b55cb1485fe53b3507526319e47051ef9f7111c5c2464bad690812070759a",
+        "size": 7,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/var/spool/cron",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/var/spool/cron/root",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "3371a55735ef76c262f66f2bc03cbdd84cc78d4ac5d25261b5dd7bc9e84b898e",
+        "size": 34,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/etc/firewalld/zones/public.xml",
+      "message": "permission denied"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+/etc/dnf	dnf-data
+/etc/dnf/dnf.conf	dnf-data
+/etc/machine-id	systemd
+/etc/sysconfig/gone	initscripts
+/usr/bin/newuidmap	shadow-utils
+/usr/share/doc/bash/README	bash

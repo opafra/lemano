@@ -1,0 +1,8 @@
+openssh-server: /etc/ssh/sshd_config
+openssh-server: /etc/default/ssh
+sudo: /etc/sudoers
+diversion by dash from: /etc/hosts
+cron: /etc/cron.daily/removed
+foo: /usr/share/doc/foo/copyright
+x: /usr/lib/tmpfiles.d/x.conf
+libc6:i386, libc6:amd64: /etc/ld.so.conf.d/x86_64-linux-gnu.conf

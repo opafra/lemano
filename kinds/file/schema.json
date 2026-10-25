@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/file/schema.json",
+  "title": "File",
+  "description": "A file, directory or symbolic link, identified by its absolute path (/etc/hosts).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the file.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present writes the file; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "content": {
+          "description": "The file's whole content.",
+          "type": "string"
+        },
+        "owner": { "description": "The owning user.", "type": "string", "minLength": 1 },
+        "group": { "description": "The owning group.", "type": "string", "minLength": 1 },
+        "mode": {
+          "description": "The permission bits, in octal (0644).",
+          "type": "string",
+          "pattern": "^[0-7]{4}$"
+        }
+      }
+    },
+    "status": {
+      "description": "The file as read on the host. The host reports the fields up to packageModified; the engine adds the fields that describe the stored content.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "description": "file, dir or symlink; missing for a file a package installed that is no longer there.",
+          "enum": ["file", "dir", "symlink", "missing"]
+        },
+        "target": {
+          "description": "Where a symbolic link points, as written in the link. Links are not followed.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "The owning user's name, or its number when it has no name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "group": {
+          "description": "The owning group's name, or its number when it has no name.",
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "description": "The permission bits, with the set-user-ID, set-group-ID and sticky bits, in octal (0644).",
+          "type": "string",
+          "pattern": "^[0-7]{4}$"
+        },
+        "size": {
+          "description": "A regular file's size in bytes.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "mtime": {
+          "description": "The last modification time, in seconds since 1970-01-01 UTC. Volatile.",
+          "type": "integer"
+        },
+        "atime": {
+          "description": "The last access time, in seconds since 1970-01-01 UTC. Volatile.",
+          "type": "integer"
+        },
+        "sha256": {
+          "description": "The SHA-256 of a regular file's content, in hexadecimal, as the host computed it. The engine uses it to decide what content to fetch and never stores it: the record keeps sha256Mac instead.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "ownership": {
+          "description": "Whether a package owns the file or link: package, none, or unknown on a host without a package manager Lemano reads. Directories carry no ownership.",
+          "enum": ["package", "none", "unknown"]
+        },
+        "packageOwner": {
+          "description": "The package that owns the file; several packages are listed sorted, separated by a comma and a space.",
+          "type": "string",
+          "minLength": 1
+        },
+        "packageModified": {
+          "description": "Whether the content differs from the package's copy (or the package's file is missing). Absent when the package manager could not check it.",
+          "type": "boolean"
+        },
+        "sha256Mac": {
+          "description": "Set by the engine: the keyed hash of the file's SHA-256, so a later pass can tell whether the content changed without the content.",
+          "type": "string"
+        },
+        "contentHash": {
+          "description": "Set by the engine: the keyed hash of the stored content.",
+          "type": "string"
+        },
+        "content": {
+          "description": "Set by the engine: the stored, encrypted content.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ref"],
+          "properties": { "ref": { "type": "string" } }
+        },
+        "binary": {
+          "description": "Set by the engine: true when the stored content is not text (it holds a NUL byte or is not valid UTF-8).",
+          "type": "boolean"
+        },
+        "oversize": {
+          "description": "Set by the engine: true when the file is larger than the target's content limit; its content is not stored.",
+          "type": "boolean"
+        },
+        "contentExcluded": {
+          "description": "Set by the engine: true when the target's contentExcludePaths name the file; its content is not stored.",
+          "type": "boolean"
+        },
+        "parkedCopies": {
+          "description": "Set by the engine: the copies a package manager parked beside the file (*.dpkg-dist, *.rpmnew, ...), sorted. A parked copy means a new default from the package was not merged.",
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

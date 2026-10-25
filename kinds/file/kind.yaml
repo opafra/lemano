@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: File
+version: 1.0.0
+family: linux
+description: A file, directory or symbolic link in the configuration locations
+
+# The absolute path, which keeps its leading slash.
+identity: [path]
+
+fields:
+  # Reading a file changes its access time, and saving it unchanged
+  # changes its modification time: neither says the file changed.
+  volatile: [mtime, atime]
+
+adapters:
+  any:
+    needs: [find, sha256sum]
+  # Package ownership and changes to the packages' copies.
+  debian:
+    needs: [dpkg, dpkg-query]
+  rhel:
+    needs: [rpm]
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

@@ -1,0 +1,30 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/hostname",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "83afa0120282efc9bf89d33a2de7a0552833aef6016dfa0374e3dc41eef7e7e9",
+        "size": 7,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,495 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+#
+# The File kind's read step. With LEMANO_OP=discover it prints one object
+# per file, directory and symbolic link in the configuration locations:
+#
+#   - all of /etc and /usr/local/etc;
+#   - the cron spool (/var/spool/cron/crontabs, else /var/spool/cron);
+#   - each user's authorized_keys files, at the paths sshd uses;
+#   - the paths the target adds (LEMANO_INCLUDE_PATHS);
+#   - any file the package manager reports as changed or missing,
+#     wherever it is (dpkg --verify, rpm -Va).
+#
+# For each it prints the metadata and, for a regular file it can read,
+# the SHA-256 of its content. It never prints content: the engine fetches
+# the content it does not have yet in a second script. Symbolic links are
+# not followed.
+#
+# With a package manager it also says which package owns each file and
+# link (dpkg-query -S, rpm's file lists) and whether the package's copy
+# was changed (dpkg --verify, rpm -Va). Files that dpkg's path-exclude
+# rules kept from being installed are not reported as missing.
+#
+# Paths the target excludes (LEMANO_EXCLUDE_PATHS) are not walked when
+# they are plain paths; the engine applies patterns and the shipped
+# exclusion list. Version-control folders in /etc are not walked.
+#
+# The helper library is defined before this step runs.
+# shellcheck disable=SC2154 # lemano_awk comes from the helper library
+
+case ${LEMANO_OP:-discover} in
+discover) ;;
+*)
+	lemano_emit_error File "" "operation ${LEMANO_OP} is not supported"
+	exit 0
+	;;
+esac
+
+lemano_need find sha256sum || exit 0
+
+root=${LEMANO_ROOT:-}
+nl='
+'
+step_time=${LEMANO_COMMAND_TIMEOUT:-60}
+# The package manager's check reads every file of every package: it may
+# use three quarters of the step's time, and the walk the rest.
+verify_time=$((step_time * 3 / 4))
+if [ "$verify_time" -lt 5 ]; then
+	verify_time=5
+fi
+uid=$(id -u 2>/dev/null) || uid=
+
+adapter=none
+if command -v dpkg-query >/dev/null 2>&1 && command -v dpkg >/dev/null 2>&1; then
+	adapter=debian
+elif command -v rpm >/dev/null 2>&1; then
+	adapter=rhel
+fi
+
+# 1. What the package manager reports as changed: one line per path,
+# "V", a flag and the path. The flags: m, the content differs from the
+# package's; x, missing; u, not checked (the file could not be read);
+# d, missing as far as it can tell, for lack of privilege.
+verify_ok=0
+verified=
+case $adapter in
+debian)
+	rc=0
+	out=$(lemano_with_timeout "$verify_time" dpkg --verify --verify-format rpm 2>/dev/null) || rc=$?
+	# dpkg's path filters, in the order dpkg reads them: the main file,
+	# then the fragments whose names are letters, digits, "_" and "-".
+	filters=$(
+		for f in "$root/etc/dpkg/dpkg.cfg" "$root"/etc/dpkg/dpkg.cfg.d/*; do
+			case ${f##*/} in
+			*[!0-9a-zA-Z_-]*) [ "$f" = "$root/etc/dpkg/dpkg.cfg" ] || continue ;;
+			esac
+			[ -f "$f" ] && [ -r "$f" ] || continue
+			awk '
+				{ sub(/\r$/, ""); sub(/^[ \t]+/, "") }
+				/^path-(exclude|include)[ \t=]/ {
+					kind = substr($0, 6, 7)
+					p = substr($0, 14)
+					sub(/^[ \t=]+/, "", p)
+					sub(/[ \t]+$/, "", p)
+					if (p != "") print (kind == "exclude" ? "-" : "+") p
+				}
+			' "$f"
+		done
+	)
+	;;
+rhel)
+	rc=0
+	out=$(lemano_with_timeout "$verify_time" rpm -Va 2>/dev/null) || rc=$?
+	filters=
+	;;
+*)
+	rc=0
+	out=
+	filters=
+	;;
+esac
+if [ "$adapter" != none ]; then
+	case $rc in
+	0 | 1) verify_ok=1 ;;
+	124 | 137) lemano_emit_error File "verify" "the package manager's check stopped after ${verify_time}s" ;;
+	*) lemano_emit_error File "verify" "the package manager's check failed" ;;
+	esac
+fi
+if [ "$verify_ok" = 1 ]; then
+	verified=$(
+		{
+			printf '%s\n' "$filters" | awk 'NF { print "F\t" $0 }'
+			printf '%s\n' "$out" | awk '{ print "L\t" $0 }'
+		} | awk -v family="$adapter" '
+			# glob turns a dpkg path filter into a regular expression: "*"
+			# and "?" also match "/".
+			function glob(p,   i, n, c, r, j, cls) {
+				r = "^"
+				n = length(p)
+				for (i = 1; i <= n; i++) {
+					c = substr(p, i, 1)
+					if (c == "*") r = r ".*"
+					else if (c == "?") r = r "."
+					else if (c == "[" && (j = index(substr(p, i + 1), "]")) > 1) {
+						cls = substr(p, i + 1, j - 1)
+						if (substr(cls, 1, 1) == "!") cls = "^" substr(cls, 2)
+						r = r "[" cls "]"
+						i += j
+					} else if (index("\\.^$+(){}|[]", c)) r = r "\\" c
+					else r = r c
+				}
+				return r "$"
+			}
+			# filtered reports whether dpkg kept a path from being
+			# installed: the last filter that matches decides.
+			function filtered(path,   i, skip) {
+				skip = 0
+				for (i = 1; i <= nf; i++)
+					if (path ~ fre[i]) skip = fexcl[i]
+				return skip
+			}
+			/^F\t/ {
+				f = substr($0, 3)
+				fexcl[++nf] = (substr(f, 1, 1) == "-")
+				fre[nf] = glob(substr(f, 2))
+				next
+			}
+			/^L\t/ {
+				line = substr($0, 3)
+				# Nine characters of checks (or "missing"), spaces, an
+				# optional attribute letter (c for a configuration file),
+				# then the path.
+				attrs = substr(line, 1, 9)
+				if (substr(line, 10, 1) != " ") next
+				path = substr(line, 10)
+				sub(/^ +/, "", path)
+				if (path ~ /^[a-z] \//) path = substr(path, 3)
+				if (substr(path, 1, 1) != "/") next
+				note = ""
+				if (attrs == "missing  ") {
+					# "missing [c] path (message)": the message tells why.
+					if (substr(path, length(path)) == ")" && (k = index(path, " (")) > 0) {
+						while ((j = index(substr(path, k + 2), " (")) > 0) k += j + 1
+						note = substr(path, k + 2)
+						path = substr(path, 1, k - 1)
+					}
+					if (tolower(note) ~ /permission denied/) { print "V\td\t" path; next }
+					if (family == "debian" && filtered(path)) next
+					print "V\tx\t" path
+					next
+				}
+				if (attrs !~ /^[.?A-Za-z0-9]+$/) next
+				if (substr(attrs, 3, 1) == "?") { print "V\tu\t" path; next }
+				if (substr(attrs, 3, 1) == "5" || (family == "rhel" && (substr(attrs, 1, 1) == "S" || substr(attrs, 5, 1) == "L")))
+					print "V\tm\t" path
+			}
+		'
+	)
+fi
+
+# 2. The places to walk, one path per line.
+spool=
+if [ -d "$root/var/spool/cron/crontabs" ]; then
+	spool=/var/spool/cron/crontabs
+elif [ -d "$root/var/spool/cron" ]; then
+	spool=/var/spool/cron
+fi
+places="/etc$nl/usr/local/etc"
+if [ -n "$spool" ]; then
+	places="$places$nl$spool"
+fi
+
+# Each user's authorized_keys files: the AuthorizedKeysFile setting of
+# sshd's effective configuration, which only root can read, else sshd's
+# default. %h is the home directory, %u the user name, %% a "%"; a
+# relative path is relative to the home directory.
+key_files=".ssh/authorized_keys .ssh/authorized_keys2"
+sshd_bin=$(command -v sshd 2>/dev/null) || sshd_bin=
+for d in /usr/sbin /sbin; do
+	if [ -z "$sshd_bin" ] && [ -x "$d/sshd" ]; then
+		sshd_bin=$d/sshd
+	fi
+done
+if [ -n "$sshd_bin" ] && [ -z "$root" ]; then
+	if [ "$uid" = 0 ]; then
+		v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null | awk '$1 == "authorizedkeysfile" { $1 = ""; print substr($0, 2); exit }') || v=
+		if [ -n "$v" ]; then
+			key_files=$v
+		fi
+	else
+		lemano_emit_denied File "AuthorizedKeysFile"
+	fi
+fi
+if command -v getent >/dev/null 2>&1 && [ -z "$root" ]; then
+	users=$(getent passwd 2>/dev/null) || users=
+else
+	users=$(cat "$root/etc/passwd" 2>/dev/null) || users=
+fi
+denied_keys=
+set -f
+saved_ifs=$IFS
+IFS=$nl
+for entry in $users; do
+	IFS=$saved_ifs
+	user=${entry%%:*}
+	home=$(printf '%s\n' "$entry" | awk -F: '{ print $6 }')
+	case $home in
+	/*) ;;
+	*) continue ;;
+	esac
+	if [ ! -d "$root$home" ]; then
+		continue
+	fi
+	for pattern in $key_files; do
+		[ "$pattern" != none ] || continue
+		p=$(printf '%s\n' "$pattern" | awk -v h="$home" -v u="$user" '{
+			out = ""
+			for (i = 1; i <= length($0); i++) {
+				c = substr($0, i, 1)
+				if (c == "%" && i < length($0)) {
+					d = substr($0, ++i, 1)
+					if (d == "h") c = h
+					else if (d == "u") c = u
+					else if (d == "%") c = "%"
+					else c = "%" d
+				}
+				out = out c
+			}
+			print out
+		}')
+		case $p in
+		/*) ;;
+		*) p=$home/$p ;;
+		esac
+		if [ ! -x "$root$home" ]; then
+			# Several accounts may share a home directory: one record each.
+			case "$nl$denied_keys$nl" in
+			*"$nl$p$nl"*) ;;
+			*)
+				lemano_emit_denied File "$p"
+				denied_keys=$denied_keys$nl$p
+				;;
+			esac
+			continue
+		fi
+		set +f
+		for f in $root$p; do
+			if [ -e "$f" ] || [ -h "$f" ]; then
+				places="$places$nl${f#"$root"}"
+			fi
+		done
+		set -f
+	done
+	IFS=$nl
+done
+for p in ${LEMANO_INCLUDE_PATHS:-}; do
+	places="$places$nl$p"
+done
+IFS=$saved_ifs
+set +f
+
+# The changed files outside the places walked, each read on its own.
+extra=$(printf '%s\n' "$verified" | awk -F '\t' -v places="$places" '
+	BEGIN { n = split(places, pl, "\n") }
+	$2 == "m" {
+		p = substr($0, 5)
+		for (i = 1; i <= n; i++)
+			if (p == pl[i] || index(p, pl[i] "/") == 1) next
+		print p
+	}')
+
+# walk START ETC MODE DEPTH: prints what find sees under START, at most
+# DEPTH levels down: with MODE "stat", one S record per entry (and a T
+# record after a link, its target); with MODE "hash", the sha256sum line
+# of each regular file it can read. ETC is 1 for /etc, whose
+# version-control folders are not walked. Plain paths the target
+# excludes are not walked.
+walk() {
+	w_start=$1
+	w_etc=$2
+	w_mode=$3
+	w_depth=$4
+	if [ "$w_etc" = 1 ]; then
+		set -- \( -name .git -o -name .hg -o -name .bzr -o -name .etckeeper \)
+	else
+		set -- -false
+	fi
+	set -f
+	IFS=$nl
+	for x in ${LEMANO_EXCLUDE_PATHS:-}; do
+		case $x in
+		*[*?[\\]*) ;;
+		*) set -- "$@" -o -path "$root$x" ;;
+		esac
+	done
+	IFS=$saved_ifs
+	set +f
+	if [ "$w_mode" = stat ]; then
+		find "$w_start" -maxdepth "$w_depth" \( "$@" \) -prune -o -name "*$nl*" -printf 'N\n' -prune -o \
+			-type d ! \( -readable -executable \) -printf 'S\tD\td\t%u\t%g\t%m\t0\t%T@\t%A@\t%p\n' -prune -o \
+			-type f -readable -printf 'S\tr\tf\t%u\t%g\t%m\t%s\t%T@\t%A@\t%p\n' -o \
+			-type f -printf 'S\tu\tf\t%u\t%g\t%m\t%s\t%T@\t%A@\t%p\n' -o \
+			-type d -printf 'S\t-\td\t%u\t%g\t%m\t0\t%T@\t%A@\t%p\n' -o \
+			-type l -printf 'S\t-\tl\t%u\t%g\t%m\t0\t%T@\t%A@\t%p\n' -printf 'T\t%l\n' \
+			2>/dev/null || :
+	else
+		find "$w_start" -maxdepth "$w_depth" \( "$@" \) -prune -o -name "*$nl*" -prune -o \
+			-type d ! \( -readable -executable \) -prune -o \
+			-type f -readable -exec sha256sum -- {} + 2>/dev/null || :
+	fi
+}
+
+# scan MODE: walks every place, then each changed file outside them.
+scan() {
+	set -f
+	IFS=$nl
+	for p in $places; do
+		IFS=$saved_ifs
+		if [ -e "$root$p" ] || [ -h "$root$p" ]; then
+			if [ "$p" = /etc ]; then
+				walk "$root$p" 1 "$1" 4096
+			else
+				walk "$root$p" 0 "$1" 4096
+			fi
+		fi
+		IFS=$nl
+	done
+	for p in $extra; do
+		IFS=$saved_ifs
+		if [ -e "$root$p" ] || [ -h "$root$p" ]; then
+			walk "$root$p" 0 "$1" 0
+		fi
+		IFS=$nl
+	done
+	IFS=$saved_ifs
+	set +f
+}
+
+inventory=$(scan stat)
+# sha256sum writes "\" before the line of a name holding a backslash or a
+# line break, and escapes them in the name.
+hashes=$(scan hash | awk '{
+	esc = (substr($0, 1, 1) == "\\")
+	line = esc ? substr($0, 2) : $0
+	h = substr(line, 1, 64)
+	p = substr(line, 67)
+	if (esc) { gsub(/\\\\/, "\001", p); gsub(/\\n/, "\n", p); gsub(/\001/, "\\", p) }
+	print "H\t" h "\t" p
+}')
+
+# 3. The owner of each file and link, and of each missing file.
+owners=
+paths=$(
+	printf '%s\n' "$inventory" | awk -F '\t' -v root="$root" '
+		$1 == "S" && ($3 == "f" || $3 == "l") {
+			p = $0
+			for (i = 0; i < 9; i++) p = substr(p, index(p, "\t") + 1)
+			print substr(p, length(root) + 1)
+		}'
+	printf '%s\n' "$verified" | awk -F '\t' '$2 == "x" { print substr($0, 5) }'
+)
+case $adapter in
+debian)
+	if [ -n "$paths" ]; then
+		# dpkg-query -S reads "*", "?", "[" and "\" in a name as a pattern;
+		# they are escaped so that each name matches only itself.
+		owners=$(printf '%s\n' "$paths" | awk '{ gsub(/[][*?\\]/, "\\\\&"); print }' | tr '\n' '\0' |
+			lemano_with_timeout "$verify_time" xargs -0 dpkg-query -S 2>/dev/null | awk '
+				/^(local )?diversion by / { next }
+				(k = index($0, ": /")) > 0 { print "O\t" substr($0, k + 2) "\t" substr($0, 1, k - 1) }
+			') || owners=
+	fi
+	;;
+rhel)
+	if [ -n "$paths" ]; then
+		owners=$(lemano_with_timeout "$verify_time" rpm -qa --qf '[%{FILENAMES}\t%{=NAME}\n]' 2>/dev/null | awk '{ print "O\t" $0 }') || owners=
+	fi
+	;;
+esac
+
+# 4. One object per path.
+{
+	printf '%s\n' "$verified"
+	printf '%s\n' "$owners"
+	printf '%s\n' "$hashes"
+	printf '%s\n' "$inventory"
+} | awk -F '\t' -v root="$root" -v adapter="$adapter" -v verify_ok="$verify_ok" "$lemano_awk"'
+	function after(s, n,   i) {
+		for (i = 0; i < n; i++) s = substr(s, index(s, "\t") + 1)
+		return s
+	}
+	function under_closed(path,   d) {
+		d = path
+		while (sub(/\/[^\/]*$/, "", d) && d != "")
+			if (d in closed) return 1
+		return 0
+	}
+	function own(path) {
+		if (adapter == "none") { lemano_o("File", path, "ownership", "unknown"); return }
+		if (!(path in owner)) { lemano_o("File", path, "ownership", "none"); return }
+		lemano_o("File", path, "ownership", "package")
+		lemano_o("File", path, "packageOwner", owner[path])
+		if (vflag[path] == "m" || vflag[path] == "x") lemano_o("File", path, "packageModified", "true")
+		else if (verify_ok && vflag[path] != "u") lemano_o("File", path, "packageModified", "false")
+	}
+	$1 == "V" {
+		p = after($0, 2)
+		vflag[p] = $2
+		if ($2 == "x") missing[++nmissing] = p
+		next
+	}
+	$1 == "O" {
+		p = $2
+		pkg = after($0, 2)
+		if (!((p, pkg) in seenown)) {
+			seenown[p, pkg] = 1
+			# Several packages may own one path: their names, sorted.
+			if (p in owner) {
+				n = split(owner[p] ", " pkg, list, ", ")
+				for (i = 2; i <= n; i++)
+					for (j = i; j > 1 && list[j] < list[j - 1]; j--) { t = list[j]; list[j] = list[j - 1]; list[j - 1] = t }
+				owner[p] = list[1]
+				for (i = 2; i <= n; i++) owner[p] = owner[p] ", " list[i]
+			} else owner[p] = pkg
+		}
+		next
+	}
+	$1 == "H" { hash[substr(after($0, 2), length(root) + 1)] = $2; next }
+	$1 == "N" { newline_names++; next }
+	$1 == "T" { if (last != "") lemano_o("File", last, "target", after($0, 1)); last = ""; next }
+	$1 == "S" {
+		last = ""
+		p = substr(after($0, 9), length(root) + 1)
+		if (p == "" || p in seen) next
+		seen[p] = 1
+		type = ($3 == "f") ? "file" : ($3 == "d") ? "dir" : "symlink"
+		mode = $6
+		while (length(mode) < 4) mode = "0" mode
+		lemano_o("File", p, "type", type)
+		lemano_o("File", p, "owner", $4)
+		lemano_o("File", p, "group", $5)
+		lemano_o("File", p, "mode", mode)
+		lemano_o("File", p, "mtime", int($8))
+		lemano_o("File", p, "atime", int($9))
+		if (type == "file") {
+			lemano_o("File", p, "size", $7)
+			if (p in hash) lemano_o("File", p, "sha256", hash[p])
+			else if ($2 == "u") lemano_e("File", p, "permission denied")
+			else lemano_e("File", p, "the content could not be read")
+		}
+		if (type == "dir" && $2 == "D") {
+			lemano_e("File", p, "permission denied")
+			closed[p] = 1
+		}
+		if (type != "dir") own(p)
+		if (type == "symlink") last = p
+		next
+	}
+	END {
+		for (i = 1; i <= nmissing; i++) {
+			p = missing[i]
+			if (p in seen) continue
+			seen[p] = 1
+			lemano_o("File", p, "type", "missing")
+			own(p)
+		}
+		# What the package manager could not check for lack of privilege,
+		# unless a directory above it was already reported.
+		for (p in vflag) {
+			if (p in seen || (vflag[p] != "d" && vflag[p] != "u") || under_closed(p)) continue
+			lemano_e("File", p, "permission denied")
+		}
+		if (newline_names) lemano_e("File", "find", newline_names " path(s) with a line break in their name are not read")
+	}
+'

@@ -1,0 +1,5 @@
+{
+  "description": "A host without sha256sum: an error naming the tool, and no object",
+  "tools": {},
+  "hide": ["sha256sum"]
+}

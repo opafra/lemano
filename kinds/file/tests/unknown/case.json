@@ -1,0 +1,5 @@
+{
+  "description": "A host without dpkg or rpm: files are read, their package ownership is unknown",
+  "tools": {},
+  "normalize": ["owner", "group", "mtime", "atime"]
+}

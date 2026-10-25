@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "sha256sum",
+      "message": "sha256sum: command not found"
+    }
+  ]
+}

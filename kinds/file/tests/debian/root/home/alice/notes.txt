@@ -1,0 +1,1 @@
+not read: only authorized_keys is read in a home directory
