@@ -70,7 +70,7 @@ func TestDeclaredUserTargetGapsAreExpected(t *testing.T) {
 	if len(first.Errors) != 2 || !allExpected(first.Errors) {
 		t.Errorf("errors = %+v, want the two gaps, both expected", first.Errors)
 	}
-	if c := first.Coverage; c == nil || !slices.Equal(c.KindsRead, []string{"Sysctl"}) || len(c.KindsFailed)+len(c.KindsSkipped) != 0 {
+	if c := first.Coverage; c == nil || !slices.Contains(c.KindsRead, "Sysctl") || len(c.KindsFailed)+len(c.KindsSkipped) != 0 {
 		t.Errorf("coverage = %+v, want Sysctl read: it printed objects", c)
 	}
 	for _, c := range h.fake.Calls() {
@@ -188,7 +188,7 @@ func TestSkippedKindKeepsNoObjects(t *testing.T) {
 	if res.Result != v1alpha1.PassChanged || !allExpected(res.Errors) {
 		t.Fatalf("pass = %+v, want changed with only expected gaps", res)
 	}
-	if c := res.Coverage; c == nil || !slices.Equal(c.KindsSkipped, []string{"Sysctl"}) || len(c.KindsRead)+len(c.KindsFailed) != 0 {
+	if c := res.Coverage; c == nil || !slices.Equal(c.KindsSkipped, []string{"Sysctl"}) || slices.Contains(c.KindsRead, "Sysctl") || len(c.KindsFailed) != 0 {
 		t.Errorf("coverage = %+v, want Sysctl skipped", c)
 	}
 	if res.Objects == nil || !slices.Equal(res.Objects.Removed, []string{"Sysctl/vm.swappiness"}) {

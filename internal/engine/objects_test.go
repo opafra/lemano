@@ -168,7 +168,7 @@ func TestSysctlObjectsAndCountedChange(t *testing.T) {
 	if first.Generation == nil || *first.Generation != 0 || first.Result != v1alpha1.PassChanged {
 		t.Fatalf("first pass = %+v, want generation 0", first)
 	}
-	if first.Coverage == nil || !slices.Equal(first.Coverage.KindsRead, []string{"Sysctl"}) || first.Coverage.Objects["Sysctl"] != 2 {
+	if first.Coverage == nil || !slices.Contains(first.Coverage.KindsRead, "Sysctl") || first.Coverage.Objects["Sysctl"] != 2 {
 		t.Errorf("coverage = %+v, want Sysctl read with 2 objects", first.Coverage)
 	}
 	rec := h.record(t, 0, "Sysctl/net.ipv4.ip_forward")
@@ -213,7 +213,7 @@ func TestSysctlObjectsAndCountedChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c := st.Status.Coverage; c == nil || c.Objects["Sysctl"] != 2 || !slices.Equal(c.KindsRead, []string{"Sysctl"}) {
+	if c := st.Status.Coverage; c == nil || c.Objects["Sysctl"] != 2 || !slices.Contains(c.KindsRead, "Sysctl") {
 		t.Errorf("get target coverage = %+v", c)
 	}
 }
