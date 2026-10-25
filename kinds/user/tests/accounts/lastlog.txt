@@ -1,0 +1,4 @@
+Username         Port     From                                       Latest
+root             pts/0    192.0.2.10                                Sat Oct 25 15:54:00 +0000 2026
+daemon                                                              **Never logged in**
+alice            pts/1                                              Mon Feb  2 08:05:09 +0100 2026

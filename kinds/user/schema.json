@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/user/schema.json",
+  "title": "User",
+  "description": "A local user account, identified by its login name, as /etc/passwd lists it.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the account.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present creates or updates the account; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "uid": { "description": "The numeric user ID.", "type": "integer", "minimum": 0 },
+        "group": { "description": "The primary group, by name.", "type": "string", "minLength": 1 },
+        "groups": {
+          "description": "Supplementary groups, by name.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "appendGroups": {
+          "description": "Add the account to the listed groups and leave its other groups as they are.",
+          "type": "boolean",
+          "default": false
+        },
+        "shell": { "description": "The login shell.", "type": "string", "minLength": 1 },
+        "home": { "description": "The home directory.", "type": "string", "minLength": 1 },
+        "createHome": { "description": "Create the home directory with the account.", "type": "boolean", "default": true },
+        "system": { "description": "Create a system account.", "type": "boolean", "default": false },
+        "passwordHash": {
+          "description": "A reference to the password hash, resolved when the change is applied. The hash itself is never written in a spec.",
+          "type": "string",
+          "minLength": 1
+        },
+        "locked": { "description": "Lock the password.", "type": "boolean" },
+        "comment": { "description": "The comment (GECOS) field.", "type": "string" }
+      }
+    },
+    "status": {
+      "description": "The account as read on the host. The password hash is never read into the status: only whether the account has one, and whether it is locked.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uid", "gid", "home", "shell", "system"],
+      "properties": {
+        "uid": { "description": "The numeric user ID.", "type": "integer", "minimum": 0 },
+        "gid": { "description": "The numeric ID of the primary group.", "type": "integer", "minimum": 0 },
+        "groups": {
+          "description": "The groups that list the account as a member in /etc/group, by name, sorted. Absent when there are none. The primary group is in gid.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "home": { "description": "The home directory.", "type": "string" },
+        "shell": { "description": "The login shell; empty means the system default.", "type": "string" },
+        "system": {
+          "description": "Whether the user ID is outside the range of ordinary accounts (UID_MIN to UID_MAX in /etc/login.defs, 1000 to 60000 by default).",
+          "type": "boolean"
+        },
+        "locked": {
+          "description": "Whether the password is locked: its field starts with '!'. Absent when the password field could not be read.",
+          "type": "boolean"
+        },
+        "hasPassword": {
+          "description": "Whether the password field holds a password hash, locked or not. false for an empty field and for values such as '*' or '!' that no password can match. Absent when the password field could not be read.",
+          "type": "boolean"
+        },
+        "emptyPassword": {
+          "description": "Whether the password field is empty, so that the account may log in without a password where the system allows it. Absent when the password field could not be read.",
+          "type": "boolean"
+        },
+        "lastLogin": {
+          "description": "The time of the last login, from lastlog when the host has it. Volatile: shown with each pass, never stored.",
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "dependentRequired": {
+        "locked": ["hasPassword", "emptyPassword"],
+        "hasPassword": ["locked", "emptyPassword"],
+        "emptyPassword": ["locked", "hasPassword"]
+      }
+    }
+  }
+}

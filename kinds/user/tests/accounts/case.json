@@ -1,0 +1,6 @@
+{
+  "description": "Accounts with every kind of password field (a hash, a locked hash, !, !!, !*, *, empty, a hash kept in /etc/passwd, no shadow entry), groups listing members, system and ordinary IDs, last logins, a duplicate name, an invalid entry and a name service entry",
+  "tools": {
+    "lastlog": { "stdout": "lastlog.txt", "exit": 0 }
+  }
+}

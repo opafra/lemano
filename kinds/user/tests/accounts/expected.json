@@ -1,0 +1,173 @@
+{
+  "objects": [
+    {
+      "id": "alice",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1000,
+        "groups": [
+          "adm",
+          "sudo",
+          "users"
+        ],
+        "hasPassword": true,
+        "home": "/home/alice",
+        "lastLogin": "2026-02-02T08:05:09+01:00",
+        "locked": false,
+        "shell": "/bin/bash",
+        "system": false,
+        "uid": 1000
+      }
+    },
+    {
+      "id": "bob",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1001,
+        "groups": [
+          "sudo",
+          "users"
+        ],
+        "hasPassword": true,
+        "home": "/home/bob",
+        "locked": true,
+        "shell": "/bin/bash",
+        "system": false,
+        "uid": 1001
+      }
+    },
+    {
+      "id": "carol",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1002,
+        "hasPassword": false,
+        "home": "/home/carol",
+        "locked": true,
+        "shell": "/bin/sh",
+        "system": false,
+        "uid": 1002
+      }
+    },
+    {
+      "id": "daemon",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1,
+        "hasPassword": false,
+        "home": "/usr/sbin",
+        "locked": false,
+        "shell": "/usr/sbin/nologin",
+        "system": true,
+        "uid": 1
+      }
+    },
+    {
+      "id": "dave",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1003,
+        "hasPassword": false,
+        "home": "/home/dave",
+        "locked": true,
+        "shell": "/bin/sh",
+        "system": false,
+        "uid": 1003
+      }
+    },
+    {
+      "id": "erin",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1004,
+        "hasPassword": false,
+        "home": "/home/erin",
+        "locked": true,
+        "shell": "/bin/sh",
+        "system": false,
+        "uid": 1004
+      }
+    },
+    {
+      "id": "frank",
+      "status": {
+        "emptyPassword": true,
+        "gid": 1005,
+        "hasPassword": false,
+        "home": "/home/frank",
+        "locked": false,
+        "shell": "",
+        "system": false,
+        "uid": 1005
+      }
+    },
+    {
+      "id": "ghost",
+      "status": {
+        "gid": 1007,
+        "home": "/home/ghost",
+        "shell": "/bin/sh",
+        "system": false,
+        "uid": 1007
+      }
+    },
+    {
+      "id": "legacy",
+      "status": {
+        "emptyPassword": false,
+        "gid": 1006,
+        "hasPassword": true,
+        "home": "/home/legacy",
+        "locked": false,
+        "shell": "/bin/sh",
+        "system": false,
+        "uid": 1006
+      }
+    },
+    {
+      "id": "nobody",
+      "status": {
+        "emptyPassword": false,
+        "gid": 65534,
+        "hasPassword": false,
+        "home": "/nonexistent",
+        "locked": false,
+        "shell": "/usr/sbin/nologin",
+        "system": true,
+        "uid": 65534
+      }
+    },
+    {
+      "id": "root",
+      "status": {
+        "emptyPassword": false,
+        "gid": 0,
+        "hasPassword": false,
+        "home": "/root",
+        "lastLogin": "2026-10-25T15:54:00+00:00",
+        "locked": false,
+        "shell": "/bin/bash",
+        "system": true,
+        "uid": 0
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "ghost",
+      "message": "no entry in /etc/shadow"
+    },
+    {
+      "scope": "alice",
+      "message": "listed more than once in /etc/passwd; the first entry is read"
+    },
+    {
+      "scope": "broken",
+      "message": "not a valid /etc/passwd entry"
+    },
+    {
+      "scope": "/etc/passwd",
+      "message": "entries that refer to the name service (+ or -) are not read"
+    }
+  ]
+}

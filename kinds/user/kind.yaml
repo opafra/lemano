@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: User
+version: 1.0.0
+family: linux
+description: A local user account, its groups and the state of its password
+
+# The account's login name.
+identity: [name]
+
+fields:
+  # The time of the last login changes with every login, not with the
+  # account.
+  volatile: [lastLogin]
+
+adapters:
+  any:
+    needs: [awk]
+
+safety:
+  heal: true
+  delete: false
+  needsVM: false

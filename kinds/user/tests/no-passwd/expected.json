@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "/etc/passwd",
+      "message": "file not found"
+    }
+  ]
+}

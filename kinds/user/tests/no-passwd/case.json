@@ -1,0 +1,4 @@
+{
+  "description": "A host without /etc/passwd: an error naming the file, and no object",
+  "tools": {}
+}
