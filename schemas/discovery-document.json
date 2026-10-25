@@ -61,7 +61,7 @@
       "items": { "$ref": "#/$defs/error" }
     },
     "coverage": {
-      "description": "Which kinds were read, which failed and which were skipped because they need root, in reading order.",
+      "description": "Which kinds were read, which failed, which were skipped because they need root and which are not supported on the host, in reading order.",
       "type": "object",
       "required": ["kindsRead", "kindsFailed"],
       "additionalProperties": false,
@@ -70,6 +70,11 @@
         "kindsFailed": { "type": "array", "items": { "type": "string", "minLength": 1 } },
         "kindsSkipped": {
           "description": "Kinds that read nothing because every problem they reported is an expected privilege gap, on a target that runs without root on purpose.",
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "kindsUnsupported": {
+          "description": "Kinds that said they cannot apply on the host at all, as Package on a host with neither dpkg nor rpm. They read nothing and are not a failure.",
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         }

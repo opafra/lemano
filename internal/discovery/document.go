@@ -27,14 +27,15 @@ type Document struct {
 	// ran; it is always present so readers can rely on it.
 	Objects []Object `json:"objects"`
 	Errors  []Error  `json:"errors"`
-	// Coverage says which kinds were read, which failed and which were
-	// skipped because they need root; nil when the script ran no kind.
+	// Coverage says which kinds were read, which failed, which were
+	// skipped because they need root and which are not supported on the
+	// host; nil when the script ran no kind.
 	Coverage *Coverage `json:"coverage,omitempty"`
 }
 
 // Coverage lists the kinds a pass ran, split into those read, those that
-// failed and those skipped because they need root, each in reading
-// order.
+// failed, those skipped because they need root and those not supported on
+// the host, each in reading order.
 type Coverage struct {
 	KindsRead   []string `json:"kindsRead"`
 	KindsFailed []string `json:"kindsFailed"`
@@ -42,6 +43,10 @@ type Coverage struct {
 	// they reported is an expected privilege gap: the target runs without
 	// root on purpose (see Input.GapsExpected). Never set otherwise.
 	KindsSkipped []string `json:"kindsSkipped,omitempty"`
+	// KindsUnsupported are the kinds that said they cannot apply on the
+	// host at all (see Unsupported): Package on a host with neither dpkg
+	// nor rpm. They read nothing, and are no failure.
+	KindsUnsupported []string `json:"kindsUnsupported,omitempty"`
 }
 
 // Failed reports whether kind failed in the pass.

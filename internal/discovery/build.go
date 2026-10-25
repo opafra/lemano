@@ -162,6 +162,9 @@ type builder struct {
 	objects   map[objectKey][]kinds.Field
 	order     []objectKey
 	tooMany   bool
+	// unsupported holds the kinds that said they are not supported on the
+	// host.
+	unsupported map[string]bool
 }
 
 func newBuilder(in Input) *builder {
@@ -176,9 +179,10 @@ func newBuilder(in Input) *builder {
 			Objects:   []Object{},
 			Errors:    []Error{},
 		},
-		seen:    map[string]bool{},
-		os:      map[string]string{},
-		objects: map[objectKey][]kinds.Field{},
+		seen:        map[string]bool{},
+		os:          map[string]string{},
+		objects:     map[objectKey][]kinds.Field{},
+		unsupported: map[string]bool{},
 	}
 }
 
@@ -222,6 +226,11 @@ func (b *builder) record(rec wire.Record) {
 		}
 		b.objects[key] = append(fields, kinds.Field{Name: r.Field, Value: r.Value})
 	case *wire.ErrorRecord:
+		if Unsupported(r.Scope, r.Message) && slices.Contains(b.in.Ran, r.Kind) {
+			// A kind's statement about itself, not an error of the pass.
+			b.unsupported[r.Kind] = true
+			return
+		}
 		b.addError(r.Kind, r.Scope, r.Message)
 		if b.expectedGap(r.Kind, r.Message) {
 			b.doc.Errors[len(b.doc.Errors)-1].Expected = true
@@ -489,7 +498,9 @@ func Unexpected(errs []Error) int {
 // objects does not match its schema. An error about one path or identity
 // alone leaves the kind read. Expected privilege gaps never fail a kind:
 // a kind whose only problems are such gaps is read when it printed
-// objects, and skipped (it needs root) when it printed none.
+// objects, and skipped (it needs root) when it printed none. A kind that
+// said it is not supported on the host (see Unsupported) is neither read
+// nor failed: it is listed as unsupported, whatever the privilege.
 func (b *builder) objectsAndCoverage() {
 	d := b.doc
 	bad := map[string]bool{}
@@ -561,6 +572,14 @@ func (b *builder) objectsAndCoverage() {
 	cov := &Coverage{KindsRead: []string{}, KindsFailed: []string{}}
 	for _, kind := range b.in.Ran {
 		switch {
+		case b.unsupported[kind] && (bad[kind] || reported[kind] || count[kind] > 0):
+			// A kind that is not supported has nothing to read and nothing
+			// to fail at: objects or other errors beside the statement
+			// mean the step is wrong.
+			b.addError(kind, "", "reported itself not supported on this host and also objects or errors")
+			cov.KindsFailed = append(cov.KindsFailed, kind)
+		case b.unsupported[kind]:
+			cov.KindsUnsupported = append(cov.KindsUnsupported, kind)
 		case bad[kind] || stopped[kind] || (reported[kind] && count[kind] == 0):
 			cov.KindsFailed = append(cov.KindsFailed, kind)
 		case gaps[kind] && count[kind] == 0:

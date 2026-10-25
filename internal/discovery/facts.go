@@ -46,6 +46,19 @@ const unknownValue = "unknown"
 // the RHEL family, and the Package kind records it the same way.
 const ReasonNeedsDnf = "NeedsDnf"
 
+// UnsupportedMessage is the fixed message of the error record by which a
+// kind says it cannot apply on the host at all (lemano_emit_unsupported):
+// sent with an empty scope, it is not an error of the pass but the kind's
+// coverage state.
+const UnsupportedMessage = "not supported on this host"
+
+// Unsupported reports whether an error record is a kind's statement that
+// it is not supported on the host: the fixed message, for the whole kind
+// (an empty scope).
+func Unsupported(scope, message string) bool {
+	return scope == "" && message == UnsupportedMessage
+}
+
 // sensitiveSSHSettings are the keywords of ssh.effective whose values hold
 // a command line or free text, which can carry a secret: they are kept as
 // keyed hashes, so a change still shows and the value is never stored.
