@@ -13,7 +13,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -42,10 +44,30 @@ type stepCase struct {
 	// Executable lists paths under root/ that are made executable (the
 	// repository does not keep the mode of a file).
 	Executable []string `json:"executable"`
+	// Normalize lists status fields whose values depend on the machine
+	// that runs the test (a file's owner, its times); they are compared
+	// as "*".
+	Normalize []string `json:"normalize"`
+	// Modes maps a path under root/ to the permission bits it gets, in
+	// octal; other files get 0644 and directories 0755.
+	Modes map[string]string `json:"modes"`
+	// Hide lists basic tools left out of PATH, to test a host without
+	// them.
+	Hide []string `json:"hide"`
 }
 
 type fakeTool struct {
 	// Stdout names a file of the case folder printed on standard output.
+	Stdout string `json:"stdout"`
+	Exit   int    `json:"exit"`
+	// Args maps a shell pattern, matched against the tool's arguments
+	// joined by spaces, to what the tool prints for them instead, for a
+	// tool a step runs several ways. The first pattern that matches, in
+	// sorted order, is used.
+	Args map[string]fakeOutput `json:"args"`
+}
+
+type fakeOutput struct {
 	Stdout string `json:"stdout"`
 	Exit   int    `json:"exit"`
 }
@@ -126,18 +148,39 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 	} else if err := os.MkdirAll(root, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	// A mounted checkout may give every file every mode: files are made
-	// plain, then the executable ones as the case lists them.
-	if err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
-		if err != nil || !d.Type().IsRegular() {
+	// The checked-out files' modes depend on the machine; the tree gets
+	// fixed ones, then those the case sets.
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
 			return err
 		}
-		return os.Chmod(p, 0o644) //nolint:gosec // a test file the step must find plain
-	}); err != nil {
+		mode := os.FileMode(0o644)
+		if d.IsDir() {
+			mode = 0o755
+		}
+		return os.Chmod(p, mode) //nolint:gosec // a test tree, read by the step under test
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range c.Executable {
 		if err := os.Chmod(filepath.Join(root, filepath.FromSlash(p)), 0o755); err != nil { //nolint:gosec // a test file the step must find executable
+			t.Fatal(err)
+		}
+	}
+	for p, m := range c.Modes {
+		mode, err := strconv.ParseUint(m, 8, 32)
+		if err != nil {
+			t.Fatalf("mode of %s: %v", p, err)
+		}
+		// Go spells the set-ID and sticky bits as flags of its own.
+		fm := os.FileMode(mode & 0o777)
+		for bit, flag := range map[uint64]os.FileMode{0o4000: os.ModeSetuid, 0o2000: os.ModeSetgid, 0o1000: os.ModeSticky} {
+			if mode&bit != 0 {
+				fm |= flag
+			}
+		}
+		if err := os.Chmod(filepath.Join(root, filepath.FromSlash(p)), fm); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -151,7 +194,7 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 		}
 	}
 	for _, name := range basicTools {
-		if _, faked := c.Tools[name]; faked {
+		if _, faked := c.Tools[name]; faked || slices.Contains(c.Hide, name) {
 			continue
 		}
 		if p, err := exec.LookPath(name); err == nil {
@@ -160,12 +203,35 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 			}
 		}
 	}
-	for name, tool := range c.Tools {
-		out, err := filepath.Abs(filepath.Join(dir, tool.Stdout))
+	quote := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	output := func(stdout string, exit int) string {
+		if stdout == "" {
+			return "exit " + itoa(exit)
+		}
+		out, err := filepath.Abs(filepath.Join(dir, stdout))
 		if err != nil {
 			t.Fatal(err)
 		}
-		script := "#!/bin/sh\ncat '" + strings.ReplaceAll(out, "'", `'\''`) + "'\nexit " + itoa(tool.Exit) + "\n"
+		return "cat " + quote(out) + "; exit " + itoa(exit)
+	}
+	for name, tool := range c.Tools {
+		script := "#!/bin/sh\n"
+		if len(tool.Args) > 0 {
+			patterns := make([]string, 0, len(tool.Args))
+			for p := range tool.Args {
+				patterns = append(patterns, p)
+			}
+			sort.Strings(patterns)
+			script += "case \"$*\" in\n"
+			for _, p := range patterns {
+				// A space in a pattern is quoted; the rest is read as a
+				// shell pattern.
+				a := tool.Args[p]
+				script += strings.ReplaceAll(p, " ", `" "`) + ") " + output(a.Stdout, a.Exit) + " ;;\n"
+			}
+			script += "esac\n"
+		}
+		script += output(tool.Stdout, tool.Exit) + "\n"
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0o755); err != nil { //nolint:gosec // a test's fake tool must be executable
 			t.Fatal(err)
 		}
@@ -209,6 +275,13 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 		t.Errorf("step wrote to standard error:\n%s", stderr.String())
 	}
 	got := parseStepOutput(t, k, stdout)
+	for _, o := range got.Objects {
+		for _, f := range c.Normalize {
+			if _, ok := o.Status[f]; ok {
+				o.Status[f] = "*"
+			}
+		}
+	}
 
 	expected := filepath.Join(dir, "expected.json")
 	if *update {
