@@ -12,7 +12,8 @@ import (
 )
 
 // Exit codes. When several targets fail for different reasons, the
-// highest code is returned.
+// highest code is returned. New codes may be added in later versions; a
+// script must treat any code it does not know as a failure.
 const (
 	// ExitOK: the command did what it was asked.
 	ExitOK = 0
@@ -31,6 +32,9 @@ const (
 	ExitLock = 5
 	// ExitIntegrity: recorded history does not verify or is corrupt.
 	ExitIntegrity = 6
+	// ExitPartial: a pass completed but could not read everything (result
+	// partial: a stream cut off, a timeout, or facts it could not read).
+	ExitPartial = 7
 	// ExitInterrupted: the command was interrupted (Ctrl-C), as 128 plus
 	// SIGINT.
 	ExitInterrupted = 130

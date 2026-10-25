@@ -110,15 +110,16 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 	return strings.Join(notes, "; ")
 }
 
-// discoverFailures reports the targets that failed on standard error and
-// returns the highest exit code among them.
+// discoverFailures reports the targets that failed or were read only in
+// part on standard error, and returns the highest exit code among them.
 func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 	code := ExitOK
 	for _, r := range resp.Results {
 		if r.Result == v1alpha1.PassPartial && r.Error == nil {
 			for _, e := range r.Errors {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
 			}
+			code = max(code, ExitPartial)
 		}
 		if r.Error == nil {
 			continue

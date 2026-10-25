@@ -392,6 +392,16 @@ func TestNoSecretsInOutputOrLogs(t *testing.T) {
 	}
 }
 
+func TestPartialPassExitsSeven(t *testing.T) {
+	w := newWorld(t)
+	cut := fake.Response{Stdout: testutil.Stream{Facts: testutil.DebianFacts("web-07"), NoFooter: true}.Bytes(), ExitStatus: 1}
+	w.addTarget("web-07", cut)
+	w.must(cli.ExitOK, "init")
+	stdout, stderr := w.must(cli.ExitPartial, "discover", "-f", w.targets)
+	contains(t, "partial discover", stdout, "partial")
+	contains(t, "partial stderr", stderr, "partial: web-07: wire stream")
+}
+
 func TestNoStore(t *testing.T) {
 	w := newWorld(t)
 	_, stderr := w.must(cli.ExitError, "get", "targets")

@@ -97,7 +97,21 @@ func (a *app) rootCommand() *cobra.Command {
 		Short: "Discover Linux servers over SSH and keep their history",
 		Long: `Lemano discovers the state of Linux servers over SSH, without installing
 anything on them, and keeps it as numbered, hash-chained generations in a
-local encrypted store. It shows what changed and verifies the history.`,
+local encrypted store. It shows what changed and verifies the history.
+
+Exit codes:
+  0    success
+  1    other error
+  2    usage: unknown command or flag, missing argument, invalid selector
+  3    connection: a target could not be reached
+  4    host identity: unknown or changed host key, fingerprint mismatch,
+       or a changed machine identity
+  5    lock held: another command holds a target's lock
+  6    integrity: the recorded history does not verify
+  7    partial: a pass completed but could not read everything
+  130  interrupted
+With several targets the highest code is returned. New codes may be added;
+treat any code not listed here as a failure.`,
 		SilenceErrors: true,
 		SilenceUsage:  true,
 		// No completion command for now: one command fewer to document.

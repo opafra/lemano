@@ -205,6 +205,47 @@ func TestDiscoverReportsEachFailureAndHighestCode(t *testing.T) {
 	}
 }
 
+func TestDiscoverPartialExitsSeven(t *testing.T) {
+	partial := v1alpha1.DiscoverResult{Target: "half", Result: v1alpha1.PassPartial, Privilege: "root",
+		Errors: []v1alpha1.PassError{{Kind: "connector", Scope: "run", Message: "command timeout after 1m0s"}}}
+	tests := []struct {
+		name    string
+		results []v1alpha1.DiscoverResult
+		want    int
+	}{
+		{"partial only", []v1alpha1.DiscoverResult{partial, {Target: "ok", Result: v1alpha1.PassUnchanged}}, ExitPartial},
+		{"partial and lock held", []v1alpha1.DiscoverResult{partial,
+			{Target: "busy", Error: &v1alpha1.Error{Reason: v1alpha1.ReasonLockHeld, Target: "busy", Message: "busy is locked"}}}, ExitPartial},
+		{"complete", []v1alpha1.DiscoverResult{{Target: "ok", Result: v1alpha1.PassUnchanged}}, ExitOK},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fc := &fakeClient{t: t, discover: func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+				return &v1alpha1.DiscoverResponse{Run: "run-1", Results: tt.results}, nil
+			}}
+			code, _, stderr := run(t, fc, "discover")
+			if code != tt.want {
+				t.Errorf("exit code = %d, want %d; stderr: %s", code, tt.want, stderr)
+			}
+			if tt.want == ExitPartial && !strings.Contains(stderr, "partial: half: connector run: command timeout") {
+				t.Errorf("stderr does not report the partial pass:\n%s", stderr)
+			}
+		})
+	}
+}
+
+func TestHelpListsExitCodes(t *testing.T) {
+	code, out, _ := run(t, &fakeClient{t: t}, "--help")
+	if code != ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	for _, want := range []string{"7    partial", "130  interrupted", "treat any code not listed here as a failure"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("help lacks %q", want)
+		}
+	}
+}
+
 func TestVerifyBreakExitsWithIntegrity(t *testing.T) {
 	fc := &fakeClient{t: t, verify: func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {
 		return &v1alpha1.VerifyResult{Target: "web-07", Generations: 1,
