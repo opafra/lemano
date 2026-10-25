@@ -61,7 +61,7 @@ func TestLoadFile(t *testing.T) {
 		},
 		File: filepath.Join("testdata", "valid", "web-07.yaml"), Line: 4,
 	}}
-	if diff := cmp.Diff(want, got); diff != "" {
+	if diff := cmp.Diff(withDefaultDiscovery(want), got); diff != "" {
 		t.Errorf("Load mismatch (-want +got):\n%s", diff)
 	}
 }

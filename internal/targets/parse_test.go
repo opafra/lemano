@@ -15,6 +15,7 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/files"
 )
 
 const (
@@ -43,6 +44,63 @@ func metaDoc(meta ...string) string {
 }
 
 var defaultTimeouts = connector.Timeouts{}.WithDefaults()
+
+// withDefaultDiscovery returns ts with the default content limit where
+// none is set, as Parse fills it in.
+func withDefaultDiscovery(ts []Target) []Target {
+	out := make([]Target, len(ts))
+	for i, t := range ts {
+		if t.Discovery.ContentLimit == 0 {
+			t.Discovery.ContentLimit = files.DefaultContentLimit
+		}
+		out[i] = t
+	}
+	return out
+}
+
+func TestParseDiscovery(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "web.yaml")
+	doc := lines(apiLine, kindLine, "metadata:", "  name: t", "spec:",
+		"  connector:", "    type: ssh", "    host: h",
+		"  discovery:",
+		"    includePaths: [/opt/app/etc, /srv/conf/app.ini]",
+		"    excludePaths: [/etc/secret, '/etc/*.bak']",
+		"    contentLimit: 512Ki")
+	got, err := Parse(file, []byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Discovery{
+		IncludePaths: []string{"/opt/app/etc", "/srv/conf/app.ini"},
+		ExcludePaths: []string{"/etc/secret", "/etc/*.bak"},
+		ContentLimit: 512 << 10,
+	}
+	if diff := cmp.Diff(want, got[0].Discovery); diff != "" {
+		t.Errorf("discovery (-want +got):\n%s", diff)
+	}
+
+	for _, tc := range []struct{ name, line, msg string }{
+		{"relative include", "    includePaths: [etc/app]", "spec.discovery.includePaths"},
+		{"root exclude", "    excludePaths: [/]", "spec.discovery.excludePaths"},
+		{"trailing slash", "    excludePaths: [/etc/]", "spec.discovery.excludePaths"},
+		{"control character", "    excludePaths: [\"/etc/a\\tb\"]", "spec.discovery.excludePaths"},
+		{"limit too large", "    contentLimit: 51M", "spec.discovery.contentLimit"},
+		{"limit zero", "    contentLimit: \"0\"", "spec.discovery.contentLimit"},
+		{"limit unit", "    contentLimit: 1GB", "spec.discovery.contentLimit"},
+		{"unknown field", "    paths: [/etc]", "spec.discovery"},
+	} {
+		in := lines(apiLine, kindLine, "metadata:", "  name: t", "spec:",
+			"  connector:", "    type: ssh", "    host: h", "  discovery:", tc.line)
+		_, err := Parse(file, []byte(in))
+		if err == nil {
+			t.Errorf("%s: accepted", tc.name)
+			continue
+		}
+		if !strings.Contains(err.Error(), tc.msg) {
+			t.Errorf("%s: error %q does not name %s", tc.name, err, tc.msg)
+		}
+	}
+}
 
 func TestParseValid(t *testing.T) {
 	base := t.TempDir()
@@ -158,7 +216,7 @@ func TestParseValid(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse: unexpected error:\n%v", err)
 			}
-			if diff := cmp.Diff(tc.want, got, cmpopts.EquateEmpty()); diff != "" {
+			if diff := cmp.Diff(withDefaultDiscovery(tc.want), got, cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("Parse mismatch (-want +got):\n%s", diff)
 			}
 		})

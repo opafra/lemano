@@ -44,11 +44,38 @@
       }
     },
     "spec": {
-      "description": "How to reach the target.",
+      "description": "How to reach the target, and what to read on it.",
       "type": "object",
       "required": ["connector"],
       "additionalProperties": false,
       "properties": {
+        "discovery": {
+          "description": "What discovery reads on this target beyond its defaults.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "includePaths": {
+              "description": "Files or directories to read in addition to the default locations (all of /etc, /usr/local/etc, the cron spool and each user's authorized_keys).",
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 256,
+              "items": { "$ref": "#/$defs/absolutePath" }
+            },
+            "excludePaths": {
+              "description": "Files or directories not to read, as absolute paths; '*', '?' and '[...]' match within one path element. A directory excludes everything below it.",
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 256,
+              "items": { "$ref": "#/$defs/absolutePath" }
+            },
+            "contentLimit": {
+              "description": "The largest file whose content is stored: a number of bytes, optionally followed by k, M, Ki or Mi, at most 50M. Larger files keep their metadata and a keyed hash only. Default 1Mi.",
+              "type": "string",
+              "pattern": "^[0-9]+(Ki|Mi|k|M)?$",
+              "default": "1Mi"
+            }
+          }
+        },
         "connector": {
           "description": "The connection to the target.",
           "type": "object",
@@ -119,6 +146,12 @@
       "type": "string",
       "maxLength": 63,
       "pattern": "^([A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?)?$"
+    },
+    "absolutePath": {
+      "description": "An absolute path, other than /, without control characters.",
+      "type": "string",
+      "maxLength": 4096,
+      "pattern": "^/[^\\x00-\\x1f\\x7f]*[^/\\x00-\\x1f\\x7f]$"
     },
     "duration": {
       "description": "A positive duration written as a number with a unit, for example 500ms, 10s, 2m or 1h30m. The units are ns, us, ms, s, m and h.",

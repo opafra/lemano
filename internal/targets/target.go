@@ -29,6 +29,8 @@ type Target struct {
 	Labels map[string]string
 	// Connector is spec.connector.
 	Connector Connector
+	// Discovery is spec.discovery, with its defaults.
+	Discovery Discovery
 	// File and Line say where the document is, for messages.
 	File string
 	Line int
@@ -51,6 +53,18 @@ type Connector struct {
 	Credential string
 	// Timeouts are the target's limits, each defaulted.
 	Timeouts connector.Timeouts
+}
+
+// Discovery is a target's spec.discovery: what to read beyond the
+// defaults.
+type Discovery struct {
+	// IncludePaths are extra files or directories to read.
+	IncludePaths []string
+	// ExcludePaths are files or directories, or patterns, not to read.
+	ExcludePaths []string
+	// ContentLimit is the largest file whose content is stored, in bytes;
+	// [files.DefaultContentLimit] when the file does not say.
+	ContentLimit int64
 }
 
 // ToConnector returns what the connector package needs to reach the

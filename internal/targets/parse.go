@@ -19,6 +19,7 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/files"
 )
 
 // Limits on what one file may cost to read.
@@ -277,6 +278,19 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	}
 	t.Connector.Timeouts = t.Connector.Timeouts.WithDefaults()
 
+	disc := mapField(mapField(root, "spec"), "discovery")
+	t.Discovery.IncludePaths = stringList(disc, "includePaths")
+	t.Discovery.ExcludePaths = stringList(disc, "excludePaths")
+	t.Discovery.ContentLimit = files.DefaultContentLimit
+	if s, ok := disc["contentLimit"].(string); ok {
+		n, err := files.ParseContentLimit(s)
+		if err != nil {
+			issues = append(issues, issue{pos: c.pos["/spec/discovery/contentLimit"], msg: err.Error()})
+		} else {
+			t.Discovery.ContentLimit = n
+		}
+	}
+
 	// The connector checks host and user as a pair of a whole target. Check
 	// each on its own with a known-good partner, to say which one is wrong.
 	const goodHost = "example.com"
@@ -303,6 +317,17 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 func mapField(m map[string]any, name string) map[string]any {
 	v, _ := m[name].(map[string]any)
 	return v
+}
+
+func stringList(m map[string]any, name string) []string {
+	list, _ := m[name].([]any)
+	var out []string
+	for _, v := range list {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func stringField(m map[string]any, name string) string {
