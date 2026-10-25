@@ -39,6 +39,9 @@ type stepCase struct {
 	// Links maps a path under root/ to the target of a symbolic link made
 	// there (links are not kept in the repository as links).
 	Links map[string]string `json:"links"`
+	// Executable lists paths under root/ that are made executable (the
+	// repository does not keep the mode of a file).
+	Executable []string `json:"executable"`
 }
 
 type fakeTool struct {
@@ -123,6 +126,21 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 	} else if err := os.MkdirAll(root, 0o750); err != nil {
 		t.Fatal(err)
 	}
+	// A mounted checkout may give every file every mode: files are made
+	// plain, then the executable ones as the case lists them.
+	if err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		return os.Chmod(p, 0o644) //nolint:gosec // a test file the step must find plain
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range c.Executable {
+		if err := os.Chmod(filepath.Join(root, filepath.FromSlash(p)), 0o755); err != nil { //nolint:gosec // a test file the step must find executable
+			t.Fatal(err)
+		}
+	}
 	for link, target := range c.Links {
 		p := filepath.Join(root, filepath.FromSlash(link))
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
@@ -153,13 +171,32 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 		}
 	}
 
+	// Scripts in the case's bin/ are fake tools that answer by their
+	// arguments; they read the case's files through $LEMANO_CASE.
+	caseDir, err := filepath.Abs(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fakes, err := os.ReadDir(filepath.Join(dir, "bin")); err == nil {
+		for _, f := range fakes {
+			b, err := os.ReadFile(filepath.Join(dir, "bin", f.Name())) //nolint:gosec // a fixture of the repository
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = os.Remove(filepath.Join(bin, f.Name()))
+			if err := os.WriteFile(filepath.Join(bin, f.Name()), b, 0o755); err != nil { //nolint:gosec // a test's fake tool must be executable
+				t.Fatal(err)
+			}
+		}
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	sh, _ := exec.LookPath("sh")
 	cmd := exec.CommandContext(ctx, sh, "-c", "set -eu\n"+set.Helpers()+"\n"+k.ReadScript) //nolint:gosec // the embedded step under test
 	cmd.Env = []string{
 		"PATH=" + bin, "LC_ALL=C", "LEMANO_KIND=" + k.Name, "LEMANO_OP=discover",
-		"LEMANO_ROOT=" + root, "LEMANO_COMMAND_TIMEOUT=60",
+		"LEMANO_ROOT=" + root, "LEMANO_COMMAND_TIMEOUT=60", "LEMANO_CASE=" + caseDir,
 	}
 	cmd.Stdin = nil
 	var stderr bytes.Buffer
