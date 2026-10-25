@@ -1,0 +1,127 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build e2e
+
+package e2e
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// TestServiceRead reads the Service kind on every lab host, as the pass
+// does, and checks what the kind promises: units with their state and
+// files, an on-demand service that does not look broken, and none of the
+// units that come and go with logins.
+func TestServiceRead(t *testing.T) {
+	forEachHost(t, func(t *testing.T, h labHost) {
+		res := runReadStep(t, h, "Service", h.hasSudo())
+		if len(res.errors) != 0 {
+			t.Errorf("errors = %+v, want none: every service is readable by an ordinary user", res.errors)
+		}
+		if len(res.objects) < 20 {
+			t.Fatalf("%d Service objects, want a systemd host's dozens", len(res.objects))
+		}
+		for id, st := range res.objects {
+			switch {
+			case strings.HasSuffix(id, "@"):
+				if len(st) != 1 || st["unitFileState"] == nil {
+					t.Errorf("template %s = %v, want only unitFileState", id, st)
+				}
+			case strings.HasPrefix(id, "user@"), strings.HasPrefix(id, "user-runtime-dir@"):
+				t.Errorf("%s is a per-login instance, left out by design", id)
+			default:
+				if st["loadState"] == nil || st["activeState"] == nil {
+					t.Errorf("%s = %v, want loadState and activeState", id, st)
+				}
+			}
+		}
+
+		// The SSH service the lab itself uses is there, whatever its name.
+		name := "ssh"
+		if h.name == "rocky-9" {
+			name = "sshd"
+		}
+		sshd, ok := res.objects[name]
+		if !ok {
+			t.Fatalf("no Service %s among %d objects", name, len(res.objects))
+		}
+		if sshd["fragmentPath"] == nil || sshd["restart"] == nil {
+			t.Errorf("Service %s = %v, want its unit file and effective Restart=", name, sshd)
+		}
+		// Decision 13: on Ubuntu 26.04 ssh.service is started by ssh.socket
+		// on demand (it is inactive until the first connection, which a
+		// test's own session already is), and the status says so.
+		if h.name == "ubuntu-26-04" {
+			by, _ := sshd["triggeredBy"].([]any)
+			if !slices.Contains(by, any("ssh.socket")) {
+				t.Errorf("Service ssh = %v, want triggeredBy to name ssh.socket", sshd)
+			}
+		}
+	})
+}
+
+// TestServiceHandChange is acceptance items 3 and 4 of L1.1 for the
+// Service kind. A unit made by hand is one added object; starting it is
+// one changed object; restarting it moves its start time and counters,
+// which are volatile, and writes nothing. The test changes a host, so it
+// runs hosts one after the other, and it removes the unit.
+func TestServiceHandChange(t *testing.T) {
+	for _, h := range rootHosts(t) {
+		t.Run(h.name, func(t *testing.T) {
+			r := newRemote(t, h)
+			const unit = "lemano-e2e"
+			r.restore(t, "systemctl stop "+unit+".service 2>/dev/null || true\n"+
+				"rm -f /etc/systemd/system/"+unit+".service\nsystemctl daemon-reload")
+
+			e := newEnv(t)
+			e.initStore()
+			e.addHost(h)
+			e.discover(0, h.name, "--accept-new-host-key")
+
+			r.must(t, "printf '[Service]\\nType=oneshot\\nRemainAfterExit=yes\\nExecStart=/bin/true\\n' > /etc/systemd/system/"+unit+".service\n"+
+				"systemctl daemon-reload", true)
+			res := e.discover(0, h.name)
+			key := "Service/" + unit
+			if res.Generation == nil || *res.Generation != 1 || res.Objects == nil {
+				t.Fatalf("after adding the unit: %+v, want generation 1", res)
+			}
+			if got := ofKind(res.Objects.Added, "Service"); !slices.Equal(got, []string{key}) ||
+				len(ofKind(res.Objects.Removed, "Service"))+len(ofKind(res.Objects.Changed, "Service")) != 0 {
+				t.Errorf("after adding the unit: objects = %+v, want only %s added", res.Objects, key)
+			}
+			step := runReadStep(t, h, "Service", true)
+			if st := step.objects[unit]; st["unitFileState"] != "static" || st["activeState"] != "inactive" || st["fragmentPath"] != "/etc/systemd/system/"+unit+".service" {
+				t.Errorf("Service %s = %v, want a static, inactive unit from /etc/systemd/system", unit, st)
+			}
+
+			r.must(t, "systemctl start "+unit+".service", true)
+			res = e.discover(0, h.name)
+			if res.Generation == nil || *res.Generation != 2 || res.Objects == nil {
+				t.Fatalf("after starting the unit: %+v, want generation 2", res)
+			}
+			if got := ofKind(res.Objects.Changed, "Service"); !slices.Equal(got, []string{key}) ||
+				len(ofKind(res.Objects.Added, "Service"))+len(ofKind(res.Objects.Removed, "Service")) != 0 {
+				t.Errorf("after starting the unit: objects = %+v, want only %s changed", res.Objects, key)
+			}
+			d := e.diff(h.name, "0", "2")
+			if got := ofKind(d.Objects.Added, "Service"); !slices.Equal(got, []string{key}) {
+				t.Errorf("diff 0 2: objects = %+v, want %s added", d.Objects, key)
+			}
+
+			// Acceptance item 4: a restart moves volatile fields only.
+			before := runReadStep(t, h, "Service", true).objects[unit]
+			r.must(t, "sleep 1\nsystemctl restart "+unit+".service", true)
+			after := runReadStep(t, h, "Service", true).objects[unit]
+			if before["execMainStartTimestamp"] == after["execMainStartTimestamp"] {
+				t.Logf("the restart did not move the start time (%v); the check below is still valid", after["execMainStartTimestamp"])
+			}
+			if again := e.discover(0, h.name); again.Result != "unchanged" || again.Generation != nil {
+				t.Errorf("after a restart: result = %q, objects = %+v; want unchanged: restart counters and times are volatile", again.Result, again.Objects)
+			}
+			e.expect(0, "verify", h.name)
+		})
+	}
+}

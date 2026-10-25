@@ -1,0 +1,157 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build e2e
+
+package e2e
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"slices"
+	"testing"
+)
+
+// cronName is the identity of an entry as the Cron kind builds it: a scope
+// and the first 12 hexadecimal digits of the SHA-256 of the schedule, the
+// user and the command, joined by tabs.
+func cronName(scope, schedule, user, command string) string {
+	sum := sha256.Sum256([]byte(schedule + "\t" + user + "\t" + command))
+	return scope + "/" + hex.EncodeToString(sum[:])[:12]
+}
+
+// TestCronRead reads the Cron kind on every lab host: the entries of the
+// system crontabs and the periodic scripts, and on the host without sudo
+// one privilege gap for the users' spool.
+func TestCronRead(t *testing.T) {
+	forEachHost(t, func(t *testing.T, h labHost) {
+		res := runReadStep(t, h, "Cron", h.hasSudo())
+		if h.hasSudo() {
+			if len(res.errors) != 0 {
+				t.Errorf("errors = %+v, want none as root", res.errors)
+			}
+		} else if d := res.denied(); len(d) != 1 || d[0].scope != "/var/spool/cron/crontabs" || len(res.errors) != 1 {
+			t.Errorf("errors = %+v, want one permission gap for /var/spool/cron/crontabs", res.errors)
+		}
+
+		want := "/etc/cron.daily/dpkg"
+		if h.name == "rocky-9" {
+			want = "/etc/cron.hourly/0anacron"
+		}
+		st, ok := res.objects[want]
+		if !ok {
+			t.Fatalf("no Cron %s among %v", want, res.ids())
+		}
+		if st["source"] != "periodic" || st["command"] != want || st["user"] != "root" {
+			t.Errorf("Cron %s = %v, want a periodic script run by root", want, st)
+		}
+		if h.name == "rocky-9" {
+			id := cronName("/etc/cron.d/0hourly", "01 * * * *", "root", "run-parts /etc/cron.hourly")
+			st := res.objects[id]
+			if env, _ := st["env"].(map[string]any); st["source"] != "cron.d" || env["MAILTO"] != "root" {
+				t.Errorf("Cron %s = %v, want the 0hourly entry with MAILTO=root", id, st)
+			}
+		} else {
+			// The stock line has tabs between its fields; the schedule is
+			// recorded with single spaces.
+			id := cronName("/etc/crontab", "17 * * * *", "root", "cd / && run-parts --report /etc/cron.hourly")
+			if st := res.objects[id]; st["source"] != "crontab" || st["schedule"] != "17 * * * *" {
+				t.Errorf("Cron %s = %v, want the hourly line of /etc/crontab", id, st)
+			}
+		}
+	})
+}
+
+// TestCronNoSudoHost is acceptance item 9 of L1.1 for the Cron kind: on the
+// host declared privilege: user, the spool the login cannot list is a
+// skipped gap, the crontabs it can read are objects, and the pass is
+// complete.
+func TestCronNoSudoHost(t *testing.T) {
+	t.Parallel()
+	h := noSudoHost(t)
+	e := newEnv(t)
+	e.initStore()
+	e.addHost(h)
+	res := e.discover(0, h.name, "--accept-new-host-key")
+	var gap *passError
+	for i, pe := range res.Errors {
+		if pe.Kind == "Cron" {
+			gap = &res.Errors[i]
+		}
+	}
+	if gap == nil || !gap.Expected || gap.Message != "permission denied" || gap.Scope != "/var/spool/cron/crontabs" {
+		t.Errorf("errors = %+v, want the Cron spool as an expected permission gap", res.Errors)
+	}
+	if res.Coverage == nil || !slices.Contains(res.Coverage.KindsRead, "Cron") || res.Coverage.Objects["Cron"] == 0 || slices.Contains(res.Coverage.KindsFailed, "Cron") {
+		t.Errorf("coverage = %+v, want Cron read from what the login can see", res.Coverage)
+	}
+}
+
+// TestCronHandChange is acceptance item 3 of L1.1 for the Cron kind: an
+// entry added to /etc/cron.d is one added object, an edited command is
+// the old object removed and the new one added (the name follows the
+// command), and an entry in a user's crontab is one added object. The test
+// changes a host, so it runs hosts one after the other, and it puts the
+// host back.
+func TestCronHandChange(t *testing.T) {
+	for _, h := range rootHosts(t) {
+		t.Run(h.name, func(t *testing.T) {
+			r := newRemote(t, h)
+			const file = "/etc/cron.d/lemano-e2e"
+			r.restore(t, "rm -f "+file+"\ncrontab -u root -r 2>/dev/null || true")
+
+			e := newEnv(t)
+			e.initStore()
+			e.addHost(h)
+			e.discover(0, h.name, "--accept-new-host-key")
+
+			entry := func(command string) string {
+				return "17 3 * * * root " + command
+			}
+			one := cronName(file, "17 3 * * *", "root", "/usr/local/bin/lemano-e2e one")
+			two := cronName(file, "17 3 * * *", "root", "/usr/local/bin/lemano-e2e two")
+			expect := func(res discoverResult, gen int64, added, removed []string) {
+				t.Helper()
+				if res.Generation == nil || *res.Generation != gen || res.Objects == nil {
+					t.Fatalf("pass = %+v, want generation %d", res, gen)
+				}
+				got := func(list []string) []string {
+					var out []string
+					for _, s := range ofKind(list, "Cron") {
+						out = append(out, s[len("Cron/"):])
+					}
+					return out
+				}
+				if !slices.Equal(got(res.Objects.Added), added) || !slices.Equal(got(res.Objects.Removed), removed) || len(ofKind(res.Objects.Changed, "Cron")) != 0 {
+					t.Errorf("generation %d: objects = %+v, want Cron added %v, removed %v", gen, res.Objects, added, removed)
+				}
+			}
+
+			r.must(t, "printf '%s\\n' '"+entry("/usr/local/bin/lemano-e2e one")+"' > "+file+"\nchmod 644 "+file, true)
+			expect(e.discover(0, h.name), 1, []string{one}, nil)
+			st := runReadStep(t, h, "Cron", true).objects[one]
+			if st["source"] != "cron.d" || st["user"] != "root" || st["schedule"] != "17 3 * * *" || st["command"] != "/usr/local/bin/lemano-e2e one" || st["file"] != file {
+				t.Errorf("Cron %s = %v", one, st)
+			}
+
+			r.must(t, "printf '%s\\n' '"+entry("/usr/local/bin/lemano-e2e two")+"' > "+file, true)
+			expect(e.discover(0, h.name), 2, []string{two}, []string{one})
+
+			user := cronName("root", "5 4 * * 1", "root", "/usr/local/bin/lemano-e2e-user")
+			r.must(t, "crontab -u root - <<'EOF'\n5 4 * * 1 /usr/local/bin/lemano-e2e-user\nEOF", true)
+			expect(e.discover(0, h.name), 3, []string{user}, nil)
+			if st := runReadStep(t, h, "Cron", true).objects[user]; st["source"] != "usercrontab" || st["user"] != "root" {
+				t.Errorf("Cron %s = %v, want a user crontab entry of root", user, st)
+			}
+
+			d := e.diff(h.name, "0", "3")
+			if got := ofKind(d.Objects.Added, "Cron"); !slices.Equal(got, []string{"Cron/" + two, "Cron/" + user}) && !slices.Equal(got, []string{"Cron/" + user, "Cron/" + two}) {
+				t.Errorf("diff 0 3: Cron added = %v, want %s and %s", got, two, user)
+			}
+			if again := e.discover(0, h.name); again.Result != "unchanged" {
+				t.Errorf("a pass with nothing changed: result = %q, objects = %+v", again.Result, again.Objects)
+			}
+			e.expect(0, "verify", h.name)
+		})
+	}
+}
