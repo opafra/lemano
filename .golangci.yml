@@ -49,6 +49,12 @@ linters:
               desc: "the CLI reaches the engine only through api/ and client/"
             - pkg: "github.com/opafra/lemano/internal/lock"
               desc: "the CLI reaches locks only through the engine"
+            - pkg: "github.com/opafra/lemano/internal/kinds"
+              desc: "kinds are loaded and run by the engine"
+            - pkg: "github.com/opafra/lemano/internal/files"
+              desc: "file rules are applied by the engine"
+            - pkg: "github.com/opafra/lemano/kinds"
+              desc: "kinds are loaded and run by the engine"
             - pkg: "github.com/opafra/lemano/internal/testutil"
               desc: "engine test helpers; the CLI's tests use a fake client"
         # Packages that must never be used anywhere.

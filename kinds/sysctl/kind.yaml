@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Sysctl
+version: 1.0.0
+family: linux
+description: A kernel parameter, its live value and the value set at boot
+
+# The parameter's dotted name, as sysctl -a prints it.
+identity: [key]
+
+fields:
+  volatile: []
+
+adapters:
+  any:
+    needs: [sysctl]
+    # Where a value is persisted. sysctl applies the drop-in files in
+    # lexical order and the last value wins, so this file sorts last.
+    persistDir: /etc/sysctl.d
+    persistFile: 99-lemano.conf
+
+# The live value is what the kernel uses; the files say where a value
+# comes from.
+effectiveRead: sysctl -n {key}
+
+safety:
+  heal: true
+  delete: false
+  # Most parameters belong to the host kernel or to a network namespace,
+  # so a container shows only part of the real behaviour.
+  needsVM: true

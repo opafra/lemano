@@ -1,0 +1,15 @@
+dev.cdrom.info = CD-ROM information, Id: cdrom.c 3.20 2003/12/17
+dev.cdrom.info =
+dev.cdrom.info = drive name:
+dev.example.table = first line
+dev.example.table =
+dev.example.table = third line
+fs.file-nr = 1481	0	9223372036854775807
+kernel.random.boot_id = 0b5a3c1e-0000-4000-8000-000000000000
+kernel.sysrq = 16
+net.ipv4.conf.eth0/100.rp_filter = 1
+net.ipv4.ip_forward = 1
+net.ipv4.ip_local_port_range = 32768	60999
+net.ipv4.tcp_fastopen_key = 00000000-00000000-00000000-00000000
+sysctl: permission denied on key 'kernel.cad_pid'
+vm.swappiness = 10

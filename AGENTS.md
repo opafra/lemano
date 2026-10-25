@@ -14,6 +14,7 @@ make build       # static binary in bin/lemano
 make test        # unit tests with the race detector
 make lint        # golangci-lint with .golangci.yml
 make check       # every check, including fmt-check, tidy-check, verify, vuln, headers
+make shellcheck  # every .sh file, as POSIX sh (needs shellcheck)
 make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker)
 make test-integration   # integration tests against the running lab
 make test-e2e           # end-to-end tests of the lemano binary against the running lab
@@ -70,6 +71,11 @@ The rules that must never be broken:
   accepts it explicitly; a changed key is always refused.
 - A host's raw machine ID and boot ID are never stored or logged.
 - Nothing is installed or left behind on a managed server.
+- Scripts sent to servers are POSIX `sh` and pass ShellCheck in POSIX
+  mode. A kind's step never aborts the pass: what it cannot read becomes
+  an error record.
+- File content is stored only encrypted; object records hold keyed hashes,
+  never a plain hash of content.
 
 ## Dependencies
 
@@ -92,6 +98,6 @@ with an SPDX header:
 // SPDX-License-Identifier: AGPL-3.0-only
 ```
 
-Files under `schemas/` use `Apache-2.0` instead. Documentation and test
+Files under `schemas/` and `kinds/` use `Apache-2.0` instead. Documentation and test
 data carry no header; the `LICENSE` file of their directory applies.
 `make headers` checks this.

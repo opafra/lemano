@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "sysctl",
+      "message": "sysctl: command not found"
+    }
+  ]
+}

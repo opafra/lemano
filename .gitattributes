@@ -13,3 +13,6 @@
 
 # Files copied into the lab's Linux images keep Unix line endings.
 /lab/** text eol=lf
+
+# Kinds are sent to servers, and their test trees stand for files on them.
+/kinds/** text eol=lf

@@ -1,0 +1,9 @@
+{
+  "description": "Live values, files in every directory in the order they apply, a vendor file hidden by the administrator's, the slash form of a key, a link to /etc/sysctl.conf, values of several lines, and parameters that are never recorded",
+  "tools": {
+    "sysctl": { "stdout": "sysctl-a.txt", "exit": 0 }
+  },
+  "links": {
+    "etc/sysctl.d/99-sysctl.conf": "../sysctl.conf"
+  }
+}

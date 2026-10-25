@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/sysctl/schema.json",
+  "title": "Sysctl",
+  "description": "A kernel parameter, identified by its dotted name (net.ipv4.ip_forward).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the parameter.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present sets the value; absent removes Lemano's persisted line and leaves the live value as it is.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "value": {
+          "description": "The value, as sysctl prints it.",
+          "type": "string"
+        },
+        "persist": {
+          "description": "Also write the value to Lemano's drop-in file, so it holds after a reboot.",
+          "type": "boolean",
+          "default": true
+        },
+        "applyNow": {
+          "description": "Set the live value at once.",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
+    "status": {
+      "description": "The parameter as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "live": {
+          "description": "The value the kernel uses now, as sysctl -a prints it (several numbers are separated by tabs). Absent when the kernel has no such parameter, for example a module that is not loaded.",
+          "type": "string"
+        },
+        "persisted": {
+          "description": "The value the configuration files set at boot: the last one applied. Absent when no file sets the parameter.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The file that sets the persisted value.",
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "description": "Every file that sets the parameter, in the order they apply; the last one gives the persisted value.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["file", "value"],
+            "properties": {
+              "file": { "type": "string", "minLength": 1 },
+              "value": { "type": "string" }
+            }
+          }
+        }
+      },
+      "anyOf": [
+        { "required": ["live"] },
+        { "required": ["persisted", "source", "sources"] }
+      ],
+      "dependentRequired": {
+        "persisted": ["source", "sources"],
+        "source": ["persisted"],
+        "sources": ["persisted"]
+      }
+    }
+  }
+}

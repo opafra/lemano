@@ -1,0 +1,141 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+#
+# The helper library of Lemano's script kinds. The engine places it once
+# at the top of every script it sends to a host, and again in front of
+# each kind's step, so a step can call these functions without defining
+# them. It is POSIX sh and needs only base64, tr and, for
+# lemano_with_timeout, timeout from coreutils when present.
+#
+# Records are printed on standard output in Lemano's wire format: one
+# record per line, fields separated by a tab, free text base64-encoded.
+#
+#   lemano_emit_object KIND ID [FIELD VALUE]...  one object, field by field
+#   lemano_emit_field KIND ID FIELD VALUE        one field of one object
+#   lemano_emit_error KIND SCOPE MESSAGE         something that could not be read
+#   lemano_need TOOL...                          check that tools exist
+#   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
+#
+# Field names are plain ASCII without spaces. A dot nests fields and a
+# number indexes an array: "sources.0.file". The engine types each value
+# from the kind's schema.json (a string, an integer, a boolean).
+#
+# For kinds that print many objects, the shell variable lemano_awk holds
+# the same helpers as awk functions, to place in front of an awk program:
+#
+#   awk "$lemano_awk"' { lemano_o("Sysctl", $1, "live", $2) }'
+#
+#   lemano_b64(s)                       base64 of s
+#   lemano_o(kind, id, field, value)    print one field of one object
+#   lemano_e(kind, scope, message)      print an error
+#
+# Messages are fixed text written by the kind, never content read on the
+# host, so that no secret can reach an error.
+#
+# A step runs in a shell of its own with set -eu, LC_ALL=C, standard
+# input from /dev/null, and these variables:
+#
+#   LEMANO_KIND            the kind's name
+#   LEMANO_OP              the operation: discover
+#   LEMANO_ROOT            a directory to read files under: empty on a host,
+#                          a test tree in the kind's own tests
+#   LEMANO_INCLUDE_PATHS   extra paths the target asks to read, one per line
+#   LEMANO_EXCLUDE_PATHS   paths the target asks not to read, one per line
+#   LEMANO_COMMAND_TIMEOUT the time limit of the step, in seconds
+
+# lemano_b64 TEXT: TEXT in base64, on one line.
+lemano_b64() {
+	printf '%s' "$1" | base64 | tr -d '\n'
+}
+
+# lemano_emit_object KIND ID [FIELD VALUE]...: prints one O record per
+# field of the object KIND/ID. An object exists when at least one of its
+# fields is printed.
+lemano_emit_object() {
+	lemano_eo_kind=$1
+	lemano_eo_id=$(lemano_b64 "$2")
+	shift 2
+	while [ "$#" -ge 2 ]; do
+		printf 'O\t%s\t%s\t%s\t%s\n' "$lemano_eo_kind" "$lemano_eo_id" "$1" "$(lemano_b64 "$2")"
+		shift 2
+	done
+	if [ "$#" -ne 0 ]; then
+		lemano_emit_error "$lemano_eo_kind" "$1" "a field without a value"
+	fi
+}
+
+# lemano_emit_field KIND ID FIELD VALUE: prints one field of one object.
+lemano_emit_field() {
+	lemano_emit_object "$1" "$2" "$3" "$4"
+}
+
+# lemano_emit_error KIND SCOPE MESSAGE: prints an E record. KIND is the
+# kind (or "fact"), SCOPE what could not be read (a path, a tool, an
+# identity), MESSAGE fixed text. An empty SCOPE means the whole kind.
+lemano_emit_error() {
+	printf 'E\t%s\t%s\t%s\n' "$1" "$(lemano_b64 "$2")" "$(lemano_b64 "$3")"
+}
+
+# lemano_need TOOL...: returns 0 when every TOOL is found in PATH;
+# otherwise prints an E record for each missing one, naming the kind in
+# LEMANO_KIND, and returns 1. A kind usually stops there:
+#
+#   lemano_need sysctl || exit 0
+lemano_need() {
+	lemano_need_rc=0
+	for lemano_need_tool in "$@"; do
+		if ! command -v "$lemano_need_tool" >/dev/null 2>&1; then
+			lemano_emit_error "${LEMANO_KIND:-unknown}" "$lemano_need_tool" "$lemano_need_tool: command not found"
+			lemano_need_rc=1
+		fi
+	done
+	return "$lemano_need_rc"
+}
+
+# lemano_with_timeout SECONDS CMD [ARG]...: runs CMD and stops it, with
+# every process it started, after SECONDS (then after 5 more seconds with
+# SIGKILL). It returns CMD's exit status, or 124 when the time ran out
+# (137 when the command had to be killed). Without the timeout tool, CMD
+# runs without a limit; the engine's limit on the whole pass still holds.
+lemano_with_timeout() {
+	lemano_wt_seconds=$1
+	shift
+	if command -v timeout >/dev/null 2>&1; then
+		timeout -k 5 "$lemano_wt_seconds" "$@"
+	else
+		"$@"
+	fi
+}
+
+# The awk helpers. The base64 table maps each byte to its value; the
+# scripts run with LC_ALL=C, so awk handles bytes, not characters.
+# shellcheck disable=SC2016,SC2034 # awk code, for the steps that use it
+lemano_awk='
+function lemano_b64_setup(   i) {
+	lemano_b64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	for (i = 1; i < 256; i++) lemano_ord[sprintf("%c", i)] = i
+	lemano_b64_ready = 1
+}
+function lemano_b64(s,   n, i, a, b, c, v, out) {
+	if (!lemano_b64_ready) lemano_b64_setup()
+	n = length(s)
+	out = ""
+	for (i = 1; i <= n; i += 3) {
+		a = lemano_ord[substr(s, i, 1)]
+		b = (i + 1 <= n) ? lemano_ord[substr(s, i + 1, 1)] : 0
+		c = (i + 2 <= n) ? lemano_ord[substr(s, i + 2, 1)] : 0
+		v = a * 65536 + b * 256 + c
+		out = out substr(lemano_b64_chars, int(v / 262144) % 64 + 1, 1)
+		out = out substr(lemano_b64_chars, int(v / 4096) % 64 + 1, 1)
+		out = out ((i + 1 <= n) ? substr(lemano_b64_chars, int(v / 64) % 64 + 1, 1) : "=")
+		out = out ((i + 2 <= n) ? substr(lemano_b64_chars, v % 64 + 1, 1) : "=")
+	}
+	return out
+}
+function lemano_o(kind, id, field, value) {
+	printf "O\t%s\t%s\t%s\t%s\n", kind, lemano_b64(id), field, lemano_b64(value)
+}
+function lemano_e(kind, scope, message) {
+	printf "E\t%s\t%s\t%s\n", kind, lemano_b64(scope), lemano_b64(message)
+}
+'

@@ -1,7 +1,8 @@
 # Schemas
 
 This directory holds the JSON Schemas (draft 2020-12) for Lemano's file
-formats: target files, discovery documents and generations. Lemano
+formats: target files, discovery documents, generations, and the
+declaration of a kind (`kind.yaml`, in `kind.json`). Lemano
 validates its input and its records against them, and other tools can use
 them to read or produce the same formats.
 

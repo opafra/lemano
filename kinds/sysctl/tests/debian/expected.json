@@ -1,0 +1,95 @@
+{
+  "objects": [
+    {
+      "id": "dev.example.table",
+      "status": {
+        "live": "first line\n\nthird line"
+      }
+    },
+    {
+      "id": "kernel.sysrq",
+      "status": {
+        "live": "16",
+        "persisted": "16",
+        "source": "/usr/lib/sysctl.d/50-default.conf",
+        "sources": [
+          {
+            "file": "/usr/lib/sysctl.d/50-default.conf",
+            "value": "16"
+          }
+        ]
+      }
+    },
+    {
+      "id": "net.core.missing_key",
+      "status": {
+        "persisted": "3",
+        "source": "/etc/sysctl.d/10-vlan.conf",
+        "sources": [
+          {
+            "file": "/etc/sysctl.d/10-vlan.conf",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    {
+      "id": "net.ipv4.conf.eth0/100.rp_filter",
+      "status": {
+        "live": "1",
+        "persisted": "1",
+        "source": "/etc/sysctl.d/10-vlan.conf",
+        "sources": [
+          {
+            "file": "/etc/sysctl.d/10-vlan.conf",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "net.ipv4.ip_forward",
+      "status": {
+        "live": "1",
+        "persisted": "1",
+        "source": "/etc/sysctl.conf",
+        "sources": [
+          {
+            "file": "/usr/lib/sysctl.d/50-default.conf",
+            "value": "0"
+          },
+          {
+            "file": "/etc/sysctl.conf",
+            "value": "1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "net.ipv4.ip_local_port_range",
+      "status": {
+        "live": "32768\t60999"
+      }
+    },
+    {
+      "id": "vm.swappiness",
+      "status": {
+        "live": "10",
+        "persisted": "10",
+        "source": "/etc/sysctl.d/60-masked.conf",
+        "sources": [
+          {
+            "file": "/etc/sysctl.d/60-masked.conf",
+            "value": "10"
+          }
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "sysctl -a",
+      "message": "1 parameter(s) could not be read: permission denied"
+    }
+  ]
+}
