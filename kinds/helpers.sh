@@ -14,6 +14,7 @@
 #   lemano_emit_field KIND ID FIELD VALUE        one field of one object
 #   lemano_emit_error KIND SCOPE MESSAGE         something that could not be read
 #   lemano_emit_denied KIND SCOPE                not read for lack of privilege
+#   lemano_emit_unsupported KIND                 the kind cannot apply on this host
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
 #
@@ -42,6 +43,16 @@
 # is skipped (needs root) and the pass stays complete; on a target that
 # expects root, it makes the pass partial. An empty SCOPE says the whole
 # kind needs root.
+#
+# A kind that cannot apply on this host at all, because the host lacks
+# what the kind is about (Package on a host with neither dpkg nor rpm), is
+# not a failure and not a gap: it says so with lemano_emit_unsupported,
+# once, and prints nothing else. The engine then records the kind as not
+# supported on this host, its objects are absent, and the pass stays
+# complete. A tool that is missing on a host the kind does support is an
+# error, as lemano_need reports it. In awk, the same record is
+# lemano_e(kind, "", "not supported on this host"): the message is fixed
+# and the scope empty, and the engine recognises exactly that pair.
 #
 # A step runs in a shell of its own with set -eu, LC_ALL=C, standard
 # input from /dev/null, and these variables:
@@ -92,6 +103,16 @@ lemano_emit_error() {
 # denied".
 lemano_emit_denied() {
 	lemano_emit_error "$1" "$2" "permission denied"
+}
+
+# lemano_emit_unsupported KIND: prints the E record that says KIND cannot
+# apply on this host: an empty scope and the fixed message "not supported
+# on this host". The step stops there:
+#
+#   lemano_emit_unsupported Package
+#   exit 0
+lemano_emit_unsupported() {
+	lemano_emit_error "$1" "" "not supported on this host"
 }
 
 # lemano_need TOOL...: returns 0 when every TOOL is found in PATH;

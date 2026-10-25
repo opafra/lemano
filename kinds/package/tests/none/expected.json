@@ -3,7 +3,7 @@
   "errors": [
     {
       "scope": "",
-      "message": "no supported package manager on this host (dpkg or rpm)"
+      "message": "not supported on this host"
     }
   ]
 }

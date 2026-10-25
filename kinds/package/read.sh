@@ -272,5 +272,7 @@ if command -v dpkg-query >/dev/null 2>&1; then
 elif command -v rpm >/dev/null 2>&1; then
 	read_rhel
 else
-	lemano_emit_error Package "" "no supported package manager on this host (dpkg or rpm)"
+	# Neither dpkg nor rpm: the kind has nothing to read here, which is not
+	# a failure.
+	lemano_emit_unsupported Package
 fi

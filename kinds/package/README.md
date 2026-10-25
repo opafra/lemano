@@ -56,8 +56,11 @@ out.
 The package databases are readable by every user: the kind reads the same
 without root.
 
-- A host with neither `dpkg-query` nor `rpm` gives one error for the
-  whole kind; the other kinds are still read.
+- A host with neither `dpkg-query` nor `rpm` is not supported: the kind
+  prints one record that says so (`lemano_emit_unsupported`) and nothing
+  else. That is not an error: the kind is recorded as not supported on
+  this host, it has no objects, and the pass stays complete. The facts
+  step reports no installed kernel there for the same reason.
 - A tool that fails (`dpkg-query -W`, `apt-mark`, `apt-cache`, `rpm -qa`)
   gives an error naming it; the fields it would have given are left out.
 - A versionlock file only root may read is reported as permission denied,
