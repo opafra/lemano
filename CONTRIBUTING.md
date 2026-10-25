@@ -127,9 +127,11 @@ it under the project's licence. Sign off with:
 git commit -s
 ```
 
-This adds a `Signed-off-by:` line with your name and email address, which
-must match the commit author. Pull requests with commits that are not
-signed off cannot be merged.
+This adds a `Signed-off-by:` line with the name and email address of your
+git configuration, which must match the commit author. The name can be any
+known identity, such as the name you use on GitHub; anonymous contributions
+cannot be accepted. The email address can be your GitHub `noreply` address.
+Pull requests with commits that are not signed off cannot be merged.
 
 ## Pull requests
 
