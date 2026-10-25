@@ -5,78 +5,54 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"os"
-	"strconv"
-	"sync"
-	"time"
+	"log/slog"
 
 	"github.com/opafra/lemano/internal/engine"
+	"github.com/opafra/lemano/internal/lock"
 	"github.com/opafra/lemano/internal/store"
 )
 
-// newLocker returns the per-target locker the engine uses on store s.
-//
-// The locker here is local to this process: it keeps two passes of one
-// run off the same target, but not two processes. The store-backed lock,
-// shared by every process that opens the store, replaces it.
-func newLocker(_ *store.Store, engineVersion string) engine.Locker {
-	return &processLocker{held: map[string]engine.Holder{}, version: engineVersion}
+// newLocker returns the per-target locker the engine uses on store s: the
+// store's locks table, shared by every process that opens the store.
+func newLocker(s *store.Store, engineVersion string, log *slog.Logger) engine.Locker {
+	return storeLocker{l: lock.New(s, lock.Options{Logger: log, EngineVersion: engineVersion})}
 }
 
-// processLocker hands out per-target locks within one process.
-type processLocker struct {
-	mu      sync.Mutex
-	held    map[string]engine.Holder
-	version string
-	next    int
-}
+// storeLocker adapts the lock package to the engine's Locker, translating
+// its errors into the engine's own.
+type storeLocker struct{ l lock.Locker }
 
-type processLock struct {
-	l      *processLocker
-	target string
-	h      engine.Holder
-}
+type storeLock struct{ l lock.Lock }
 
-func (pl *processLock) Holder() engine.Holder { return pl.h }
+func (k storeLock) Holder() engine.Holder { return engine.Holder(k.l.Holder()) }
 
-func (pl *processLock) Release(context.Context) error {
-	pl.l.mu.Lock()
-	defer pl.l.mu.Unlock()
-	if cur, ok := pl.l.held[pl.target]; ok && cur.ID == pl.h.ID {
-		delete(pl.l.held, pl.target)
+func (k storeLock) Release(ctx context.Context) error { return k.l.Release(ctx) }
+
+func (s storeLocker) Acquire(ctx context.Context, target, command string) (engine.Lock, error) {
+	l, err := s.l.Acquire(ctx, target, command)
+	if err != nil {
+		return nil, lockError(err)
 	}
-	return nil
+	return storeLock{l: l}, nil
 }
 
-func (l *processLocker) Acquire(_ context.Context, target, command string) (engine.Lock, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if h, ok := l.held[target]; ok {
-		return nil, &engine.LockHeldError{Target: target, Holder: h}
-	}
-	l.next++
-	host, _ := os.Hostname()
-	h := engine.Holder{
-		ID:            "lock-" + strconv.Itoa(os.Getpid()) + "-" + strconv.Itoa(l.next),
-		User:          actor(),
-		Hostname:      host,
-		PID:           os.Getpid(),
-		Command:       command,
-		EngineVersion: l.version,
-		AcquiredAt:    time.Now().UTC(),
-	}
-	l.held[target] = h
-	return &processLock{l: l, target: target, h: h}, nil
-}
-
-func (l *processLocker) ForceUnlock(_ context.Context, target string) (engine.Holder, error) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	h, ok := l.held[target]
-	if !ok {
+func (s storeLocker) ForceUnlock(ctx context.Context, target string) (engine.Holder, error) {
+	h, err := s.l.ForceUnlock(ctx, target)
+	if errors.Is(err, lock.ErrNotLocked) {
 		return engine.Holder{}, fmt.Errorf("%s: %w", target, engine.ErrNotLocked)
 	}
-	delete(l.held, target)
-	return h, nil
+	if err != nil {
+		return engine.Holder{}, lockError(err)
+	}
+	return engine.Holder(h), nil
+}
+
+func lockError(err error) error {
+	var held *lock.HeldError
+	if errors.As(err, &held) {
+		return &engine.LockHeldError{Target: held.Target, Holder: engine.Holder(held.Holder)}
+	}
+	return err
 }

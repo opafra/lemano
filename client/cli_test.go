@@ -53,7 +53,6 @@ func newWorld(t *testing.T) *world {
 		store:   filepath.Join(home, ".local", "share", "lemano", "lemano.db"),
 		env:     map[string]string{},
 		fake:    fake.New(),
-		locker:  client.NewProcessLocker(),
 	}
 	if err := os.MkdirAll(w.targets, 0o700); err != nil {
 		t.Fatal(err)
@@ -263,7 +262,7 @@ func TestRekeyAndConfirmIdentity(t *testing.T) {
 func TestLockHeldAndUnlock(t *testing.T) {
 	w := newWorld(t)
 	slow := ok(testutil.DebianFacts("web-07"))
-	slow.Delay = 400 * time.Millisecond
+	slow.Delay = 3 * time.Second
 	w.addTarget("web-07", slow)
 	w.addTarget("db-01", ok(testutil.DebianFacts("db-01")))
 	w.must(cli.ExitOK, "init")
@@ -271,13 +270,29 @@ func TestLockHeldAndUnlock(t *testing.T) {
 	var wg sync.WaitGroup
 	var first int
 	wg.Go(func() { first, _, _ = w.lemano("discover", "web-07", "-f", w.targets) })
-	time.Sleep(150 * time.Millisecond)
+	// Wait until the first discover holds the lock, however long it takes
+	// to start, rather than for a fixed time.
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		held, err := client.LockHeld(context.Background(), client.Options{StorePath: w.store}, "web-07")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if held {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the first discover never took the lock")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	start := time.Now()
 	code, _, stderr := w.lemano("discover", "web-07", "-f", w.targets)
 	if code != cli.ExitLock {
 		t.Errorf("second discover: exit %d, want %d; stderr %s", code, cli.ExitLock, stderr)
 	}
-	if time.Since(start) > 300*time.Millisecond {
+	// The first pass holds the lock for seconds more: a second discover
+	// that waited for it would take about that long.
+	if time.Since(start) > 1500*time.Millisecond {
 		t.Error("the second discover waited for the lock")
 	}
 	contains(t, "held", stderr, "web-07 is locked by", "(pid", "discover", "lemano unlock web-07 --force")
@@ -287,11 +302,11 @@ func TestLockHeldAndUnlock(t *testing.T) {
 		t.Errorf("first discover: exit %d", first)
 	}
 
-	lk, err := w.locker.Acquire(context.Background(), "web-07", "discover")
+	release, err := client.HoldLock(context.Background(), client.Options{StorePath: w.store}, "web-07")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = lk
+	defer release()
 	stdout, _ := w.must(cli.ExitOK, "unlock", "web-07", "--force")
 	contains(t, "unlock", stdout, "Released the lock on web-07")
 	_, stderr = w.must(cli.ExitError, "unlock", "web-07", "--force")

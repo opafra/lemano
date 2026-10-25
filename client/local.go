@@ -49,7 +49,7 @@ type local struct {
 	// Seams for tests; production values are set by NewLocal.
 	connect   func(knownHosts string, acceptNew bool) (connector.Connector, error)
 	rekeyer   func(knownHosts string) (engine.Rekeyer, error)
-	newLocker func(s *store.Store, engineVersion string) engine.Locker
+	newLocker func(s *store.Store, engineVersion string, log *slog.Logger) engine.Locker
 
 	mu    sync.Mutex
 	store *store.Store
@@ -133,7 +133,7 @@ func (l *local) engine(ctx context.Context) (*engine.Engine, error) {
 	}
 	eng, err := engine.New(engine.Config{
 		Store:   st,
-		Locker:  l.newLocker(st, l.opts.EngineVersion),
+		Locker:  l.newLocker(st, l.opts.EngineVersion, l.log),
 		Connect: func(acceptNew bool) (connector.Connector, error) { return l.connect(knownHosts, acceptNew) },
 		Rekeyer: rk,
 		Logger:  l.log,
