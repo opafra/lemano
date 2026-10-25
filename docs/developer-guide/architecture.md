@@ -43,7 +43,8 @@ Packages marked *planned* do not exist yet.
 | `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
 | `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, and cloud-init data for a VM. |
-| `test/integration` | End-to-end tests, behind the `integration` build tag, that run against the lab. |
+| `test/integration` | Integration tests of the engine's packages against the lab, behind the `integration` build tag. |
+| `test/e2e` | End-to-end tests of the built `lemano` binary against the lab: exit codes, `-o json` output and the files it writes. Behind the `e2e` build tag. |
 | `docs` | User and contributor documentation. |
 
 ## Invariants

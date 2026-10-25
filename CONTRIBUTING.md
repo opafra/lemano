@@ -43,6 +43,8 @@ golangci-lint.
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
 | `make test-integration` | Runs the integration tests against the running lab |
+| `make test-e2e` | Runs the end-to-end tests of the binary against the running lab |
+| `make test-e2e-docker` | Runs the end-to-end tests in a container on the lab's network |
 | `make check` | Runs every check except the lab and the integration tests |
 
 ### The test lab
@@ -85,7 +87,39 @@ docker run --rm --network lemano-lab -v "$PWD:/src" -w /src \
 for a Debian 12 virtual machine into `lab/.state/vm/`, for the reboot tests
 that containers cannot do (they share the host kernel's boot ID). The script
 says how to boot the VM; run the tests against it with
-`LEMANO_LAB_STATE=lab/.state/vm`.
+`LEMANO_LAB_STATE=lab/.state/vm`, and the end-to-end tests also with
+`LEMANO_E2E_REBOOT=1`.
+
+### End-to-end tests
+
+`test/integration` checks the engine's packages against the lab. The tests in
+`test/e2e` check the program: they build `lemano`, run it as a user would
+(`init`, `discover`, `history`, `verify`, `unlock`, and so on) and assert on
+its exit codes, on its `-o json` output and on the files it writes. Human
+output is matched loosely. Each test runs the binary with a home and XDG
+folders of its own, so with its own store, key and `known_hosts`; the only
+thing tests share is the lab's hosts. A test that changes a host (its host
+name, its machine ID) runs alone and puts the host back when it ends.
+
+```sh
+make lab-up
+make test-e2e            # on Linux, or anywhere the lab's network is reachable
+make test-e2e-docker     # in a container on the lab's network (Docker Desktop)
+make lab-down
+```
+
+`make test-e2e` fails with a message when the lab is not running. Calling
+`go test -tags e2e ./test/e2e/...` directly skips the tests that need a host
+when there is no lab state, and still runs the rest. Two variables change
+what is tested: `LEMANO_BINARY` names a binary to test instead of building
+one, and `LEMANO_LAB_STATE` names another folder of target files
+(`lab/.state/vm` for the virtual machine). `make test-e2e-docker` runs the
+`tests` service of `lab/compose.yaml`; it fetches the Go modules in a first
+step and then runs the tests without a route to the outside.
+
+The test that reboots the virtual machine runs only with
+`LEMANO_E2E_REBOOT=1`, against the machine's target files; containers cannot
+reboot.
 
 ## Dependencies
 

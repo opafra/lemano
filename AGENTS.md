@@ -16,6 +16,7 @@ make lint        # golangci-lint with .golangci.yml
 make check       # every check, including fmt-check, tidy-check, verify, vuln, headers
 make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker)
 make test-integration   # integration tests against the running lab
+make test-e2e           # end-to-end tests of the lemano binary against the running lab
 make lab-down    # stop the lab
 ```
 
@@ -50,7 +51,8 @@ detector and golangci-lint v2. A change is ready when
 - No global mutable state and no `init()` with side effects.
 - Tests sit beside the code, are table-driven, and compare values with
   `github.com/google/go-cmp`. Parsers of outside input have fuzz tests.
-  Integration tests carry the `integration` build tag.
+  Integration tests carry the `integration` build tag, end-to-end tests the
+  `e2e` tag.
 - Exported names have doc comments. `gofmt` output only.
 
 ## Architecture rules
