@@ -97,10 +97,8 @@ func parsePattern(p string) pattern {
 // Excluded reports whether path p is left out.
 func (e *Excluder) Excluded(p string) bool {
 	p = path.Clean(p)
-	for _, t := range e.target {
-		if matchPrefix(strings.Split(strings.Trim(path.Clean(t), "/"), "/"), strings.Split(strings.Trim(p, "/"), "/")) {
-			return true
-		}
+	if MatchPaths(e.target, p) {
+		return true
 	}
 	rel, ok := strings.CutPrefix(p, EtcRoot+"/")
 	if !ok {
@@ -118,6 +116,20 @@ func (e *Excluder) Excluded(p string) bool {
 			if ok, _ := path.Match(pat.parts[0], el); ok {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+// MatchPaths reports whether path p is one of paths, or lies below one of
+// them. paths are absolute paths or patterns, where "*", "?" and "[...]"
+// match within one path element, as a target's excludePaths and
+// contentExcludePaths are written.
+func MatchPaths(paths []string, p string) bool {
+	elems := strings.Split(strings.Trim(path.Clean(p), "/"), "/")
+	for _, t := range paths {
+		if matchPrefix(strings.Split(strings.Trim(path.Clean(t), "/"), "/"), elems) {
+			return true
 		}
 	}
 	return false

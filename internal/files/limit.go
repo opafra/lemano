@@ -4,9 +4,11 @@
 package files
 
 import (
+	"bytes"
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // Content size limits. A file larger than its target's limit keeps its
@@ -38,7 +40,25 @@ const (
 	ContentField = "content"
 	// OversizeField is true for a file larger than the content limit.
 	OversizeField = "oversize"
+	// ContentExcludedField is true for a file whose content the target
+	// asks not to store (contentExcludePaths).
+	ContentExcludedField = "contentExcluded"
+	// BinaryField is true for stored content that is not text.
+	BinaryField = "binary"
 )
+
+// EngineFields are the File status fields the engine sets. A host never
+// reports them; any it sends are dropped before the engine fills them.
+var EngineFields = []string{
+	SHA256MacField, ContentHashField, ContentField, OversizeField,
+	ContentExcludedField, BinaryField, ParkedCopiesField,
+}
+
+// Binary reports whether content is not text: it holds a NUL byte or is
+// not valid UTF-8.
+func Binary(content []byte) bool {
+	return bytes.IndexByte(content, 0) >= 0 || !utf8.Valid(content)
+}
 
 // ParseContentLimit reads a target's contentLimit: a number of bytes,
 // optionally followed by k (1000), M (1000000), Ki (1024) or Mi

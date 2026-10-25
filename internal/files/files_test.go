@@ -63,6 +63,45 @@ func TestExcluded(t *testing.T) {
 	}
 }
 
+func TestMatchPaths(t *testing.T) {
+	paths := []string{"/etc/app/token", "/etc/ssl/private", "/etc/*/secret.key"}
+	for _, tt := range []struct {
+		path string
+		want bool
+	}{
+		{"/etc/app/token", true},
+		{"/etc/app/token2", false},
+		{"/etc/ssl/private/server.key", true},
+		{"/etc/nginx/secret.key", true},
+		{"/etc/nginx/sub/secret.key", false},
+		{"/etc/hosts", false},
+	} {
+		if got := MatchPaths(paths, tt.path); got != tt.want {
+			t.Errorf("MatchPaths(%q) = %v, want %v", tt.path, got, tt.want)
+		}
+	}
+	if MatchPaths(nil, "/etc/hosts") {
+		t.Error("no paths match nothing")
+	}
+}
+
+func TestBinary(t *testing.T) {
+	for _, tt := range []struct {
+		in   []byte
+		want bool
+	}{
+		{[]byte("text\n"), false},
+		{[]byte("caf\xc3\xa9\n"), false},
+		{[]byte{}, false},
+		{[]byte("a\x00b"), true},
+		{[]byte("\xff\xfe"), true},
+	} {
+		if got := Binary(tt.in); got != tt.want {
+			t.Errorf("Binary(%q) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
 func TestFoldParked(t *testing.T) {
 	paths := []string{
 		"/etc/ssh/sshd_config", "/etc/ssh/sshd_config.dpkg-dist", "/etc/ssh/sshd_config.dpkg-old",
