@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/group/schema.json",
+  "title": "Group",
+  "description": "A local group, identified by its name, as /etc/group lists it.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the group.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present creates or updates the group; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "gid": { "description": "The numeric group ID.", "type": "integer", "minimum": 0 },
+        "system": { "description": "Create a system group.", "type": "boolean", "default": false },
+        "members": {
+          "description": "Accounts the group lists as members, by name.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "exclusiveMembers": {
+          "description": "The group lists only the declared members; others are reported.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "status": {
+      "description": "The group as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gid"],
+      "properties": {
+        "gid": { "description": "The numeric group ID.", "type": "integer", "minimum": 0 },
+        "members": {
+          "description": "The accounts /etc/group lists as members, sorted, each once. Absent when there are none. Accounts whose primary group this is are not listed here; their own gid says so.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

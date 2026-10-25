@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "/etc/group",
+      "message": "file not found"
+    }
+  ]
+}

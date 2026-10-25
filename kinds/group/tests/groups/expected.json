@@ -1,0 +1,50 @@
+{
+  "objects": [
+    {
+      "id": "docker",
+      "status": {
+        "gid": 999
+      }
+    },
+    {
+      "id": "root",
+      "status": {
+        "gid": 0
+      }
+    },
+    {
+      "id": "sudo",
+      "status": {
+        "gid": 27,
+        "members": [
+          "alice",
+          "bob"
+        ]
+      }
+    },
+    {
+      "id": "users",
+      "status": {
+        "gid": 100,
+        "members": [
+          "alice",
+          "bob"
+        ]
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "sudo",
+      "message": "listed more than once in /etc/group; the first entry is read"
+    },
+    {
+      "scope": "broken",
+      "message": "not a valid /etc/group entry"
+    },
+    {
+      "scope": "/etc/group",
+      "message": "entries that refer to the name service (+ or -) are not read"
+    }
+  ]
+}

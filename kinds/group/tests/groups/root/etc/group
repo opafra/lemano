@@ -1,0 +1,7 @@
+root:x:0:
+sudo:x:27:bob,alice
+users:x:100:bob,alice,bob,
+docker:!:999:
+sudo:x:28:carol
+broken:x:abc:
++nisgroup::
