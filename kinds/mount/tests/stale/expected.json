@@ -1,0 +1,70 @@
+{
+  "objects": [
+    {
+      "id": "/m1",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/sdb1",
+          "fstype": "ext4",
+          "options": "rw,relatime"
+        },
+        "mounted": true
+      }
+    },
+    {
+      "id": "/m2",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/sdb2",
+          "fstype": "ext4",
+          "options": "rw,relatime"
+        },
+        "mounted": true
+      }
+    },
+    {
+      "id": "/m3",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/sdb3",
+          "fstype": "ext4",
+          "options": "rw,relatime"
+        },
+        "mounted": true
+      }
+    },
+    {
+      "id": "/m4",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/sdb4",
+          "fstype": "ext4",
+          "options": "rw,relatime"
+        },
+        "mounted": true
+      }
+    },
+    {
+      "id": "/m5",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/sdb5",
+          "fstype": "ext4",
+          "options": "rw,relatime"
+        },
+        "mounted": true
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "usage",
+      "message": "usage not read for 5 mount point(s): statfs did not answer in time"
+    }
+  ]
+}

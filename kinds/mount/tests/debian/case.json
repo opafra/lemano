@@ -1,0 +1,6 @@
+{
+  "description": "A container-like host: the root overlay, kernel and virtual filesystems, per-login tmpfs, a snap and a container layer (all left out), a bind mount of a file, fstab lines (a mounted one with other options, one not mounted, escaped spaces, a swap line, a duplicate mount point, a trailing slash), a network filesystem, and usage",
+  "tools": {
+    "findmnt": { "stdout": "findmnt.txt", "exit": 0 }
+  }
+}

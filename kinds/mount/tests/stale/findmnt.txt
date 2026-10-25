@@ -1,0 +1,5 @@
+TARGET="/m1" SOURCE="/dev/sdb1" FSTYPE="ext4" OPTIONS="rw,relatime"
+TARGET="/m2" SOURCE="/dev/sdb2" FSTYPE="ext4" OPTIONS="rw,relatime"
+TARGET="/m3" SOURCE="/dev/sdb3" FSTYPE="ext4" OPTIONS="rw,relatime"
+TARGET="/m4" SOURCE="/dev/sdb4" FSTYPE="ext4" OPTIONS="rw,relatime"
+TARGET="/m5" SOURCE="/dev/sdb5" FSTYPE="ext4" OPTIONS="rw,relatime"

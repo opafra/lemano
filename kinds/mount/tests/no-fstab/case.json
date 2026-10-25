@@ -1,0 +1,7 @@
+{
+  "description": "A host without /etc/fstab (a container or a minimal image): the live mounts only, and no error",
+  "tools": {
+    "findmnt": { "stdout": "findmnt.txt", "exit": 0 },
+    "stat": { "stdout": "stat.txt", "exit": 0 }
+  }
+}

@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Mount
+version: 1.0.0
+family: linux
+description: A filesystem mounted at a path or listed in /etc/fstab, or both
+
+# The mount point.
+identity: [path]
+
+fields:
+  # Usage moves with every write to the filesystem.
+  volatile: [usage]
+
+adapters:
+  any:
+    needs: [findmnt]
+    # fstab has no drop-in directory: a later apply step edits the line of
+    # the mount point.
+    persistFile: /etc/fstab
+
+safety:
+  heal: true
+  delete: false
+  # What is mounted, and with which options, depends on the host's own
+  # mount namespace and on devices a container does not have.
+  needsVM: true

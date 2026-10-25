@@ -1,0 +1,9 @@
+# /etc/fstab: static file system information.
+UUID=1111-2222 /boot ext4 defaults 0 2
+/dev/sdb1	/data	ext4	defaults,noatime	0	2
+/dev/sdc1 /mnt/a\040b xfs defaults 0 0
+/dev/disk/by-label/win /mnt/win\040disk/ ntfs-3g noauto,uid=1000
+/swapfile none swap sw 0 0
+UUID=aaaa-bbbb /var ext4 defaults
+UUID=cccc-dddd /var ext4 defaults 0 1
+# a comment

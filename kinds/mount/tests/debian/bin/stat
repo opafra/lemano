@@ -1,0 +1,4 @@
+#!/bin/sh
+# A fake stat -f: every filesystem has 1000 blocks of 4096 bytes, 400 free
+# and 300 free for an ordinary user.
+cat "$LEMANO_CASE/stat.txt"

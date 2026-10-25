@@ -1,0 +1,156 @@
+{
+  "objects": [
+    {
+      "id": "/",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "overlay",
+          "fstype": "overlay",
+          "options": "rw,relatime,lowerdir=/var/lib/docker/overlay2/l/AAA:/var/lib/docker/overlay2/l/BBB,upperdir=/var/lib/docker/overlay2/x/diff,workdir=/var/lib/docker/overlay2/x/work"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    },
+    {
+      "id": "/boot",
+      "status": {
+        "fstab": {
+          "device": "UUID=1111-2222",
+          "dump": 0,
+          "fstype": "ext4",
+          "options": "defaults",
+          "pass": 2
+        },
+        "inFstab": true,
+        "mounted": false
+      }
+    },
+    {
+      "id": "/data",
+      "status": {
+        "fstab": {
+          "device": "/dev/sdb1",
+          "dump": 0,
+          "fstype": "ext4",
+          "options": "defaults,noatime",
+          "pass": 2
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/dev/sdb1",
+          "fstype": "ext4",
+          "options": "rw,noatime,errors=remount-ro"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    },
+    {
+      "id": "/mnt/a b",
+      "status": {
+        "fstab": {
+          "device": "/dev/sdc1",
+          "dump": 0,
+          "fstype": "xfs",
+          "options": "defaults",
+          "pass": 0
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/dev/sdc1",
+          "fstype": "xfs",
+          "options": "rw,relatime,attr2,inode64"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    },
+    {
+      "id": "/mnt/win disk",
+      "status": {
+        "fstab": {
+          "device": "/dev/disk/by-label/win",
+          "dump": 0,
+          "fstype": "ntfs-3g",
+          "options": "noauto,uid=1000",
+          "pass": 0
+        },
+        "inFstab": true,
+        "mounted": false
+      }
+    },
+    {
+      "id": "/srv/nfs",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "fileserver:/export/home",
+          "fstype": "nfs4",
+          "options": "rw,relatime,vers=4.2,rsize=1048576,hard,proto=tcp"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    },
+    {
+      "id": "/tmp",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "tmpfs",
+          "fstype": "tmpfs",
+          "options": "rw,nosuid,nodev,noexec,relatime"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    },
+    {
+      "id": "/var",
+      "status": {
+        "fstab": {
+          "device": "UUID=aaaa-bbbb",
+          "dump": 0,
+          "fstype": "ext4",
+          "options": "defaults",
+          "pass": 0
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/dev/sde[/data/docker/volumes/7e6d/_data]",
+          "fstype": "ext4",
+          "options": "rw,relatime"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 1228800,
+          "sizeBytes": 4096000,
+          "usedBytes": 2457600
+        }
+      }
+    }
+  ],
+  "errors": []
+}

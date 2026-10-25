@@ -1,0 +1,39 @@
+{
+  "objects": [
+    {
+      "id": "/",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/vda1",
+          "fstype": "ext4",
+          "options": "rw,relatime,discard,errors=remount-ro"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 368640000,
+          "sizeBytes": 1073741824,
+          "usedBytes": 664141824
+        }
+      }
+    },
+    {
+      "id": "/boot/efi",
+      "status": {
+        "inFstab": false,
+        "live": {
+          "device": "/dev/vda15",
+          "fstype": "vfat",
+          "options": "rw,relatime,fmask=0077,dmask=0077"
+        },
+        "mounted": true,
+        "usage": {
+          "availBytes": 368640000,
+          "sizeBytes": 1073741824,
+          "usedBytes": 664141824
+        }
+      }
+    }
+  ],
+  "errors": []
+}

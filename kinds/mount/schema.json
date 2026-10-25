@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/mount/schema.json",
+  "title": "Mount",
+  "description": "A filesystem at a mount point, as mounted now and as listed in /etc/fstab.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the mount point.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "mounted: in fstab and mounted; unmounted: in fstab, not mounted; present: in fstab only; absent: not in fstab.",
+          "enum": ["mounted", "unmounted", "present", "absent"],
+          "default": "mounted"
+        },
+        "device": {
+          "description": "What is mounted: a device, UUID=..., LABEL=... or a network path. Prefer UUID=.",
+          "type": "string",
+          "minLength": 1
+        },
+        "fstype": { "type": "string", "minLength": 1 },
+        "options": { "type": "string", "default": "defaults" },
+        "dump": { "type": "integer", "minimum": 0, "default": 0 },
+        "pass": { "type": "integer", "minimum": 0, "default": 0 },
+        "createMountpoint": {
+          "description": "Create the directory when it does not exist.",
+          "type": "boolean",
+          "default": false
+        }
+      }
+    },
+    "status": {
+      "description": "The mount point as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mounted", "inFstab"],
+      "properties": {
+        "mounted": {
+          "description": "Whether a filesystem is mounted here now.",
+          "type": "boolean"
+        },
+        "inFstab": {
+          "description": "Whether /etc/fstab has a line for this mount point.",
+          "type": "boolean"
+        },
+        "live": {
+          "description": "The mount as the kernel lists it; absent when nothing is mounted here.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["device", "fstype", "options"],
+          "properties": {
+            "device": {
+              "description": "The source as the kernel reports it; for a bind mount of a directory, the device followed by the directory in brackets.",
+              "type": "string"
+            },
+            "fstype": { "type": "string" },
+            "options": {
+              "description": "The mount options, as the kernel prints them (in its order).",
+              "type": "string"
+            }
+          }
+        },
+        "fstab": {
+          "description": "The line of /etc/fstab for this mount point; absent when there is none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["device", "fstype", "options", "dump", "pass"],
+          "properties": {
+            "device": { "type": "string" },
+            "fstype": { "type": "string" },
+            "options": { "type": "string" },
+            "dump": { "type": "integer", "minimum": 0 },
+            "pass": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "usage": {
+          "description": "Space on the filesystem. Volatile; absent when the filesystem is not mounted or could not be queried in time.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sizeBytes", "usedBytes", "availBytes"],
+          "properties": {
+            "sizeBytes": { "type": "integer", "minimum": 0 },
+            "usedBytes": { "type": "integer", "minimum": 0 },
+            "availBytes": {
+              "description": "What an ordinary user can still use; less than size minus used when the filesystem keeps a reserve.",
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  }
+}

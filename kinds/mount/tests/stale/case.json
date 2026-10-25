@@ -1,0 +1,6 @@
+{
+  "description": "Filesystems that do not answer: stat times out for the first three mount points, the other two are not tried, and one error counts them",
+  "tools": {
+    "findmnt": { "stdout": "findmnt.txt", "exit": 0 }
+  }
+}

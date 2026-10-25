@@ -1,0 +1,8 @@
+#!/bin/sh
+# A fake timeout: stat never answers (as on a stale network mount), any
+# other command runs. The step calls it as: timeout -k SECONDS LIMIT CMD...
+shift 3
+case $1 in
+stat) exit 124 ;;
+esac
+exec "$@"

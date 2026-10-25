@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "findmnt",
+      "message": "findmnt: command not found"
+    }
+  ]
+}

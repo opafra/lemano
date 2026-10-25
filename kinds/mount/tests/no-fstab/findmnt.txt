@@ -1,0 +1,3 @@
+TARGET="/" SOURCE="/dev/vda1" FSTYPE="ext4" OPTIONS="rw,relatime,discard,errors=remount-ro"
+TARGET="/proc" SOURCE="proc" FSTYPE="proc" OPTIONS="rw,nosuid,nodev,noexec,relatime"
+TARGET="/boot/efi" SOURCE="/dev/vda15" FSTYPE="vfat" OPTIONS="rw,relatime,fmask=0077,dmask=0077"
