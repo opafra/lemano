@@ -55,6 +55,9 @@ type DiscoverySpec struct {
 	IncludePaths []string `json:"includePaths,omitempty"`
 	// ExcludePaths are files or directories, or patterns, not read.
 	ExcludePaths []string `json:"excludePaths,omitempty"`
+	// ContentExcludePaths are files or directories, or patterns, read
+	// without storing their content.
+	ContentExcludePaths []string `json:"contentExcludePaths,omitempty"`
 	// ContentLimit is the largest file whose content is stored, in bytes.
 	ContentLimit int64 `json:"contentLimit"`
 }

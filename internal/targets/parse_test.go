@@ -68,15 +68,17 @@ func TestParseDiscovery(t *testing.T) {
 		"  discovery:",
 		"    includePaths: [/opt/app/etc, /srv/conf/app.ini]",
 		"    excludePaths: [/etc/secret, '/etc/*.bak']",
+		"    contentExcludePaths: [/etc/app/token, '/etc/ssl/private/*.key']",
 		"    contentLimit: 512Ki")
 	got, err := Parse(file, []byte(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Discovery{
-		IncludePaths: []string{"/opt/app/etc", "/srv/conf/app.ini"},
-		ExcludePaths: []string{"/etc/secret", "/etc/*.bak"},
-		ContentLimit: 512 << 10,
+		IncludePaths:        []string{"/opt/app/etc", "/srv/conf/app.ini"},
+		ExcludePaths:        []string{"/etc/secret", "/etc/*.bak"},
+		ContentExcludePaths: []string{"/etc/app/token", "/etc/ssl/private/*.key"},
+		ContentLimit:        512 << 10,
 	}
 	if diff := cmp.Diff(want, got[0].Discovery); diff != "" {
 		t.Errorf("discovery (-want +got):\n%s", diff)
@@ -87,6 +89,7 @@ func TestParseDiscovery(t *testing.T) {
 		{"root exclude", "    excludePaths: [/]", "spec.discovery.excludePaths"},
 		{"trailing slash", "    excludePaths: [/etc/]", "spec.discovery.excludePaths"},
 		{"control character", "    excludePaths: [\"/etc/a\\tb\"]", "spec.discovery.excludePaths"},
+		{"relative content exclude", "    contentExcludePaths: [etc/app]", "spec.discovery.contentExcludePaths"},
 		{"limit too large", "    contentLimit: 51M", "spec.discovery.contentLimit"},
 		{"limit zero", "    contentLimit: \"0\"", "spec.discovery.contentLimit"},
 		{"limit unit", "    contentLimit: 1GB", "spec.discovery.contentLimit"},

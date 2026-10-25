@@ -285,6 +285,7 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	disc := mapField(mapField(root, "spec"), "discovery")
 	t.Discovery.IncludePaths = stringList(disc, "includePaths")
 	t.Discovery.ExcludePaths = stringList(disc, "excludePaths")
+	t.Discovery.ContentExcludePaths = stringList(disc, "contentExcludePaths")
 	t.Discovery.ContentLimit = files.DefaultContentLimit
 	if s, ok := disc["contentLimit"].(string); ok {
 		n, err := files.ParseContentLimit(s)

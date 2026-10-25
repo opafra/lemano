@@ -42,7 +42,8 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 	d := t.Discovery
 	out.Spec.Discovery = &v1alpha1.DiscoverySpec{
 		IncludePaths: slices.Clone(d.IncludePaths), ExcludePaths: slices.Clone(d.ExcludePaths),
-		ContentLimit: d.ContentLimit,
+		ContentExcludePaths: slices.Clone(d.ContentExcludePaths),
+		ContentLimit:        d.ContentLimit,
 	}
 	return out
 }

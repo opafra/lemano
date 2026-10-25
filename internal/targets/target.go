@@ -77,6 +77,10 @@ type Discovery struct {
 	IncludePaths []string
 	// ExcludePaths are files or directories, or patterns, not to read.
 	ExcludePaths []string
+	// ContentExcludePaths are files or directories, or patterns, that are
+	// read but whose content is never stored: they keep their metadata
+	// and a keyed hash only.
+	ContentExcludePaths []string
 	// ContentLimit is the largest file whose content is stored, in bytes;
 	// [files.DefaultContentLimit] when the file does not say.
 	ContentLimit int64

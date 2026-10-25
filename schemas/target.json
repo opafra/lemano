@@ -68,6 +68,13 @@
               "maxItems": 256,
               "items": { "$ref": "#/$defs/absolutePath" }
             },
+            "contentExcludePaths": {
+              "description": "Files or directories that are read but whose content is never stored: they keep their metadata and a keyed hash of their content, so a change is still seen, but it cannot be shown or reverted. Absolute paths; '*', '?' and '[...]' match within one path element. A directory covers everything below it.",
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 256,
+              "items": { "$ref": "#/$defs/absolutePath" }
+            },
             "contentLimit": {
               "description": "The largest file whose content is stored: a number of bytes, optionally followed by k, M, Ki or Mi, at most 50M. Larger files keep their metadata and a keyed hash only. Default 1Mi.",
               "type": "string",
