@@ -73,7 +73,7 @@
           "type": "boolean"
         },
         "origin": {
-          "description": "Where the installed version can be installed from: the first repository that offers it (its URI, then its suite and component), or local when no configured repository offers it.",
+          "description": "Where the installed version comes from. apt: the first repository that offers it (its URI, then its suite and component), or local when no configured repository offers it. dnf: the repository its latest transaction installed it from (a repository ID, or @System and @commandline as dnf names them), or local when no transaction names it (installed with rpm directly).",
           "type": "string",
           "minLength": 1
         },
@@ -83,13 +83,13 @@
           "minLength": 1
         },
         "unavailable": {
-          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host even when it only reads. NoDnfHistory: the host has no dnf history database, so nothing records why a package is installed. DnfHistoryNotRead: the history database could not be read in this pass; the pass's errors say why.",
+          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host even when it only reads. NoDnfHistory: the host has no dnf history database, so nothing records why a package is installed or where it came from. DnfHistoryNotRead: the history database could not be read in this pass; the pass's errors say why.",
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,
           "properties": {
             "manual": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
-            "origin": { "enum": ["NeedsDnf"] },
+            "origin": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
             "candidate": { "enum": ["NeedsDnf"] }
           }
         }

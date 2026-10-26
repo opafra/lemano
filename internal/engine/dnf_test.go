@@ -40,7 +40,9 @@ func dnfHistory(t *testing.T) (main, wal []byte) {
 	}
 	exec(`CREATE TABLE trans (id INTEGER PRIMARY KEY, dt_begin INTEGER NOT NULL, dt_end INTEGER, releasever TEXT NOT NULL, user_id INTEGER NOT NULL, cmdline TEXT, state INTEGER NOT NULL);
 		CREATE TABLE trans_item (id INTEGER PRIMARY KEY AUTOINCREMENT, trans_id INTEGER, item_id INTEGER, repo_id INTEGER, action INTEGER NOT NULL, reason INTEGER NOT NULL, state INTEGER NOT NULL);
-		CREATE TABLE rpm (item_id INTEGER UNIQUE NOT NULL, name TEXT NOT NULL, epoch INTEGER NOT NULL, version TEXT NOT NULL, release TEXT NOT NULL, arch TEXT NOT NULL)`)
+		CREATE TABLE rpm (item_id INTEGER UNIQUE NOT NULL, name TEXT NOT NULL, epoch INTEGER NOT NULL, version TEXT NOT NULL, release TEXT NOT NULL, arch TEXT NOT NULL);
+		CREATE TABLE repo (id INTEGER PRIMARY KEY, repoid TEXT NOT NULL);
+		INSERT INTO repo VALUES (1, 'baseos')`)
 	item := 0
 	trans := func(id, at int64, uid int64, cmdline string, items ...[3]any) {
 		exec(`INSERT INTO trans VALUES (?, ?, ?, '9', ?, ?, 1)`, id, at, at+2, uid, cmdline)
@@ -106,8 +108,17 @@ func TestDnfManual(t *testing.T) {
 		if st["manual"] != want {
 			t.Errorf("%s: manual = %v, want %v", id, st["manual"], want)
 		}
-		if u, _ := st["unavailable"].(map[string]any); u["manual"] != nil || u["origin"] != "NeedsDnf" {
-			t.Errorf("%s: unavailable = %v, want origin and candidate only", id, u)
+		if u, _ := st["unavailable"].(map[string]any); u["manual"] != nil || u["origin"] != nil || u["candidate"] != "NeedsDnf" {
+			t.Errorf("%s: unavailable = %v, want candidate only", id, u)
+		}
+		// The repository dnf recorded; nothing names a package installed
+		// with rpm.
+		wantOrigin := "baseos"
+		if id == "hand-made" {
+			wantOrigin = "local"
+		}
+		if st["origin"] != wantOrigin {
+			t.Errorf("%s: origin = %v, want %s", id, st["origin"], wantOrigin)
 		}
 	}
 	if call := h.fake.Calls()[1].Script; !bytes.Contains(call, []byte(b64(discovery.DnfHistoryWAL))) {
@@ -119,7 +130,7 @@ func TestDnfManual(t *testing.T) {
 }
 
 // TestDnfManualUnavailable: without a history database, or with one that
-// cannot be read, manual stays unavailable with the reason.
+// cannot be read, manual and origin stay unavailable with the reason.
 func TestDnfManualUnavailable(t *testing.T) {
 	for _, c := range []struct {
 		name   string
@@ -142,8 +153,8 @@ func TestDnfManualUnavailable(t *testing.T) {
 				t.Errorf("result = %s, want partial: the history could not be read", r.Result)
 			}
 			st := h.record(t, 0, "Package/bash")["status"].(map[string]any)
-			if u, _ := st["unavailable"].(map[string]any); st["manual"] != nil || u["manual"] != c.reason {
-				t.Errorf("status = %v, want manual unavailable: %s", st, c.reason)
+			if u, _ := st["unavailable"].(map[string]any); st["manual"] != nil || st["origin"] != nil || u["manual"] != c.reason || u["origin"] != c.reason {
+				t.Errorf("status = %v, want manual and origin unavailable: %s", st, c.reason)
 			}
 		})
 	}

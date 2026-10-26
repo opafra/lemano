@@ -125,7 +125,29 @@ type Transaction struct {
 // History is what was read from one copy of the database.
 type History struct {
 	reasons      map[Package]Reason
+	repos        map[NEVRA]string
 	transactions []Transaction
+}
+
+// NEVRA names one version of a package: its name, epoch, version,
+// release and architecture, as dnf's history keeps them (the epoch is 0
+// when the package has none).
+type NEVRA struct {
+	Package
+	Epoch            int64
+	Version, Release string
+}
+
+// Repo returns the repository an installed version of a package came
+// from, as dnf names it: the ID of the repository named by the latest
+// item of a completed transaction for this version, the items that record
+// a replaced version left out. It is "@System" for a package dnf found
+// installed already, and "@commandline" for a file given to it. ok is false
+// when no transaction names this version (the package was installed with
+// rpm directly).
+func (h *History) Repo(n NEVRA) (repo string, ok bool) {
+	repo, ok = h.repos[n]
+	return repo, ok
 }
 
 // Reason returns a package's reason, as dnf resolves it: the reason of
@@ -186,7 +208,7 @@ func Open(ctx context.Context, main, wal []byte) (*History, error) {
 	if _, err := conn.ExecContext(ctx, "PRAGMA query_only = 1"); err != nil {
 		return nil, err
 	}
-	h := &History{reasons: map[Package]Reason{}}
+	h := &History{reasons: map[Package]Reason{}, repos: map[NEVRA]string{}}
 	if err := h.readReasons(ctx, conn); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCorrupt, err)
 	}
@@ -201,10 +223,11 @@ func Open(ctx context.Context, main, wal []byte) (*History, error) {
 // package winning.
 func (h *History) readReasons(ctx context.Context, conn *sql.Conn) error {
 	rows, err := conn.QueryContext(ctx, `
-		SELECT i.name, i.arch, ti.action, ti.reason
+		SELECT i.name, i.arch, i.epoch, i.version, i.release, ti.action, ti.reason, coalesce(r.repoid, '')
 		FROM trans_item ti
 		JOIN trans t ON ti.trans_id = t.id
 		JOIN rpm i ON i.item_id = ti.item_id
+		LEFT JOIN repo r ON r.id = ti.repo_id
 		WHERE t.state = ?
 		ORDER BY ti.trans_id, ti.id`, transStateDone)
 	if err != nil {
@@ -213,20 +236,24 @@ func (h *History) readReasons(ctx context.Context, conn *sql.Conn) error {
 	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var (
-			p              Package
+			n              NEVRA
 			action, reason int64
+			repo           string
 		)
-		if err := rows.Scan(&p.Name, &p.Arch, &action, &reason); err != nil {
+		if err := rows.Scan(&n.Name, &n.Arch, &n.Epoch, &n.Version, &n.Release, &action, &reason, &repo); err != nil {
 			return err
 		}
 		a := Action(action)
-		switch {
-		case a.replaced():
+		if a.replaced() {
 			continue
-		case a == ActionRemove:
-			h.reasons[p] = ReasonUnknown
-		default:
-			h.reasons[p] = Reason(reason)
+		}
+		// The repository of a version is the one the latest item names,
+		// a removal included, as dnf resolves it.
+		h.repos[n] = repo
+		if a == ActionRemove {
+			h.reasons[n.Package] = ReasonUnknown
+		} else {
+			h.reasons[n.Package] = Reason(reason)
 		}
 	}
 	return rows.Err()

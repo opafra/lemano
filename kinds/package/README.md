@@ -20,7 +20,7 @@ their plain name, so adding an architecture to a host renames nothing.
 | `state` | dpkg's state: `installed`, `config-files` (removed, configuration kept), or a state in between | `installed` |
 | `held` | selection state `hold` (`apt-mark hold`) | an entry of the versionlock plugin's list, when the plugin is set up |
 | `manual` | `apt-mark showmanual` | dnf's history database, read by the engine (below) |
-| `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | unavailable (`NeedsDnf`) |
+| `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | the repository dnf installed the version from, as its history database records it (below); `local` when no transaction names the version |
 | `candidate` | the version apt would install (`apt-cache policy`); volatile | unavailable (`NeedsDnf`) |
 
 `candidate` is volatile: it changes whenever the repository metadata is
@@ -44,18 +44,24 @@ out.
   reference.) The fields only dnf knows are listed
   in `unavailable` with the reason `NeedsDnf`, never left empty, and they
   do not make the pass partial.
-- `manual` on the RHEL family comes from dnf's history database
+- `manual` and `origin` on the RHEL family come from dnf's history database
   (`/var/lib/dnf/history.sqlite` and its write-ahead log
   `history.sqlite-wal`, which holds the latest transactions until SQLite
-  moves them into the main file). The step reports `manual` as
-  unavailable (`NeedsDnf`); the engine then fetches both files on the
+  moves them into the main file). The step reports both as unavailable
+  (`NeedsDnf`); the engine then fetches both files on the
   same session, compressed when the host has `gzip`, reads them in memory
   and never stores them. A package counts as installed by hand when the
   reason of its latest transaction is "user", or when no transaction
   names it (installed with `rpm` directly), as dnf itself decides that a
-  package was installed by a user. Without a history database, `manual` is
-  unavailable with the reason `NoDnfHistory`; when the database cannot be
-  read, with `DnfHistoryNotRead`, and the pass names the error.
+  package was installed by a user. `origin` is the repository ID that the
+  latest transaction for the installed version names, as `dnf repoquery
+  --installed --qf "%{from_repo}"` says: `baseos`, `@System` for a package dnf
+  found installed already, `@commandline` for a file it was given; `local`
+  when no transaction names the version (installed with `rpm` directly,
+  for which dnf says nothing). Without a history database, `manual` and
+  `origin` are unavailable with the reason `NoDnfHistory`; when the
+  database cannot be read, with `DnfHistoryNotRead`, and the pass names the
+  error.
 - `held` on the RHEL family comes from the versionlock plugin's own files:
   `/etc/dnf/plugins/versionlock.conf` (whether the plugin is enabled, and
   where its list is) and the list itself. Lines starting with `#` are
@@ -85,8 +91,10 @@ without root.
 - The versionlock plugin of dnf 5 (RHEL 10 and later) keeps its locks in
   another file, which is not read yet. dnf 5 keeps its history in another
   database too, which is not read either: `manual` is then unavailable.
-- `origin` follows the repository metadata: when a repository stops
-  offering the installed version, `origin` becomes `local`.
+- On the Debian family, `origin` follows the repository metadata: when a
+  repository stops offering the installed version, `origin` becomes
+  `local`. On the RHEL family it is where dnf installed the version from,
+  which does not change when a repository stops offering it.
 
 ## Tests
 

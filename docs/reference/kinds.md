@@ -159,16 +159,18 @@ system's package manager.
   `rpm -qa` and the versionlock plugin's own list for held packages, and
   dnf's history database (`/var/lib/dnf/history.sqlite` with its
   write-ahead log), fetched by the engine and read in memory, for
-  installed by hand.
+  installed by hand and for origin (the repository dnf installed the
+  version from).
 - **Identity:** the package's name; a package of another architecture than
   the host's is named as the package manager names it (`libc6:i386`,
   `glibc.i686`).
 - **Hidden:** nothing sensitive. The cache files of apt are turned off, so
-  nothing is written. The kind does not run `dnf` (run as root, it writes
-  its history and logs even when it only reads): on the RHEL family, `origin` and `candidate` are
-  recorded as unavailable with the reason `NeedsDnf`, never left empty,
-  and they do not make the pass partial. dnf's history database is never
-  stored; `manual` is unavailable (`NoDnfHistory`) on a host without one.
+  nothing is written. The kind does not run `dnf` as root (run as root, it
+  writes its history and logs even when it only reads): on the RHEL family,
+  `candidate` is recorded as unavailable with the reason `NeedsDnf`, never
+  left empty, and it does not make the pass partial. dnf's history
+  database is never stored; `manual` and `origin` are unavailable
+  (`NoDnfHistory`) on a host without one.
 - **Root:** none; the package databases are world-readable.
 - **Not supported:** a host with neither `dpkg` nor `rpm` has no objects
   and the state *not supported on this host*.

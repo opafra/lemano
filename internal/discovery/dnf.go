@@ -4,6 +4,7 @@
 package discovery
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/opafra/lemano/internal/dnfhistory"
@@ -20,14 +21,14 @@ const (
 // DnfHistoryPaths are the files DataScript fetches for dnf's history.
 var DnfHistoryPaths = []string{DnfHistoryPath, DnfHistoryWAL}
 
-// PackageKind is the kind whose manual field dnf's history gives on the
-// RHEL family.
+// PackageKind is the kind whose manual and origin fields dnf's history
+// gives on the RHEL family.
 const PackageKind = "Package"
 
-// The reasons a Package's manual field is unavailable on the RHEL family.
-// The kind gives ReasonNeedsDnf: the field is only known to dnf, which it
-// does not run. The engine replaces it with the field read from dnf's
-// history, or with one of the other two reasons.
+// The reasons a Package's manual or origin field is unavailable on the RHEL
+// family. The kind gives ReasonNeedsDnf: the field is only known to dnf's
+// history, which the engine reads. The engine replaces it with the field read
+// from the history, or with one of the other two reasons.
 const (
 	// ReasonNoDnfHistory: the host has no history database, so nothing
 	// records why a package is installed.
@@ -37,41 +38,93 @@ const (
 	ReasonDnfHistoryNotRead = "DnfHistoryNotRead"
 )
 
-// NeedsDnfHistory reports whether the document has Package objects whose
-// manual field only dnf's history can give.
+// historyFields are the Package fields dnf's history gives.
+var historyFields = []string{"manual", "origin"}
+
+// NeedsDnfHistory reports whether the document has Package objects with a
+// field that only dnf's history can give.
 func NeedsDnfHistory(doc *Document) bool {
 	if doc.Coverage.Failed(PackageKind) {
 		return false
 	}
 	for _, o := range doc.Objects {
-		if o.Kind == PackageKind && unavailable(o.Status, "manual") == ReasonNeedsDnf {
-			return true
+		if o.Kind != PackageKind {
+			continue
+		}
+		for _, f := range historyFields {
+			if unavailable(o.Status, f) == ReasonNeedsDnf {
+				return true
+			}
 		}
 	}
 	return false
 }
 
-// ApplyDnfHistory fills in the manual field of those Package objects from
-// h: a package counts as installed by hand when dnf's reason for it is
-// user or unknown, as dnf's own list of user-installed packages counts it.
-// With h nil, the field stays unavailable with reason instead.
+// ApplyDnfHistory fills in the manual and origin fields of those Package
+// objects from h. A package counts as installed by hand when dnf's reason
+// for it is user or unknown, as dnf's own list of user-installed packages
+// counts it. Its origin is the repository dnf recorded for the installed
+// version (a repository ID, @System or @commandline), or "local" when no
+// transaction names that version: it was installed with rpm directly. With
+// h nil, the fields stay unavailable with reason instead.
 func ApplyDnfHistory(doc *Document, h *dnfhistory.History, reason string) {
 	for i := range doc.Objects {
 		o := &doc.Objects[i]
-		if o.Kind != PackageKind || unavailable(o.Status, "manual") != ReasonNeedsDnf {
-			continue
-		}
-		if h == nil {
-			setUnavailable(o.Status, "manual", reason)
+		if o.Kind != PackageKind {
 			continue
 		}
 		arch, _ := o.Status["arch"].(string)
 		// A package of another architecture than the host's is named
 		// name.arch.
 		name := strings.TrimSuffix(o.ID, "."+arch)
-		o.Status["manual"] = h.Reason(dnfhistory.Package{Name: name, Arch: arch}).Manual()
-		setUnavailable(o.Status, "manual", "")
+		for _, field := range historyFields {
+			if unavailable(o.Status, field) != ReasonNeedsDnf {
+				continue
+			}
+			if h == nil {
+				setUnavailable(o.Status, field, reason)
+				continue
+			}
+			switch field {
+			case "manual":
+				o.Status["manual"] = h.Reason(dnfhistory.Package{Name: name, Arch: arch}).Manual()
+				setUnavailable(o.Status, field, "")
+			case "origin":
+				version, _ := o.Status["version"].(string)
+				n, ok := parseNEVRA(name, arch, version)
+				if !ok {
+					setUnavailable(o.Status, field, ReasonDnfHistoryNotRead)
+					continue
+				}
+				repo, _ := h.Repo(n)
+				if repo == "" {
+					repo = "local"
+				}
+				o.Status["origin"] = repo
+				setUnavailable(o.Status, field, "")
+			}
+		}
 	}
+}
+
+// parseNEVRA names an installed version from a Package's name,
+// architecture and version, which rpm gives as "[epoch:]version-release".
+// A version without an epoch has the epoch 0, as dnf's history keeps it.
+func parseNEVRA(name, arch, evr string) (dnfhistory.NEVRA, bool) {
+	n := dnfhistory.NEVRA{Package: dnfhistory.Package{Name: name, Arch: arch}}
+	if epoch, rest, found := strings.Cut(evr, ":"); found {
+		e, err := strconv.ParseInt(epoch, 10, 64)
+		if err != nil {
+			return n, false
+		}
+		n.Epoch, evr = e, rest
+	}
+	i := strings.LastIndexByte(evr, '-')
+	if i <= 0 || i == len(evr)-1 {
+		return n, false
+	}
+	n.Version, n.Release = evr[:i], evr[i+1:]
+	return n, true
 }
 
 // unavailable returns the reason a status gives for a field it does not

@@ -193,8 +193,7 @@ is not supported there, which does not make the pass partial.
 
 - On Red Hat family servers, the pending updates are counted from dnf's
   cache, which Lemano never refreshes: without a cache they are reported
-  as `NoDnfCache`. The candidate version and origin of a package are not
-  read yet.
+  as `NoDnfCache`. The candidate version of a package is not read yet.
 - On a server read without sudo, what only root can read is skipped and
   listed as such. If a server is read with sudo in one pass and without it
   in the next, `lemano diff` names the kinds that were skipped instead of

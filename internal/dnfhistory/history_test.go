@@ -47,7 +47,7 @@ CREATE TABLE rpm (
 	release TEXT NOT NULL,
 	arch TEXT NOT NULL,
 	CONSTRAINT rpm_unique_nevra UNIQUE (name, epoch, version, release, arch));
-INSERT INTO repo VALUES (1, 'baseos');
+INSERT INTO repo VALUES (1, 'baseos'), (2, '@System'), (3, '@commandline');
 `
 
 // item is one row of a test transaction.
@@ -64,6 +64,9 @@ type builder struct {
 	dir  string
 	db   *sql.DB
 	item int
+	// repo maps a package name to the row of the repo table its items
+	// name; baseos (1) for the others.
+	repo map[string]int
 }
 
 func newBuilder(t *testing.T) *builder {
@@ -76,7 +79,7 @@ func newBuilder(t *testing.T) *builder {
 	}
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = db.Close() })
-	b := &builder{t: t, dir: dir, db: db}
+	b := &builder{t: t, dir: dir, db: db, repo: map[string]int{}}
 	b.exec(schema)
 	return b
 }
@@ -104,8 +107,12 @@ func (b *builder) trans(id int64, begin int64, uid int64, cmdline string, state 
 		} else if err != nil {
 			b.t.Fatal(err)
 		}
-		b.exec(`INSERT INTO trans_item (trans_id, item_id, repo_id, action, reason, state) VALUES (?, ?, 1, ?, ?, 1)`,
-			id, itemID, int(it.action), int(it.reason))
+		repo := 1
+		if r, ok := b.repo[it.name]; ok {
+			repo = r
+		}
+		b.exec(`INSERT INTO trans_item (trans_id, item_id, repo_id, action, reason, state) VALUES (?, ?, ?, ?, ?, 1)`,
+			id, itemID, repo, int(it.action), int(it.reason))
 	}
 }
 
@@ -146,8 +153,13 @@ func labHistory(t *testing.T) (main, wal []byte) {
 		testItem{"glibc", "2.35", "x86_64", ActionUpgrade, ReasonDependency},
 		testItem{"glibc", "2.34", "x86_64", ActionUpgraded, ReasonUser},
 	)
+	// dnf records a removal against @System, and a file it was given
+	// against @commandline.
+	b.repo["libfoo"] = 2
+	b.repo["tool"] = 3
 	b.trans(3, 3000, 1000, "remove libfoo", transStateDone,
 		testItem{"libfoo", "1", "x86_64", ActionRemove, ReasonDependency},
+		testItem{"tool", "1", "noarch", ActionInstall, ReasonUser},
 	)
 	// A transaction that failed is not taken.
 	b.trans(4, 4000, 1000, "mark remove bash", 2,
@@ -187,6 +199,44 @@ func TestReasonsWithLog(t *testing.T) {
 	} {
 		if got := h.Reason(c.pkg); got != c.want || got.Manual() != c.manual {
 			t.Errorf("Reason(%v) = %d (manual %v), want %d (manual %v)", c.pkg, got, got.Manual(), c.want, c.manual)
+		}
+	}
+}
+
+func TestRepo(t *testing.T) {
+	main, wal := labHistory(t)
+	h, err := Open(t.Context(), main, wal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nevra := func(name, version, arch string) NEVRA {
+		return NEVRA{Package: Package{name, arch}, Version: version, Release: "1.el9"}
+	}
+	for _, c := range []struct {
+		n    NEVRA
+		want string
+		ok   bool
+	}{
+		{nevra("bash", "5.1", "x86_64"), "baseos", true},
+		// In the log only.
+		{nevra("cronie", "1.5", "x86_64"), "baseos", true},
+		// Upgraded: the new version names its repository; the version it
+		// replaced keeps the one it was installed from.
+		{nevra("glibc", "2.35", "x86_64"), "baseos", true},
+		{nevra("glibc", "2.34", "x86_64"), "baseos", true},
+		// A removal counts, as dnf resolves it.
+		{nevra("libfoo", "1", "x86_64"), "@System", true},
+		{nevra("tool", "1", "noarch"), "@commandline", true},
+		// Not in any transaction (installed with rpm), another version,
+		// another architecture, another epoch.
+		{nevra("gpg-pubkey", "1", "noarch"), "", false},
+		{nevra("bash", "9.9", "x86_64"), "", false},
+		{nevra("bash", "5.1", "i686"), "", false},
+		{NEVRA{Package: Package{"bash", "x86_64"}, Epoch: 1, Version: "5.1", Release: "1.el9"}, "", false},
+	} {
+		got, ok := h.Repo(c.n)
+		if got != c.want || ok != c.ok {
+			t.Errorf("Repo(%+v) = %q, %v, want %q, %v", c.n, got, ok, c.want, c.ok)
 		}
 	}
 }

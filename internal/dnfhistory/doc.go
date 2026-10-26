@@ -11,13 +11,16 @@
 // main file's pages, as SQLite's own recovery does, and opens the result
 // as an in-memory database that only answers queries.
 //
-// Two things are read from it:
+// Three things are read from it:
 //
 //   - each installed package's reason, as dnf resolves it: the reason of
 //     the package's latest item in a completed transaction, leaving out
 //     the items that record the version replaced (downgraded, obsoleted,
 //     upgraded, reinstalled); a package whose latest item removed it, or
 //     that no transaction names, has the reason unknown ([History.Reason]);
+//   - the repository each installed version came from, as dnf resolves it:
+//     the repository the latest item for that version names, the items
+//     that record a replaced version left out ([History.Repo]);
 //   - the transactions of a period, with who ran them, their command line
 //     and the packages they changed ([History.Transactions]), for
 //     attribution.
