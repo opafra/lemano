@@ -64,7 +64,7 @@ func TestMigrationsFreshAndCurrent(t *testing.T) {
 	if version != latest {
 		t.Fatalf("fresh store at schema version %d, want %d", version, latest)
 	}
-	for _, table := range []string{"targets", "generations", "objects", "blobs", "passes", "locks", "keyring"} {
+	for _, table := range []string{"targets", "generations", "objects", "blobs", "passes", "locks", "keyring", "baselines"} {
 		if !containsPrefix(schema, "table "+table+": ") {
 			t.Errorf("fresh store has no table %s", table)
 		}

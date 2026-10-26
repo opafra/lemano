@@ -3,8 +3,8 @@
 
 // Package store keeps Lemano's local state in one SQLite file: the
 // targets, their generations, the object records and encrypted blobs the
-// generations refer to, the log of discovery passes, and the per-target
-// locks.
+// generations refer to, the log of discovery passes, each target's
+// baseline, and the per-target locks.
 //
 // # Opening
 //
@@ -41,6 +41,11 @@
 //
 // Every discovery pass is logged as a [Pass], whether or not it wrote a
 // generation, with what blind windows are later computed from.
+//
+// A target's [Baseline] is the generation its operator accepted as the
+// reference to compare with: a pointer to it by number and hash, never a
+// copy. [Store.SetBaseline] checks that the generation exists with that
+// hash.
 //
 // The store records what it is given. Deciding whether a pass deserves a
 // new generation, whether a host rebooted, or whether its identity
