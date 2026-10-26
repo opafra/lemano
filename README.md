@@ -101,6 +101,7 @@ Facts:
 
 Objects:
   ~ Sysctl/kernel.hostname
+      ~ status.live: "web-01" -> "web-01-old"
 
 $ bin/lemano verify web-01
 web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no errors were found
@@ -110,6 +111,23 @@ web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no err
 with the periods when the server was not seen. Lemano runs no background
 process: [schedule](docs/guides/scheduling.md) `lemano discover` with a
 systemd timer or cron.
+
+A field that can hold a secret, such as a cron command or sshd's
+`ForceCommand`, shows in a diff as `(sensitive value)`, never with its value
+or its keyed hash.
+
+To compare a server with a state you have checked, accept a generation as
+its baseline. Every object is then in sync, changed, added or missing
+against it:
+
+```sh
+$ bin/lemano baseline web-01 0
+Baseline of web-01: generation 0 (accepted now by you)
+Against it, generation 1 has 1580 in sync, 1 changed, 0 added, 0 missing; see: lemano diff web-01 --baseline
+```
+
+`lemano diff web-01 --baseline` lists the objects that are not in sync,
+with their changed fields.
 
 Run `bin/lemano --help` for every command and the exit codes.
 
@@ -148,7 +166,9 @@ is not supported there, which does not make the pass partial.
 - On a server read without sudo, what only root can read is skipped and
   listed as such. If a server is read with sudo in one pass and without it
   in the next, `lemano diff` names the kinds that were skipped instead of
-  listing their objects as removed.
+  listing their objects as removed. A file that only root can read from
+  one pass on keeps the objects read from it before, marked not read; a
+  file that can be listed but not read keeps its content fields.
 - There are no packages or releases; build from source.
 - The store lives on one machine. The key protects a copied or stolen
   store, not a compromised workstation.

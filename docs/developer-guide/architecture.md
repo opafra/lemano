@@ -52,8 +52,8 @@ Packages marked *planned* do not exist yet.
 | `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
-| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory and content scripts, discovery document, object records, decision, record), targets, history and blind windows (measured against each target's interval), diff, verify, and the objects of a generation with their conditions and notes. |
-| `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, the locks table. |
+| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory and content scripts, discovery document, object records, decision, record), targets, history and blind windows (measured against each target's interval), diff (objects and their fields), baselines, verify, and the objects of a generation with their conditions and notes. |
+| `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, baselines, the locks table. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
@@ -115,7 +115,19 @@ whatever else it fixes.
 - **A kind never stops a pass.** A step that fails, runs out of time or
   lacks its tool gives error records for its kind; the other kinds are
   still read. The objects of a kind that failed are carried from the
-  previous generation, never recorded as removed.
+  previous generation, never recorded as removed. So are the objects of a
+  file or directory that a kind which was read could not read for lack of
+  privilege: the kind declares in `readFrom` which field holds the path
+  each object is read from, and the generation lists these sources as not
+  read, with the objects kept for each. A file that was listed but not
+  read keeps its own record from the pass, with the content fields of the
+  earlier one, and is listed as not read with `kept: content`.
+- **A baseline is a pointer.** `lemano baseline` records which generation
+  a target is compared with; it copies nothing and never changes history.
+- **Diffs never show a sensitive value.** A field the kind declares
+  sensitive, a sealed setting of the `ssh.effective` fact and the command
+  line of an attribution are listed as changed with no value, not even
+  their keyed hash.
 - **No gap is silent.** Everything a pass could not read is listed with
   the pass, by kind and scope, and the pass is partial. The one exception
   is a target declared with `spec.connector.privilege: user`, run without

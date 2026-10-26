@@ -27,6 +27,22 @@ complete; a kind whose only problems are such gaps counts as read when it
 printed objects, and as skipped when it printed none. On a target that
 expects root, the same gap makes the pass partial.
 
+A step that reads several files can fail on one of them and still read
+the rest. It reports the file or directory it could not read with its
+absolute path as the scope, and the kind names in `kind.yaml` the field
+that holds the path of the file each object is read from:
+
+```yaml
+identity: [scope, entry]
+readFrom: file
+```
+
+`readFrom` is the identity field when the identity has only one (a
+`File` is read from its own path), or a string status field. The engine
+then keeps the objects the previous generation holds from that path, or
+from below a directory, instead of recording them as removed, and marks
+them not read until the file can be read again.
+
 A kind that cannot apply on a host at all, because the host lacks what the
 kind is about (`Package` on a host with neither `dpkg` nor `rpm`, `Service`
 on a host where systemd is not running), says so with
@@ -160,4 +176,6 @@ or free text (`AuthorizedKeysCommand`, `AuthorizedPrincipalsCommand`,
 `ForceCommand`, `SetEnv`, `Subsystem`, `VersionAddendum`) is kept as the
 keyed hash of its value, as a sensitive field is, so that nothing a
 command line carries is stored and a change still shows; a subsystem
-keeps its name (`sftp`) before the keyed hash of its command.
+keeps its name (`sftp`) before the keyed hash of its command. A diff names
+such a setting as changed and shows it as `(sensitive value)`, never its
+keyed hash.

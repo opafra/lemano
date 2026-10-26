@@ -47,6 +47,24 @@ the tests.
   `lemano diff` names a kind that was skipped or unsupported in one of the
   two generations compared, instead of listing its objects as added or
   removed.
+- **A file a kind cannot read.** When a kind that was read cannot read one
+  of its files or directories for lack of privilege (a crontab made
+  readable by root only, on a target read without sudo), the objects read
+  from it before are kept unchanged and marked *not read*, with the first
+  pass that could not read them, instead of being recorded as removed.
+  `lemano get target`, `lemano diff` and `lemano history` name such files.
+  `Cron`, `File`, `SudoRule` and `SshAuthorizedKey` say which file each
+  object comes from; the other kinds read one source or none per object.
+  A `File` that can be listed but not read keeps its record from the
+  pass, with the fields of the earlier record that describe its content
+  (the keyed hash, the stored content): its mode, owner and size are
+  compared as usual, and its content is shown as not read, never as
+  removed.
+- **Diff by field.** `lemano diff` lists, under each changed object, the
+  fields that changed. A sensitive field shows as `(sensitive value)`, with
+  neither its old nor its new value, nor the keyed hash that stands in its
+  place. The same holds for the sealed settings of sshd (the fact
+  `ssh.effective`) and for the command line of an attribution.
 
 - **Conditions and notes.** A kind can name states of its objects worth
   attention (a kernel value that a reboot would change, a package held
