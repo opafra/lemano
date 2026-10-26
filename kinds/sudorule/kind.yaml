@@ -10,6 +10,9 @@ description: A sudoers file sudo reads, with its rules parsed
 # The file's path: a file under /etc/sudoers.d, /etc/sudoers itself, or
 # any other file an include directive names.
 identity: [name]
+# A file that cannot be read keeps the rules read from it before, marked
+# not read.
+readFrom: name
 
 fields:
   volatile: []

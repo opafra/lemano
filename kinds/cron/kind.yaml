@@ -15,6 +15,10 @@ identity: [scope, entry]
 # engine keeps 12 digits of its keyed hash, since a plain hash of a
 # command that holds a password could be checked against guesses.
 keyedIdentity: entry
+# Each entry is read from the crontab its status names: when that file,
+# or the directory that holds it, cannot be read, its entries are kept as
+# not read rather than lost.
+readFrom: file
 
 fields:
   # Nothing the step reads changes without the entry changing. The last

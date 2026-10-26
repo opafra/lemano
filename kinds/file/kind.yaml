@@ -9,6 +9,9 @@ description: A file, directory or symbolic link in the configuration locations
 
 # The absolute path, which keeps its leading slash.
 identity: [path]
+# A file is read from its own path: the files under a directory that
+# cannot be listed are kept as not read rather than lost.
+readFrom: path
 
 fields:
   # Reading a file changes its access time, and saving it unchanged

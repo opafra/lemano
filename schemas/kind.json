@@ -42,6 +42,10 @@
       "description": "The last identity field, when the step derives it from sensitive text: the step sends the SHA-256 of that text (64 lowercase hexadecimal digits, optionally followed by #2, #3...), and the engine keeps 12 hexadecimal digits of its keyed hash in its place, so the identity never holds a plain hash of the text.",
       "$ref": "#/$defs/fieldName"
     },
+    "readFrom": {
+      "description": "The field that holds the absolute path of the file each object is read from: the identity field, when the identity has only one, or a string status field. When the step cannot read a file or a directory for lack of privilege (an error that says \"permission denied\", with the path as its scope), the objects the previous generation holds from that path, or from below it, are kept and marked not read instead of being recorded as removed.",
+      "$ref": "#/$defs/fieldName"
+    },
     "fields": {
       "description": "How the engine treats some status fields.",
       "type": "object",

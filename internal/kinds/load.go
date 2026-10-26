@@ -60,6 +60,9 @@ type Kind struct {
 	// KeyedIdentity is the last identity field when the step sends it as
 	// the SHA-256 of sensitive text (see KeyIdentity); empty otherwise.
 	KeyedIdentity string
+	// ReadFrom is the field that holds the path of the file each object
+	// is read from (see Source); empty when the kind does not say.
+	ReadFrom string
 	// Adapters holds what the kind needs on each family ("any", "debian",
 	// "rhel").
 	Adapters map[string]Adapter
@@ -190,6 +193,7 @@ type declaration struct {
 	Description string                    `json:"description"`
 	Identity    []string                  `json:"identity"`
 	Keyed       string                    `json:"keyedIdentity"`
+	ReadFrom    string                    `json:"readFrom"`
 	Fields      declaredFields            `json:"fields"`
 	Adapters    map[string]map[string]any `json:"adapters"`
 	Effective   string                    `json:"effectiveRead"`
@@ -272,6 +276,9 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 	if d.Keyed != "" && d.Keyed != d.Identity[len(d.Identity)-1] {
 		return nil, fmt.Errorf("keyedIdentity %s must be the last identity field", d.Keyed)
 	}
+	if err := checkReadFrom(d.ReadFrom, d.Identity, status, d.Fields.Volatile, d.Fields.Sensitive); err != nil {
+		return nil, err
+	}
 	conditions, notes, err := compileExpressions(d, status)
 	if err != nil {
 		return nil, err
@@ -287,7 +294,7 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 	k := &Kind{
 		Name: d.Kind, Version: d.Version, Family: d.Family, Description: d.Description,
 		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, KeyedIdentity: d.Keyed, EffectiveRead: d.Effective,
-		Safety: d.Safety, Conditions: conditions, Notes: notes, ReadScript: string(script), Dir: dir,
+		ReadFrom: d.ReadFrom, Safety: d.Safety, Conditions: conditions, Notes: notes, ReadScript: string(script), Dir: dir,
 		Adapters: map[string]Adapter{}, schema: sch, status: status,
 	}
 	for name, a := range d.Adapters {

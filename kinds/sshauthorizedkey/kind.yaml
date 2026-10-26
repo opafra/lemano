@@ -10,6 +10,9 @@ description: A public key that lets someone log in as a local account over SSH
 # The account and the key's SHA-256 fingerprint, so the same key under two
 # accounts is two resources.
 identity: [user, fingerprint]
+# Each key is read from the file its status names: when that file cannot
+# be read, its keys are kept as not read rather than lost.
+readFrom: file
 
 fields:
   volatile: []
