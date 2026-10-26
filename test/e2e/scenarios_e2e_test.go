@@ -1,0 +1,189 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build e2e
+
+package e2e
+
+import (
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/opafra/lemano/internal/connector"
+)
+
+// rootOn returns h as the root account reaches it. The lab authorises a key
+// of its own for root on the host that runs without sudo (and only there),
+// so that a test can change that host: the login lemano uses on it has no
+// way to, and the lab key gives no access to root.
+func rootOn(t *testing.T, h labHost) labHost {
+	t.Helper()
+	key := connector.Credential{Kind: connector.CredentialFile, Value: filepath.Join(stateDir(t), "id_ed25519_root")}
+	h.conn.User = "root"
+	h.conn.Credential = privateKeyCopy(t, key.String())
+	return h
+}
+
+// TestNoSudoHostHardenedPermissions is acceptance item 9 of L1.1 with
+// permissions a unit test run as root cannot see: on the host declared
+// privilege: user, a crontab only root may read and a cron directory only
+// root may enter are listed as skipped (needs root), the crontab for the
+// Cron and the File kind and the directory for the File kind, and the pass
+// is still complete (exit code 0). Putting the permissions back brings the
+// objects back. The test changes the host as root, so it runs on its own,
+// and it restores the modes.
+func TestNoSudoHostHardenedPermissions(t *testing.T) {
+	slowScenario(t)
+	h := noSudoHost(t)
+	if h.privilege != "user" {
+		t.Skipf("the lab's target file for %s declares privilege %q, not user", h.name, h.privilege)
+	}
+	r := newRemote(t, rootOn(t, h))
+	modes := strings.Fields(r.must(t, "stat -c %a /etc/crontab /etc/cron.d", false))
+	if len(modes) != 2 {
+		t.Fatalf("stat of /etc/crontab and /etc/cron.d printed %q, want two modes", modes)
+	}
+	r.restore(t, "chmod "+modes[0]+" /etc/crontab\nchmod "+modes[1]+" /etc/cron.d")
+
+	b := firstPass(t, h)
+	e := b.env(t)
+	if b.first.Result != "changed" || !onlyExpected(b.first.Errors) {
+		t.Fatalf("the first pass: result = %q, errors = %+v; want changed with only expected gaps", b.first.Result, b.first.Errors)
+	}
+	cronBefore := b.first.Coverage.Objects["Cron"]
+
+	r.must(t, "chmod 600 /etc/crontab\nchmod 700 /etc/cron.d", false)
+	res := e.discover(0, h.name)
+	if res.Result != "changed" || res.Privilege != "user" {
+		t.Errorf("after hardening: result = %q, privilege = %q; want changed, user, and exit code 0", res.Result, res.Privilege)
+	}
+	if !onlyExpected(res.Errors) {
+		t.Errorf("after hardening: errors = %+v, want only expected gaps", res.Errors)
+	}
+	for _, want := range []struct{ kind, scope string }{
+		{"Cron", "/etc/crontab"}, {"Cron", "/etc/cron.d"}, {"File", "/etc/crontab"}, {"File", "/etc/cron.d"},
+	} {
+		if !hasGap(res.Errors, want.kind, want.scope) {
+			t.Errorf("after hardening: errors = %+v, want %s %s: permission denied, expected", res.Errors, want.kind, want.scope)
+		}
+	}
+	if res.Coverage == nil || len(res.Coverage.KindsFailed) != 0 || !slices.Contains(res.Coverage.KindsRead, "Cron") || res.Coverage.Objects["Cron"] >= cronBefore {
+		t.Errorf("after hardening: coverage = %+v, want Cron read, nothing failed, and fewer Cron objects than the %d before", res.Coverage, cronBefore)
+	}
+	human := e.expect(0, "discover", h.name, "-f", e.targetsDir)
+	for _, want := range []string{"skipped (needs root): " + h.name + ": Cron /etc/crontab: permission denied", "File /etc/crontab: permission denied"} {
+		if !strings.Contains(human.Stdout, want) {
+			t.Errorf("the table of the pass does not say %q:\n%s", want, human.Stdout)
+		}
+	}
+	if len(human.Stderr) != 0 {
+		t.Errorf("a skipped gap wrote to standard error:\n%s", human.Stderr)
+	}
+
+	r.must(t, "chmod "+modes[0]+" /etc/crontab\nchmod "+modes[1]+" /etc/cron.d", false)
+	back := e.discover(0, h.name)
+	if back.Result != "changed" || back.Coverage == nil || back.Coverage.Objects["Cron"] != cronBefore || hasGap(back.Errors, "Cron", "/etc/crontab") {
+		t.Errorf("after restoring the modes: result = %q, coverage = %+v, errors = %+v; want the Cron objects back", back.Result, back.Coverage, back.Errors)
+	}
+	e.settle(t, h)
+}
+
+// TestUfwEnabled is acceptance item 3 of L1.1 for the ufw view of the
+// FirewallRule kind, on a host where ufw is installed and off: with a rule
+// and ufw enabled, the rule is an object of the ufw view, loaded and
+// enabled, besides the rules ufw put into the kernel; disabling ufw takes
+// the view away. The test changes the host, so it runs on its own, and it
+// puts /etc/ufw back and takes ufw's chains out of the kernel.
+func TestUfwEnabled(t *testing.T) {
+	slowScenario(t)
+	h := pickHost(t, true, "ubuntu-24-04")
+	if h.name != "ubuntu-24-04" {
+		t.Skip("ufw is installed on ubuntu-24-04 only")
+	}
+	r := newRemote(t, h)
+	const saved, tables, sysctls = "/var/tmp/lemano-e2e-ufw.tar", "/var/tmp/lemano-e2e-tables", "/var/tmp/lemano-e2e-sysctl"
+	// ufw's files are put back from a copy. Enabling ufw also makes the
+	// filter tables of iptables-nft, and disabling it leaves them, with
+	// their jumps into chains that are now empty: tables that were not
+	// there to start with are deleted. It also sets the kernel parameters
+	// of /etc/ufw/sysctl.conf and leaves them set: they are written back.
+	r.restore(t, "if [ -f "+saved+" ]; then\n"+
+		"ufw --force disable >/dev/null\nrm -rf /etc/ufw\ntar -C /etc -xpf "+saved+"\nrm -f "+saved+"\n"+
+		"for t in 'ip filter' 'ip6 filter'; do\n"+
+		"if nft list tables | grep -qx \"table $t\" && ! grep -qx \"table $t\" "+tables+"; then nft delete table $t; fi\n"+
+		"done\nrm -f "+tables+"\n"+
+		"sysctl -q -p "+sysctls+"\nrm -f "+sysctls+"\nfi")
+
+	e := firstPass(t, h).env(t)
+	if st := runReadStep(t, h, "FirewallRule", true); hasBackend(st, "ufw") {
+		t.Fatalf("ufw is already on at the start of the test: %v", st.ids())
+	}
+
+	r.must(t, "nft list tables > "+tables+"\n"+
+		"sed -n 's/^\\([a-z][^= ]*\\) *=.*/\\1/p' /etc/ufw/sysctl.conf | while read -r key; do\n"+
+		"printf '%s=%s\\n' \"$key\" \"$(sysctl -n \"$key\")\"\ndone > "+sysctls+"\n"+
+		"tar -C /etc -cpf "+saved+" ufw", true)
+	// ufw denies incoming connections once it is on: SSH, which the test
+	// itself uses, is allowed first.
+	r.must(t, "ufw allow 22/tcp >/dev/null\nufw allow 8080/tcp >/dev/null\nufw --force enable >/dev/null", true)
+	step := runReadStep(t, h, "FirewallRule", true)
+	var ufwRules, ports []string
+	for id, st := range step.objects {
+		if st["backend"] != "ufw" {
+			continue
+		}
+		if st["active"] != true || st["enabled"] != true {
+			t.Errorf("FirewallRule %s = %v, want ufw loaded (active) and enabled", id, st)
+		}
+		if st["entry"] == "rule" {
+			ufwRules = append(ufwRules, id)
+			if p, _ := st["port"].(string); st["protocol"] != "tcp" || st["action"] != "accept" {
+				t.Errorf("FirewallRule %s = %v, want a rule that accepts tcp", id, st)
+			} else {
+				ports = append(ports, p)
+			}
+		}
+	}
+	slices.Sort(ports)
+	// A rule for both address families is two objects with one port.
+	if ports = slices.Compact(ports); !slices.Equal(ports, []string{"22", "8080"}) {
+		t.Fatalf("ufw rules for the ports %v among %v, want 22 and 8080", ports, step.ids())
+	}
+
+	res := e.discover(0, h.name)
+	if res.Result != "changed" || res.Generation == nil || *res.Generation != 1 || res.Objects == nil {
+		t.Fatalf("after enabling ufw: result = %q, generation = %v; want changed, generation 1", res.Result, res.Generation)
+	}
+	for _, id := range ufwRules {
+		if !slices.Contains(res.Objects.Added, "FirewallRule/"+id) {
+			t.Errorf("after enabling ufw: added = %v, want FirewallRule/%s", res.Objects.Added, id)
+		}
+	}
+	if len(ofKind(res.Objects.Removed, "FirewallRule")) != 0 {
+		t.Errorf("after enabling ufw: removed = %v, want no firewall rule removed", res.Objects.Removed)
+	}
+	e.settle(t, h)
+
+	r.must(t, "ufw --force disable >/dev/null", true)
+	off := e.discover(0, h.name)
+	for _, id := range ufwRules {
+		if off.Objects == nil || !slices.Contains(off.Objects.Removed, "FirewallRule/"+id) {
+			t.Errorf("after disabling ufw: objects = %+v, want FirewallRule/%s removed", off.Objects, id)
+		}
+	}
+	if hasBackend(runReadStep(t, h, "FirewallRule", true), "ufw") {
+		t.Errorf("a disabled ufw is still read")
+	}
+}
+
+// hasBackend reports whether a step read an object of the firewall view.
+func hasBackend(s stepResult, backend string) bool {
+	for _, st := range s.objects {
+		if st["backend"] == backend {
+			return true
+		}
+	}
+	return false
+}
