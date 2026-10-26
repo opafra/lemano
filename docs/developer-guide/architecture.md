@@ -52,7 +52,7 @@ Packages marked *planned* do not exist yet.
 | `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
-| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory and content scripts, discovery document, object records, decision, record), targets, history and blind windows, diff, verify. |
+| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory and content scripts, discovery document, object records, decision, record), targets, history and blind windows (measured against each target's interval), diff, verify. |
 | `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, the locks table. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |

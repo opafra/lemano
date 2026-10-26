@@ -1,0 +1,26 @@
+# Exit codes
+
+`lemano` exits with a code that says what kind of failure happened, so a
+script can tell an unreachable host from a held lock or a broken history.
+`lemano --help` lists the same codes.
+
+| Code | Meaning |
+|---|---|
+| 0 | Success: the command did what it was asked. |
+| 1 | Any failure without a code of its own. |
+| 2 | Usage: an unknown command or flag, a missing argument, an invalid selector. |
+| 3 | Connection: a target could not be reached (network, authentication, credential, connect timeout). |
+| 4 | Host identity: an unknown or changed host key, a fingerprint mismatch, or a changed machine identity. |
+| 5 | Lock held: another command holds a target's lock. |
+| 6 | Integrity: the recorded history does not verify, or is corrupt. |
+| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. |
+| 8 | Changed: only with `discover --detailed-exitcode`, when at least one generation was written and nothing failed. |
+| 130 | Interrupted (Ctrl-C). |
+
+With several targets the highest failure code is returned. A failure
+(1 to 7, 130) always takes precedence over 8, so a change never hides one.
+Without `--detailed-exitcode`, a `discover` that wrote generations and
+failed nowhere exits 0.
+
+New codes may be added in later versions: treat any code a script does not
+know as a failure.

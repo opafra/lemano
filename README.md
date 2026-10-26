@@ -107,7 +107,9 @@ web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no err
 ```
 
 `lemano history web-01 --passes` lists every generation and every pass,
-with the periods when the server could not be reached.
+with the periods when the server was not seen. Lemano runs no background
+process: [schedule](docs/guides/scheduling.md) `lemano discover` with a
+systemd timer or cron.
 
 Run `bin/lemano --help` for every command and the exit codes.
 
@@ -155,6 +157,10 @@ is not supported there, which does not make the pass partial.
 
 - [Kinds](docs/reference/kinds.md): the eleven kinds a pass reads, what each
   reads, what it hides, and what needs root
+- [Scheduling](docs/guides/scheduling.md): the discovery interval, a
+  systemd timer and a cron line, and blind windows
+- [Exit codes](docs/reference/exit-codes.md): what each code of `lemano`
+  means
 - [Architecture](docs/developer-guide/architecture.md): a map of the code
   and its invariants
 - [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, the test lab and
