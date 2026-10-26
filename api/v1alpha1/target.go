@@ -134,6 +134,10 @@ type TargetStatus struct {
 	Coverage *Coverage `json:"coverage,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
+	// ObjectConditions counts the objects of the latest generation that
+	// have a condition their kind declares. Set when one target is asked
+	// for, not in a list.
+	ObjectConditions []ObjectConditionCount `json:"objectConditions,omitempty"`
 }
 
 // Schedule is when passes are expected on a target. Lemano runs no

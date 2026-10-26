@@ -10,10 +10,12 @@ import (
 	"io"
 	"log/slog"
 	"runtime"
+	"sync"
 	"time"
 	"uuid"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/cond"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/kinds"
@@ -66,6 +68,11 @@ type Engine struct {
 	via     string
 	kinds   *kinds.Set
 	now     func() time.Time
+
+	// condEnv builds the condition environment at its first use.
+	condOnce     sync.Once
+	condEnvValue *cond.Env
+	condEnvErr   error
 }
 
 // New returns an Engine.

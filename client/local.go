@@ -253,6 +253,15 @@ func (l *local) Diff(ctx context.Context, req v1alpha1.DiffRequest) (*v1alpha1.D
 	return resp, apiErr(err)
 }
 
+func (l *local) GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.Objects(ctx, req)
+	return resp, apiErr(err)
+}
+
 func (l *local) Verify(ctx context.Context, req v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {
 	eng, err := l.engine(ctx)
 	if err != nil {

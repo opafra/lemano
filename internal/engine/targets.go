@@ -241,6 +241,17 @@ func (e *Engine) GetTarget(ctx context.Context, name string) (*v1alpha1.Target, 
 	if err != nil {
 		return nil, err
 	}
+	// The counts read every object of the latest generation, which a list
+	// of targets does not need.
+	if t.Status.LatestGeneration != nil {
+		g, err := e.store.LatestGeneration(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		if t.Status.ObjectConditions, err = e.objectConditionCounts(ctx, g); err != nil {
+			return nil, err
+		}
+	}
 	return &t, nil
 }
 

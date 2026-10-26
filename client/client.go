@@ -36,6 +36,9 @@ type Interface interface {
 	History(ctx context.Context, req v1alpha1.HistoryRequest) (*v1alpha1.History, error)
 	// Diff compares two generations of a target.
 	Diff(ctx context.Context, req v1alpha1.DiffRequest) (*v1alpha1.Diff, error)
+	// GetObjects returns the objects of a generation of a target, with the
+	// conditions and notes their kinds declare.
+	GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error)
 	// Verify checks a target's hash chain.
 	Verify(ctx context.Context, req v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error)
 	// Unlock releases a target's lock whoever holds it.
