@@ -17,30 +17,47 @@ func (a *app) getCommand() *cobra.Command {
 	var (
 		selector string
 		output   string
+		objects  objectFlags
 	)
 	cmd := &cobra.Command{
-		Use:   "get targets|target [NAME] [-l SELECTOR] [-o json|yaml]",
-		Short: "Show the targets the store knows",
+		Use:   "get targets|target|objects [NAME] [-l SELECTOR] [-o json|yaml]",
+		Short: "Show the targets the store knows, or the objects of one",
 		Long: `Show the targets the store knows, as recorded by their last discover: a
 table by default, or the targets as KRM objects with their status with -o.
 
 Selectors match the labels the target files declare and the labels derived
-from discovered facts (os, os.version, family, arch).`,
+from discovered facts (os, os.version, family, arch).
+
+"get objects NAME" lists the objects a target's generation holds (the
+latest, or the one --generation names) with the conditions and notes their
+kinds declare. They are computed when shown from what was recorded, never
+stored. With -o, each object carries its stored status.`,
 		Example: `  lemano get targets
   lemano get targets -l family=debian
-  lemano get target web-07 -o yaml`,
+  lemano get target web-07 -o yaml
+  lemano get objects web-07 --flagged
+  lemano get objects web-07 --kind Sysctl --generation 3`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) == 0 || len(args) > 2 {
-				return usagef("want a resource type, targets or target, and optionally a name")
+				return usagef("want a resource type, targets, target or objects, and optionally a name")
 			}
-			if args[0] != "targets" && args[0] != "target" {
-				return usagef("unknown resource type %q: want targets or target", args[0])
+			switch args[0] {
+			case "targets", "target":
+			case "objects":
+				if len(args) != 2 {
+					return usagef("want the name of a target: lemano get objects NAME")
+				}
+			default:
+				return usagef("unknown resource type %q: want targets, target or objects", args[0])
 			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkOutput(output); err != nil {
 				return err
+			}
+			if args[0] == "objects" {
+				return a.getObjects(cmd, args[1], output, objects)
 			}
 			if len(args) == 2 && selector != "" {
 				return usagef("give a target name or a selector (-l), not both")
@@ -64,6 +81,7 @@ from discovered facts (os, os.version, family, arch).`,
 				printSchedule(cmd, *t)
 				printLastPassErrors(cmd, *t)
 				printCoverageNotes(cmd, *t)
+				printObjectConditions(cmd, *t)
 				return nil
 			}
 			list, err := c.GetTargets(cmd.Context(), v1alpha1.GetTargetsRequest{Selector: selector})
@@ -77,6 +95,9 @@ from discovered facts (os, os.version, family, arch).`,
 		},
 	}
 	cmd.Flags().StringVarP(&selector, "selector", "l", "", "label selector: key=value pairs separated by commas, all of which must match")
+	cmd.Flags().StringVarP(&objects.kind, "kind", "k", "", "get objects: keep only the objects of this kind")
+	cmd.Flags().Int64VarP(&objects.generation, "generation", "g", -1, "get objects: the generation to show (default: the latest)")
+	cmd.Flags().BoolVar(&objects.flagged, "flagged", false, "get objects: keep only the objects that have a condition or a note")
 	addOutputFlag(cmd, &output)
 	return cmd
 }
