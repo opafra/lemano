@@ -1,0 +1,87 @@
+{
+  "objects": [
+    {
+      "id": "bash",
+      "status": {
+        "arch": "x86_64",
+        "held": false,
+        "state": "installed",
+        "unavailable": {
+          "manual": "NeedsDnf",
+          "origin": "NeedsDnf"
+        },
+        "version": "5.1.8-9.el9"
+      }
+    },
+    {
+      "id": "glibc",
+      "status": {
+        "arch": "x86_64",
+        "held": false,
+        "state": "installed",
+        "unavailable": {
+          "manual": "NeedsDnf",
+          "origin": "NeedsDnf"
+        },
+        "version": "2.34-100.el9"
+      }
+    },
+    {
+      "id": "glibc.i686",
+      "status": {
+        "arch": "i686",
+        "held": false,
+        "state": "installed",
+        "unavailable": {
+          "manual": "NeedsDnf",
+          "origin": "NeedsDnf"
+        },
+        "version": "2.34-100.el9"
+      }
+    },
+    {
+      "id": "kernel-core",
+      "status": {
+        "arch": "x86_64",
+        "held": false,
+        "state": "installed",
+        "unavailable": {
+          "manual": "NeedsDnf",
+          "origin": "NeedsDnf"
+        },
+        "version": "5.14.0-570.el9",
+        "versions": [
+          "5.14.0-503.el9",
+          "5.14.0-570.el9"
+        ]
+      }
+    },
+    {
+      "id": "shadow-utils",
+      "status": {
+        "arch": "x86_64",
+        "held": false,
+        "state": "installed",
+        "unavailable": {
+          "manual": "NeedsDnf",
+          "origin": "NeedsDnf"
+        },
+        "version": "2:4.9-12.el9"
+      }
+    },
+    {
+      "id": "tzdata",
+      "status": {
+        "arch": "noarch",
+        "held": false,
+        "state": "installed",
+        "unavailable": {
+          "manual": "NeedsDnf",
+          "origin": "NeedsDnf"
+        },
+        "version": "2026a-1.el9"
+      }
+    }
+  ],
+  "errors": []
+}

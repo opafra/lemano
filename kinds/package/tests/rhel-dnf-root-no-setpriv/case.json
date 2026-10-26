@@ -1,0 +1,8 @@
+{
+  "description": "the step is root and the host has no setpriv: dnf does not run, since it would write as root; candidate is unavailable with the reason NeedsDnf",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" },
+    "id": { "stdout": "root.txt" }
+  }
+}

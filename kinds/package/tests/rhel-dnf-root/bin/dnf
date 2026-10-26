@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fails unless setpriv dropped privileges first.
+[ "${LEMANO_FAKE_DROPPED:-}" = 1 ] || { echo "dnf ran as root" >&2; exit 3; }
+[ "$*" = "-C -q --setopt=logfilelevel=0 check-update" ] || { echo "unexpected arguments: $*" >&2; exit 2; }
+cat "$LEMANO_CASE/updates.txt"
+exit 100

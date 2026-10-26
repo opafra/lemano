@@ -1,0 +1,11 @@
+
+glibc.x86_64                         2.34-283.el9_8                       baseos
+glibc.i686                           2.34-283.el9_8                       baseos
+kernel-core.x86_64                   5.14.0-600.el9                       baseos
+kernel-core.x86_64                   5.14.0-611.el9                       baseos
+other-tool.noarch                    1.2-3.el9                            appstream
+shadow-utils.x86_64                  2:4.9-13.el9                         baseos
+
+Obsoleting Packages
+tzdata.noarch                        2026b-1.el9                          baseos
+    tzdata-old.noarch                2026a-1.el9                          @baseos

@@ -78,19 +78,19 @@
           "minLength": 1
         },
         "candidate": {
-          "description": "The version the package manager would install now. Volatile: it changes with the repository metadata.",
+          "description": "The version the package manager would install now: apt, its candidate; dnf, the version it would upgrade to, left out when none is newer. Volatile: it changes with the repository metadata.",
           "type": "string",
           "minLength": 1
         },
         "unavailable": {
-          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host even when it only reads. NoDnfHistory: the host has no dnf history database, so nothing records why a package is installed or where it came from. DnfHistoryNotRead: the history database could not be read in this pass; the pass's errors say why.",
+          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host when it runs as root, and no account to run it as was found (or the engine had not filled the field yet). NoDnfCache: dnf holds no repository metadata, and Lemano never downloads it. NoDnfHistory: the host has no dnf history database, so nothing records why a package is installed or where it came from. DnfHistoryNotRead: the history database could not be read in this pass; the pass's errors say why.",
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,
           "properties": {
             "manual": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
             "origin": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
-            "candidate": { "enum": ["NeedsDnf"] }
+            "candidate": { "enum": ["NeedsDnf", "NoDnfCache"] }
           }
         }
       }

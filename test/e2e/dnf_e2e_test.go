@@ -84,8 +84,14 @@ func TestDnfManual(t *testing.T) {
 		if st["manual"] != want[key] {
 			t.Errorf("%s: manual = %v, want %v", key, st["manual"], want[key])
 		}
-		if u, _ := st["unavailable"].(map[string]any); u["manual"] != nil {
-			t.Errorf("%s: manual unavailable (%v)", key, u["manual"])
+		// The history also names the repository each package came from, and the
+		// lab image holds no repository metadata, so no candidate is known.
+		u, _ := st["unavailable"].(map[string]any)
+		if u["manual"] != nil || u["origin"] != nil || u["candidate"] != "NoDnfCache" {
+			t.Errorf("%s: unavailable = %v, want only the candidate, for lack of a dnf cache", key, u)
+		}
+		if origin, _ := st["origin"].(string); origin == "" || (key == "Package/procps-ng" && origin != "baseos") {
+			t.Errorf("%s: origin = %q, want the repository dnf installed it from (baseos for procps-ng)", key, st["origin"])
 		}
 	}
 }
@@ -135,7 +141,7 @@ func TestDnfPendingUpdates(t *testing.T) {
 	}
 	// The one accepted write: the folder of the login user's own dnf,
 	// created by the first pass and reused by every other, so that two
-	// passes add at most its creation (about 28 KB) and a few KB of log.
+	// passes add at most its creation (about 13 KB) and a few KB of log.
 	kb, folders := dnfFolder(t, r, h.conn.User)
 	if folders != 1 {
 		t.Errorf("%d dnf folders of %s under /var/tmp, want one reused by every pass", folders, h.conn.User)

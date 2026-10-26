@@ -21,7 +21,7 @@ their plain name, so adding an architecture to a host renames nothing.
 | `held` | selection state `hold` (`apt-mark hold`) | an entry of the versionlock plugin's list, when the plugin is set up |
 | `manual` | `apt-mark showmanual` | dnf's history database, read by the engine (below) |
 | `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | the repository dnf installed the version from, as its history database records it (below); `local` when no transaction names the version |
-| `candidate` | the version apt would install (`apt-cache policy`); volatile | unavailable (`NeedsDnf`) |
+| `candidate` | the version apt would install (`apt-cache policy`); volatile | the version dnf would upgrade to (`dnf check-update`, from its cache), left out when none is newer; volatile; unavailable (`NoDnfCache`, `NeedsDnf`) when dnf cannot be run (below) |
 
 `candidate` is volatile: it changes whenever the repository metadata is
 refreshed, so it is shown with each pass and never stored.
@@ -38,12 +38,25 @@ out.
   The kind turns the cache files off for its own run
   (`-o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=`, documented in
   apt.conf(5)), so nothing is written.
-- The kind does not run `dnf`: even reading from its cache, run as root
-  it writes its history database and its log files. (The facts step runs
-  it as an ordinary account for the pending update counts; see the kinds
-  reference.) The fields only dnf knows are listed
-  in `unavailable` with the reason `NeedsDnf`, never left empty, and they
-  do not make the pass partial.
+- The kind never runs `dnf` as root: even reading from its cache, run as
+  root it writes its history database and its log files. `candidate` on the
+  RHEL family comes from `dnf -C -q check-update`, run by `setpriv` as the
+  login user (`SUDO_USER`) when the step is root through sudo, as `nobody`
+  when the login is root itself, and as the account itself when it is an
+  ordinary one (the facts step does the same for the pending update
+  counts; see the kinds reference). `-C` keeps dnf to the metadata it
+  holds: nothing is downloaded. The listing gives the version each package
+  would be upgraded to (the last line wins when a name is listed
+  twice); a package it does not list has no candidate, and the lines
+  after "Obsoleting Packages" are not read. A host with no repository
+  metadata gives `candidate` the reason `NoDnfCache` (Lemano never
+  refreshes it: that is a download and a write); a host without `dnf`,
+  without `setpriv`, or without an account to run dnf as, the reason
+  `NeedsDnf`; both are listed in `unavailable`, never left empty, and do
+  not make the pass partial. Any other failure of dnf is an error of the
+  pass, and `candidate` is left out. The one write is the folder dnf keeps
+  for the account, `/var/tmp/dnf-<user>-<random>`, shared with the facts
+  step.
 - `manual` and `origin` on the RHEL family come from dnf's history database
   (`/var/lib/dnf/history.sqlite` and its write-ahead log
   `history.sqlite-wal`, which holds the latest transactions until SQLite

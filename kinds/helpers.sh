@@ -17,6 +17,7 @@
 #   lemano_emit_unsupported KIND                 the kind cannot apply on this host
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
+#   lemano_dnf_run ARG...                        run dnf from its cache, never as root
 #
 # Field names are plain ASCII without spaces. A dot nests fields and a
 # number indexes an array: "sources.0.file". The engine types each value
@@ -144,6 +145,44 @@ lemano_with_timeout() {
 	else
 		"$@"
 	fi
+}
+
+# lemano_dnf_run ARG...: runs "dnf -C -q ARG..." as an account that is not
+# root, with dnf's output (standard error too) in lemano_dnf_out, and
+# returns its exit status: 125 when there is no dnf, no setpriv or no such
+# account. -C keeps dnf to the metadata it already holds: nothing is
+# downloaded. logfilelevel=0 keeps its log to critical errors: the log of
+# a run grows by a seventh of what it does by default. Run as root, dnf
+# writes its history database, its logs and the system cache even to
+# answer a question. Run as an ordinary user it writes only a folder of
+# its own under /var/tmp (dnf-USER-...), which it reuses from run to run.
+# So this never runs it as root: when the step is root through sudo, dnf
+# runs as the login user (SUDO_USER); when the login is root itself, as
+# nobody. setpriv (util-linux) changes the account without PAM, which
+# would write a line to the authentication log.
+# shellcheck disable=SC2034 # lemano_dnf_out is read by the steps that call this
+lemano_dnf_run() {
+	lemano_dnf_out=
+	lemano_dnf_rc=0
+	command -v dnf >/dev/null 2>&1 || return 125
+	if [ "$(id -u)" != 0 ]; then
+		lemano_dnf_out=$(lemano_with_timeout 30 env HOME=/ dnf -C -q --setopt=logfilelevel=0 "$@" 2>&1) || lemano_dnf_rc=$?
+		return "$lemano_dnf_rc"
+	fi
+	command -v setpriv >/dev/null 2>&1 || return 125
+	lemano_dnf_uid=0
+	for lemano_dnf_account in "${SUDO_USER:-}" nobody; do
+		[ -n "$lemano_dnf_account" ] || continue
+		lemano_dnf_uid=$(id -u -- "$lemano_dnf_account" 2>/dev/null) || lemano_dnf_uid=0
+		lemano_dnf_gid=$(id -g -- "$lemano_dnf_account" 2>/dev/null) || lemano_dnf_uid=0
+		case $lemano_dnf_uid in
+		'' | 0 | *[!0-9]*) lemano_dnf_uid=0 ;;
+		*) break ;;
+		esac
+	done
+	[ "$lemano_dnf_uid" != 0 ] || return 125
+	lemano_dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$lemano_dnf_uid" --regid="$lemano_dnf_gid" --init-groups -- dnf -C -q --setopt=logfilelevel=0 "$@" 2>&1) || lemano_dnf_rc=$?
+	return "$lemano_dnf_rc"
 }
 
 # The awk helpers. The base64 table maps each byte to its value; the

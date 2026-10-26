@@ -144,9 +144,14 @@ account.
 
 This is the one write Lemano accepts on a host: run as an ordinary user,
 dnf keeps a folder of its own, `/var/tmp/dnf-<user>-<random>/`, holding
-its lock and its logs. It is created at the first pass (about 28 KB),
-reused by the next ones, and grows by about 1.5 KB of log for each pass.
-Nothing else is written, and a pass costs about half a second of dnf.
+its lock and its logs. It is created at the first pass (about 13 KB),
+reused by the next ones, and grows by under 1 KB of log for each pass: dnf
+is run with `--setopt=logfilelevel=0`, which keeps its main log to critical
+errors (about a seventh of the growth by default, measured on Rocky 9).
+dnf rotates that log at 1 MB. Nothing else is written. The Package kind runs
+`check-update` once more, for the candidate version of each package, in the
+same way, which adds about half a second to a pass, on top of the second
+that the two runs of the facts step take.
 
 ## Package
 
@@ -156,8 +161,9 @@ system's package manager.
 - **Reads:** on the Debian family, `dpkg-query -W` (version,
   architecture, state, hold), `apt-mark showmanual` and `apt-cache policy`
   (installed by hand, origin, candidate version); on the RHEL family,
-  `rpm -qa` and the versionlock plugin's own list for held packages, and
-  dnf's history database (`/var/lib/dnf/history.sqlite` with its
+  `rpm -qa`, `dnf -C -q check-update` (the candidate version, run as an
+  ordinary account), the versionlock plugin's own list for held packages,
+  and dnf's history database (`/var/lib/dnf/history.sqlite` with its
   write-ahead log), fetched by the engine and read in memory, for
   installed by hand and for origin (the repository dnf installed the
   version from).
@@ -165,10 +171,12 @@ system's package manager.
   the host's is named as the package manager names it (`libc6:i386`,
   `glibc.i686`).
 - **Hidden:** nothing sensitive. The cache files of apt are turned off, so
-  nothing is written. The kind does not run `dnf` as root (run as root, it
-  writes its history and logs even when it only reads): on the RHEL family,
-  `candidate` is recorded as unavailable with the reason `NeedsDnf`, never
-  left empty, and it does not make the pass partial. dnf's history
+  nothing is written. The kind never runs `dnf` as root (run as root, it
+  writes its history and logs even when it only reads), but as the facts
+  step does, above: on the RHEL family, `candidate` is the version
+  `dnf -C -q check-update` lists, and is unavailable with the reason
+  `NoDnfCache` or `NeedsDnf`, never left empty, when dnf has no cache or
+  cannot be run; that does not make the pass partial. dnf's history
   database is never stored; `manual` and `origin` are unavailable
   (`NoDnfHistory`) on a host without one.
 - **Root:** none; the package databases are world-readable.

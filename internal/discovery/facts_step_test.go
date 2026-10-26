@@ -284,16 +284,16 @@ esac
 		wantRan      []string
 	}{
 		{"root through sudo runs as the login user", root, "alice", false, dnfCounts, "3", "1", []string{
-			"setpriv --reuid=1000 --regid=1000 --init-groups -- dnf -C -q check-update", "dnf -C -q check-update",
-			"setpriv --reuid=1000 --regid=1000 --init-groups -- dnf -C -q check-update --security", "dnf -C -q check-update --security"}},
+			"setpriv --reuid=1000 --regid=1000 --init-groups -- dnf -C -q --setopt=logfilelevel=0 check-update", "dnf -C -q --setopt=logfilelevel=0 check-update",
+			"setpriv --reuid=1000 --regid=1000 --init-groups -- dnf -C -q --setopt=logfilelevel=0 check-update --security", "dnf -C -q --setopt=logfilelevel=0 check-update --security"}},
 		{"a root login runs as nobody", root, "", false, dnfCounts, "3", "1", []string{
-			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update", "dnf -C -q check-update",
-			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update --security", "dnf -C -q check-update --security"}},
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q --setopt=logfilelevel=0 check-update", "dnf -C -q --setopt=logfilelevel=0 check-update",
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q --setopt=logfilelevel=0 check-update --security", "dnf -C -q --setopt=logfilelevel=0 check-update --security"}},
 		{"sudo from root runs as nobody", root, "root", false, dnfCounts, "3", "1", []string{
-			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update", "dnf -C -q check-update",
-			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update --security", "dnf -C -q check-update --security"}},
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q --setopt=logfilelevel=0 check-update", "dnf -C -q --setopt=logfilelevel=0 check-update",
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q --setopt=logfilelevel=0 check-update --security", "dnf -C -q --setopt=logfilelevel=0 check-update --security"}},
 		{"an ordinary login runs dnf itself", user, "", true, dnfCounts, "3", "1",
-			[]string{"dnf -C -q check-update", "dnf -C -q check-update --security"}},
+			[]string{"dnf -C -q --setopt=logfilelevel=0 check-update", "dnf -C -q --setopt=logfilelevel=0 check-update --security"}},
 		{"no update", user, "", true, "exit 0", "0", "0", nil},
 		{"no cache", user, "", true, "echo \"Error: Cache-only enabled but no cache for 'baseos'\" >&2; exit 1", ReasonNoDnfCache, ReasonNoDnfCache, nil},
 		{"another failure", user, "", true, "echo boom >&2; exit 1", unknownValue, unknownValue, nil},

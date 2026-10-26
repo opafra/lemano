@@ -1,0 +1,9 @@
+{
+  "description": "dnf fails for another reason: an error names it, and candidate is left out",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" },
+    "id": { "stdout": "id.txt" },
+    "dnf": { "args": { "-C -q --setopt=logfilelevel=0 check-update": { "stdout": "error.txt", "exit": 1 } } }
+  }
+}

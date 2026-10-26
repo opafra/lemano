@@ -1,0 +1,8 @@
+{
+  "description": "the step is root and no login user is known: dnf runs as nobody through setpriv, never as root, and the candidates are those of an ordinary account's run",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" },
+    "id": { "args": { "-u": { "stdout": "root.txt" }, "-u -- nobody": { "stdout": "nobody.txt" }, "-g -- nobody": { "stdout": "nobody.txt" } } }
+  }
+}

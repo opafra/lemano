@@ -218,44 +218,11 @@ $kernel_running
 fi
 fact rebootRequired "$reboot"
 
-# dnf_run ARGS...: runs "dnf -C -q ARGS" as an account that is not root,
-# with dnf's output (standard error too) in dnf_out, and returns its exit
-# status; 125 when there is no such account. -C keeps dnf to the metadata
-# it already holds: nothing is downloaded. Run as root, dnf writes its
-# history database, its logs and the system cache even to answer a
-# question. Run as an ordinary user it writes only a folder of its own
-# under /var/tmp (dnf-USER-...), which it reuses from run to run. So the
-# step never runs it as root: when the step is root through sudo, dnf runs
-# as the login user (SUDO_USER); when the login is root itself, as nobody.
-# setpriv (util-linux) changes the account without PAM, which would write
-# a line to the authentication log.
-dnf_run() {
-	dnf_out=
-	dnf_rc=0
-	if [ "$(id -u)" != 0 ]; then
-		dnf_out=$(lemano_with_timeout 30 env HOME=/ dnf -C -q "$@" 2>&1) || dnf_rc=$?
-		return "$dnf_rc"
-	fi
-	command -v setpriv >/dev/null 2>&1 || return 125
-	dnf_uid=0
-	for dnf_account in "${SUDO_USER:-}" nobody; do
-		[ -n "$dnf_account" ] || continue
-		dnf_uid=$(id -u -- "$dnf_account" 2>/dev/null) || dnf_uid=0
-		dnf_gid=$(id -g -- "$dnf_account" 2>/dev/null) || dnf_uid=0
-		case $dnf_uid in
-		'' | 0 | *[!0-9]*) dnf_uid=0 ;;
-		*) break ;;
-		esac
-	done
-	[ "$dnf_uid" != 0 ] || return 125
-	dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$dnf_uid" --regid="$dnf_gid" --init-groups -- dnf -C -q "$@" 2>&1) || dnf_rc=$?
-	return "$dnf_rc"
-}
-
-# dnf_count: the number of packages dnf_out lists, one per line as "name.arch
-# version repository", up to the section of obsoleting packages.
+# dnf_count: the number of packages lemano_dnf_out lists, one per line as
+# "name.arch version repository", up to the section of obsoleting packages.
+# shellcheck disable=SC2154 # lemano_dnf_out is set by lemano_dnf_run, in the helper library
 dnf_count() {
-	printf '%s\n' "$dnf_out" | awk '
+	printf '%s\n' "$lemano_dnf_out" | awk '
 		/^Obsoleting Packages/ { exit }
 		NF >= 3 && $1 ~ /^[^ \t:]+\.[A-Za-z0-9_]+$/ && $2 ~ /^[0-9]/ { n++ }
 		END { print n + 0 }
@@ -269,12 +236,12 @@ dnf_count() {
 # fetches it), never refreshed here since that is a download and a write.
 dnf_updates() {
 	rc=0
-	dnf_run check-update || rc=$?
+	lemano_dnf_run check-update || rc=$?
 	case $rc in
 	0 | 100)
 		fact updates.pending "$(dnf_count)"
 		rc=0
-		dnf_run check-update --security || rc=$?
+		lemano_dnf_run check-update --security || rc=$?
 		case $rc in
 		0 | 100) fact updates.security "$(dnf_count)" ;;
 		*) fact updates.security unknown ;;
@@ -285,7 +252,7 @@ dnf_updates() {
 		fact updates.security NeedsDnf
 		;;
 	*)
-		case $dnf_out in
+		case $lemano_dnf_out in
 		*"no cache for"*)
 			fact updates.pending NoDnfCache
 			fact updates.security NoDnfCache

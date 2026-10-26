@@ -1,0 +1,9 @@
+{
+  "description": "dnf has no repository metadata (Lemano never downloads it): candidate is unavailable with the reason NoDnfCache, and the pass has no error",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" },
+    "id": { "stdout": "id.txt" },
+    "dnf": { "args": { "-C -q --setopt=logfilelevel=0 check-update": { "stdout": "error.txt", "exit": 1 } } }
+  }
+}

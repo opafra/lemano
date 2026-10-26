@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "dnf ran though it could not be run as another account" >&2
+exit 3

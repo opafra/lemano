@@ -1,0 +1,9 @@
+{
+  "description": "dnf lists no update: no package has a candidate, and none is unavailable",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" },
+    "id": { "stdout": "id.txt" },
+    "dnf": { "args": { "-C -q --setopt=logfilelevel=0 check-update": { "exit": 0 } } }
+  }
+}

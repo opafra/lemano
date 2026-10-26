@@ -1,0 +1,12 @@
+#!/bin/sh
+# Drops privileges as the real tool does, as far as the test can see: the
+# command after "--" runs with LEMANO_FAKE_DROPPED set.
+case "$*" in
+--reuid=65534\ --regid=65534\ --init-groups\ --\ *) ;;
+*) echo "setpriv: unexpected arguments: $*" >&2; exit 2 ;;
+esac
+while [ "$1" != "--" ]; do shift; done
+shift
+LEMANO_FAKE_DROPPED=1
+export LEMANO_FAKE_DROPPED
+exec "$@"

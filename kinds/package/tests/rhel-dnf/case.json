@@ -1,0 +1,9 @@
+{
+  "description": "rpm packages with the updates dnf lists from its cache, run by an ordinary account: the candidate of each package that has one (the last listing of a name and architecture wins, a package that is not installed and the obsoleting packages are left out), none for the others",
+  "tools": {
+    "rpm": { "stdout": "rpm-qa.txt" },
+    "uname": { "stdout": "uname.txt" },
+    "id": { "stdout": "id.txt" },
+    "dnf": { "args": { "-C -q --setopt=logfilelevel=0 check-update": { "stdout": "updates.txt", "exit": 100 } } }
+  }
+}

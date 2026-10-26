@@ -7,14 +7,19 @@
 #
 #   Debian family: dpkg-query -W (version, architecture, state, hold),
 #   apt-mark showmanual (manual), apt-cache policy (origin, candidate);
-#   RHEL family: rpm -qa, and the versionlock plugin's list for held.
+#   RHEL family: rpm -qa, the versionlock plugin's list for held, and
+#   dnf check-update, from dnf's cache, for candidate.
 #
 # Nothing is written on the host. apt-mark and apt-cache rebuild apt's
 # cache files under /var/cache/apt when they run as root and the files
 # are out of date, unless the cache files are turned off, which they are
-# here. dnf is not run: it writes its history database and its logs even
-# when it only reads from its cache, so on the RHEL family the fields
-# only dnf knows are recorded as unavailable, with the reason NeedsDnf.
+# here. dnf never runs as root: it writes its history database and its
+# logs even when it only reads from its cache. lemano_dnf_run runs it as
+# an ordinary account, whose only trace is a small folder under /var/tmp;
+# without such an account, or without a cache, candidate is recorded as
+# unavailable, with the reason NeedsDnf or NoDnfCache. manual and origin
+# are in dnf's history database, which the engine reads: the step records
+# them as unavailable with the reason NeedsDnf for the engine to fill.
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library
@@ -184,10 +189,36 @@ read_rhel() {
 		fi
 	fi
 
+	# The versions dnf would upgrade to, from its cache: one line per
+	# package, "name.arch version repository". Without an account to run
+	# dnf as, or without a cache, candidate is unavailable; another failure
+	# is an error and leaves candidate out.
+	cand=
+	cand_state=ok
+	rc=0
+	lemano_dnf_run check-update || rc=$?
+	case $rc in
+	0 | 100) cand=$lemano_dnf_out ;;
+	125) cand_state=NeedsDnf ;;
+	*)
+		case $lemano_dnf_out in
+		*"no cache for"*) cand_state=NoDnfCache ;;
+		*)
+			cand_state=failed
+			lemano_emit_error Package "dnf" "dnf check-update failed"
+			;;
+		esac
+		;;
+	esac
+
 	{
 		printf '%s\n' "$locks" | awk 'NF { print "K\t" $0 }'
+		# The listing ends where the obsoleting packages begin.
+		printf '%s\n' "$cand" | awk '
+			/^Obsoleting Packages/ { exit }
+			NF >= 3 && $1 ~ /^[^ \t:]+\.[A-Za-z0-9_]+$/ && $2 ~ /^[0-9]/ { print "U\t" $1 "\t" $2 }'
 		printf '%s\n' "$list" | awk '{ print "L\t" $0 }'
-	} | awk -v main_arch="$main_arch" -v locks_ok="$locks_ok" "$lemano_awk"'
+	} | awk -v main_arch="$main_arch" -v locks_ok="$locks_ok" -v cand_state="$cand_state" "$lemano_awk"'
 		# glob turns a versionlock pattern into a regular expression: "*"
 		# matches any text, "?" one character, "[...]" a class.
 		function glob(p,   i, n, c, r, j, cls) {
@@ -225,6 +256,8 @@ read_rhel() {
 			return 0
 		}
 		/^K\t/ { lockre[++nlocks] = glob(substr($0, 3)); next }
+		# A version dnf offers, by name.arch; the last line wins.
+		/^U\t/ { split(substr($0, 3), u, "\t"); cand[u[1]] = u[2]; next }
 		/^L\t/ {
 			n = split(substr($0, 3), f, "\t")
 			if (n < 6 || f[1] == "") next
@@ -240,6 +273,7 @@ read_rhel() {
 			vers[id, k] = ver
 			when[id, k] = f[6] + 0
 			arch[id] = f[2]
+			pkgname[id] = f[1]
 			if (locks_ok && locked(f[1], f[2], (epoch == "" ? "0" : epoch), f[4], f[5])) held[id] = 1
 			next
 		}
@@ -261,7 +295,12 @@ read_rhel() {
 				if (locks_ok) lemano_o("Package", id, "held", (id in held) ? "true" : "false")
 				lemano_o("Package", id, "unavailable.manual", "NeedsDnf")
 				lemano_o("Package", id, "unavailable.origin", "NeedsDnf")
-				lemano_o("Package", id, "unavailable.candidate", "NeedsDnf")
+				if (cand_state == "ok") {
+					k = pkgname[id] "." arch[id]
+					if (k in cand) lemano_o("Package", id, "candidate", cand[k])
+				} else if (cand_state != "failed") {
+					lemano_o("Package", id, "unavailable.candidate", cand_state)
+				}
 			}
 		}
 	'
