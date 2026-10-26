@@ -6,6 +6,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -55,6 +56,10 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 		t.Fatalf("the first pass: result = %q, errors = %+v; want changed with only expected gaps", b.first.Result, b.first.Errors)
 	}
 	cronBefore := b.first.Coverage.Objects["Cron"]
+	// Acceptance item 2 of L1.2: the first generation is the baseline.
+	if out := e.expect(0, "baseline", h.name); !strings.Contains(out.Stdout, "Baseline of "+h.name+": generation 0 (accepted now") {
+		t.Errorf("baseline: stdout = %q", out.Stdout)
+	}
 
 	r.must(t, "chmod 600 /etc/crontab\nchmod 700 /etc/cron.d", false)
 	res := e.discover(0, h.name)
@@ -107,10 +112,49 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 		t.Errorf("get target does not say %q:\n%s", want, get.Stdout)
 	}
 
+	// Against the baseline, the crontab's mode changed; its entries,
+	// not read, are as they were.
+	vsBase := decode[diffOutput](t, e.expect(0, "diff", h.name, "--baseline", "-o", "json"))
+	if vsBase.Baseline == nil || vsBase.Baseline.Seq != 0 || vsBase.States["File//etc/crontab"] != "changed" {
+		t.Errorf("diff --baseline: baseline %+v, File//etc/crontab %q; want generation 0 and changed", vsBase.Baseline, vsBase.States["File//etc/crontab"])
+	}
+	for _, id := range kept.Objects {
+		if vsBase.States[id] != "inSync" {
+			t.Errorf("diff --baseline: %s is %q, want inSync (kept, not read)", id, vsBase.States[id])
+		}
+	}
+	mode := []fieldChange{{Path: "/status/mode", Op: "replace", From: json.RawMessage(`"0644"`), To: json.RawMessage(`"0600"`)}}
+	if f := vsBase.Objects.Fields["File//etc/crontab"]; !slices.ContainsFunc(f, func(c fieldChange) bool { return sameFieldChange(c, mode[0]) }) {
+		t.Errorf("diff --baseline fields of File//etc/crontab = %+v, want the mode 0644 -> 0600", f)
+	}
+	// The file could be listed and not read: the fields that describe its
+	// content are kept, marked not read, never shown as removed.
+	for _, c := range vsBase.Objects.Fields["File//etc/crontab"] {
+		if strings.HasPrefix(c.Path, "/status/content") || c.Path == "/status/sha256Mac" || c.Path == "/status/binary" {
+			t.Errorf("diff --baseline: File//etc/crontab shows %s %s though its content was not read", c.Op, c.Path)
+		}
+	}
+	if n, ok := notRead(res.Coverage.SourcesNotRead, "File", "/etc/crontab"); !ok || n.Kept != "content" || n.PassID != res.PassID {
+		t.Errorf("after hardening: sources not read = %+v, want File /etc/crontab with its content kept, since pass %s", res.Coverage.SourcesNotRead, res.PassID)
+	}
+	if want := "File /etc/crontab: content not read (permission denied) since pass " + res.PassID; !strings.Contains(get.Stdout, want) {
+		t.Errorf("get target does not say %q:\n%s", want, get.Stdout)
+	}
+	if text := e.expect(0, "diff", h.name, "--baseline"); !strings.Contains(text.Stdout, "  ~ File//etc/crontab (changed)\n") ||
+		!strings.Contains(text.Stdout, `~ status.mode: "0644" -> "0600"`) {
+		t.Errorf("diff --baseline does not show the crontab's mode:\n%s", text.Stdout)
+	}
+	if tg := e.target(h.name); tg.Status == nil || tg.Status.Baseline == nil || tg.Status.Baseline.Seq != 0 || tg.Status.Baseline.Changed == 0 {
+		t.Errorf("get target: baseline = %+v, want generation 0 with changed objects", tg.Status)
+	}
+
 	r.must(t, "chmod "+modes[0]+" /etc/crontab\nchmod "+modes[1]+" /etc/cron.d", false)
 	back := e.discover(0, h.name)
 	if back.Result != "changed" || back.Coverage == nil || back.Coverage.Objects["Cron"] != cronBefore || hasGap(back.Errors, "Cron", "/etc/crontab") || len(back.Coverage.SourcesNotRead) != 0 {
 		t.Errorf("after restoring the modes: result = %q, coverage = %+v, errors = %+v; want the Cron objects read again", back.Result, back.Coverage, back.Errors)
+	}
+	if again := decode[diffOutput](t, e.expect(0, "diff", h.name, "--baseline", "-o", "json")); again.States["File//etc/crontab"] != "inSync" {
+		t.Errorf("diff --baseline after restoring: File//etc/crontab is %q, want inSync", again.States["File//etc/crontab"])
 	}
 	e.settle(t, h)
 }

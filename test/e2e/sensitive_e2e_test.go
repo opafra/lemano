@@ -100,8 +100,31 @@ chmod 600 /root/.ssh/authorized_keys`, true)
 
 	// What people read: the table, the diff, the history, the target.
 	e.expect(0, "discover", h.name, "-f", e.targetsDir)
-	e.expect(0, "diff", h.name, "1", "2")
-	e.diff(h.name, "1", "2")
+	// Acceptance item 1 of L1.2: the diff names the changed fields, and a
+	// sensitive one shows as changed with no value, not even its keyed
+	// hash.
+	text := e.expect(0, "diff", h.name, "1", "2")
+	if want := "  ~ " + keyID + "\n      ~ status.command: (sensitive value)\n"; !strings.Contains(text.Stdout, want) {
+		t.Errorf("diff 1 2 does not say %q:\n%s", want, text.Stdout)
+	}
+	d := e.diff(h.name, "1", "2")
+	wantKey := []fieldChange{{Path: "/status/command", Op: "replace", Sensitive: true}}
+	if !slices.EqualFunc(d.Objects.Fields[keyID], wantKey, sameFieldChange) {
+		t.Errorf("diff 1 2 fields of %s = %+v, want %+v", keyID, d.Objects.Fields[keyID], wantKey)
+	}
+	if fields := d.Objects.Fields[sudoID]; len(fields) == 0 || !slices.ContainsFunc(fields, func(f fieldChange) bool { return f.Sensitive }) {
+		t.Errorf("diff 1 2 fields of %s = %+v, want sensitive commands among them", sudoID, fields)
+	}
+	// The keyed hashes a File record holds for content are shown; those
+	// that stand for a sensitive value are not.
+	for id, fields := range d.Objects.Fields {
+		for _, f := range fields {
+			if (f.Sensitive && (f.From != nil || f.To != nil)) ||
+				((id == keyID || id == sudoID) && strings.Contains(string(f.From)+string(f.To), "hmac-sha256:")) {
+				t.Errorf("diff 1 2 field %+v of %s shows a sensitive value", f, id)
+			}
+		}
+	}
 	e.expect(0, "history", h.name, "--passes")
 	e.expect(0, "get", "target", h.name, "-o", "json")
 	e.expect(0, "verify", h.name)

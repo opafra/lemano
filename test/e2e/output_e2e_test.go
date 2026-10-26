@@ -39,9 +39,25 @@ type discoverResult struct {
 }
 
 type objectDiff struct {
-	Added   []string `json:"added"`
-	Removed []string `json:"removed"`
-	Changed []string `json:"changed"`
+	Added   []string                 `json:"added"`
+	Removed []string                 `json:"removed"`
+	Changed []string                 `json:"changed"`
+	Fields  map[string][]fieldChange `json:"fields"`
+}
+
+func sameFieldChange(a, b fieldChange) bool {
+	return a.Path == b.Path && a.Op == b.Op && a.Sensitive == b.Sensitive &&
+		string(a.From) == string(b.From) && string(a.To) == string(b.To)
+}
+
+// fieldChange is one changed field of an object, as diff gives it. From
+// and To are left as JSON so a test can tell an absent value from null.
+type fieldChange struct {
+	Path      string          `json:"path"`
+	Op        string          `json:"op"`
+	From      json.RawMessage `json:"from"`
+	To        json.RawMessage `json:"to"`
+	Sensitive bool            `json:"sensitive"`
 }
 
 type coverage struct {
@@ -56,6 +72,7 @@ type sourceNotRead struct {
 	Kind    string   `json:"kind"`
 	Source  string   `json:"source"`
 	PassID  string   `json:"passId"`
+	Kept    string   `json:"kept"`
 	Objects []string `json:"objects"`
 }
 
@@ -133,6 +150,14 @@ type targetStatus struct {
 		NextPassDue *string `json:"nextPassDue"`
 		Overdue     bool    `json:"overdue"`
 	} `json:"schedule"`
+	Baseline *struct {
+		Seq        int64 `json:"seq"`
+		Generation int64 `json:"generation"`
+		InSync     int   `json:"inSync"`
+		Changed    int   `json:"changed"`
+		Added      int   `json:"added"`
+		Missing    int   `json:"missing"`
+	} `json:"baseline"`
 	Conditions []struct {
 		Type   string `json:"type"`
 		Status string `json:"status"`
@@ -212,8 +237,12 @@ type diffOutput struct {
 		Old  json.RawMessage `json:"old"`
 		New  json.RawMessage `json:"new"`
 	} `json:"facts"`
-	Objects objectDiff      `json:"objects"`
-	NotRead []sourceNotRead `json:"notRead"`
+	Objects  objectDiff      `json:"objects"`
+	NotRead  []sourceNotRead `json:"notRead"`
+	Baseline *struct {
+		Seq int64 `json:"seq"`
+	} `json:"baseline"`
+	States map[string]string `json:"states"`
 }
 
 type verifyOutput struct {
