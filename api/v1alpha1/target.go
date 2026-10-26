@@ -123,6 +123,9 @@ type TargetStatus struct {
 	Facts *Facts `json:"facts,omitempty"`
 	// LastPass is the most recent discovery pass.
 	LastPass *PassSummary `json:"lastPass,omitempty"`
+	// Schedule says how often a pass is expected and when the next one is
+	// due.
+	Schedule *Schedule `json:"schedule,omitempty"`
 	// LatestGeneration is the newest generation.
 	LatestGeneration *GenerationRef `json:"latestGeneration,omitempty"`
 	// Coverage says which kinds the latest generation read, which failed,
@@ -131,6 +134,20 @@ type TargetStatus struct {
 	Coverage *Coverage `json:"coverage,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
+}
+
+// Schedule is when passes are expected on a target. Lemano runs no
+// background process: the schedule only says when something else (a
+// systemd timer, cron) should have run `lemano discover`, so that a pass
+// that did not happen shows.
+type Schedule struct {
+	// Interval is the target's spec.discovery.interval, as a Go duration.
+	Interval string `json:"interval"`
+	// NextPassDue is one interval after the start of the latest pass,
+	// whatever its result; absent before the first pass.
+	NextPassDue *time.Time `json:"nextPassDue,omitempty"`
+	// Overdue is set when NextPassDue is in the past.
+	Overdue bool `json:"overdue,omitempty"`
 }
 
 // Identity is how the engine recognises a target: the application-specific

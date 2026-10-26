@@ -61,6 +61,7 @@ from discovered facts (os, os.version, family, arch).`,
 				if err := printTargets(cmd, []v1alpha1.Target{*t}); err != nil {
 					return err
 				}
+				printSchedule(cmd, *t)
 				printLastPassErrors(cmd, *t)
 				printCoverageNotes(cmd, *t)
 				return nil
@@ -81,14 +82,15 @@ from discovered facts (os, os.version, family, arch).`,
 }
 
 func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
-	t := newTable(cmd.OutOrStdout(), "NAME", "HOST", "FAMILY", "LAST PASS", "RESULT", "GENERATION", "CONDITIONS", "NOTE")
+	t := newTable(cmd.OutOrStdout(), "NAME", "HOST", "FAMILY", "LAST PASS", "NEXT PASS", "RESULT", "GENERATION", "CONDITIONS", "NOTE")
 	now := time.Now()
 	for _, tg := range items {
-		family, last, result, gen, conds, note := "-", "-", "-", "-", "-", "-"
+		family, last, next, result, gen, conds, note := "-", "-", "-", "-", "-", "-", "-"
 		if s := tg.Status; s != nil {
 			if s.Facts != nil {
 				family = orDash(s.Facts.Family)
 			}
+			next = nextPass(s.Schedule, now)
 			if s.LastPass != nil {
 				last = age(s.LastPass.StartedAt, now)
 				result = string(s.LastPass.Result)
@@ -105,9 +107,35 @@ func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
 				conds = strings.Join(names, ",")
 			}
 		}
-		t.row(tg.Metadata.Name, tg.Spec.Connector.Host, family, last, result, gen, conds, note)
+		t.row(tg.Metadata.Name, tg.Spec.Connector.Host, family, last, next, result, gen, conds, note)
 	}
 	return t.flush()
+}
+
+// nextPass says when the next pass is due, "in 42m", or how late it is,
+// "overdue 3h"; "-" before the first pass.
+func nextPass(s *v1alpha1.Schedule, now time.Time) string {
+	if s == nil || s.NextPassDue == nil {
+		return "-"
+	}
+	if s.Overdue {
+		return "overdue " + age(*s.NextPassDue, now)
+	}
+	return "in " + age(now, *s.NextPassDue)
+}
+
+// printSchedule says, below the table of one target, how often a pass is
+// expected and, once there has been one, when the next is due.
+func printSchedule(cmd *cobra.Command, t v1alpha1.Target) {
+	if t.Status == nil || t.Status.Schedule == nil {
+		return
+	}
+	s := t.Status.Schedule
+	line := "a pass is expected every " + s.Interval
+	if s.NextPassDue != nil {
+		line += "; next pass " + nextPass(s, time.Now())
+	}
+	_, _ = fmt.Fprintln(cmd.OutOrStdout(), line)
 }
 
 // printLastPassErrors names, below the table of one target, each thing its

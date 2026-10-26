@@ -275,6 +275,13 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 	case !errors.Is(err, store.ErrNotFound):
 		return v1alpha1.Target{}, err
 	}
+	interval := storedInterval(t)
+	status.Schedule = &v1alpha1.Schedule{Interval: interval.String()}
+	if status.LastPass != nil {
+		due := status.LastPass.StartedAt.Add(interval)
+		status.Schedule.NextPassDue = &due
+		status.Schedule.Overdue = e.now().After(due)
+	}
 	conds, err := readConditions(st)
 	if err != nil {
 		return v1alpha1.Target{}, err

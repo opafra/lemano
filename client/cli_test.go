@@ -214,20 +214,40 @@ func TestUnreachableAndBlindWindow(t *testing.T) {
 	contains(t, "no window yet", stdout, "unreachable", "two intervals of 1h0m0s", "none")
 
 	// Five hours later the first pass is old enough for the window.
-	w.ageStore("passes", 5*time.Hour)
+	w.agePasses(5 * time.Hour)
 	stdout, _ = w.must(cli.ExitOK, "history", "web-07", "--passes")
 	contains(t, "blind window", stdout, "unreachable", "(not reached since)")
 }
 
-// ageStore moves the time of every row of table (passes) back by d, as if
+// TestNextPass checks the schedule that get shows: a due pass, and an
+// overdue one.
+func TestNextPass(t *testing.T) {
+	w := newWorld(t)
+	w.addTarget("web-07", ok(testutil.DebianFacts("web-07")))
+	w.must(cli.ExitOK, "init")
+	stdout, _ := w.must(cli.ExitOK, "discover", "-f", w.targets)
+	contains(t, "first discover", stdout, "changed")
+	stdout, _ = w.must(cli.ExitOK, "get", "targets")
+	contains(t, "get targets", stdout, "NEXT PASS", "in 59m")
+	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07")
+	contains(t, "get target", stdout, "a pass is expected every 1h0m0s; next pass in 59m")
+
+	w.agePasses(90 * time.Minute)
+	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07")
+	contains(t, "get target overdue", stdout, "next pass overdue 30m")
+	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07", "-o", "json")
+	contains(t, "get target json", stdout, `"overdue": true`, `"interval": "1h0m0s"`)
+}
+
+// agePasses moves the start of every recorded pass back by d, as if
 // it had been recorded that long ago.
-func (w *world) ageStore(table string, d time.Duration) {
+func (w *world) agePasses(d time.Duration) {
 	w.t.Helper()
 	db, err := sql.Open("sqlite", w.store)
 	if err != nil {
 		w.t.Fatal(err)
 	}
-	if _, err := db.Exec("UPDATE "+table+" SET started_at = started_at - ?", d.Milliseconds()); err != nil {
+	if _, err := db.Exec(`UPDATE passes SET started_at = started_at - ?`, d.Milliseconds()); err != nil {
 		w.t.Fatal(err)
 	}
 	if err := db.Close(); err != nil {
