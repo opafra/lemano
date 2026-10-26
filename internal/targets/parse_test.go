@@ -50,6 +50,9 @@ var defaultTimeouts = connector.Timeouts{}.WithDefaults()
 func withDefaultDiscovery(ts []Target) []Target {
 	out := make([]Target, len(ts))
 	for i, t := range ts {
+		if t.Discovery.Interval == 0 {
+			t.Discovery.Interval = DefaultInterval
+		}
 		if t.Discovery.ContentLimit == 0 {
 			t.Discovery.ContentLimit = files.DefaultContentLimit
 		}
@@ -69,6 +72,7 @@ func TestParseDiscovery(t *testing.T) {
 		"    includePaths: [/opt/app/etc, /srv/conf/app.ini]",
 		"    excludePaths: [/etc/secret, '/etc/*.bak']",
 		"    contentExcludePaths: [/etc/app/token, '/etc/ssl/private/*.key']",
+		"    interval: 30m",
 		"    contentLimit: 512Ki")
 	got, err := Parse(file, []byte(doc))
 	if err != nil {
@@ -78,6 +82,7 @@ func TestParseDiscovery(t *testing.T) {
 		IncludePaths:        []string{"/opt/app/etc", "/srv/conf/app.ini"},
 		ExcludePaths:        []string{"/etc/secret", "/etc/*.bak"},
 		ContentExcludePaths: []string{"/etc/app/token", "/etc/ssl/private/*.key"},
+		Interval:            30 * time.Minute,
 		ContentLimit:        512 << 10,
 	}
 	if diff := cmp.Diff(want, got[0].Discovery); diff != "" {
@@ -90,6 +95,11 @@ func TestParseDiscovery(t *testing.T) {
 		{"trailing slash", "    excludePaths: [/etc/]", "spec.discovery.excludePaths"},
 		{"control character", "    excludePaths: [\"/etc/a\\tb\"]", "spec.discovery.excludePaths"},
 		{"relative content exclude", "    contentExcludePaths: [etc/app]", "spec.discovery.contentExcludePaths"},
+		{"interval too short", "    interval: 30s", "spec.discovery.interval"},
+		{"interval too long", "    interval: 8761h", "spec.discovery.interval"},
+		{"interval zero", "    interval: 0s", "spec.discovery.interval"},
+		{"interval not a duration", "    interval: hourly", "spec.discovery.interval"},
+		{"interval a number", "    interval: 3600", "spec.discovery.interval"},
 		{"limit too large", "    contentLimit: 51M", "spec.discovery.contentLimit"},
 		{"limit zero", "    contentLimit: \"0\"", "spec.discovery.contentLimit"},
 		{"limit unit", "    contentLimit: 1GB", "spec.discovery.contentLimit"},

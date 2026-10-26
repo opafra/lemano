@@ -3,7 +3,11 @@
 
 package targets
 
-import "github.com/opafra/lemano/internal/connector"
+import (
+	"time"
+
+	"github.com/opafra/lemano/internal/connector"
+)
 
 // The document identity of a target file.
 const (
@@ -70,9 +74,25 @@ type Connector struct {
 	Privilege string
 }
 
+// The bounds of spec.discovery.interval.
+const (
+	// DefaultInterval is how often a pass is expected when the file does
+	// not say. A pass over SSH costs seconds, so an hour keeps the history
+	// fine-grained without load.
+	DefaultInterval = time.Hour
+	// MinInterval is the shortest interval accepted.
+	MinInterval = time.Minute
+	// MaxInterval is the longest interval accepted: a year. It keeps
+	// "two intervals" far from overflowing a duration.
+	MaxInterval = 8760 * time.Hour
+)
+
 // Discovery is a target's spec.discovery: what to read beyond the
 // defaults.
 type Discovery struct {
+	// Interval is how often a pass is expected: [DefaultInterval] when the
+	// file does not say. Blind windows are measured against it.
+	Interval time.Duration
 	// IncludePaths are extra files or directories to read.
 	IncludePaths []string
 	// ExcludePaths are files or directories, or patterns, not to read.

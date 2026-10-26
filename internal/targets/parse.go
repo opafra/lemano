@@ -286,6 +286,19 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	t.Discovery.IncludePaths = stringList(disc, "includePaths")
 	t.Discovery.ExcludePaths = stringList(disc, "excludePaths")
 	t.Discovery.ContentExcludePaths = stringList(disc, "contentExcludePaths")
+	t.Discovery.Interval = DefaultInterval
+	if s, ok := disc["interval"].(string); ok {
+		pos := c.pos["/spec/discovery/interval"]
+		v, err := time.ParseDuration(s)
+		switch {
+		case err != nil:
+			issues = append(issues, issue{pos: pos, msg: "not a valid duration, for example 30m or 1h"})
+		case v < MinInterval || v > MaxInterval:
+			issues = append(issues, issue{pos: pos, msg: fmt.Sprintf("must be from %s to %s", MinInterval, MaxInterval)})
+		default:
+			t.Discovery.Interval = v
+		}
+	}
 	t.Discovery.ContentLimit = files.DefaultContentLimit
 	if s, ok := disc["contentLimit"].(string); ok {
 		n, err := files.ParseContentLimit(s)

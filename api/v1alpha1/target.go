@@ -51,6 +51,10 @@ type TargetSpec struct {
 
 // DiscoverySpec is a target's spec.discovery, with defaults applied.
 type DiscoverySpec struct {
+	// Interval is how often a pass is expected, as a Go duration such as
+	// "1h0m0s". Blind windows are measured against it. Empty in the copies
+	// of targets stored before it existed, which means one hour.
+	Interval string `json:"interval,omitempty"`
 	// IncludePaths are files or directories read beyond the defaults.
 	IncludePaths []string `json:"includePaths,omitempty"`
 	// ExcludePaths are files or directories, or patterns, not read.
