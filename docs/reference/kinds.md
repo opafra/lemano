@@ -48,6 +48,13 @@ the tests.
   two generations compared, instead of listing its objects as added or
   removed.
 
+- **Conditions and notes.** A kind can name states of its objects worth
+  attention (a kernel value that a reboot would change, a package held
+  back, a sudo rule that permits every command without a password) in
+  CEL expressions on the object's status; see [Conditions](#conditions).
+  They are computed when an object is shown, with `lemano get objects`, and
+  never stored in a record.
+
 | Kind | Identity | Needs root for | Volatile |
 |---|---|---|---|
 | [Package](#package) | package name | nothing | `candidate` |
@@ -287,3 +294,35 @@ value and the value the configuration files set at boot.
 - **Limits:** a container shows its host's kernel parameters, except the
   network stack's, which are its own. A glob key in a file is recorded as
   written, not expanded.
+
+## Conditions
+
+`lemano get objects NAME` lists the objects of a target's latest generation
+(or of the one `--generation` names) with their conditions and notes;
+`--kind` keeps one kind and `--flagged` the objects that have a condition
+or a note. `lemano get target NAME` counts, below its table, the objects
+that have each condition. A condition shown with a question mark (`Name?`)
+could not be evaluated on that status, and the reason follows the table.
+The expressions are written in each kind's `kind.yaml`; see the
+[kinds directory](../../kinds/README.md) for the language.
+
+| Kind | Condition | Holds when |
+|---|---|---|
+| Package | `Held` | the package is pinned against upgrades |
+| File | `ModifiedConffile` | a regular file a package owns differs from the package's copy |
+| File | `PendingConffileMerge` | a copy parked by the package manager (`*.dpkg-dist`, `*.rpmnew`) waits to be merged |
+| File | `OversizeContent` | the file is larger than the content limit, so its content is not stored |
+| Service | `Failed` | systemd reports the unit as failed |
+| Service | `Inactive` | an enabled service is not running, nothing starts it on demand (no socket, timer or path unit) and it is not a one-shot |
+| Service | `NeedsDaemonReload` | a unit file changed on disk since systemd loaded it |
+| User | `Locked` | the password of an ordinary account, or of root, is locked |
+| User | `NoPassword` | the password field is empty, so the account may log in without a password where the system allows it |
+| SshAuthorizedKey | `WeakKey` | a DSA key, or an RSA key under 3072 bits |
+| SudoRule | `PermitsAll` | a rule grants every command without a password |
+| FirewallRule | `NoDefaultDropPolicy` | the default policy of an incoming filter chain (an nftables `input` chain, ufw's incoming direction) is accept; the chains of firewalld's own table are left out, because they accept by policy and end in a rejecting rule that a condition does not see |
+| Sysctl | `LiveDiffersFromPersisted` | the live value differs from the one the files set, so a reboot would change it |
+| Sysctl | `SetElsewhere` | several files set the parameter to different values; the last applied wins, and the note names it |
+| Mount | `NotMounted` | `/etc/fstab` has a line for the mount point and nothing is mounted there |
+
+Cron and Group declare none. A service's restart counter and a mount's
+usage are volatile, so no expression sees them.
