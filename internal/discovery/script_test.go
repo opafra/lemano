@@ -233,7 +233,7 @@ func TestScriptSmoke(t *testing.T) {
 			if d.FinishedAt == nil || d.FinishedAt.Before(d.StartedAt) {
 				t.Errorf("times: started %v, finished %v", d.StartedAt, d.FinishedAt)
 			}
-			if d.Coverage == nil || len(d.Coverage.KindsRead)+len(d.Coverage.KindsFailed) != len(set.Names()) {
+			if d.Coverage == nil || len(d.Coverage.KindsRead)+len(d.Coverage.KindsFailed)+len(d.Coverage.KindsSkipped)+len(d.Coverage.KindsUnsupported) != len(set.Names()) {
 				t.Errorf("coverage = %+v, want every kind", d.Coverage)
 			}
 			if _, err := exec.LookPath("sysctl"); err == nil && !d.Coverage.Failed("Sysctl") {

@@ -1,5 +1,5 @@
 {
-  "description": "A host where systemd is not PID 1: systemctl list-units fails; one error, no object",
+  "description": "A host where systemd is not running (no /run/systemd/system) although systemctl is installed: the kind says it is not supported on this host, and no object",
   "tools": {
     "systemctl": { "stdout": "empty.txt", "exit": 1 }
   }

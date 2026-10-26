@@ -28,13 +28,13 @@ printed objects, and as skipped when it printed none. On a target that
 expects root, the same gap makes the pass partial.
 
 A kind that cannot apply on a host at all, because the host lacks what the
-kind is about (`Package` on a host with neither `dpkg` nor `rpm`), says so
-with `lemano_emit_unsupported`: one record with an empty scope and the
-fixed message "not supported on this host", and nothing else. That is
-neither a failure nor a privilege gap: the engine records the kind as not
-supported on this host, its objects are absent, and the pass stays
-complete. A tool that is missing on a host the kind supports is still an
-error.
+kind is about (`Package` on a host with neither `dpkg` nor `rpm`, `Service`
+on a host where systemd is not running), says so with
+`lemano_emit_unsupported`: one record with an empty scope and the fixed
+message "not supported on this host", and nothing else. That is neither a
+failure nor a privilege gap: the engine records the kind as not supported
+on this host, its objects are absent, and the pass stays complete. A tool
+that is missing on a host the kind supports is still an error.
 
 ## Sensitive fields
 

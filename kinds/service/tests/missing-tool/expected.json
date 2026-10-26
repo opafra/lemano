@@ -2,8 +2,8 @@
   "objects": [],
   "errors": [
     {
-      "scope": "systemctl",
-      "message": "systemctl: command not found"
+      "scope": "",
+      "message": "not supported on this host"
     }
   ]
 }

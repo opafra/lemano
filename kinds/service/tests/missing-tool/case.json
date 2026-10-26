@@ -1,4 +1,4 @@
 {
-  "description": "A host without systemctl: an error naming the tool, and no object",
+  "description": "A host without systemctl: the kind says it is not supported on this host, and no object",
   "tools": {}
 }

@@ -30,11 +30,19 @@ discover) ;;
 	;;
 esac
 
-lemano_need systemctl || exit 0
+# A host that does not run systemd has no services to read: not a failure
+# and not a gap. systemd itself tests for a running instance by the
+# existence of /run/systemd/system (sd_booted(3)). A missing systemctl
+# means the same: this kind reads only what systemd reports.
+root=${LEMANO_ROOT:-}
+if ! command -v systemctl >/dev/null 2>&1 || [ ! -d "$root/run/systemd/system" ]; then
+	lemano_emit_unsupported Service
+	exit 0
+fi
 
-# Without systemd as PID 1, systemctl list-units fails and says so.
+# systemd is running but would not list its units: that is a failure.
 if ! units=$(lemano_with_timeout 30 systemctl list-units --type=service --all --plain --no-legend --no-pager 2>/dev/null); then
-	lemano_emit_error Service "systemctl list-units" "systemctl could not list the units; systemd may not be running"
+	lemano_emit_error Service "systemctl list-units" "systemctl could not list the units"
 	exit 0
 fi
 if ! files=$(lemano_with_timeout 30 systemctl list-unit-files --type=service --no-legend --no-pager 2>/dev/null); then

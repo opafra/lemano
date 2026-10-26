@@ -57,9 +57,13 @@ unit, and a unit that still fails gets an error naming it.
 
 ## Errors and privilege
 
-- Without `systemctl`, the kind reports `systemctl: command not found`.
-- When `systemctl list-units` fails, usually because systemd is not PID 1
-  (a plain container), the kind reports it and reads nothing.
+- On a host where systemd is not running (the directory
+  `/run/systemd/system` does not exist: a plain container, an init system
+  other than systemd) or where `systemctl` is missing, the kind is **not
+  supported on this host**: it reads nothing, and the pass stays complete.
+  This is not a failure, and not a gap.
+- When systemd is running but `systemctl list-units` fails, the kind
+  reports it and reads nothing: that is a failure.
 - Everything is readable by an ordinary user, so there is no privilege
   gap.
 

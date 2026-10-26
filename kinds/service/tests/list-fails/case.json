@@ -1,0 +1,6 @@
+{
+  "description": "systemd is running (its runtime directory exists) but systemctl list-units fails: a failure, not an unsupported host; one error, no object",
+  "tools": {
+    "systemctl": { "stdout": "empty.txt", "exit": 1 }
+  }
+}

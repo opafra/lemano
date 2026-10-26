@@ -40,8 +40,9 @@ the tests.
   the objects of the previous generation are kept, so a failed read never
   looks like removed resources); *skipped* (needs root, on a target run
   without it); *not supported on this host* (the host lacks what the kind
-  is about: `Package` on a host with neither `dpkg` nor `rpm`). A skipped
-  or unsupported kind has no objects, and the pass stays complete.
+  is about: `Package` on a host with neither `dpkg` nor `rpm`, `Service` on
+  a host where systemd is not running). A skipped or unsupported kind has
+  no objects, and the pass stays complete.
   `lemano get target NAME` shows the state of the latest generation, and
   `lemano diff` names a kind that was skipped or unsupported in one of the
   two generations compared, instead of listing its objects as added or
@@ -134,6 +135,8 @@ in the configuration locations, with its content stored encrypted.
 - **Volatile:** `subState`, `nRestarts`, `execMainStartTimestamp`.
 - **Limits:** transient units, aliases and per-login or per-connection
   instances are left out; socket and timer units are not objects yet.
+  On a host where systemd is not running (no `/run/systemd/system`) or
+  that has no `systemctl`, the kind is not supported on this host.
 
 ## Cron
 
