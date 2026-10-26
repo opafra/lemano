@@ -238,6 +238,61 @@ func TestDiscoverPartialExitsSeven(t *testing.T) {
 	}
 }
 
+func TestDiscoverDetailedExitcode(t *testing.T) {
+	gen := int64(3)
+	written := v1alpha1.DiscoverResult{Target: "new", Result: v1alpha1.PassChanged, Generation: &gen}
+	writtenPartial := v1alpha1.DiscoverResult{Target: "half", Result: v1alpha1.PassPartial, Generation: &gen,
+		Errors: []v1alpha1.PassError{{Kind: "Sysctl", Scope: "sysctl", Message: "sysctl: command not found"}}}
+	unchanged := v1alpha1.DiscoverResult{Target: "same", Result: v1alpha1.PassUnchanged}
+	down := v1alpha1.DiscoverResult{Target: "down", Result: v1alpha1.PassUnreachable,
+		Error: &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "refused"}}
+	busy := v1alpha1.DiscoverResult{Target: "busy",
+		Error: &v1alpha1.Error{Reason: v1alpha1.ReasonLockHeld, Target: "busy", Message: "busy is locked"}}
+	moved := v1alpha1.DiscoverResult{Target: "moved", Result: v1alpha1.PassChanged,
+		Error: &v1alpha1.Error{Reason: v1alpha1.ReasonIdentityChanged, Message: "identity changed"}}
+	tests := []struct {
+		name       string
+		results    []v1alpha1.DiscoverResult
+		flag, want int
+	}{
+		{"a generation was written", []v1alpha1.DiscoverResult{written, unchanged}, 1, ExitChanged},
+		{"nothing written", []v1alpha1.DiscoverResult{unchanged}, 1, ExitOK},
+		{"without the flag a write exits 0", []v1alpha1.DiscoverResult{written}, 0, ExitOK},
+		{"partial pass beats a write", []v1alpha1.DiscoverResult{written, writtenPartial}, 1, ExitPartial},
+		{"partial pass that wrote", []v1alpha1.DiscoverResult{writtenPartial}, 1, ExitPartial},
+		{"unreachable beats a write", []v1alpha1.DiscoverResult{written, down}, 1, ExitConnection},
+		{"lock held beats a write", []v1alpha1.DiscoverResult{written, busy}, 1, ExitLock},
+		{"identity change beats a write", []v1alpha1.DiscoverResult{written, moved}, 1, ExitIdentity},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fc := &fakeClient{t: t, discover: func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+				return &v1alpha1.DiscoverResponse{Run: "run-1", Results: tt.results}, nil
+			}}
+			args := []string{"discover"}
+			if tt.flag == 1 {
+				args = append(args, "--detailed-exitcode")
+			}
+			code, _, stderr := run(t, fc, args...)
+			if code != tt.want {
+				t.Errorf("exit code = %d, want %d; stderr: %s", code, tt.want, stderr)
+			}
+			if tt.want == ExitChanged && stderr != "" {
+				t.Errorf("a change is not an error, yet stderr says:\n%s", stderr)
+			}
+		})
+	}
+
+	t.Run("interrupted beats a write", func(t *testing.T) {
+		fc := &fakeClient{t: t, discover: func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
+			return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonCanceled, Message: "interrupted"}
+		}}
+		if code, _, _ := run(t, fc, "discover", "--detailed-exitcode"); code != ExitInterrupted {
+			t.Errorf("exit code = %d, want %d", code, ExitInterrupted)
+		}
+	})
+}
+
 func TestDiscoverExpectedGapsAreNotFailures(t *testing.T) {
 	gap := v1alpha1.PassError{Kind: "fact", Scope: "ssh.permitRootLogin", Message: "permission denied", Expected: true}
 	fc := &fakeClient{t: t, discover: func(v1alpha1.DiscoverRequest) (*v1alpha1.DiscoverResponse, error) {
@@ -303,7 +358,7 @@ func TestHelpListsExitCodes(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit %d", code)
 	}
-	for _, want := range []string{"7    partial", "130  interrupted", "treat any code not listed here as a failure"} {
+	for _, want := range []string{"7    partial", "8    changed", "130  interrupted", "treat any code not listed here as a failure"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help lacks %q", want)
 		}

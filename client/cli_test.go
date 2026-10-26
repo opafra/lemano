@@ -461,3 +461,26 @@ func TestNoStore(t *testing.T) {
 	_, stderr := w.must(cli.ExitError, "get", "targets")
 	contains(t, "no store", stderr, "no store at", "lemano init")
 }
+
+// TestDetailedExitcode runs discover --detailed-exitcode against the real
+// engine: 8 after a written generation, 0 when nothing changed, and a
+// failure's own code when the pass fails.
+func TestDetailedExitcode(t *testing.T) {
+	w := newWorld(t)
+	facts := testutil.DebianFacts("web-07")
+	w.addTarget("web-07", ok(facts), ok(facts))
+	w.must(cli.ExitOK, "init")
+
+	// The first pass writes generation 0.
+	w.must(cli.ExitChanged, "discover", "-f", w.targets, "--detailed-exitcode")
+	// Nothing changed: no generation.
+	w.must(cli.ExitOK, "discover", "-f", w.targets, "--detailed-exitcode")
+	// A changed fact writes generation 1; without the flag the same pass
+	// exits 0.
+	w.host("web-07", ok(testutil.DebianFacts("web-07-renamed")), ok(testutil.DebianFacts("web-07-again")))
+	w.must(cli.ExitChanged, "discover", "-f", w.targets, "--detailed-exitcode")
+	w.must(cli.ExitOK, "discover", "-f", w.targets)
+	// A failed pass keeps its own code.
+	w.fake.Add("web-07", fake.Host{OpenErr: &connector.UnreachableError{Address: "10.0.0.7:22", Err: errors.New("no route to host")}})
+	w.must(cli.ExitConnection, "discover", "-f", w.targets, "--detailed-exitcode")
+}

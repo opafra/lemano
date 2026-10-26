@@ -12,7 +12,7 @@ import (
 )
 
 // Exit codes. When several targets fail for different reasons, the
-// highest code is returned. New codes may be added in later versions; a
+// highest failure code is returned. New codes may be added in later versions; a
 // script must treat any code it does not know as a failure.
 const (
 	// ExitOK: the command did what it was asked.
@@ -37,6 +37,10 @@ const (
 	// Privilege gaps on a target with privilege user are not read by
 	// design and never give this code.
 	ExitPartial = 7
+	// ExitChanged: discover --detailed-exitcode wrote at least one
+	// generation and nothing failed. Any failure (1 to 7, 130) takes
+	// precedence, so a change never hides one.
+	ExitChanged = 8
 	// ExitInterrupted: the command was interrupted (Ctrl-C), as 128 plus
 	// SIGINT.
 	ExitInterrupted = 130

@@ -14,8 +14,9 @@ import (
 
 func (a *app) discoverCommand() *cobra.Command {
 	var (
-		req    v1alpha1.DiscoverRequest
-		output string
+		req      v1alpha1.DiscoverRequest
+		output   string
+		detailed bool
 	)
 	cmd := &cobra.Command{
 		Use:   "discover [NAME...] [-l SELECTOR] [-f PATH]",
@@ -35,10 +36,20 @@ A pass runs as root through sudo -n; when sudo is refused it runs as the
 login user, and what it cannot read makes it partial (exit code 7). A
 target declared with spec.connector.privilege: user is read as the login
 user without trying sudo: what it cannot read for lack of privilege is
-listed as skipped (needs root), and does not make the pass partial.`,
+listed as skipped (needs root), and does not make the pass partial.
+
+With --detailed-exitcode, the exit code also says whether anything was
+recorded: 0 when no generation was written (nothing changed), 8 when at
+least one was written and nothing failed. A failure (exit codes 1 to 7 and
+130) always takes precedence over 8, so a change never hides a failure.
+Without the flag a pass that writes a generation exits 0.
+
+Lemano runs no background process: to discover on a schedule, run this
+command from a systemd timer or cron at the target's interval.`,
 		Example: `  lemano discover web-07
   lemano discover -l role=web,env=prod -f targets/
-  lemano discover -f lab/.state --accept-new-host-key`,
+  lemano discover -f lab/.state --accept-new-host-key
+  lemano discover -f targets/ --detailed-exitcode`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkOutput(output); err != nil {
 				return err
@@ -66,13 +77,14 @@ listed as skipped (needs root), and does not make the pass partial.`,
 			} else if err := printDiscover(cmd, resp); err != nil {
 				return err
 			}
-			return discoverFailures(cmd, resp)
+			return discoverFailures(cmd, resp, detailed)
 		},
 	}
 	f := cmd.Flags()
 	f.StringVarP(&req.Filename, "filename", "f", "", "target file or directory of target files (default the current directory)")
 	f.StringVarP(&req.Selector, "selector", "l", "", "label selector: key=value pairs separated by commas, all of which must match")
 	f.BoolVar(&req.AcceptNewHostKey, "accept-new-host-key", false, "pin the host key of a target that has none pinned (a changed key is always refused)")
+	f.BoolVar(&detailed, "detailed-exitcode", false, "exit 8 when a generation was written and nothing failed (a failure still exits with its own code)")
 	f.IntVar(&req.Parallel, "parallel", v1alpha1.DefaultParallel, "how many targets to read at once")
 	addOutputFlag(cmd, &output)
 	return cmd
@@ -175,9 +187,13 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 
 // discoverFailures reports the targets that failed or were read only in
 // part on standard error, and returns the highest exit code among them.
-func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
+// With detailed, a run that failed nowhere exits ExitChanged when it wrote
+// a generation: a failure always takes precedence.
+func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detailed bool) error {
 	code := ExitOK
+	written := false
 	for _, r := range resp.Results {
+		written = written || r.Generation != nil
 		if r.Result == v1alpha1.PassPartial && r.Error == nil {
 			for _, e := range r.Errors {
 				if !e.Expected {
@@ -191,6 +207,9 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error
 		}
 		printError(cmd.ErrOrStderr(), r.Target+": ", r.Error)
 		code = max(code, codeFor(r.Error.Reason))
+	}
+	if code == ExitOK && detailed && written {
+		code = ExitChanged
 	}
 	if code == ExitOK {
 		return nil

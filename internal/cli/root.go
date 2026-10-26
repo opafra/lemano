@@ -111,8 +111,11 @@ Exit codes:
   7    partial: a pass completed but could not read everything (on a
        target with privilege: user, what it cannot read for lack of
        privilege is skipped (needs root) and does not count)
+  8    changed: only with discover --detailed-exitcode, when at least one
+       generation was written and nothing failed
   130  interrupted
-With several targets the highest code is returned. New codes may be added;
+With several targets the highest failure code is returned, and a failure
+always takes precedence over 8. New codes may be added;
 treat any code not listed here as a failure.`,
 		SilenceErrors: true,
 		SilenceUsage:  true,
