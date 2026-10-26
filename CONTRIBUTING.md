@@ -44,7 +44,8 @@ golangci-lint.
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
 | `make test-integration` | Runs the integration tests against the running lab |
-| `make test-e2e` | Runs the end-to-end tests of the binary against the running lab |
+| `make test-e2e` | Runs the fast end-to-end tests of the binary against the running lab (`go test -short`) |
+| `make test-e2e-full` | Runs every end-to-end test, the slow hand-change scenarios too (what CI runs) |
 | `make test-e2e-docker` | Runs the end-to-end tests in a container on the lab's network |
 | `make check` | Runs every check except the lab and the integration tests |
 
@@ -104,7 +105,8 @@ name, its machine ID) runs alone and puts the host back when it ends.
 
 ```sh
 make lab-up
-make test-e2e            # on Linux, or anywhere the lab's network is reachable
+make test-e2e            # the fast tests; on Linux, or anywhere the lab's network is reachable
+make test-e2e-full       # every test, the slow hand-change scenarios too
 make test-e2e-docker     # in a container on the lab's network (Docker Desktop)
 make lab-down
 ```

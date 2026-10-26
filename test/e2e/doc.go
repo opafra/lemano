@@ -34,8 +34,15 @@
 // whose subject is the first discovery itself, or that needs a store made
 // another way, makes its own.
 //
-// A test that changes a host (its host name, its machine ID) runs on its
-// own and restores the host when it ends. The tests never control Docker: a target that cannot be reached, or whose
+// The tests that change a host (its host name, its machine ID, a package, a
+// user) restore it when they end. The hand-change scenarios, which change
+// a host through several passes, are the slow ones: "go test -short" leaves
+// them out, as "make test-e2e" does, and "make test-e2e-full" runs them.
+// A scenario that runs on every host changes each host on its own, so the
+// hosts run side by side. The scenarios are not parallel tests, so they run
+// one after the other, and the parallel tests that only read start once
+// they are all done: no test reads a host while another changes it. The
+// tests never control Docker: a target that cannot be reached, or whose
 // connection hangs, is a target file that points at an address chosen for
 // that, see unreachable_e2e_test.go.
 package e2e

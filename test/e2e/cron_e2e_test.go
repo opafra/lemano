@@ -97,8 +97,10 @@ func TestCronNoSudoHost(t *testing.T) {
 // changes a host, so it runs hosts one after the other, and it puts the
 // host back.
 func TestCronHandChange(t *testing.T) {
+	slowScenario(t)
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
+			t.Parallel()
 			r := newRemote(t, h)
 			const file = "/etc/cron.d/lemano-e2e"
 			r.restore(t, "rm -f "+file+"\ncrontab -u root -r 2>/dev/null || true")

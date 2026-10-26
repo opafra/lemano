@@ -18,6 +18,7 @@ import (
 // net.ipv4.ip_forward, which also sets every interface's forwarding). The
 // test changes a host, so it runs on its own, and it puts the value back.
 func TestSysctlHandChange(t *testing.T) {
+	slowScenario(t)
 	h := pickHost(t, true, "debian-12")
 	r := newRemote(t, h)
 	const key = "net.ipv4.tcp_keepalive_time"

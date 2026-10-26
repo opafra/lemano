@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test test-integration test-e2e test-e2e-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
+.PHONY: help deps build test test-integration test-e2e test-e2e-full test-e2e-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -31,9 +31,13 @@ test-integration: ## Run the integration tests against the running lab
 	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
 	CGO_ENABLED=1 go test -race -count=1 -tags integration ./test/integration/...
 
-test-e2e: ## Run the end-to-end tests of the binary against the running lab
+test-e2e: ## Run the fast end-to-end tests of the binary against the running lab (-short)
 	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
-	CGO_ENABLED=1 go test -race -count=1 -timeout 20m -tags e2e ./test/e2e/...
+	CGO_ENABLED=1 go test -race -count=1 -short -timeout 20m -tags e2e ./test/e2e/...
+
+test-e2e-full: ## Run every end-to-end test, the slow hand-change scenarios too
+	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
+	CGO_ENABLED=1 go test -race -count=1 -timeout 30m -tags e2e ./test/e2e/...
 
 test-e2e-docker: ## Run the end-to-end tests in a container on the lab's network (needs Docker)
 	docker volume create lemano-e2e-gomod >/dev/null

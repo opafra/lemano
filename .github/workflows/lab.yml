@@ -69,7 +69,8 @@ jobs:
             --env GOPROXY=off --env GOTOOLCHAIN=local \
             "$GO_IMAGE" make test-integration
 
-      # Depends on the end-to-end suite and its test-e2e target.
+      # The full set: `make test-e2e` leaves out the slow hand-change
+      # scenarios, which a pull request's checks should still run.
       - name: End-to-end tests
         run: |
           docker run --rm \
@@ -80,7 +81,7 @@ jobs:
             --env HOME=/tmp --env GOCACHE=/tmp/gocache \
             --env GOMODCACHE=/gomodcache --env GOFLAGS=-mod=readonly \
             --env GOPROXY=off --env GOTOOLCHAIN=local \
-            "$GO_IMAGE" make test-e2e
+            "$GO_IMAGE" make test-e2e-full
 
       - name: Show the lab's state
         if: failure()

@@ -127,7 +127,7 @@ jobs:
         env:
           LEMANO_E2E_REBOOT: "1"
         run: |
-          LEMANO_LAB_STATE="$PWD/lab/.state/vm" make test-e2e
+          LEMANO_LAB_STATE="$PWD/lab/.state/vm" make test-e2e-full
 
       - name: Build the binary
         run: make build

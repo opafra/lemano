@@ -69,8 +69,10 @@ func TestServiceRead(t *testing.T) {
 // which are volatile, and writes nothing. The test changes a host, so it
 // runs hosts one after the other, and it removes the unit.
 func TestServiceHandChange(t *testing.T) {
+	slowScenario(t)
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
+			t.Parallel()
 			r := newRemote(t, h)
 			const unit = "lemano-e2e"
 			r.restore(t, "systemctl stop "+unit+".service 2>/dev/null || true\n"+

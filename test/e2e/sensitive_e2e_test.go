@@ -25,6 +25,7 @@ import (
 // value changes. The test changes the host, so it runs on its own, and it
 // puts the host back.
 func TestSensitiveFieldsNeverStored(t *testing.T) {
+	slowScenario(t)
 	h := pickHost(t, true, "debian-12")
 	r := newRemote(t, h)
 	marker := "hunter2-" + randomHex(t, 6)

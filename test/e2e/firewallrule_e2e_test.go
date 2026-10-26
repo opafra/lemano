@@ -48,6 +48,7 @@ func packetsOf(t *testing.T, r remote, comment string) int {
 // change nothing; a rule inserted at the top moves every rule below it.
 // The test changes a host, so it runs on its own, and it removes the table.
 func TestFirewallRuleHandChange(t *testing.T) {
+	slowScenario(t)
 	h := pickHost(t, true, "debian-12")
 	r := newRemote(t, h)
 	r.restore(t, "nft delete table inet lemano_e2e 2>/dev/null || true")

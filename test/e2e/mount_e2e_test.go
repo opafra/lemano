@@ -46,8 +46,10 @@ func TestMountRead(t *testing.T) {
 // test changes a host, so it runs hosts one after the other, and it puts
 // fstab and the mount point back.
 func TestMountHandChange(t *testing.T) {
+	slowScenario(t)
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
+			t.Parallel()
 			r := newRemote(t, h)
 			const dir = "/mnt/lemano-e2e"
 			const saved = "/root/.fstab-lemano-e2e"
