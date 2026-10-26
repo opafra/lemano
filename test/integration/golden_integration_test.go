@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
@@ -39,23 +41,103 @@ const goldenDir = "testdata/golden"
 // hardware a container shares with its Docker host.
 const placeholder = "<varies>"
 
-// kindNormalisers adjust a kind's objects for a fixture: they return
-// false to leave an object out, or change its status in place. Kernel
-// parameters in a container mostly belong to the Docker host's kernel, so
-// only the parameters the image's own files set are kept, without their
-// live values.
-var kindNormalisers = map[string]func(status map[string]any) bool{
-	"Sysctl": func(status map[string]any) bool {
-		delete(status, "live")
-		_, persisted := status["persisted"]
+// dockerDNS is the address of the embedded DNS server that Docker gives a
+// container on a network of its own. Docker loads rules for it into the
+// container's firewall at every start, with ports it picks at random.
+const dockerDNS = "127.0.0.11"
+
+// labKeyPlaceholder stands for the fingerprint of the key the lab makes at
+// every start and authorises for the lemano account.
+const labKeyPlaceholder = "<lab key>"
+
+// What the fixtures keep, and what they do not, so that the same image
+// gives the same document on any machine and at any start of the lab:
+//
+//   - The pass's identity and times are dropped.
+//   - The facts that belong to the machine, not to the image, are masked:
+//     the machine ID (a hash of it, one per boot), the pinned host key, the
+//     kernel, the virtualization ("wsl" under Docker Desktop, "docker" on a
+//     CI runner), the CPUs and the memory.
+//   - Volatile facts and fields are left out, as in a generation.
+//   - A file's plain content hash is masked: host keys, the machine ID and
+//     the files Docker mounts differ at every start. The keyed hashes of
+//     sensitive values are kept, made with a fixed key (testSeal).
+//   - A kernel parameter's live value belongs to the Docker host's kernel,
+//     so only the parameters the image's own files set are kept, with what
+//     those files say.
+//   - A mount's device, type and options are masked: Docker picks them (the
+//     overlay's layers, the volume behind /var).
+//   - The firewall rules for Docker's embedded DNS are left out: their
+//     ports, and so their identities, change at every start.
+//   - A service's run state is masked: whether a unit is running depends on
+//     the kernel and on what the container runtime allows, not on the image.
+//     Its unit file, load state and the rest are kept.
+//   - The fingerprint of the lab's own key is masked in the identity of the
+//     key's SshAuthorizedKey object.
+//   - The size of the files Docker mounts into a container (hosts,
+//     resolv.conf, hostname) is left out: it follows the network's
+//     addresses. So is the size of the private host keys, which depends on
+//     the numbers drawn when they are made at the first boot.
+//
+// Objects are sorted by kind and identity, one to a line, so that a script
+// change shows in review as the objects it moved.
+
+// kindNormalisers adjust one object of a kind for a fixture: they change
+// its identity or status in place, and return false to leave the object
+// out.
+var kindNormalisers = map[string]func(o *fixtureObject, labKey string) bool{
+	"Sysctl": func(o *fixtureObject, _ string) bool {
+		delete(o.Status, "live")
+		_, persisted := o.Status["persisted"]
 		return persisted
 	},
+	"Mount": func(o *fixtureObject, _ string) bool {
+		if _, ok := o.Status["live"]; ok {
+			o.Status["live"] = map[string]any{"device": placeholder, "fstype": placeholder, "options": placeholder}
+		}
+		return true
+	},
+	"FirewallRule": func(o *fixtureObject, _ string) bool {
+		expression, _ := o.Status["expression"].(string)
+		return !strings.Contains(expression, dockerDNS)
+	},
+	"Service": func(o *fixtureObject, _ string) bool {
+		if _, ok := o.Status["activeState"]; ok {
+			o.Status["activeState"] = placeholder
+		}
+		return true
+	},
+	"SshAuthorizedKey": func(o *fixtureObject, labKey string) bool {
+		o.ID = strings.ReplaceAll(o.ID, labKey, labKeyPlaceholder)
+		return true
+	},
+	"File": func(o *fixtureObject, _ string) bool {
+		switch {
+		case o.ID == "/etc/hosts", o.ID == "/etc/resolv.conf", o.ID == "/etc/hostname":
+			delete(o.Status, "size")
+		case strings.HasPrefix(o.ID, "/etc/ssh/ssh_host_") && strings.HasSuffix(o.ID, "_key"):
+			// A private host key, made at the first boot: its size
+			// depends on the numbers drawn.
+			delete(o.Status, "size")
+		}
+		return true
+	},
+}
+
+// fixtureObject is one object as a fixture keeps it.
+type fixtureObject struct {
+	Kind   string         `json:"kind"`
+	ID     string         `json:"id"`
+	Status map[string]any `json:"status"`
 }
 
 // TestGoldenDocuments reads each golden host with the built-in kinds,
 // normalises the discovery document, and compares it with its fixture. A
 // change to a script that alters what a host reports shows up here, and in
 // review once the fixture is recorded again with -update.
+//
+// The fixtures describe a host as the lab leaves it at start. A test that
+// changes a host puts it back, so they hold after the other suites too.
 func TestGoldenDocuments(t *testing.T) {
 	set, err := kinds.Builtin()
 	if err != nil {
@@ -65,6 +147,7 @@ func TestGoldenDocuments(t *testing.T) {
 	for _, h := range labHosts(t) {
 		byName[h.name] = h
 	}
+	labKey := labKeyFingerprint(t)
 	for _, name := range goldenHosts {
 		t.Run(name, func(t *testing.T) {
 			h, ok := byName[name]
@@ -73,17 +156,13 @@ func TestGoldenDocuments(t *testing.T) {
 			}
 			file := filepath.Join(goldenDir, name+".json")
 			if _, err := os.Stat(file); errors.Is(err, fs.ErrNotExist) && !*updateGolden {
-				t.Skipf("no golden fixture %s yet; record it with -update", file)
+				t.Fatalf("no golden fixture %s: record it with -update", file)
 			}
 			doc := runInventory(t, h, set)
-			var buf bytes.Buffer
-			enc := json.NewEncoder(&buf)
-			enc.SetEscapeHTML(false)
-			enc.SetIndent("", "  ")
-			if err := enc.Encode(normaliseDocument(doc, set)); err != nil {
+			got, err := encodeFixture(normaliseDocument(doc, set, labKey))
+			if err != nil {
 				t.Fatal(err)
 			}
-			got := buf.Bytes()
 			if *updateGolden {
 				if err := os.MkdirAll(goldenDir, 0o750); err != nil {
 					t.Fatal(err)
@@ -133,30 +212,27 @@ func runInventory(t *testing.T, h labHost, set *kinds.Set) *discovery.Document {
 	return doc
 }
 
-// normaliseDocument keeps what a host's image determines: the pass's
-// identity and times are dropped, values of the machine running the lab
-// are replaced by a placeholder, volatile facts and fields are left out,
-// plain content hashes are masked, and each kind's normaliser applies.
-// Objects are sorted by kind and identity.
-func normaliseDocument(d *discovery.Document, set *kinds.Set) map[string]any {
+// fixture is a normalised document: its fields in the order a fixture
+// writes them, and its objects.
+type fixture struct {
+	fields  map[string]any
+	objects []fixtureObject
+}
+
+// normaliseDocument keeps what a host's image determines, as the comment
+// above says.
+func normaliseDocument(d *discovery.Document, set *kinds.Set, labKey string) fixture {
 	f := d.Facts
 	facts := map[string]any{
 		"machineAppId": placeholder, "hostKeySha256": placeholder,
 		"hostname": f.Hostname, "os": f.OS, "family": f.Family, "arch": f.Arch,
-		// systemd-detect-virt names the Docker host's virtual machine
-		// before the container on some setups.
 		"kernel": placeholder, "virtualization": placeholder,
 		"cpus": placeholder, "memoryBytes": placeholder,
 	}
 	if f.SSH != nil {
 		facts["ssh"] = f.SSH
 	}
-	type object struct {
-		Kind   string         `json:"kind"`
-		ID     string         `json:"id"`
-		Status map[string]any `json:"status"`
-	}
-	objects := []object{}
+	objects := []fixtureObject{}
 	for _, o := range d.Objects {
 		status := map[string]any{}
 		k, _ := set.Get(o.Kind)
@@ -169,20 +245,89 @@ func normaliseDocument(d *discovery.Document, set *kinds.Set) map[string]any {
 			}
 			status[name] = v
 		}
-		if norm := kindNormalisers[o.Kind]; norm != nil && !norm(status) {
+		obj := fixtureObject{Kind: o.Kind, ID: o.ID, Status: status}
+		if norm := kindNormalisers[o.Kind]; norm != nil && !norm(&obj, labKey) {
 			continue
 		}
-		objects = append(objects, object{Kind: o.Kind, ID: o.ID, Status: status})
+		objects = append(objects, obj)
 	}
-	slices.SortFunc(objects, func(a, b object) int {
+	slices.SortFunc(objects, func(a, b fixtureObject) int {
 		if c := strings.Compare(a.Kind, b.Kind); c != 0 {
 			return c
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
-	return map[string]any{
-		"format": d.Format, "target": d.Target, "result": d.Result,
-		"script": d.Script, "privilege": d.Privilege, "facts": facts,
-		"objects": objects, "errors": d.Errors, "coverage": d.Coverage,
+	return fixture{
+		fields: map[string]any{
+			"format": d.Format, "target": d.Target, "result": d.Result,
+			"script": d.Script, "privilege": d.Privilege, "facts": facts,
+			"errors": d.Errors, "coverage": d.Coverage,
+		},
+		objects: objects,
 	}
+}
+
+// encodeFixture writes a fixture as JSON: the fields indented, in
+// alphabetical order, then the objects, each on a line of its own.
+func encodeFixture(fx fixture) ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteString("{\n")
+	names := make([]string, 0, len(fx.fields))
+	for name := range fx.fields {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		v, err := marshal(fx.fields[name], "  ")
+		if err != nil {
+			return nil, err
+		}
+		fmt.Fprintf(&b, "  %q: %s,\n", name, v)
+	}
+	b.WriteString("  \"objects\": [\n")
+	for i, o := range fx.objects {
+		line, err := marshal(o, "")
+		if err != nil {
+			return nil, err
+		}
+		b.WriteString("    ")
+		b.Write(line)
+		if i < len(fx.objects)-1 {
+			b.WriteByte(',')
+		}
+		b.WriteByte('\n')
+	}
+	b.WriteString("  ]\n}\n")
+	return b.Bytes(), nil
+}
+
+// marshal writes v as JSON without escaping HTML characters: compact when
+// prefix is empty, else indented with the prefix on every line after the
+// first.
+func marshal(v any, prefix string) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if prefix != "" {
+		enc.SetIndent(prefix, "  ")
+	}
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(buf.Bytes(), "\n"), nil
+}
+
+// labKeyFingerprint returns the SHA-256 fingerprint, in OpenSSH's form, of
+// the public key the lab authorises for the lemano account.
+func labKeyFingerprint(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(stateDir(t), "id_ed25519.pub"))
+	if err != nil {
+		t.Fatalf("read the lab's public key: %v", err)
+	}
+	key, _, _, _, err := gossh.ParseAuthorizedKey(data)
+	if err != nil {
+		t.Fatalf("parse the lab's public key: %v", err)
+	}
+	return gossh.FingerprintSHA256(key)
 }
