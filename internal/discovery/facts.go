@@ -43,8 +43,16 @@ const unknownValue = "unknown"
 // this family at all, as opposed to data that could not be read this time:
 // only dnf could read it, and dnf writes on the host even when it only
 // reads. The facts step sends it in place of the pending update counts of
-// the RHEL family, and the Package kind records it the same way.
+// the RHEL family when they cannot be read without running dnf as root,
+// and the Package kind records it the same way.
 const ReasonNeedsDnf = "NeedsDnf"
+
+// ReasonNoDnfCache is the reason of a pending update count on the RHEL
+// family when dnf, run from its cache only as an ordinary account, found
+// no repository metadata to count from (nothing ever ran a dnf that
+// refreshes it, or the cache was cleaned). Lemano never refreshes it: that
+// is a download and a write only an administrator decides on.
+const ReasonNoDnfCache = "NoDnfCache"
 
 // UnsupportedMessage is the fixed message of the error record by which a
 // kind says it cannot apply on the host at all (lemano_emit_unsupported):

@@ -136,7 +136,10 @@ Run `bin/lemano --help` for every command and the exit codes.
 - **Agentless.** Each pass opens one SSH session and sends a POSIX `sh`
   script on standard input. It runs under `sudo -n` when the account may,
   and as the login user otherwise, or always when the target file says
-  `privilege: user`. Lemano writes no files on the server.
+  `privilege: user`. Lemano writes no files on the server, with one
+  exception: on Red Hat family servers the pending updates are counted by
+  `dnf -C` run as an ordinary account, which keeps a small folder of its
+  own in `/var/tmp` (about 28 KB, plus 1.5 KB of log per pass).
 - **Host keys are pinned.** An unknown key is refused unless you accept it
   with `--accept-new-host-key`; a changed key is always refused and flagged
   on the target until you re-pin it with `lemano target rekey`.
@@ -161,8 +164,10 @@ is not supported there, which does not make the pass partial.
 
 ## Limitations
 
-- On Red Hat family servers, whether a package was installed by hand and
-  the pending updates are not read yet.
+- On Red Hat family servers, the pending updates are counted from dnf's
+  cache, which Lemano never refreshes: without a cache they are reported
+  as `NoDnfCache`. The candidate version and origin of a package are not
+  read yet.
 - On a server read without sudo, what only root can read is skipped and
   listed as such. If a server is read with sudo in one pass and without it
   in the next, `lemano diff` names the kinds that were skipped instead of

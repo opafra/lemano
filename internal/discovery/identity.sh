@@ -218,15 +218,94 @@ $kernel_running
 fi
 fact rebootRequired "$reboot"
 
+# dnf_run ARGS...: runs "dnf -C -q ARGS" as an account that is not root,
+# with dnf's output (standard error too) in dnf_out, and returns its exit
+# status; 125 when there is no such account. -C keeps dnf to the metadata
+# it already holds: nothing is downloaded. Run as root, dnf writes its
+# history database, its logs and the system cache even to answer a
+# question. Run as an ordinary user it writes only a folder of its own
+# under /var/tmp (dnf-USER-...), which it reuses from run to run. So the
+# step never runs it as root: when the step is root through sudo, dnf runs
+# as the login user (SUDO_USER); when the login is root itself, as nobody.
+# setpriv (util-linux) changes the account without PAM, which would write
+# a line to the authentication log.
+dnf_run() {
+	dnf_out=
+	dnf_rc=0
+	if [ "$(id -u)" != 0 ]; then
+		dnf_out=$(lemano_with_timeout 30 env HOME=/ dnf -C -q "$@" 2>&1) || dnf_rc=$?
+		return "$dnf_rc"
+	fi
+	command -v setpriv >/dev/null 2>&1 || return 125
+	dnf_uid=0
+	for dnf_account in "${SUDO_USER:-}" nobody; do
+		[ -n "$dnf_account" ] || continue
+		dnf_uid=$(id -u -- "$dnf_account" 2>/dev/null) || dnf_uid=0
+		dnf_gid=$(id -g -- "$dnf_account" 2>/dev/null) || dnf_uid=0
+		case $dnf_uid in
+		'' | 0 | *[!0-9]*) dnf_uid=0 ;;
+		*) break ;;
+		esac
+	done
+	[ "$dnf_uid" != 0 ] || return 125
+	dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$dnf_uid" --regid="$dnf_gid" --init-groups -- dnf -C -q "$@" 2>&1) || dnf_rc=$?
+	return "$dnf_rc"
+}
+
+# dnf_count: the number of packages dnf_out lists, one per line as "name.arch
+# version repository", up to the section of obsoleting packages.
+dnf_count() {
+	printf '%s\n' "$dnf_out" | awk '
+		/^Obsoleting Packages/ { exit }
+		NF >= 3 && $1 ~ /^[^ \t:]+\.[A-Za-z0-9_]+$/ && $2 ~ /^[0-9]/ { n++ }
+		END { print n + 0 }
+	'
+}
+
+# dnf_updates: the pending update counts on the RHEL family, from dnf's
+# cache. dnf check-update exits with 100 when updates are available and 0
+# when there are none. The reasons it cannot count: NeedsDnf, no account to
+# run it as; NoDnfCache, no repository metadata (nothing ran a dnf that
+# fetches it), never refreshed here since that is a download and a write.
+dnf_updates() {
+	rc=0
+	dnf_run check-update || rc=$?
+	case $rc in
+	0 | 100)
+		fact updates.pending "$(dnf_count)"
+		rc=0
+		dnf_run check-update --security || rc=$?
+		case $rc in
+		0 | 100) fact updates.security "$(dnf_count)" ;;
+		*) fact updates.security unknown ;;
+		esac
+		;;
+	125)
+		fact updates.pending NeedsDnf
+		fact updates.security NeedsDnf
+		;;
+	*)
+		case $dnf_out in
+		*"no cache for"*)
+			fact updates.pending NoDnfCache
+			fact updates.security NoDnfCache
+			;;
+		*)
+			fact updates.pending unknown
+			fact updates.security unknown
+			;;
+		esac
+		;;
+	esac
+}
+
 # Pending updates on the Debian family, from apt's local lists only:
 # nothing is downloaded. The simulation is an apt-get that changes
 # nothing; as root it would still write its planner log, so the log and
 # the cache files are turned off. A package counts as a security update
 # when the archive that provides its candidate version ends in -security
 # (Debian's stable-security, Ubuntu's noble-security and the ESM archives).
-# On the RHEL family the counts are sent as the reason NeedsDnf: dnf
-# writes its history and logs on the host even when it only reads, and
-# nothing is run.
+# On the RHEL family the counts come from dnf's cache (dnf_updates).
 if command -v apt-get >/dev/null 2>&1; then
 	if v=$(lemano_with_timeout 30 apt-get -s -q -o Dir::Log::Planner= -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= upgrade 2>/dev/null); then
 		counts=$(printf '%s\n' "$v" | awk '
@@ -251,8 +330,7 @@ if command -v apt-get >/dev/null 2>&1; then
 		fact updates.security unknown
 	fi
 elif command -v dnf >/dev/null 2>&1; then
-	fact updates.pending NeedsDnf
-	fact updates.security NeedsDnf
+	dnf_updates
 else
 	fact updates.pending unknown
 	fact updates.security unknown

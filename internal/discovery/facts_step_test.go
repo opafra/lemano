@@ -26,6 +26,8 @@ type stepEnv struct {
 	Tools map[string]string
 	// Files maps a path under the root to its content.
 	Files map[string]string
+	// Env holds extra environment variables, as NAME=value.
+	Env []string
 }
 
 var factsBasicTools = []string{
@@ -88,7 +90,7 @@ func runFactsStep(t *testing.T, env stepEnv) stepFacts {
 		t.Skip("no sh")
 	}
 	cmd := exec.CommandContext(ctx, sh, "-c", "set -eu\n"+set.Helpers()+"\n"+factsStep) //nolint:gosec // the embedded step under test
-	cmd.Env = []string{"PATH=" + bin, "LC_ALL=C", "LEMANO_ROOT=" + root, "LEMANO_COMMAND_TIMEOUT=30"}
+	cmd.Env = append([]string{"PATH=" + bin, "LC_ALL=C", "LEMANO_ROOT=" + root, "LEMANO_COMMAND_TIMEOUT=30"}, env.Env...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -221,6 +223,115 @@ func TestFactsRebootRequiredRHEL(t *testing.T) {
 			}
 			if _, err := os.Stat(ran); err == nil {
 				t.Error("the step ran dnf, which writes on the host")
+			}
+		})
+	}
+}
+
+// dnfListing is what dnf check-update prints: a blank line, a line per
+// package, then the obsoleting packages, which are not counted.
+const dnfListing = `
+bash.x86_64                  5.1.8-9.el9_8        baseos
+kernel.x86_64                5.14.0-570.el9_8     baseos
+openssl.x86_64               1:3.5.8-2.el9_8      baseos
+
+Obsoleting Packages
+newname.x86_64               1.0-1.el9            baseos
+    oldname.x86_64           0.9-1.el9            @System
+`
+
+// updatesEnvRHEL is a RHEL-family host for the update counts: fake id,
+// setpriv and dnf, the last two writing their arguments to log. idTable
+// maps "id" arguments to answers; dnfBody is the body of the fake dnf.
+func updatesEnvRHEL(log, dnfBody string, idTable map[string]string, withSetpriv bool) stepEnv {
+	var ids strings.Builder
+	ids.WriteString("case \"$*\" in\n")
+	for args, answer := range idTable {
+		ids.WriteString("'" + args + "') echo " + answer + " ;;\n")
+	}
+	ids.WriteString("*) exit 1 ;;\nesac")
+	env := stepEnv{Tools: map[string]string{
+		"uname": uname("5.14.0-570.el9_8.x86_64", "x86_64"),
+		"rpm":   "echo kernel 5.14.0-570.el9_8.x86_64",
+		"id":    ids.String(),
+		"dnf":   `echo "dnf $*" >> ` + log + "\n" + dnfBody,
+	}}
+	if withSetpriv {
+		env.Tools["setpriv"] = `echo "setpriv $*" >> ` + log + `
+while [ "$1" != "--" ]; do shift; done
+shift
+exec "$@"`
+	}
+	return env
+}
+
+func TestFactsUpdatesRHEL(t *testing.T) {
+	listing := "cat <<'EOF'" + dnfListing + "EOF\n"
+	dnfCounts := `case "$*" in
+*--security*) printf '\nopenssl.x86_64 1:3.5.8-2.el9_8 baseos\n'; exit 100 ;;
+esac
+` + listing + "exit 100"
+	root := map[string]string{"-u": "0", "-u -- alice": "1000", "-g -- alice": "1000", "-u -- nobody": "65534", "-g -- nobody": "65534", "-u -- root": "0", "-g -- root": "0"}
+	user := map[string]string{"-u": "1000"}
+	tests := []struct {
+		name         string
+		ids          map[string]string
+		sudoUser     string
+		noSetpriv    bool
+		dnf          string
+		wantPending  string
+		wantSecurity string
+		wantRan      []string
+	}{
+		{"root through sudo runs as the login user", root, "alice", false, dnfCounts, "3", "1", []string{
+			"setpriv --reuid=1000 --regid=1000 --init-groups -- dnf -C -q check-update", "dnf -C -q check-update",
+			"setpriv --reuid=1000 --regid=1000 --init-groups -- dnf -C -q check-update --security", "dnf -C -q check-update --security"}},
+		{"a root login runs as nobody", root, "", false, dnfCounts, "3", "1", []string{
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update", "dnf -C -q check-update",
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update --security", "dnf -C -q check-update --security"}},
+		{"sudo from root runs as nobody", root, "root", false, dnfCounts, "3", "1", []string{
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update", "dnf -C -q check-update",
+			"setpriv --reuid=65534 --regid=65534 --init-groups -- dnf -C -q check-update --security", "dnf -C -q check-update --security"}},
+		{"an ordinary login runs dnf itself", user, "", true, dnfCounts, "3", "1",
+			[]string{"dnf -C -q check-update", "dnf -C -q check-update --security"}},
+		{"no update", user, "", true, "exit 0", "0", "0", nil},
+		{"no cache", user, "", true, "echo \"Error: Cache-only enabled but no cache for 'baseos'\" >&2; exit 1", ReasonNoDnfCache, ReasonNoDnfCache, nil},
+		{"another failure", user, "", true, "echo boom >&2; exit 1", unknownValue, unknownValue, nil},
+		{"root without setpriv", root, "alice", true, dnfCounts, ReasonNeedsDnf, ReasonNeedsDnf, nil},
+		{"root without an account", map[string]string{"-u": "0"}, "alice", false, dnfCounts, ReasonNeedsDnf, ReasonNeedsDnf, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			log := filepath.Join(t.TempDir(), "log")
+			env := updatesEnvRHEL(log, tt.dnf, tt.ids, !tt.noSetpriv)
+			if tt.sudoUser != "" {
+				env.Env = []string{"SUDO_USER=" + tt.sudoUser}
+			}
+			got := runFactsStep(t, env)
+			if got.Values[FactUpdatesPending] != tt.wantPending || got.Values[FactUpdatesSecurity] != tt.wantSecurity {
+				t.Errorf("updates = %q pending, %q security; want %q and %q", got.Values[FactUpdatesPending], got.Values[FactUpdatesSecurity], tt.wantPending, tt.wantSecurity)
+			}
+			ran, _ := os.ReadFile(log) //nolint:gosec // written by the fake tools of this test
+			var calls []string
+			setprivs, dnfs := 0, 0
+			for _, l := range strings.Split(strings.TrimSpace(string(ran)), "\n") {
+				if l == "" {
+					continue
+				}
+				calls = append(calls, l)
+				if strings.HasPrefix(l, "setpriv ") {
+					setprivs++
+				} else {
+					dnfs++
+				}
+			}
+			if tt.wantRan != nil && !cmp.Equal(calls, tt.wantRan) {
+				t.Errorf("ran (-want +got):\n%s", cmp.Diff(tt.wantRan, calls))
+			}
+			// Whatever the account, a step that is root never runs dnf
+			// itself: each dnf comes from a setpriv.
+			if tt.ids["-u"] == "0" && dnfs != setprivs {
+				t.Errorf("%d dnf runs and %d setpriv runs as root; every dnf must be run by setpriv:\n%s", dnfs, setprivs, ran)
 			}
 		})
 	}

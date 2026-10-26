@@ -118,8 +118,8 @@ type Updates struct {
 	Pending  *int64 `json:"pending,omitempty"`
 	Security *int64 `json:"security,omitempty"`
 	// Unavailable maps each count that cannot be read on this family at
-	// all ("pending", "security") to its fixed reason (ReasonNeedsDnf);
-	// nil when they can.
+	// all ("pending", "security") to its fixed reason (ReasonNeedsDnf or
+	// ReasonNoDnfCache); nil when they can.
 	Unavailable map[string]string `json:"unavailable,omitempty"`
 }
 

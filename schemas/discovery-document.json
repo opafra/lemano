@@ -160,13 +160,13 @@
             "pending": { "type": "integer", "minimum": 0 },
             "security": { "type": "integer", "minimum": 0 },
             "unavailable": {
-              "description": "The counts that cannot be read on this family at all, each with a fixed reason, as in the Package kind's status. NeedsDnf: reading the count needs dnf, which writes on the host even when it only reads.",
+              "description": "The counts that cannot be read on this family at all, each with a fixed reason, as in the Package kind's status. NeedsDnf: reading the count needs dnf run as an unprivileged account, and the step found none to run it as. NoDnfCache: dnf, run from its cache only, found no repository metadata to count from.",
               "type": "object",
               "additionalProperties": false,
               "minProperties": 1,
               "properties": {
-                "pending": { "enum": ["NeedsDnf"] },
-                "security": { "enum": ["NeedsDnf"] }
+                "pending": { "enum": ["NeedsDnf", "NoDnfCache"] },
+                "security": { "enum": ["NeedsDnf", "NoDnfCache"] }
               }
             }
           }

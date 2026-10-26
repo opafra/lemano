@@ -343,14 +343,14 @@ func (b *builder) fact(name string, value []byte) {
 			f.MemoryBytes = &n
 		}
 	case FactUpdatesPending, FactUpdatesSecurity:
-		if string(value) == ReasonNeedsDnf {
+		if reason := string(value); reason == ReasonNeedsDnf || reason == ReasonNoDnfCache {
 			if f.Updates == nil {
 				f.Updates = &Updates{}
 			}
 			if f.Updates.Unavailable == nil {
 				f.Updates.Unavailable = map[string]string{}
 			}
-			f.Updates.Unavailable[strings.TrimPrefix(name, "updates.")] = ReasonNeedsDnf
+			f.Updates.Unavailable[strings.TrimPrefix(name, "updates.")] = reason
 		} else if string(value) != unknownValue {
 			n, err := strconv.ParseInt(string(value), 10, 64)
 			if err != nil || n < 0 {

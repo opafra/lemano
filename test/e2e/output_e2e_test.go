@@ -36,6 +36,9 @@ type discoverResult struct {
 		Files int   `json:"files"`
 		Bytes int64 `json:"bytes"`
 	} `json:"content"`
+	Volatile *struct {
+		Facts map[string]any `json:"facts"`
+	} `json:"volatile"`
 }
 
 type objectDiff struct {

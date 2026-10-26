@@ -38,8 +38,10 @@ out.
   The kind turns the cache files off for its own run
   (`-o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache=`, documented in
   apt.conf(5)), so nothing is written.
-- `dnf` is not run at all: even reading from its cache, it writes its
-  history database and its log files. The fields only dnf knows are listed
+- The kind does not run `dnf`: even reading from its cache, run as root
+  it writes its history database and its log files. (The facts step runs
+  it as an ordinary account for the pending update counts; see the kinds
+  reference.) The fields only dnf knows are listed
   in `unavailable` with the reason `NeedsDnf`, never left empty, and they
   do not make the pass partial.
 - `manual` on the RHEL family comes from dnf's history database

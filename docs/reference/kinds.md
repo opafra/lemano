@@ -11,7 +11,9 @@ the tests.
 - **Nothing is written on the server.** Lemano writes no files there. The
   kinds run read commands (the host's log records the login) and read
   files; where a tool would write as a side effect of reading, the kind
-  does not call it or turns the writing off.
+  does not call it or turns the writing off. One accepted exception, in
+  the facts of the RHEL family, is described under
+  [pending updates](#pending-updates-on-the-rhel-family).
 - **Identity.** An object is named by its kind and an identity that does
   not change when the object is edited, so a changed object is one object
   changed, not one removed and one added. `lemano diff` writes it as
@@ -101,6 +103,32 @@ name, operating system, kernel, virtualization, CPU count and memory,
 pending updates, whether a reboot is needed, and sshd's effective
 settings): see the [architecture](../developer-guide/architecture.md).
 
+### Pending updates on the RHEL family
+
+On the Debian family the pending and security update counts come from a
+simulation of `apt-get upgrade` that writes nothing. On the RHEL family
+they come from dnf, from the metadata it already holds
+(`dnf -C -q check-update`, and `check-update --security` for the security
+count; exit status 100 means updates are available). `-C` makes dnf
+download nothing: a host whose metadata was never fetched, or was cleaned,
+has the reason `NoDnfCache` for both counts, and Lemano does not refresh
+it. The counts are volatile facts: they are shown with the pass and never
+write a generation.
+
+dnf is never run as root, because run as root it writes its history
+database, its logs and the system cache even to answer a question. When
+the pass runs as root through sudo, dnf runs as the login user
+(`SUDO_USER`), by `setpriv`; when the login is root itself, as `nobody`. A
+host without `setpriv`, or without such an account, has the reason
+`NeedsDnf`. When the login is an ordinary account, dnf runs as that
+account.
+
+This is the one write Lemano accepts on a host: run as an ordinary user,
+dnf keeps a folder of its own, `/var/tmp/dnf-<user>-<random>/`, holding
+its lock and its logs. It is created at the first pass (about 28 KB),
+reused by the next ones, and grows by about 1.5 KB of log for each pass.
+Nothing else is written, and a pass costs about half a second of dnf.
+
 ## Package
 
 [Details](../../kinds/package/README.md). A package installed by the
@@ -117,8 +145,8 @@ system's package manager.
   the host's is named as the package manager names it (`libc6:i386`,
   `glibc.i686`).
 - **Hidden:** nothing sensitive. The cache files of apt are turned off, so
-  nothing is written. `dnf` is not run (it writes its history and logs even
-  when it only reads): on the RHEL family, `origin` and `candidate` are
+  nothing is written. The kind does not run `dnf` (run as root, it writes
+  its history and logs even when it only reads): on the RHEL family, `origin` and `candidate` are
   recorded as unavailable with the reason `NeedsDnf`, never left empty,
   and they do not make the pass partial. dnf's history database is never
   stored; `manual` is unavailable (`NoDnfHistory`) on a host without one.
