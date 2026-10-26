@@ -75,10 +75,7 @@ func TestCronRead(t *testing.T) {
 func TestCronNoSudoHost(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	res := e.discover(0, h.name, "--accept-new-host-key")
+	res := firstPass(t, h).first
 	var gap *passError
 	for i, pe := range res.Errors {
 		if pe.Kind == "Cron" {
@@ -106,10 +103,7 @@ func TestCronHandChange(t *testing.T) {
 			const file = "/etc/cron.d/lemano-e2e"
 			r.restore(t, "rm -f "+file+"\ncrontab -u root -r 2>/dev/null || true")
 
-			e := newEnv(t)
-			e.initStore()
-			e.addHost(h)
-			e.discover(0, h.name, "--accept-new-host-key")
+			e := firstPass(t, h).env(t)
 
 			entry := func(command string) string {
 				return "17 3 * * * root " + command

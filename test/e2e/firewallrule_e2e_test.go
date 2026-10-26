@@ -52,10 +52,9 @@ func TestFirewallRuleHandChange(t *testing.T) {
 	r := newRemote(t, h)
 	r.restore(t, "nft delete table inet lemano_e2e 2>/dev/null || true")
 
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	first := e.discover(0, h.name, "--accept-new-host-key")
+	b := firstPass(t, h)
+	e := b.env(t)
+	first := b.first
 	if first.Coverage == nil || slices.Contains(first.Coverage.KindsFailed, "FirewallRule") {
 		t.Fatalf("first discover: coverage = %+v, want FirewallRule read", first.Coverage)
 	}
@@ -122,10 +121,9 @@ func TestFirewallRuleNeedsRoot(t *testing.T) {
 	if h.privilege != "user" {
 		t.Skipf("the lab's target file for %s declares privilege %q, not user", h.name, h.privilege)
 	}
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	res := e.discover(0, h.name, "--accept-new-host-key")
+	b := firstPass(t, h)
+	e := b.env(t)
+	res := b.first
 	if res.Coverage == nil || !slices.Contains(res.Coverage.KindsSkipped, "FirewallRule") || slices.Contains(res.Coverage.KindsFailed, "FirewallRule") {
 		t.Errorf("coverage = %+v, want FirewallRule skipped and not failed", res.Coverage)
 	}
@@ -155,10 +153,9 @@ func TestFirewallRuleViews(t *testing.T) {
 		if !h.hasSudo() {
 			t.Skip("needs root")
 		}
-		e := newEnv(t)
-		e.initStore()
-		e.addHost(h)
-		res := e.discover(0, h.name, "--accept-new-host-key")
+		b := firstPass(t, h)
+		e := b.env(t)
+		res := b.first
 		if res.Coverage == nil || slices.Contains(res.Coverage.KindsFailed, "FirewallRule") || res.Coverage.Objects["FirewallRule"] == 0 {
 			t.Fatalf("coverage = %+v, want FirewallRule read with objects (the lab hosts run Docker's rules through iptables-nft)", res.Coverage)
 		}

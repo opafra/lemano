@@ -22,14 +22,9 @@ import (
 func TestPackageAndFileKinds(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
-		e := newEnv(t)
-		e.initStore()
-		e.addHost(h)
-		code := 0
-		if h.partialWithoutSudo() {
-			code = 7
-		}
-		res := e.discover(code, h.name, "--accept-new-host-key")
+		b := firstPass(t, h)
+		e := b.env(t)
+		res := b.first
 		c := res.Coverage
 		if c == nil || slices.Contains(c.KindsFailed, "Package") || slices.Contains(c.KindsFailed, "File") {
 			t.Fatalf("coverage = %+v, want Package and File not failed", c)

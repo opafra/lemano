@@ -61,11 +61,9 @@ func TestUnknownHostKeyRefused(t *testing.T) {
 func TestChangedHostKeyRefused(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-13")
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	first := e.discover(0, h.name, "--accept-new-host-key")
-	hostFP := first.HostKey.Fingerprint
+	b := firstPass(t, h)
+	e := b.env(t)
+	hostFP := b.first.HostKey.Fingerprint
 
 	// Pin another key for the host, as if its own had changed since.
 	pub, _, err := ed25519.GenerateKey(rand.Reader)

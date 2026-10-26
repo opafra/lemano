@@ -57,7 +57,12 @@ type env struct {
 // newEnv makes an empty world for t.
 func newEnv(t *testing.T) *env {
 	t.Helper()
-	root := t.TempDir()
+	return newEnvAt(t, t.TempDir())
+}
+
+// newEnvAt makes an empty world for t in the existing folder root.
+func newEnvAt(t *testing.T, root string) *env {
+	t.Helper()
 	e := &env{
 		t:          t,
 		home:       filepath.Join(root, "home"),

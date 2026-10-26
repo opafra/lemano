@@ -23,10 +23,7 @@ import (
 func TestVerify(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-13")
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	e.discover(0, h.name, "--accept-new-host-key")
+	e := firstPass(t, h).env(t)
 	e.discover(0, h.name)
 
 	ok := decode[verifyOutput](t, e.expect(0, "verify", h.name, "-o", "json"))

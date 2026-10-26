@@ -17,18 +17,18 @@ import (
 func TestFirstDiscover(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
-		e := newEnv(t)
-		e.initStore()
-		e.addHost(h)
-
+		// The first discovery is the shared one: it ran once for the whole
+		// run, and this test reads its result and the world it left.
 		// Without sudo, what needs root is reported, and the pass is
 		// partial unless the target declares that it runs without root
 		// (TestNoSudoHost).
-		code, want := 0, "changed"
+		b := firstPass(t, h)
+		e := b.env(t)
+		want := "changed"
 		if h.partialWithoutSudo() {
-			code, want = 7, "partial"
+			want = "partial"
 		}
-		res := e.discover(code, h.name, "--accept-new-host-key")
+		res := b.first
 		if res.Result != want || res.Generation == nil || *res.Generation != 0 {
 			t.Errorf("first discover: result = %q, generation = %v; want %s, generation 0", res.Result, res.Generation, want)
 		}
@@ -113,14 +113,13 @@ func TestFirstDiscover(t *testing.T) {
 func TestSecondDiscoverWritesNothing(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
-		e := newEnv(t)
-		e.initStore()
-		e.addHost(h)
+		b := firstPass(t, h)
+		e := b.env(t)
 		code, wantFirst, wantSecond := 0, "changed", "unchanged"
 		if h.partialWithoutSudo() {
 			code, wantFirst, wantSecond = 7, "partial", "partial"
 		}
-		first := e.discover(code, h.name, "--accept-new-host-key")
+		first := b.first
 
 		// No flag this time: the pinned key is enough.
 		second := e.discover(code, h.name)
@@ -166,10 +165,7 @@ func TestHostnameChange(t *testing.T) {
 	original := r.read(t, "/proc/sys/kernel/hostname")
 	newName := "e2e-" + randomHex(t, 3)
 
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	e.discover(0, h.name, "--accept-new-host-key")
+	e := firstPass(t, h).env(t)
 
 	r.restore(t, "hostname "+original)
 	r.must(t, "hostname "+newName, true)
@@ -249,13 +245,13 @@ func TestNoSudoHost(t *testing.T) {
 	if h.privilege != "user" {
 		t.Fatalf("the lab's target file for %s declares privilege %q, want user", h.name, h.privilege)
 	}
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
+	b := firstPass(t, h)
+	e := b.env(t)
 
 	// Acceptance item 9 of L1.1: what needs root is reported as permission
-	// denied, marked expected, and the rest is read; exit code 0.
-	res := e.discover(0, h.name, "--accept-new-host-key")
+	// denied, marked expected, and the rest is read; exit code 0 (the
+	// shared first discovery of the host expects it).
+	res := b.first
 	if res.Privilege != "user" || res.Result != "changed" || res.Generation == nil {
 		t.Errorf("no-sudo host: privilege = %q, result = %q, generation = %v; want user, changed, generation 0", res.Privilege, res.Result, res.Generation)
 	}

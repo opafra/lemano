@@ -175,10 +175,7 @@ func TestUnreachableTarget(t *testing.T) {
 func TestBlindWindow(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	e.discover(0, h.name, "--accept-new-host-key")
+	e := firstPass(t, h).env(t)
 
 	// The same target, now at an address where nothing listens.
 	host, port := closedPort(t)

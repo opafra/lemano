@@ -27,10 +27,9 @@ func TestSysctlHandChange(t *testing.T) {
 		changed = "7200"
 	}
 
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	first := e.discover(0, h.name, "--accept-new-host-key")
+	b := firstPass(t, h)
+	e := b.env(t)
+	first := b.first
 	if first.Coverage == nil || first.Coverage.Objects["Sysctl"] == 0 {
 		t.Fatalf("first discover: coverage = %+v, want Sysctl objects", first.Coverage)
 	}

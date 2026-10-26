@@ -39,14 +39,9 @@ func TestAccountKinds(t *testing.T) {
 	t.Parallel()
 	fingerprint := labKeyFingerprint(t)
 	forEachHost(t, func(t *testing.T, h labHost) {
-		e := newEnv(t)
-		e.initStore()
-		e.addHost(h)
-		code := 0
-		if h.partialWithoutSudo() {
-			code = 7
-		}
-		res := e.discover(code, h.name, "--accept-new-host-key")
+		b := firstPass(t, h)
+		e := b.env(t)
+		code, res := b.code, b.first
 		cov := res.Coverage
 		if cov == nil {
 			t.Fatalf("discover: no coverage in %+v", res)

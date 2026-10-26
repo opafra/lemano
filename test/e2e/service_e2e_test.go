@@ -76,10 +76,7 @@ func TestServiceHandChange(t *testing.T) {
 			r.restore(t, "systemctl stop "+unit+".service 2>/dev/null || true\n"+
 				"rm -f /etc/systemd/system/"+unit+".service\nsystemctl daemon-reload")
 
-			e := newEnv(t)
-			e.initStore()
-			e.addHost(h)
-			e.discover(0, h.name, "--accept-new-host-key")
+			e := firstPass(t, h).env(t)
 
 			r.must(t, "printf '[Service]\\nType=oneshot\\nRemainAfterExit=yes\\nExecStart=/bin/true\\n' > /etc/systemd/system/"+unit+".service\n"+
 				"systemctl daemon-reload", true)

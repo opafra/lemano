@@ -49,10 +49,7 @@ func TestSensitiveFieldsNeverStored(t *testing.T) {
 	r.restore(t, "rm -f /etc/cron.d/lemano-e2e-sensitive /etc/sudoers.d/lemano-e2e-sensitive\n"+
 		"if [ -e /root/.ssh/authorized_keys ]; then "+restoreKeys+"; fi")
 
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	e.discover(0, h.name, "--accept-new-host-key")
+	e := firstPass(t, h).env(t)
 
 	// write puts the three files on the host with value hidden in each.
 	write := func(value string) {

@@ -24,10 +24,7 @@ func TestIdentityChanged(t *testing.T) {
 	bootID := r.read(t, "/proc/sys/kernel/random/boot_id")
 	newMachineID := randomHex(t, 16)
 
-	e := newEnv(t)
-	e.initStore()
-	e.addHost(h)
-	e.discover(0, h.name, "--accept-new-host-key")
+	e := firstPass(t, h).env(t)
 	before := e.target(h.name).Status
 	if before == nil || before.TargetUID == "" || before.Facts == nil {
 		t.Fatalf("get target: status = %+v, want a targetUid and facts", before)

@@ -55,10 +55,7 @@ func TestMountHandChange(t *testing.T) {
 				"if [ -f "+saved+" ]; then cat "+saved+" > /etc/fstab; rm -f "+saved+"; else rm -f /etc/fstab; fi\n"+
 				"rmdir "+dir+" 2>/dev/null || true")
 
-			e := newEnv(t)
-			e.initStore()
-			e.addHost(h)
-			e.discover(0, h.name, "--accept-new-host-key")
+			e := firstPass(t, h).env(t)
 
 			key := "Mount/" + dir
 			only := func(res discoverResult, gen int64, added, changed []string) {

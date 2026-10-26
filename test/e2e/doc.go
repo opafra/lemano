@@ -27,10 +27,15 @@
 //     reboot, so only the virtual machine tier can run it.
 //
 // Every test runs the binary with its own home and XDG folders, so with its
-// own store, key and known_hosts file; nothing is shared between tests
-// except the lab's hosts. A test that changes a host (its host name, its
-// machine ID) runs on its own and restores the host when it ends. The tests
-// never control Docker: a target that cannot be reached, or whose
+// own store, key and known_hosts file. What the tests share is the lab's
+// hosts, and the first discovery of each host: it runs once for the whole
+// run, and a test that needs a host that has been read once starts from a
+// copy of the store that discovery left (see baseline_e2e_test.go). A test
+// whose subject is the first discovery itself, or that needs a store made
+// another way, makes its own.
+//
+// A test that changes a host (its host name, its machine ID) runs on its
+// own and restores the host when it ends. The tests never control Docker: a target that cannot be reached, or whose
 // connection hangs, is a target file that points at an address chosen for
 // that, see unreachable_e2e_test.go.
 package e2e
