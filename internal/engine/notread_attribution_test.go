@@ -34,7 +34,7 @@ func TestFileListedNotReadShowsWhatWasSeen(t *testing.T) {
 		t.Fatalf("second pass = %+v, want generation 1: the mode changed", second)
 	}
 
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

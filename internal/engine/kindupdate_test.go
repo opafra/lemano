@@ -81,7 +81,7 @@ func TestKindUpdateIsNotAnObjectChange(t *testing.T) {
 		t.Errorf("generation 1 attributes %s, want nothing: no object changed", g1.Attribution)
 	}
 
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestKindUpdateIsNotAnObjectChange(t *testing.T) {
 	if s := hist.Generations[1].Summary; s != "no fact changed; Sysctl kind updated 1.0.0 -> 1.1.0 (2 objects)" {
 		t.Errorf("history summary = %q", s)
 	}
-	db, err := h.eng.DiffBaseline(t.Context(), "web-07", -1)
+	db, err := h.eng.DiffBaseline(t.Context(), "web-07", -1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -230,11 +230,23 @@ func blindWindows(passes []store.Pass, interval time.Duration, now time.Time) []
 	return out
 }
 
+// DiffOptions say what a diff carries beyond the fields of each changed
+// object.
+type DiffOptions struct {
+	// Content says which changes of file content the diff spells out;
+	// ContentNone (the zero value) gives none.
+	Content v1alpha1.ContentMode
+}
+
 // Diff compares generations from and to of a target: the facts that
-// differ, the object maps, and the fields of each changed object.
-func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alpha1.Diff, error) {
+// differ, the object maps, and the fields of each changed object, and the
+// content of the changed files when opts asks for it.
+func (e *Engine) Diff(ctx context.Context, name string, from, to int64, opts DiffOptions) (*v1alpha1.Diff, error) {
 	if from < 0 || to < 0 {
 		return nil, invalidf("generation numbers start at 0")
+	}
+	if !opts.Content.Valid() {
+		return nil, invalidf("content mode %q is not one of: safe, all", opts.Content)
 	}
 	if err := e.requireTarget(ctx, name); err != nil {
 		return nil, err
@@ -265,6 +277,11 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 	}
 	if err := e.fieldsOf(ctx, &objs, a.Objects, b.Objects); err != nil {
 		return nil, err
+	}
+	if opts.Content != v1alpha1.ContentNone {
+		if err := e.contentChanges(ctx, name, opts.Content, &objs, a.Objects, b.Objects); err != nil {
+			return nil, err
+		}
 	}
 	attrs, err := e.diffAttributions(ctx, name, from, to, objs)
 	if err != nil {

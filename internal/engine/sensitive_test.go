@@ -181,7 +181,7 @@ func TestSensitiveFieldsStoredAsKeyedHashes(t *testing.T) {
 		t.Errorf("third pass facts changed = %v, want ssh.effective.forcecommand", third.Changed)
 	}
 
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

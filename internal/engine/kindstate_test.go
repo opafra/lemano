@@ -118,7 +118,7 @@ func TestUnsupportedKindThenRead(t *testing.T) {
 	if res.Objects == nil || len(res.Objects.Added) != 0 {
 		t.Errorf("objects = %+v, want none listed as added", res.Objects)
 	}
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +149,7 @@ func TestDiffNamesAKindSkippedInOneGeneration(t *testing.T) {
 	h.discoverFull(t, target("web-07", nil))
 
 	// Generation 0 read as root, 1 skipped, 2 read again with a change.
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestDiffNamesAKindSkippedInOneGeneration(t *testing.T) {
 	}
 
 	// The other direction, and across the skipped generation.
-	d, err = h.eng.Diff(t.Context(), "web-07", 1, 2)
+	d, err = h.eng.Diff(t.Context(), "web-07", 1, 2, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestDiffNamesAKindSkippedInOneGeneration(t *testing.T) {
 
 	// Two generations that both read the kind compare their objects, and
 	// name no kind.
-	d, err = h.eng.Diff(t.Context(), "web-07", 0, 2)
+	d, err = h.eng.Diff(t.Context(), "web-07", 0, 2, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

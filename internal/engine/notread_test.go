@@ -151,7 +151,7 @@ func TestSourceNotReadKeepsItsObjects(t *testing.T) {
 	}
 
 	// Diff and get say so.
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestFileListedNotReadKeepsItsContent(t *testing.T) {
 		t.Errorf("generation 1 notRead (-want +got):\n%s", diff)
 	}
 
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

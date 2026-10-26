@@ -133,14 +133,14 @@ func TestTargetUIDMarksEachLife(t *testing.T) {
 		t.Errorf("generation 2 summary = %q", s)
 	}
 
-	d, err := h.eng.Diff(t.Context(), "web-07", 1, 2)
+	d, err := h.eng.Diff(t.Context(), "web-07", 1, 2, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d.FromTargetUID != first || d.ToTargetUID != second {
 		t.Errorf("diff targetUids %q -> %q, want %q -> %q", d.FromTargetUID, d.ToTargetUID, first, second)
 	}
-	d, err = h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err = h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

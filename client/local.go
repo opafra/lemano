@@ -251,9 +251,9 @@ func (l *local) Diff(ctx context.Context, req v1alpha1.DiffRequest) (*v1alpha1.D
 	}
 	var resp *v1alpha1.Diff
 	if req.Baseline {
-		resp, err = eng.DiffBaseline(ctx, req.Name, req.To)
+		resp, err = eng.DiffBaseline(ctx, req.Name, req.To, engine.DiffOptions{Content: req.Content})
 	} else {
-		resp, err = eng.Diff(ctx, req.Name, req.From, req.To)
+		resp, err = eng.Diff(ctx, req.Name, req.From, req.To, engine.DiffOptions{Content: req.Content})
 	}
 	return resp, apiErr(err)
 }

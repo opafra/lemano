@@ -106,7 +106,7 @@ func TestDiscoverCountedFactChangeWritesGeneration(t *testing.T) {
 	if got[0].Result != "changed" || got[0].Generation != 1 {
 		t.Fatalf("second pass = %+v, want changed with generation 1", got[0])
 	}
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

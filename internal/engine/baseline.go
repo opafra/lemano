@@ -136,7 +136,7 @@ func (e *Engine) baseline(ctx context.Context, name string) (*v1alpha1.BaselineR
 // DiffBaseline compares a target's baseline with generation to, or with
 // the latest generation when to is negative: a diff from the baseline,
 // with the state of each object.
-func (e *Engine) DiffBaseline(ctx context.Context, name string, to int64) (*v1alpha1.Diff, error) {
+func (e *Engine) DiffBaseline(ctx context.Context, name string, to int64, opts DiffOptions) (*v1alpha1.Diff, error) {
 	if err := e.requireTarget(ctx, name); err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (e *Engine) DiffBaseline(ctx context.Context, name string, to int64) (*v1al
 		}
 		to = latest.Seq
 	}
-	d, err := e.Diff(ctx, name, base.Seq, to)
+	d, err := e.Diff(ctx, name, base.Seq, to, opts)
 	if err != nil {
 		return nil, err
 	}

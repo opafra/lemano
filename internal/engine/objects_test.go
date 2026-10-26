@@ -192,7 +192,7 @@ func TestSysctlObjectsAndCountedChange(t *testing.T) {
 	if third.Objects == nil || !cmp.Equal(*third.Objects, wantDiff) || len(third.Changed) != 0 {
 		t.Errorf("third pass objects = %+v, facts = %v; want only the sysctl changed", third.Objects, third.Changed)
 	}
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -118,7 +118,7 @@ func TestAttribution(t *testing.T) {
 	if g := hist.Generations[1]; g.Attribution == nil || *g.Attribution != (v1alpha1.AttributionCounts{Evidence: 2, Unknown: 1}) {
 		t.Errorf("history attribution = %+v", g.Attribution)
 	}
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestAttribution(t *testing.T) {
 	if shown, err := json.Marshal(d.Attribution); err != nil || strings.Contains(string(shown), "hmac-sha256:") {
 		t.Errorf("the diff shows a keyed hash (%v): %s", err, shown)
 	}
-	if d, err = h.eng.Diff(t.Context(), "web-07", 1, 0); err != nil || len(d.Attribution) != 0 {
+	if d, err = h.eng.Diff(t.Context(), "web-07", 1, 0, DiffOptions{}); err != nil || len(d.Attribution) != 0 {
 		t.Errorf("diff 1 0 attribution = %+v, %v: a diff backwards lists none", d.Attribution, err)
 	}
 }

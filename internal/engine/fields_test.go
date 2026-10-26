@@ -175,7 +175,7 @@ func TestDiffFieldsOfSensitiveObjects(t *testing.T) {
 	if r := h.discoverFull(t, tg); r.Generation == nil || *r.Generation != 1 {
 		t.Fatalf("second pass = %+v, want generation 1", r)
 	}
-	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1)
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestDiffFieldsOfSensitiveObjects(t *testing.T) {
 		}
 	}
 	// A diff of a generation with itself changes nothing.
-	same, err := h.eng.Diff(t.Context(), "web-07", 1, 1)
+	same, err := h.eng.Diff(t.Context(), "web-07", 1, 1, DiffOptions{})
 	if err != nil || len(same.Objects.Changed) != 0 || same.Objects.Fields != nil {
 		t.Errorf("diff 1 1 = %+v, %v; want no change", same, err)
 	}

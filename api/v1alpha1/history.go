@@ -79,6 +79,36 @@ type DiffRequest struct {
 	// means the latest generation.
 	To       int64 `json:"to"`
 	Baseline bool  `json:"baseline,omitempty"`
+	// Content says whether the diff carries the content of changed files:
+	// ContentNone (the zero value), ContentSafe or ContentAll.
+	Content ContentMode `json:"content,omitempty"`
+}
+
+// ContentMode says which changes of file content a diff spells out, line
+// by line. The content is read from the store and decrypted in memory for
+// the request; it is never written down.
+type ContentMode string
+
+// The content modes.
+const (
+	// ContentNone gives no content: a changed file shows only the fields
+	// of its record.
+	ContentNone ContentMode = ""
+	// ContentSafe gives the content of a text file that anyone on the host
+	// can read, in both generations, that the target does not exclude and
+	// that is not a file of secrets (a crontab, a sudoers file, the table
+	// of mounts, a list of authorized keys).
+	ContentSafe ContentMode = "safe"
+	// ContentAll gives that content, and the content of files that only
+	// some users can read, or that hold what other kinds keep sealed,
+	// which can hold secrets. Files the target excludes, binary files and
+	// content that was not stored are never given.
+	ContentAll ContentMode = "all"
+)
+
+// Valid reports whether m is one of the content modes.
+func (m ContentMode) Valid() bool {
+	return m == ContentNone || m == ContentSafe || m == ContentAll
 }
 
 // Diff is what changed between two generations.
@@ -160,6 +190,69 @@ type ObjectDiff struct {
 	// that differ, in the order of their paths. Set by diff; a pass's
 	// result leaves it out.
 	Fields map[string][]FieldChange `json:"fields,omitempty"`
+	// Content gives, for each changed file whose content changed, the
+	// difference of the content or the reason it is not shown. Set only
+	// when the request asked for content.
+	Content map[string]ContentChange `json:"content,omitempty"`
+}
+
+// ContentChange is the change of one file's content between two
+// generations. Either Reason says why the content is not shown, or Unified
+// holds the lines that changed.
+type ContentChange struct {
+	// Reason is one of the ContentNotShown values, set when the content
+	// is not shown.
+	Reason string `json:"reason,omitempty"`
+	// Unified holds the changed lines as unified hunks ("@@ -1,3 +1,4
+	// @@", then lines starting with a space, "-" or "+"). A long diff is
+	// cut: OmittedLines counts the lines left out. It is the content of
+	// the file, in clear, and holds whatever the file holds.
+	Unified string `json:"unified,omitempty"`
+	// Added and Removed count the lines that differ, in the whole diff.
+	Added   int `json:"added,omitempty"`
+	Removed int `json:"removed,omitempty"`
+	// OmittedLines counts the lines of the diff left out of Unified
+	// because it is too long.
+	OmittedLines int `json:"omittedLines,omitempty"`
+}
+
+// The reasons a changed file's content is not shown.
+const (
+	// ContentNotShownRestricted: the file is not readable by every user in
+	// one of the generations, so it may hold secrets.
+	ContentNotShownRestricted = "restricted"
+	// ContentNotShownSensitive: the file is one whose content holds what
+	// Lemano keeps sealed elsewhere (the commands of a crontab, a sudoers
+	// file or sshd's configuration, mount options, authorized keys),
+	// whoever can read it.
+	ContentNotShownSensitive = "sensitive"
+	// ContentNotShownExcluded: the target keeps the file's content out of
+	// the store (contentExcludePaths).
+	ContentNotShownExcluded = "excluded"
+	// ContentNotShownBinary: the content is not text.
+	ContentNotShownBinary = "binary"
+	// ContentNotShownNotStored: the content of one of the generations is
+	// not in the store, because the file was larger than the content limit
+	// or could not be read.
+	ContentNotShownNotStored = "notStored"
+)
+
+// ContentReasonText says in words why a content is not shown, as the
+// commands print it after "not shown:".
+func ContentReasonText(reason string) string {
+	switch reason {
+	case ContentNotShownRestricted:
+		return "the file may hold secrets, it is not world-readable"
+	case ContentNotShownSensitive:
+		return "the file may hold secrets, it holds commands, keys or mount options that Lemano keeps sealed"
+	case ContentNotShownExcluded:
+		return "excluded by the target"
+	case ContentNotShownBinary:
+		return "binary content"
+	case ContentNotShownNotStored:
+		return "content not stored (oversize or not read)"
+	}
+	return reason
 }
 
 // KindUpdate says that a kind's version changed between two generations

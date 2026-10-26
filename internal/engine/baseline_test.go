@@ -33,7 +33,7 @@ func TestBaseline(t *testing.T) {
 	if err != nil || shown.Baseline != nil || shown.Set {
 		t.Fatalf("show without a baseline = %+v, %v; want none", shown, err)
 	}
-	if _, err := h.eng.DiffBaseline(t.Context(), "web-07", -1); !errors.Is(err, ErrNotFound) {
+	if _, err := h.eng.DiffBaseline(t.Context(), "web-07", -1, DiffOptions{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("diff --baseline without one: err = %v, want ErrNotFound", err)
 	}
 
@@ -57,7 +57,7 @@ func TestBaseline(t *testing.T) {
 	if r := h.discoverFull(t, tg); r.Generation == nil || *r.Generation != 1 {
 		t.Fatalf("second pass = %+v, want generation 1", r)
 	}
-	d, err := h.eng.DiffBaseline(t.Context(), "web-07", -1)
+	d, err := h.eng.DiffBaseline(t.Context(), "web-07", -1, DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestBaseline(t *testing.T) {
 		t.Errorf("diff --baseline fields of Sysctl/b (-want +got):\n%s", diff)
 	}
 	// Against generation 0 itself, everything is in sync.
-	same, err := h.eng.DiffBaseline(t.Context(), "web-07", 0)
+	same, err := h.eng.DiffBaseline(t.Context(), "web-07", 0, DiffOptions{})
 	if err != nil || len(same.States) != 3 || same.States["Sysctl/c"] != v1alpha1.ObjectInSync {
 		t.Errorf("diff --baseline 0 = %+v, %v; want three objects in sync", same, err)
 	}
