@@ -116,6 +116,33 @@ A field that can hold a secret, such as a cron command or sshd's
 `ForceCommand`, shows in a diff as `(sensitive value)`, never with its value
 or its keyed hash.
 
+When the content of a file changed, the diff shows the lines that changed,
+read from the encrypted copies the store keeps and decrypted in memory for
+the command:
+
+```sh
+$ bin/lemano diff web-01 1 2
+  ~ File//etc/hosts
+      ~ content changed
+        --- /etc/hosts (generation 1)
+        +++ /etc/hosts (generation 2)
+        @@ -1,3 +1,3 @@
+         127.0.0.1 localhost
+        -::1 localhost
+        +::1 localhost ip6-localhost
+         10.0.0.5 db
+  ~ File//etc/app/secret.conf
+      ~ content changed (not shown: the file may hold secrets, it is not world-readable)
+```
+
+Content is shown only for a text file that every user can read, in both
+generations, that the target's `contentExcludePaths` do not name, and that
+is not a file of sealed text such as a crontab, a sudoers file or sshd's
+configuration.
+`--show-secrets` also shows the files that only some users can read and
+the files of sealed text; `--no-content` shows none. `-o json` and `-o yaml` carry the same
+content diffs, under the same rules.
+
 To compare a server with a state you have checked, accept a generation as
 its baseline. Every object is then in sync, changed, added or missing
 against it:

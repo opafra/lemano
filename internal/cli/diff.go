@@ -16,8 +16,10 @@ import (
 
 func (a *app) diffCommand() *cobra.Command {
 	var (
-		output   string
-		baseline bool
+		output      string
+		baseline    bool
+		noContent   bool
+		showSecrets bool
 	)
 	cmd := &cobra.Command{
 		Use:   "diff NAME SEQ_A SEQ_B | diff NAME --baseline [SEQ]",
@@ -56,6 +58,37 @@ a change of each object: the kind is named once under "Kinds updated"
 only an object whose content changed as well is listed as changed. With -o
 json they are counted under objects.kindUpdated.
 
+When a file's content changed, the text shows what changed in it, as
+diff -u does: the lines removed (-) and added (+) with a few lines of
+context, from the copies of the content the store keeps encrypted, decrypted
+in memory for the command and never written down:
+
+  ~ content changed
+      --- /etc/hosts (generation 0)
+      +++ /etc/hosts (generation 1)
+      @@ -1,3 +1,3 @@
+       127.0.0.1 localhost
+      -::1 localhost
+      +::1 localhost ip6-localhost
+
+The content is shown only when it is safe: the file is readable by every
+user (its mode has the "other read" bit) in both generations, the target's
+contentExcludePaths do not name it, it is text, and it is not a file whose
+text Lemano keeps sealed elsewhere (a crontab, a sudoers file, /etc/fstab,
+sshd's configuration, an authorized_keys file). Otherwise the line says
+why, for example "~ content changed (not shown: the file may hold secrets,
+it is not world-readable)". A diff of more than 200 lines is cut and says
+how many lines it left out. --show-secrets also shows files that only some
+users can read and files of sealed text, which can hold passwords and
+keys; it never shows an
+excluded or binary file, or content that was not stored. --no-content
+shows no content, only "~ content changed", in every format. -o json and
+-o yaml give the same diffs under objects.content, as {unified, added,
+removed, omittedLines} or {reason}, with the same rules and the same cut
+at 200 lines; --show-secrets adds the files that are not safe to show.
+Keep the output out of the logs of CI jobs and tools. Control characters
+in the lines shown by the text are written as escapes.
+
 With --baseline, the target's baseline (see lemano baseline) is compared
 with generation SEQ, or with the latest generation: each object is in
 sync, changed, added (not in the baseline) or missing (in the baseline, no
@@ -69,6 +102,8 @@ it (evidence), or nothing (unknown). A command line can hold a secret: it is
 shown as "(sensitive value)", never as text or as its keyed hash.`,
 		Example: `  lemano diff web-07 0 1
   lemano diff web-07 --baseline
+  lemano diff web-07 0 1 --no-content
+  lemano diff web-07 0 1 --show-secrets
   lemano diff web-07 --baseline 5 -o json`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if baseline {
@@ -80,8 +115,11 @@ shown as "(sensitive value)", never as text or as its keyed hash.`,
 			if err := checkOutput(output); err != nil {
 				return err
 			}
-			req := v1alpha1.DiffRequest{Name: args[0], Baseline: baseline, To: -1}
-			var err error
+			content, err := contentMode(noContent, showSecrets)
+			if err != nil {
+				return err
+			}
+			req := v1alpha1.DiffRequest{Name: args[0], Baseline: baseline, To: -1, Content: content}
 			if baseline {
 				if len(args) == 2 {
 					if req.To, err = parseSeq(args[1]); err != nil {
@@ -112,8 +150,26 @@ shown as "(sensitive value)", never as text or as its keyed hash.`,
 		},
 	}
 	cmd.Flags().BoolVar(&baseline, "baseline", false, "compare the target's baseline with generation SEQ, or with the latest")
+	cmd.Flags().BoolVar(&noContent, "no-content", false, "do not show what changed in files, only that their content changed")
+	cmd.Flags().BoolVar(&showSecrets, "show-secrets", false, "also show the content of files that only some users can read, which can hold secrets")
 	addOutputFlag(cmd, &output)
 	return cmd
+}
+
+// contentMode says which file content changes the diff asks the engine
+// for. Every format shows what is safe by default; --no-content shows
+// none, --show-secrets also what is not safe.
+func contentMode(noContent, showSecrets bool) (v1alpha1.ContentMode, error) {
+	if noContent && showSecrets {
+		return v1alpha1.ContentNone, usagef("--no-content cannot be combined with --show-secrets")
+	}
+	switch {
+	case showSecrets:
+		return v1alpha1.ContentAll, nil
+	case noContent:
+		return v1alpha1.ContentNone, nil
+	}
+	return v1alpha1.ContentSafe, nil
 }
 
 func parseSeq(s string) (int64, error) {
@@ -205,7 +261,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	}
 	for _, id := range o.Changed {
 		_, _ = fmt.Fprintf(out, "  ~ %s%s\n", id, changed)
-		printFields(out, "      ", o.Fields[id])
+		printChangedObject(out, d, id)
 	}
 	printAttribution(out, d.Attribution)
 	return nil

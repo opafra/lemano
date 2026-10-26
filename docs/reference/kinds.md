@@ -67,6 +67,25 @@ the tests.
   neither its old nor its new value, nor the keyed hash that stands in its
   place. The same holds for the sealed settings of sshd (the fact
   `ssh.effective`) and for the command line of an attribution.
+- **Content of a changed file.** A `File` whose content changed shows, in
+  the text of `lemano diff`, the lines that changed (`~ content changed`,
+  then a unified diff of 3 lines of context, cut after 200 lines), taken
+  from the two stored copies and decrypted in memory; the keyed hashes
+  that stand for the content are not printed. It is shown only when it is
+  safe: the file is readable by every user (mode with the "other read"
+  bit) in both generations, is not under the target's
+  `contentExcludePaths`, is text, was stored, and is not a file whose text
+  Lemano keeps sealed elsewhere (crontabs, sudoers files, `/etc/fstab`,
+  sshd's configuration, `authorized_keys`: their hashes would otherwise be undone by the file's
+  content). Otherwise the line says `(not shown: ...)` with the reason.
+  Directory permissions are not considered: a file with mode 0644 in a
+  directory only root can enter counts as readable by every user, so keep
+  such files out with `contentExcludePaths`. Any other readable file can
+  hold a secret too (a password in an application's configuration): the
+  text shows it. `--show-secrets` shows the files that only some users
+  can read and the files of sealed text; `--no-content` shows none. With
+  `-o json` or `-o yaml` the same diffs are under `objects.content`, with
+  the same rules and the same cut; the field list stays as it is.
 - **A new version of a kind.** Every record names the version of the kind
   that read it, so a new version writes all the records of its kind again.
   A record that differs from the one before in that version alone is not a
