@@ -176,6 +176,9 @@ func TestBlindWindow(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
 	e := firstPass(t, h).env(t)
+	// A blind window needs two intervals (an hour each) without a pass: the
+	// first pass is made to have run three hours ago.
+	e.ageStore(3 * time.Hour)
 
 	// The same target, now at an address where nothing listens.
 	host, port := closedPort(t)

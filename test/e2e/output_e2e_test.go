@@ -109,7 +109,12 @@ type targetStatus struct {
 	LatestGeneration *struct {
 		Seq int64 `json:"seq"`
 	} `json:"latestGeneration"`
-	Coverage   *coverage `json:"coverage"`
+	Coverage *coverage `json:"coverage"`
+	Schedule *struct {
+		Interval    string  `json:"interval"`
+		NextPassDue *string `json:"nextPassDue"`
+		Overdue     bool    `json:"overdue"`
+	} `json:"schedule"`
 	Conditions []struct {
 		Type   string `json:"type"`
 		Status string `json:"status"`
@@ -154,6 +159,7 @@ func (s *targetStatus) hasCondition(name string) bool {
 
 type historyOutput struct {
 	Target      string `json:"target"`
+	Interval    string `json:"interval"`
 	Generations []struct {
 		Seq       int64    `json:"seq"`
 		TargetUID string   `json:"targetUid"`

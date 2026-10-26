@@ -242,12 +242,22 @@ type targetSpec struct {
 	connect string
 	// privilege is spec.connector.privilege; empty leaves it out.
 	privilege string
+	// interval is spec.discovery.interval, for example "30m"; empty leaves
+	// it out.
+	interval string
 }
 
 // specOf describes how to reach a lab host, under its own name, as its
 // target file declares it.
 func specOf(h labHost) targetSpec {
 	return targetSpec{name: h.name, host: h.conn.Host, port: h.conn.Port, user: h.conn.User, credential: h.conn.Credential, privilege: h.privilege}
+}
+
+// specWithInterval is specOf with spec.discovery.interval set.
+func specWithInterval(h labHost, interval string) targetSpec {
+	s := specOf(h)
+	s.interval = interval
+	return s
 }
 
 // writeTarget writes the target file for s into the test's targets folder,
@@ -265,6 +275,9 @@ func (e *env) writeTarget(s targetSpec) {
 	}
 	if s.connect != "" {
 		fmt.Fprintf(&b, "    timeouts:\n      connect: %s\n", strconv.Quote(s.connect))
+	}
+	if s.interval != "" {
+		fmt.Fprintf(&b, "  discovery:\n    interval: %s\n", s.interval)
 	}
 	path := filepath.Join(e.targetsDir, s.name+".yaml")
 	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
