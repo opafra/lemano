@@ -42,7 +42,12 @@ has "sensitive": true and no from or to.
 A kind that one of the two generations did not read, because it needs root
 and the target runs without, or because the host cannot have it, holds no
 objects there. It is named under "Kinds not compared", and its objects are
-not listed as added or removed.
+not listed as added or removed. In the same way, a file or directory that a
+kind could not read in the newer generation, for lack of privilege, is
+named under "Not read": the objects read from it before are kept unchanged
+and listed there, not as removed. A file that could be listed but not read
+keeps the content fields it had, named under "Content not read": its mode,
+owner and size are compared as usual, its content is not.
 
 With --baseline, the target's baseline (see lemano baseline) is compared
 with generation SEQ, or with the latest generation: each object is in
@@ -150,6 +155,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 				k.Kind, v1alpha1.KindStateText(k.From), d.From, v1alpha1.KindStateText(k.To), d.To)
 		}
 	}
+	printDiffNotRead(out, d)
 	o := d.Objects
 	// Against a baseline, objects are named by their state: in sync,
 	// changed, added or missing.

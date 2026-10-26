@@ -97,6 +97,53 @@ func TestDiffBaseline(t *testing.T) {
 	}
 }
 
+// TestNotReadShown is acceptance item 3 of L1.2 on the CLI: diff and get
+// target name a source not read and the objects kept for it.
+func TestNotReadShown(t *testing.T) {
+	nr := []v1alpha1.SourceNotRead{{Kind: "Cron", Source: "/etc/crontab", PassID: "pass-2", Objects: []string{"Cron//etc/crontab/0a1b2c3d4e5f", "Cron//etc/crontab/abcdefabcdef"}}}
+	fc := &fakeClient{t: t,
+		diff: func(v1alpha1.DiffRequest) (*v1alpha1.Diff, error) {
+			return &v1alpha1.Diff{Target: "nosudo", From: 0, To: 1, FromTargetUID: "u", ToTargetUID: "u",
+				Objects: v1alpha1.ObjectDiff{Added: []string{}, Removed: []string{}, Changed: []string{}}, NotRead: nr}, nil
+		},
+		target: func(r v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
+			return &v1alpha1.Target{Metadata: v1alpha1.ObjectMeta{Name: r.Name}, Status: &v1alpha1.TargetStatus{
+				Coverage: &v1alpha1.Coverage{SourcesNotRead: nr}, Conditions: []v1alpha1.Condition{}}}, nil
+		},
+	}
+	line := "Cron /etc/crontab: not read (permission denied) since pass pass-2; 2 object(s) kept unchanged\n"
+	_, stdout, _ := run(t, fc, "diff", "nosudo", "0", "1")
+	if want := "\nNot read in generation 1 (objects kept from an earlier generation, not compared):\n  " + line +
+		"    Cron//etc/crontab/0a1b2c3d4e5f\n    Cron//etc/crontab/abcdefabcdef\n"; !strings.Contains(stdout, want) {
+		t.Errorf("diff stdout lacks %q:\n%s", want, stdout)
+	}
+	if _, stdout, _ = run(t, fc, "get", "target", "nosudo"); !strings.Contains(stdout, line) {
+		t.Errorf("get target stdout lacks %q:\n%s", line, stdout)
+	}
+}
+
+// TestContentNotReadShown: a file listed and not read is named apart from
+// the sources whose objects are kept whole, as one whose content fields
+// are kept.
+func TestContentNotReadShown(t *testing.T) {
+	nr := []v1alpha1.SourceNotRead{{Kind: "File", Source: "/etc/crontab", PassID: "pass-2", Kept: v1alpha1.KeptContent, Objects: []string{"File//etc/crontab"}}}
+	fc := &fakeClient{t: t,
+		diff: func(v1alpha1.DiffRequest) (*v1alpha1.Diff, error) {
+			return &v1alpha1.Diff{Target: "nosudo", From: 0, To: 1, FromTargetUID: "u", ToTargetUID: "u",
+				Objects: v1alpha1.ObjectDiff{Added: []string{}, Removed: []string{}, Changed: []string{}}, NotRead: nr}, nil
+		},
+	}
+	_, stdout, _ := run(t, fc, "diff", "nosudo", "0", "1")
+	want := "\nContent not read in generation 1 (content fields kept from an earlier generation, not compared; mode, owner and size are):\n" +
+		"  File /etc/crontab: content not read (permission denied) since pass pass-2; its content fields are kept\n"
+	if !strings.Contains(stdout, want) {
+		t.Errorf("diff stdout lacks %q:\n%s", want, stdout)
+	}
+	if strings.Contains(stdout, "Not read in generation") {
+		t.Errorf("diff stdout names objects kept whole:\n%s", stdout)
+	}
+}
+
 func TestGetTargetShowsBaseline(t *testing.T) {
 	fc := &fakeClient{t: t, target: func(r v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
 		return &v1alpha1.Target{

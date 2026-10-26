@@ -41,6 +41,7 @@ func generationCoverage(g store.Generation) *v1alpha1.Coverage {
 		KindsFailed:      slices.Clone(o.KindsFailed),
 		KindsSkipped:     slices.Clone(o.KindsSkipped),
 		KindsUnsupported: slices.Clone(o.KindsUnsupported),
+		SourcesNotRead:   apiNotRead(o.NotRead),
 		Objects:          countObjects(g.Objects),
 	}
 }

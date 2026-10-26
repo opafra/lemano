@@ -53,6 +53,9 @@ type observation struct {
 	volatile map[string]map[string]any
 	coverage *discovery.Coverage
 	content  v1alpha1.ContentStats
+	// notRead lists the sources a kind could not read, whose objects are
+	// kept from the latest generation.
+	notRead []store.NotRead
 }
 
 // observe turns the objects of a discovery document into stored object
@@ -61,7 +64,10 @@ type observation struct {
 // blob: content the store already holds is reused, and only the rest is
 // fetched by a second script on the same session. Objects of a kind that
 // failed in this pass are taken from the latest generation, so a failed
-// read never looks like resources removed. A kind skipped because it
+// read never looks like resources removed; so are the objects of a file
+// or directory a kind that was read could not read (keepNotRead); a file
+// that was listed and not read keeps the fields of its earlier record that
+// describe its content (keepContent). A kind skipped because it
 // needs root (a target that runs without root on purpose, where the kind
 // could read nothing) keeps none: the host is never read for it in this
 // mode, so objects carried over would be stale forever; the generation's
@@ -87,6 +93,10 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 		if err != nil || !ok {
 			return nil, false, err
 		}
+	}
+	contentKept, err := p.keepContent(ctx, doc, objs, latest)
+	if err != nil {
+		return nil, false, err
 	}
 
 	var (
@@ -124,6 +134,10 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 			}
 		}
 	}
+	if obs.notRead, err = p.keepNotRead(ctx, doc, latest, obs.objects); err != nil {
+		return nil, false, err
+	}
+	obs.notRead = mergeNotRead(obs.notRead, contentKept)
 	return obs, true, nil
 }
 

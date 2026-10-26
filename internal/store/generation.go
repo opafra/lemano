@@ -142,10 +142,36 @@ type Observation struct {
 	// KindsSkipped, so a generation of a host every kind supports is
 	// unchanged.
 	KindsUnsupported []string `json:"kindsUnsupported,omitempty"`
+	// NotRead lists the files or directories a kind that was read could
+	// not read for lack of privilege, with the objects the generation
+	// keeps from an earlier one for each. Left out when there are none,
+	// so a generation that read everything is unchanged.
+	NotRead []NotRead `json:"notRead,omitempty"`
 	// Facts are the target's facts as the engine records them. The store
 	// keeps them as given, in canonical form.
 	Facts json.RawMessage `json:"facts"`
 }
+
+// NotRead is a file or a directory that a kind could not read in a pass,
+// and the objects read from it before, kept unchanged.
+type NotRead struct {
+	Kind string `json:"kind"`
+	// Source is the absolute path that could not be read.
+	Source string `json:"source"`
+	// PassID is the first pass that could not read it.
+	PassID string `json:"passId"`
+	// Kept says what is kept of each object: nothing is said for the
+	// whole object, which the pass did not see at all, and KeptContent
+	// for a file the pass could list but not read, whose record is the
+	// pass's own with the content fields of the earlier one.
+	Kept string `json:"kept,omitempty"`
+	// Objects are the identities ("Kind/identity") of the objects kept,
+	// sorted.
+	Objects []string `json:"objects"`
+}
+
+// KeptContent is the Kept value of a file that was listed and not read.
+const KeptContent = "content"
 
 // Desired is the declared side of a generation (layer 2).
 type Desired struct {
@@ -289,6 +315,21 @@ func (g *Generation) prepare() error {
 		kind, rest, ok := strings.Cut(id, "/")
 		if !ok || kind == "" || rest == "" {
 			return fmt.Errorf("%w: object identity %q is not Kind/identity", ErrInvalid, id)
+		}
+	}
+	if g.Observation != nil {
+		for _, n := range g.Observation.NotRead {
+			if n.Kind == "" || !strings.HasPrefix(n.Source, "/") || n.PassID == "" || len(n.Objects) == 0 {
+				return fmt.Errorf("%w: a source not read needs a kind, an absolute path, a pass and objects", ErrInvalid)
+			}
+			if n.Kept != "" && n.Kept != KeptContent {
+				return fmt.Errorf("%w: a source not read keeps %q, which is not known", ErrInvalid, n.Kept)
+			}
+			for _, id := range n.Objects {
+				if _, ok := g.Objects[id]; !ok || !strings.HasPrefix(id, n.Kind+"/") {
+					return fmt.Errorf("%w: object %s, kept as not read, is not a %s object of the generation", ErrInvalid, id, n.Kind)
+				}
+			}
 		}
 	}
 	g.Format = Format

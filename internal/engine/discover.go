@@ -393,6 +393,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		p.result.Content = &c
 	}
 	p.result.Coverage = apiCoverage(doc.Coverage, obs.objects)
+	if p.result.Coverage != nil {
+		p.result.Coverage.SourcesNotRead = apiNotRead(obs.notRead)
+	}
 	p.result.Volatile = apiVolatile(doc.Facts, obs.volatile)
 	return p.decide(ctx, st, doc, obs)
 }
@@ -521,6 +524,11 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 			generationKindStates(*latest), coverageKindStates(obs.coverage))
 	}
 	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(kinds) > 0
+	// A source that could not be read, or can be read again, counts as a
+	// change too: the generation records which objects were not read.
+	if hasGen && !sameNotRead(latestNotRead(latest), obs.notRead) {
+		objectsChanged = true
+	}
 	if hasGen && len(changes) == 0 && !objectsChanged && !newLife {
 		if p.rec.Result == "" {
 			p.rec.Result = store.PassUnchanged
@@ -568,6 +576,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		g.Observation.KindsSkipped = obs.coverage.KindsSkipped
 		g.Observation.KindsUnsupported = obs.coverage.KindsUnsupported
 	}
+	g.Observation.NotRead = obs.notRead
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
 	}

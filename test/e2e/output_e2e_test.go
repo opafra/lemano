@@ -45,10 +45,28 @@ type objectDiff struct {
 }
 
 type coverage struct {
-	KindsRead    []string       `json:"kindsRead"`
-	KindsFailed  []string       `json:"kindsFailed"`
-	KindsSkipped []string       `json:"kindsSkipped"`
-	Objects      map[string]int `json:"objects"`
+	KindsRead      []string        `json:"kindsRead"`
+	KindsFailed    []string        `json:"kindsFailed"`
+	KindsSkipped   []string        `json:"kindsSkipped"`
+	SourcesNotRead []sourceNotRead `json:"sourcesNotRead"`
+	Objects        map[string]int  `json:"objects"`
+}
+
+type sourceNotRead struct {
+	Kind    string   `json:"kind"`
+	Source  string   `json:"source"`
+	PassID  string   `json:"passId"`
+	Objects []string `json:"objects"`
+}
+
+// notRead returns the source not read of a kind at a path, if listed.
+func notRead(list []sourceNotRead, kind, source string) (sourceNotRead, bool) {
+	for _, n := range list {
+		if n.Kind == kind && n.Source == source {
+			return n, true
+		}
+	}
+	return sourceNotRead{}, false
 }
 
 type hostKey struct {
@@ -194,7 +212,8 @@ type diffOutput struct {
 		Old  json.RawMessage `json:"old"`
 		New  json.RawMessage `json:"new"`
 	} `json:"facts"`
-	Objects objectDiff `json:"objects"`
+	Objects objectDiff      `json:"objects"`
+	NotRead []sourceNotRead `json:"notRead"`
 }
 
 type verifyOutput struct {

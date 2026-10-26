@@ -48,10 +48,11 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 	}
 	h := &v1alpha1.History{Target: name, Generations: []v1alpha1.GenerationSummary{}}
 	var (
-		prev     discovery.Facts
-		prevUID  string
-		prevObjs map[string]canonical.Digest
-		prevKind map[string]string
+		prev        discovery.Facts
+		prevUID     string
+		prevObjs    map[string]canonical.Digest
+		prevKind    map[string]string
+		prevNotRead []store.NotRead
 	)
 	for _, s := range sums {
 		g, err := e.store.Generation(ctx, name, s.Seq)
@@ -85,8 +86,12 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 				gs.Summary += "; " + note
 			}
 		}
+		if note := notReadNote(prevNotRead, latestNotRead(&g)); note != "" {
+			gs.Summary += "; " + note
+		}
 		h.Generations = append(h.Generations, gs)
 		prev, prevUID, prevObjs, prevKind = facts, g.TargetUID, g.Objects, kindState
+		prevNotRead = latestNotRead(&g)
 	}
 	if !withPasses {
 		return h, nil
@@ -252,6 +257,7 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 		Target: name, From: from, To: to,
 		FromTargetUID: a.TargetUID, ToTargetUID: b.TargetUID,
 		Facts: facts, Objects: objs, Kinds: kinds,
+		NotRead: apiNotRead(latestNotRead(&b)),
 	}, nil
 }
 

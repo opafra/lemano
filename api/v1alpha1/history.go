@@ -104,6 +104,10 @@ type Diff struct {
 	// objects of a kind listed in Kinds have no state.
 	Baseline *BaselineRef      `json:"baseline,omitempty"`
 	States   map[string]string `json:"states,omitempty"`
+	// NotRead lists the files or directories generation To could not
+	// read for lack of privilege: the objects read from each before are
+	// kept there unchanged, so they show as unchanged, not as removed.
+	NotRead []SourceNotRead `json:"notRead,omitempty"`
 }
 
 // KindChange is a kind whose coverage state differs between two

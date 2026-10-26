@@ -210,9 +210,36 @@ type Coverage struct {
 	// (Package on a host with neither dpkg nor rpm). They read nothing, are
 	// no failure and leave the pass complete; their objects are absent
 	// from the generation.
-	KindsUnsupported []string       `json:"kindsUnsupported,omitempty"`
-	Objects          map[string]int `json:"objects"`
+	KindsUnsupported []string `json:"kindsUnsupported,omitempty"`
+	// SourcesNotRead are the files or directories that a kind that was
+	// read could not read for lack of privilege. The objects read from
+	// each before are kept unchanged and counted in Objects, not
+	// recorded as removed.
+	SourcesNotRead []SourceNotRead `json:"sourcesNotRead,omitempty"`
+	Objects        map[string]int  `json:"objects"`
 }
+
+// SourceNotRead is a file or a directory a kind could not read, and the
+// objects kept from an earlier generation in its place.
+type SourceNotRead struct {
+	Kind string `json:"kind"`
+	// Source is the absolute path that could not be read.
+	Source string `json:"source"`
+	// PassID is the first pass that could not read it.
+	PassID string `json:"passId"`
+	// Kept is empty when each object is kept whole, and KeptContent when
+	// the file could be listed but not read: its record is the latest
+	// pass's, except for the fields that describe its content, which are
+	// the earlier record's.
+	Kept string `json:"kept,omitempty"`
+	// Objects are the identities ("Kind/identity") of the objects kept.
+	Objects []string `json:"objects"`
+}
+
+// KeptContent is the Kept value of a file that was listed but not read:
+// mode, owner and size are the latest pass's, the content fields (hashes,
+// stored content) are kept from an earlier generation.
+const KeptContent = "content"
 
 // The states of a kind in a generation's coverage, as a [KindChange]
 // names them.

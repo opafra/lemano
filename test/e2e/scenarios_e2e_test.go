@@ -8,6 +8,7 @@ package e2e
 import (
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,8 +32,9 @@ func rootOn(t *testing.T, h labHost) labHost {
 // privilege: user, a crontab only root may read and a cron directory only
 // root may enter are listed as skipped (needs root), the crontab for the
 // Cron and the File kind and the directory for the File kind, and the pass
-// is still complete (exit code 0). Putting the permissions back brings the
-// objects back. The test changes the host as root, so it runs on its own,
+// is still complete (exit code 0). The entries read from the crontab
+// before are kept and marked not read, not recorded as removed. Putting
+// the permissions back reads them again. The test changes the host as root, so it runs on its own,
 // and it restores the modes.
 func TestNoSudoHostHardenedPermissions(t *testing.T) {
 	slowScenario(t)
@@ -69,8 +71,27 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 			t.Errorf("after hardening: errors = %+v, want %s %s: permission denied, expected", res.Errors, want.kind, want.scope)
 		}
 	}
-	if res.Coverage == nil || len(res.Coverage.KindsFailed) != 0 || !slices.Contains(res.Coverage.KindsRead, "Cron") || res.Coverage.Objects["Cron"] >= cronBefore {
-		t.Errorf("after hardening: coverage = %+v, want Cron read, nothing failed, and fewer Cron objects than the %d before", res.Coverage, cronBefore)
+	// Acceptance item 3 of L1.2: the entries of the crontab that cannot be
+	// read any more are kept, marked not read, not recorded as removed.
+	if res.Coverage == nil || len(res.Coverage.KindsFailed) != 0 || !slices.Contains(res.Coverage.KindsRead, "Cron") || res.Coverage.Objects["Cron"] != cronBefore {
+		t.Errorf("after hardening: coverage = %+v, want Cron read, nothing failed, and the %d Cron objects kept", res.Coverage, cronBefore)
+	}
+	kept, ok := notRead(res.Coverage.SourcesNotRead, "Cron", "/etc/crontab")
+	if !ok || kept.PassID != res.PassID || len(kept.Objects) == 0 {
+		t.Errorf("after hardening: sources not read = %+v, want the Cron entries of /etc/crontab, since pass %s", res.Coverage.SourcesNotRead, res.PassID)
+	}
+	if res.Generation != nil {
+		d := e.diff(h.name, "0", strconv.FormatInt(*res.Generation, 10))
+		for _, id := range append(d.Objects.Removed, d.Objects.Changed...) {
+			if slices.Contains(kept.Objects, id) {
+				t.Errorf("diff after hardening lists %s as removed or changed; it was not read", id)
+			}
+		}
+		if _, ok := notRead(d.NotRead, "Cron", "/etc/crontab"); !ok {
+			t.Errorf("diff after hardening: notRead = %+v, want Cron /etc/crontab", d.NotRead)
+		}
+	} else {
+		t.Errorf("after hardening: no generation was written, though /etc/crontab could no longer be read")
 	}
 	human := e.expect(0, "discover", h.name, "-f", e.targetsDir)
 	for _, want := range []string{"skipped (needs root): " + h.name + ": Cron /etc/crontab: permission denied", "File /etc/crontab: permission denied"} {
@@ -81,11 +102,15 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 	if len(human.Stderr) != 0 {
 		t.Errorf("a skipped gap wrote to standard error:\n%s", human.Stderr)
 	}
+	get := e.expect(0, "get", "target", h.name)
+	if want := "Cron /etc/crontab: not read (permission denied) since pass " + res.PassID; !strings.Contains(get.Stdout, want) {
+		t.Errorf("get target does not say %q:\n%s", want, get.Stdout)
+	}
 
 	r.must(t, "chmod "+modes[0]+" /etc/crontab\nchmod "+modes[1]+" /etc/cron.d", false)
 	back := e.discover(0, h.name)
-	if back.Result != "changed" || back.Coverage == nil || back.Coverage.Objects["Cron"] != cronBefore || hasGap(back.Errors, "Cron", "/etc/crontab") {
-		t.Errorf("after restoring the modes: result = %q, coverage = %+v, errors = %+v; want the Cron objects back", back.Result, back.Coverage, back.Errors)
+	if back.Result != "changed" || back.Coverage == nil || back.Coverage.Objects["Cron"] != cronBefore || hasGap(back.Errors, "Cron", "/etc/crontab") || len(back.Coverage.SourcesNotRead) != 0 {
+		t.Errorf("after restoring the modes: result = %q, coverage = %+v, errors = %+v; want the Cron objects read again", back.Result, back.Coverage, back.Errors)
 	}
 	e.settle(t, h)
 }
