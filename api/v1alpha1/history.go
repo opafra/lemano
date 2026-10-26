@@ -5,6 +5,7 @@ package v1alpha1
 
 import (
 	"encoding/json"
+	"fmt"
 	"time"
 )
 
@@ -146,11 +147,40 @@ type FactChange struct {
 type ObjectDiff struct {
 	Added   []string `json:"added"`
 	Removed []string `json:"removed"`
+	// Changed lists the objects whose content differs. An object whose
+	// record differs only in the version of the kind that read it is not
+	// listed: it is counted in KindUpdated.
 	Changed []string `json:"changed"`
+	// KindUpdated lists, for each kind that was read with another version
+	// in one of the two generations, how many objects differ in that
+	// version alone. Nothing changed on the host for them. Left out when
+	// there are none.
+	KindUpdated []KindUpdate `json:"kindUpdated,omitempty"`
 	// Fields lists, for each changed object, the fields of its record
 	// that differ, in the order of their paths. Set by diff; a pass's
 	// result leaves it out.
 	Fields map[string][]FieldChange `json:"fields,omitempty"`
+}
+
+// KindUpdate says that a kind's version changed between two generations
+// and Objects of its objects differ in nothing else: their records were
+// written again by the new version, and their content is the same. An
+// object whose content changed too is a change like any other.
+type KindUpdate struct {
+	Kind    string `json:"kind"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Objects int    `json:"objects"`
+}
+
+// KindUpdateText says a kind update in words: "Package: kind updated
+// 1.0.0 -> 1.1.0, 181 objects, no content change".
+func KindUpdateText(u KindUpdate) string {
+	noun := "objects"
+	if u.Objects == 1 {
+		noun = "object"
+	}
+	return fmt.Sprintf("%s: kind updated %s -> %s, %d %s, no content change", u.Kind, u.From, u.To, u.Objects, noun)
 }
 
 // FieldChange is one field of an object record that differs between two

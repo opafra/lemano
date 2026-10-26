@@ -65,6 +65,15 @@ the tests.
   neither its old nor its new value, nor the keyed hash that stands in its
   place. The same holds for the sealed settings of sshd (the fact
   `ssh.effective`) and for the command line of an attribution.
+- **A new version of a kind.** Every record names the version of the kind
+  that read it, so a new version writes all the records of its kind again.
+  A record that differs from the one before in that version alone is not a
+  change of the object: `lemano diff`, `lemano history` and `lemano
+  discover` say once, per kind, `Package: kind updated 1.0.0 -> 1.1.0, 181
+  objects, no content change`, and list no object as changed. The
+  generation is still written, since its records differ. An object whose
+  content changed as well is listed as changed, and nothing is attributed
+  to a kind update. Against a baseline, such an object is in sync.
 
 - **Conditions and notes.** A kind can name states of its objects worth
   attention (a kernel value that a reboot would change, a package held

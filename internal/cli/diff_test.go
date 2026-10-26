@@ -84,6 +84,30 @@ func TestDiffFields(t *testing.T) {
 	}
 }
 
+// TestDiffKindUpdated: a kind that was read with another version is named
+// once, with the count of its objects, and its objects are not listed as
+// changed.
+func TestDiffKindUpdated(t *testing.T) {
+	d := &v1alpha1.Diff{
+		Target: "web-07", From: 0, To: 1, FromTargetUID: "uid", ToTargetUID: "uid",
+		Facts: []v1alpha1.FactChange{},
+		Objects: v1alpha1.ObjectDiff{
+			Added: []string{}, Removed: []string{}, Changed: []string{},
+			KindUpdated: []v1alpha1.KindUpdate{{Kind: "Package", From: "1.0.0", To: "1.1.0", Objects: 181}},
+		},
+	}
+	fc := &fakeClient{t: t, diff: func(v1alpha1.DiffRequest) (*v1alpha1.Diff, error) { return d, nil }}
+	_, stdout, _ := run(t, fc, "diff", "web-07", "0", "1")
+	want := "\nKinds updated:\n  Package: kind updated 1.0.0 -> 1.1.0, 181 objects, no content change\n\nObjects: no change\n"
+	if !strings.Contains(stdout, want) {
+		t.Errorf("stdout lacks %q:\n%s", want, stdout)
+	}
+	_, stdout, _ = run(t, fc, "diff", "web-07", "0", "1", "-o", "json")
+	if !strings.Contains(stdout, `"kindUpdated"`) || !strings.Contains(stdout, `"objects": 181`) && !strings.Contains(stdout, `"objects":181`) {
+		t.Errorf("json lacks the kind update:\n%s", stdout)
+	}
+}
+
 // TestDiffSensitiveFacts: a fact that Lemano keeps sealed shows as
 // "(sensitive value)" in text, with the sign of what happened to it, and
 // as "sensitive": true with no value in JSON.

@@ -97,7 +97,10 @@ func (e *Engine) baselineStatus(ctx context.Context, name string) (*v1alpha1.Bas
 		return nil, err
 	}
 	st := &v1alpha1.BaselineStatus{BaselineRef: *ref, Generation: latest.Seq}
-	states, _ := baselineStates(base, latest)
+	states, err := e.baselineStates(ctx, base, latest)
+	if err != nil {
+		return nil, err
+	}
 	for _, s := range states {
 		switch s {
 		case v1alpha1.ObjectInSync:
@@ -160,26 +163,40 @@ func (e *Engine) DiffBaseline(ctx context.Context, name string, to int64) (*v1al
 		return nil, err
 	}
 	d.Baseline = ref
-	d.States, _ = baselineStates(base, g)
+	d.States = objectStates(base, g, d.Objects, d.Kinds)
 	return d, nil
 }
 
 // baselineStates gives the state of each object of a generation g and of
-// its baseline base, by identity: in sync (the same record in both),
+// its baseline base, by identity: in sync (the same content in both),
 // changed, added (only in g) or missing (only in the baseline). The
 // objects of a kind that one of the two did not read, because it needs
 // root or the host cannot have it, get no state: those kinds are returned
 // instead, as a diff names them.
-func baselineStates(base, g store.Generation) (map[string]string, []v1alpha1.KindChange) {
-	d, kinds := diffObjectsByKind(base.Objects, g.Objects, generationKindStates(base), generationKindStates(g))
+func (e *Engine) baselineStates(ctx context.Context, base, g store.Generation) (map[string]string, error) {
+	d, kinds, err := e.diffGenerations(ctx, base, g)
+	if err != nil {
+		return nil, err
+	}
+	return objectStates(base, g, d, kinds), nil
+}
+
+// objectStates is baselineStates from the diff of the two generations.
+// An object that only a new version of its kind wrote again is in sync:
+// its content is the baseline's.
+func objectStates(base, g store.Generation, d v1alpha1.ObjectDiff, kinds []v1alpha1.KindChange) map[string]string {
 	hidden := map[string]bool{}
 	for _, k := range kinds {
 		hidden[k.Kind] = true
 	}
+	changed := map[string]bool{}
+	for _, key := range d.Changed {
+		changed[key] = true
+	}
 	states := map[string]string{}
-	for key, h := range g.Objects {
+	for key := range g.Objects {
 		kind, _, _ := strings.Cut(key, "/")
-		if b, ok := base.Objects[key]; ok && b == h && !hidden[kind] {
+		if _, ok := base.Objects[key]; ok && !changed[key] && !hidden[kind] {
 			states[key] = v1alpha1.ObjectInSync
 		}
 	}
@@ -192,5 +209,5 @@ func baselineStates(base, g store.Generation) (map[string]string, []v1alpha1.Kin
 	for _, key := range d.Removed {
 		states[key] = v1alpha1.ObjectMissing
 	}
-	return states, kinds
+	return states
 }

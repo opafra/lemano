@@ -530,10 +530,17 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		// The objects of a kind read in only one of the two are not listed
 		// as added or removed: the kind change says so instead. It counts
 		// as a change, since the generation records which kinds were read.
-		objDiff, kinds = diffObjectsByKind(latest.Objects, obs.objects,
+		//
+		// A record that only a new version of its kind wrote again is not
+		// a change of the object either, but it is a change of the
+		// generation: the records differ, so one is written.
+		objDiff, kinds, err = e.diffObjectMaps(ctx, latest.Objects, obs.objects,
 			generationKindStates(*latest), coverageKindStates(obs.coverage))
+		if err != nil {
+			return err
+		}
 	}
-	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(kinds) > 0
+	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(objDiff.KindUpdated)+len(kinds) > 0
 	// A source that could not be read, or can be read again, counts as a
 	// change too: the generation records which objects were not read.
 	if hasGen && !sameNotRead(latestNotRead(latest), obs.notRead) {

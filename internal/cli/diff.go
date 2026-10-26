@@ -49,6 +49,13 @@ and listed there, not as removed. A file that could be listed but not read
 keeps the content fields it had, named under "Content not read": its mode,
 owner and size are compared as usual, its content is not.
 
+When a kind was read with another version in one of the two generations, its
+records are written again, and each differs in the version alone. That is not
+a change of each object: the kind is named once under "Kinds updated"
+("Package: kind updated 1.0.0 -> 1.1.0, 181 objects, no content change"), and
+only an object whose content changed as well is listed as changed. With -o
+json they are counted under objects.kindUpdated.
+
 With --baseline, the target's baseline (see lemano baseline) is compared
 with generation SEQ, or with the latest generation: each object is in
 sync, changed, added (not in the baseline) or missing (in the baseline, no
@@ -162,6 +169,14 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 		}
 	}
 	printDiffNotRead(out, d)
+	if len(d.Objects.KindUpdated) > 0 {
+		// A new version of a kind writes its records again. That is the
+		// kind's change, said once, not a change of each object.
+		_, _ = fmt.Fprintln(out, "\nKinds updated:")
+		for _, u := range d.Objects.KindUpdated {
+			_, _ = fmt.Fprintf(out, "  %s\n", v1alpha1.KindUpdateText(u))
+		}
+	}
 	o := d.Objects
 	// Against a baseline, objects are named by their state: in sync,
 	// changed, added or missing.

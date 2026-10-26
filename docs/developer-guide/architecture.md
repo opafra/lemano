@@ -136,6 +136,12 @@ whatever else it fixes.
   read, with the objects kept for each. A file that was listed but not
   read keeps its own record from the pass, with the content fields of the
   earlier one, and is listed as not read with `kept: content`.
+- **A kind's version is not a change on the server.** A record names the
+  version of the kind that read it, so a new version rewrites every record
+  of its kind. When two records of an object differ in that version alone,
+  the engine counts the object as a kind update, once per kind, not as a
+  changed object; the generation is still written. Only the engine knows
+  the difference: it compares the two stored records, not their hashes.
 - **A baseline is a pointer.** `lemano baseline` records which generation
   a target is compared with; it copies nothing and never changes history.
 - **Diffs never show a sensitive value.** A field the kind declares

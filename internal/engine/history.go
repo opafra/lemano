@@ -80,7 +80,10 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 				return nil, err
 			}
 			gs.Changed = changedNames(changes)
-			objs, kinds := diffObjectsByKind(prevObjs, g.Objects, prevKind, kindState)
+			objs, kinds, err := e.diffObjectMaps(ctx, prevObjs, g.Objects, prevKind, kindState)
+			if err != nil {
+				return nil, err
+			}
 			gs.Summary = summarise(gs.Changed, objs, prevUID != g.TargetUID, g.TargetUID)
 			if note := kindsNote(kinds); note != "" {
 				gs.Summary += "; " + note
@@ -133,6 +136,9 @@ func summarise(changed []string, objs v1alpha1.ObjectDiff, newLife bool, uid str
 	}
 	if n := len(objs.Added) + len(objs.Removed) + len(objs.Changed); n > 0 {
 		s += fmt.Sprintf("; objects: %d added, %d removed, %d changed", len(objs.Added), len(objs.Removed), len(objs.Changed))
+	}
+	if note := kindUpdatesNote(objs.KindUpdated); note != "" {
+		s += "; " + note
 	}
 	if newLife {
 		s = "new machine identity, targetUid " + uid + "; " + s
@@ -253,7 +259,10 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 	if err != nil {
 		return nil, err
 	}
-	objs, kinds := diffObjectsByKind(a.Objects, b.Objects, generationKindStates(a), generationKindStates(b))
+	objs, kinds, err := e.diffGenerations(ctx, a, b)
+	if err != nil {
+		return nil, err
+	}
 	if err := e.fieldsOf(ctx, &objs, a.Objects, b.Objects); err != nil {
 		return nil, err
 	}
