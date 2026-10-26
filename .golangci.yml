@@ -55,6 +55,8 @@ linters:
               desc: "file rules are applied by the engine"
             - pkg: "github.com/opafra/lemano/internal/dnfhistory"
               desc: "dnf's history is read by the engine"
+            - pkg: "github.com/opafra/lemano/internal/attribution"
+              desc: "changes are attributed by the engine"
             - pkg: "github.com/opafra/lemano/kinds"
               desc: "kinds are loaded and run by the engine"
             - pkg: "github.com/opafra/lemano/internal/testutil"

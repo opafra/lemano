@@ -104,6 +104,13 @@ lemano_data() {
 	fi
 }
 
+# lemano_text ID: prints its standard input as C records of 48 KiB under
+# ID, a name in plain text. Empty input prints nothing.
+lemano_text() {
+	lemano_t_id=$(lemano_b64 "$1")
+	base64 -w 65536 | awk -v id="$lemano_t_id" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+}
+
 # lemano_footer: passes the records of the steps through, counts them,
 # and prints the footer. A line that is not a record (a step printing
 # stray output) is dropped and reported once.

@@ -76,8 +76,10 @@ func TestContentExcludePaths(t *testing.T) {
 	if second.Generation == nil || *second.Generation != 1 || second.Objects == nil || len(second.Objects.Changed) != 1 || second.Objects.Changed[0] != "File//etc/app/token" {
 		t.Fatalf("second pass = %+v, want generation 1 with the token file changed", second)
 	}
-	if n := len(h.fake.Calls()); n != 3 {
-		t.Errorf("%d scripts ran in all, want no content script on the second pass", n)
+	// The fourth script reads the host's logs, for the change's
+	// attribution.
+	if calls := h.fake.Calls(); len(calls) != 4 || !bytes.Contains(calls[3].Script, []byte("LEMANO_EVIDENCE_SINCE=")) {
+		t.Errorf("%d scripts ran in all, want no content script on the second pass", len(calls))
 	}
 }
 

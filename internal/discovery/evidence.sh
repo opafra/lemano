@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The evidence step: after a pass found changes, it prints what the host's
+# own logs recorded since LEMANO_EVIDENCE_SINCE (seconds since the epoch,
+# by the host's clock), for the engine to attribute the changes. It runs
+# inside the frame (lemano_text, lemano_emit_denied) and each source is
+# sent as text under its name. The engine parses each source and keeps
+# only what falls in the period; the logs are cut here by day, to keep
+# the transfer small:
+#
+#   clock             the host's time (seconds since the epoch) and UTC offset
+#   apt-history[.1]   /var/log/apt/history.log, whole entries
+#   dpkg[.1]          /var/log/dpkg.log
+#   dnf-rpm[.1]       /var/log/dnf.rpm.log
+#   journal           sudo and sshd messages from the journal
+#   audit             SYSCALL, CWD and PATH records of auditd's log, only
+#                     when auditd runs with rules already loaded; EXECVE and
+#                     PROCTITLE records, which hold command lines, never
+#                     leave the host
+#
+# Reading the journal and the audit log needs root: without it each is an
+# E record "permission denied". Nothing is written on the host.
+# shellcheck disable=SC2154 # LEMANO_* are set before the step
+# shellcheck disable=SC2016 # awk programs, not shell
+
+lemano_ev_since=${LEMANO_EVIDENCE_SINCE:-0}
+lemano_ev_uid=$(id -u)
+lemano_ev_day=$(date -d "@$lemano_ev_since" +%Y-%m-%d 2>/dev/null) || lemano_ev_day=0000-00-00
+
+printf '%s\n%s\n' "$(date +%s)" "$(date +%z)" | lemano_text clock
+
+# lemano_ev_log NAME PATH AWK: sends the lines of PATH that AWK keeps, when
+# PATH exists. AWK sees the variables day and since.
+lemano_ev_log() {
+	if [ ! -e "$2" ]; then
+		return 0
+	fi
+	if [ ! -r "$2" ]; then
+		lemano_emit_denied attribution "$2"
+		return 0
+	fi
+	lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" awk -v day="$lemano_ev_day" -v since="$lemano_ev_since" "$3" "$2" </dev/null |
+		lemano_text "$1"
+}
+
+# apt's history: entries begin with "Start-Date: YYYY-MM-DD  HH:MM:SS".
+lemano_ev_apt='/^Start-Date: / { keep = (substr($0, 13, 10) >= day) } keep { print }'
+# dpkg's and dnf's logs: one line per event, beginning with the date.
+lemano_ev_line='substr($0, 1, 10) >= day && $0 ~ /^[0-9][0-9][0-9][0-9]-/ { print }'
+for lemano_ev_suffix in "" .1; do
+	lemano_ev_log "apt-history$lemano_ev_suffix" "/var/log/apt/history.log$lemano_ev_suffix" "$lemano_ev_apt"
+	lemano_ev_log "dpkg$lemano_ev_suffix" "/var/log/dpkg.log$lemano_ev_suffix" "$lemano_ev_line"
+	lemano_ev_log "dnf-rpm$lemano_ev_suffix" "/var/log/dnf.rpm.log$lemano_ev_suffix" "$lemano_ev_line"
+done
+
+if command -v journalctl >/dev/null 2>&1; then
+	if [ "$lemano_ev_uid" -ne 0 ]; then
+		# An ordinary user sees only part of the journal, if any.
+		lemano_emit_denied attribution journal
+	else
+		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" journalctl -q --no-pager -o short-unix \
+			--since "@$lemano_ev_since" -t sudo -t sshd -t sshd-session </dev/null 2>/dev/null |
+			lemano_text journal
+	fi
+fi
+
+if command -v auditctl >/dev/null 2>&1; then
+	if [ "$lemano_ev_uid" -ne 0 ]; then
+		lemano_emit_denied attribution audit
+	else
+		lemano_ev_rules=$(lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" auditctl -l </dev/null 2>/dev/null) || lemano_ev_rules=
+		case $lemano_ev_rules in
+		"" | "No rules") ;;
+		*)
+			lemano_ev_file=$(awk -F '=' '$1 ~ /^[ \t]*log_file[ \t]*$/ { v = $2; gsub(/^[ \t]+|[ \t]+$/, "", v); print v }' /etc/audit/auditd.conf 2>/dev/null)
+			lemano_ev_log audit "${lemano_ev_file:-/var/log/audit/audit.log}" '
+				/^type=(SYSCALL|CWD|PATH) msg=audit\([0-9]+/ {
+					t = $0; sub(/^type=[A-Z]+ msg=audit\(/, "", t); sub(/[.:].*/, "", t)
+					if (t + 0 >= since) print
+				}'
+			;;
+		esac
+	fi
+fi

@@ -89,6 +89,10 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		if note := notReadNote(prevNotRead, latestNotRead(&g)); note != "" {
 			gs.Summary += "; " + note
 		}
+		if gs.Attribution, err = attributionCounts(g); err != nil {
+			return nil, err
+		}
+		gs.Summary += attributionNote(gs.Attribution)
 		h.Generations = append(h.Generations, gs)
 		prev, prevUID, prevObjs, prevKind = facts, g.TargetUID, g.Objects, kindState
 		prevNotRead = latestNotRead(&g)
@@ -253,10 +257,14 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 	if err := e.fieldsOf(ctx, &objs, a.Objects, b.Objects); err != nil {
 		return nil, err
 	}
+	attrs, err := e.diffAttributions(ctx, name, from, to, objs)
+	if err != nil {
+		return nil, err
+	}
 	return &v1alpha1.Diff{
 		Target: name, From: from, To: to,
 		FromTargetUID: a.TargetUID, ToTargetUID: b.TargetUID,
-		Facts: facts, Objects: objs, Kinds: kinds,
+		Facts: facts, Objects: objs, Kinds: kinds, Attribution: attrs,
 		NotRead: apiNotRead(latestNotRead(&b)),
 	}, nil
 }

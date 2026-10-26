@@ -50,6 +50,9 @@ type GenerationSummary struct {
 	Changed []string `json:"changed"`
 	// Summary says the same in a few words.
 	Summary string `json:"summary"`
+	// Attribution counts the generation's attributed changes by
+	// confidence; nil when it records none.
+	Attribution *AttributionCounts `json:"attribution,omitempty"`
 }
 
 // BlindWindow is a period in which the target was not seen: from the end
@@ -108,6 +111,10 @@ type Diff struct {
 	// read for lack of privilege: the objects read from each before are
 	// kept there unchanged, so they show as unchanged, not as removed.
 	NotRead []SourceNotRead `json:"notRead,omitempty"`
+	// Attribution lists what the generations after From, up to To,
+	// recorded about the changes they found, in their order; empty when To
+	// is not after From.
+	Attribution []Attribution `json:"attribution,omitempty"`
 }
 
 // KindChange is a kind whose coverage state differs between two

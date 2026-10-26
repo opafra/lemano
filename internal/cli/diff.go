@@ -53,7 +53,13 @@ With --baseline, the target's baseline (see lemano baseline) is compared
 with generation SEQ, or with the latest generation: each object is in
 sync, changed, added (not in the baseline) or missing (in the baseline, no
 longer seen). The text counts the objects in sync and lists the others;
--o json gives the state of every object under states.`,
+-o json gives the state of every object under states.
+
+Under "Attribution", each object changed is followed by what the host's
+logs recorded about it between the two passes: a package operation
+(confidence package), a sudo command or an audited system call that names
+it (evidence), or nothing (unknown). A command line can hold a secret: it is
+shown as "(sensitive value)", never as text or as its keyed hash.`,
 		Example: `  lemano diff web-07 0 1
   lemano diff web-07 --baseline
   lemano diff web-07 --baseline 5 -o json`,
@@ -186,6 +192,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 		_, _ = fmt.Fprintf(out, "  ~ %s%s\n", id, changed)
 		printFields(out, "      ", o.Fields[id])
 	}
+	printAttribution(out, d.Attribution)
 	return nil
 }
 

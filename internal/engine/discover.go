@@ -151,8 +151,12 @@ type pass struct {
 	// target whose privilege is user: privilege gaps are then not read by
 	// design.
 	gapsExpected bool
-	// dnf is the history read on a host of the RHEL family.
-	dnf *dnfhistory.History
+	// sess is the pass's session once it is open; dnf the history read on
+	// a host of the RHEL family; skew the host's clock less the engine's,
+	// as the inventory's header measured it (attribution.go).
+	sess connector.Session
+	dnf  *dnfhistory.History
+	skew time.Duration
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -167,7 +171,7 @@ func (p *pass) addError(kind, scope, message string) {
 // host, a fact or an object kind, rather than the stream, the script or
 // the connection.
 func (p *pass) readsFor(kind string) bool {
-	if kind == discovery.FactsKind {
+	if kind == discovery.FactsKind || kind == discovery.EvidenceKind {
 		return true
 	}
 	_, ok := p.e.kinds.Get(kind)
@@ -286,6 +290,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 			log.Debug("close session", "error", cerr)
 		}
 	}()
+	p.sess = sess
 	hk := sess.HostKey()
 	p.result.HostKey = apiHostKey(hk)
 	if hk.NewlyPinned {
@@ -345,6 +350,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	for _, de := range doc.Errors {
 		p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: de.Kind, Scope: de.Scope, Message: de.Message, Expected: de.Expected})
 	}
+	p.skew = doc.StartedAt.Sub(p.start.Truncate(time.Second))
 	p.rec.BootAppID = doc.Facts.BootAppID
 	p.rec.UptimeSeconds = doc.Facts.UptimeSeconds
 	whole := true
@@ -583,6 +589,11 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	g.Observation.NotRead = obs.notRead
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
+	}
+	if hasGen && !newLife {
+		if g.Attribution, err = p.attribute(ctx, latest, objDiff, obs.objects); err != nil {
+			return err
+		}
 	}
 	return p.record(ctx, &g)
 }
