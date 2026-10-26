@@ -19,7 +19,7 @@ their plain name, so adding an architecture to a host renames nothing.
 | `arch` | `dpkg-query -W` | `rpm -qa` |
 | `state` | dpkg's state: `installed`, `config-files` (removed, configuration kept), or a state in between | `installed` |
 | `held` | selection state `hold` (`apt-mark hold`) | an entry of the versionlock plugin's list, when the plugin is set up |
-| `manual` | `apt-mark showmanual` | unavailable (`NeedsDnf`) |
+| `manual` | `apt-mark showmanual` | dnf's history database, read by the engine (below) |
 | `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | unavailable (`NeedsDnf`) |
 | `candidate` | the version apt would install (`apt-cache policy`); volatile | unavailable (`NeedsDnf`) |
 
@@ -42,6 +42,18 @@ out.
   history database and its log files. The fields only dnf knows are listed
   in `unavailable` with the reason `NeedsDnf`, never left empty, and they
   do not make the pass partial.
+- `manual` on the RHEL family comes from dnf's history database
+  (`/var/lib/dnf/history.sqlite` and its write-ahead log
+  `history.sqlite-wal`, which holds the latest transactions until SQLite
+  moves them into the main file). The step reports `manual` as
+  unavailable (`NeedsDnf`); the engine then fetches both files on the
+  same session, compressed when the host has `gzip`, reads them in memory
+  and never stores them. A package counts as installed by hand when the
+  reason of its latest transaction is "user", or when no transaction
+  names it (installed with `rpm` directly), as dnf itself decides that a
+  package was installed by a user. Without a history database, `manual` is
+  unavailable with the reason `NoDnfHistory`; when the database cannot be
+  read, with `DnfHistoryNotRead`, and the pass names the error.
 - `held` on the RHEL family comes from the versionlock plugin's own files:
   `/etc/dnf/plugins/versionlock.conf` (whether the plugin is enabled, and
   where its list is) and the list itself. Lines starting with `#` are
@@ -69,7 +81,8 @@ without root.
 ## Limits
 
 - The versionlock plugin of dnf 5 (RHEL 10 and later) keeps its locks in
-  another file, which is not read yet.
+  another file, which is not read yet. dnf 5 keeps its history in another
+  database too, which is not read either: `manual` is then unavailable.
 - `origin` follows the repository metadata: when a repository stops
   offering the installed version, `origin` becomes `local`.
 

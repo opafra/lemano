@@ -100,19 +100,24 @@ system's package manager.
 - **Reads:** on the Debian family, `dpkg-query -W` (version,
   architecture, state, hold), `apt-mark showmanual` and `apt-cache policy`
   (installed by hand, origin, candidate version); on the RHEL family,
-  `rpm -qa` and the versionlock plugin's own list for held packages.
+  `rpm -qa` and the versionlock plugin's own list for held packages, and
+  dnf's history database (`/var/lib/dnf/history.sqlite` with its
+  write-ahead log), fetched by the engine and read in memory, for
+  installed by hand.
 - **Identity:** the package's name; a package of another architecture than
   the host's is named as the package manager names it (`libc6:i386`,
   `glibc.i686`).
 - **Hidden:** nothing sensitive. The cache files of apt are turned off, so
   nothing is written. `dnf` is not run (it writes its history and logs even
-  when it only reads): on the RHEL family, `manual`, `origin` and
-  `candidate` are recorded as unavailable with the reason `NeedsDnf`, never
-  left empty, and they do not make the pass partial.
+  when it only reads): on the RHEL family, `origin` and `candidate` are
+  recorded as unavailable with the reason `NeedsDnf`, never left empty,
+  and they do not make the pass partial. dnf's history database is never
+  stored; `manual` is unavailable (`NoDnfHistory`) on a host without one.
 - **Root:** none; the package databases are world-readable.
 - **Not supported:** a host with neither `dpkg` nor `rpm` has no objects
   and the state *not supported on this host*.
-- **Limits:** the versionlock list of dnf 5 is not read yet.
+- **Limits:** the versionlock list and the history of dnf 5 are not read
+  yet.
 
 ## File
 

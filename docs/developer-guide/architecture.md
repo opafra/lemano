@@ -21,13 +21,17 @@ and a read step in POSIX `sh` (`read.sh`). The kinds are embedded in the
 binary and checked when the engine starts. [Kinds](../reference/kinds.md)
 lists the eleven that exist and what each reads.
 
-A pass runs two scripts on the same connection:
+A pass runs two scripts on the same connection, and a third on the RHEL
+family:
 
 1. **Inventory.** The facts step, then each kind's read step in a fixed
    order, each in a shell of its own under the time limit per step, with
    the helper library (`kinds/helpers.sh`) in front. Files are reported
    with their metadata and a plain SHA-256, never their content.
-2. **Content.** The engine compares each file's hash with the content the
+2. **Data**, on the RHEL family only: dnf's history database and its
+   write-ahead log, which the engine reads in memory for the `manual`
+   field of `Package` and never stores.
+3. **Content.** The engine compares each file's hash with the content the
    store already holds and fetches only the rest, in 48 KiB chunks. A host
    that did not change sends no content.
 
@@ -52,7 +56,7 @@ Packages marked *planned* do not exist yet.
 | `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
-| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory and content scripts, discovery document, object records, decision, record), targets, history and blind windows (measured against each target's interval), diff (objects and their fields), baselines, verify, and the objects of a generation with their conditions and notes. |
+| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory, data and content scripts, discovery document, object records, decision, record), targets, history and blind windows (measured against each target's interval), diff (objects and their fields), baselines, verify, and the objects of a generation with their conditions and notes. |
 | `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, baselines, the locks table. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
@@ -61,9 +65,10 @@ Packages marked *planned* do not exist yet.
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
-| `internal/discovery` | The scripts a pass sends (the frame, the facts step, the assembly of the inventory and content scripts) and the builder of the discovery document. |
+| `internal/discovery` | The scripts a pass sends (the frame, the facts step, the assembly of the inventory, data and content scripts) and the builder of the discovery document. |
 | `internal/kinds` | Loading and checking the kinds: declarations, schemas, reading order; typing, validating and splitting an object's fields; evaluating the conditions and notes a kind declares. |
 | `internal/cond` | The expression language of conditions and notes in `kind.yaml`: compiling and checking an expression, evaluating it on an object's status with a cost limit, and rendering the text of a note. The only package that imports the CEL library. |
+| `internal/dnfhistory` | Reading dnf's history database from a copy of its bytes: replaying its write-ahead log, opening it in memory, each package's reason and the transactions of a period. |
 | `internal/files` | The rules for `File` objects: the shipped exclusion list, a target's exclusions and content exclusions, parked package copies, the content size limit. |
 | `kinds` | The built-in kinds, one folder each, and the shell helper library, embedded for the engine, under Apache-2.0. |
 | `internal/targets` | Loading and validating target files; derived labels and selectors. |

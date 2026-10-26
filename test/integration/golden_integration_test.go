@@ -24,6 +24,7 @@ import (
 
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/dnfhistory"
 	"github.com/opafra/lemano/internal/kinds"
 )
 
@@ -208,6 +209,32 @@ func runInventory(t *testing.T, h labHost, set *kinds.Set) *discovery.Document {
 	})
 	if err != nil {
 		t.Fatalf("build the discovery document of %s: %v", h.name, err)
+	}
+	if discovery.NeedsDnfHistory(doc) {
+		// On the RHEL family the engine reads manual from dnf's history,
+		// fetched on the same session; the fixture shows the result.
+		script, err := discovery.DataScript(passID, set.Helpers(), 0, discovery.DnfHistoryPaths)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var data bytes.Buffer
+		if _, err := s.Run(t.Context(), connector.Request{Script: script, Sudo: connector.SudoIfPermitted, Stdout: &data, Timeout: time.Minute}); err != nil {
+			t.Fatalf("run the data script on %s: %v", h.name, err)
+		}
+		got, err := discovery.ReadData(t.Context(), &data, passID, discovery.DnfHistoryPaths, 256<<20)
+		if err != nil || !got.Whole {
+			t.Fatalf("read dnf's history from %s: %v", h.name, err)
+		}
+		for _, e := range got.Errors {
+			if e.Scope != discovery.DnfHistoryWAL || e.Message != discovery.DataNotFound {
+				t.Fatalf("read dnf's history from %s: %+v", h.name, e)
+			}
+		}
+		hist, err := dnfhistory.Open(t.Context(), got.Files[discovery.DnfHistoryPath], got.Files[discovery.DnfHistoryWAL])
+		if err != nil {
+			t.Fatalf("open dnf's history of %s: %v", h.name, err)
+		}
+		discovery.ApplyDnfHistory(doc, hist, "")
 	}
 	return doc
 }

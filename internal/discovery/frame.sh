@@ -77,6 +77,33 @@ lemano_content() {
 	fi
 }
 
+# lemano_data PATH_BASE64 ID_BASE64 GZIP_ID_BASE64: prints the content of
+# one file the engine reads without storing it (a package manager's
+# database), as C records of 48 KiB numbered from 0: compressed by gzip
+# under GZIP_ID when gzip is found, as it is under ID otherwise. A file
+# that does not exist, is not a regular file or cannot be read gets an E
+# record of kind data, with ID as its scope. Symbolic links are not
+# followed.
+lemano_data() {
+	lemano_d_path=$(printf '%s' "$1" | base64 -d && printf x) || lemano_d_path=x
+	lemano_d_path=${lemano_d_path%x}
+	if [ -z "$lemano_d_path" ]; then
+		printf 'E\tdata\t%s\t%s\n' "$2" "$(lemano_b64 "not a valid path")"
+	elif [ ! -e "$lemano_d_path" ] && [ ! -h "$lemano_d_path" ]; then
+		printf 'E\tdata\t%s\t%s\n' "$2" "$(lemano_b64 "not found")"
+	elif [ -h "$lemano_d_path" ] || [ ! -f "$lemano_d_path" ]; then
+		printf 'E\tdata\t%s\t%s\n' "$2" "$(lemano_b64 "not a regular file")"
+	elif [ ! -r "$lemano_d_path" ]; then
+		printf 'E\tdata\t%s\t%s\n' "$2" "$(lemano_b64 "permission denied")"
+	elif command -v gzip >/dev/null 2>&1; then
+		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" gzip -c -n -- "$lemano_d_path" </dev/null |
+			base64 -w 65536 | awk -v id="$3" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+	else
+		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" base64 -w 65536 -- "$lemano_d_path" </dev/null |
+			awk -v id="$2" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+	fi
+}
+
 # lemano_footer: passes the records of the steps through, counts them,
 # and prints the footer. A line that is not a record (a step printing
 # stray output) is dropped and reported once.

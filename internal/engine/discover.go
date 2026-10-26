@@ -17,6 +17,7 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/dnfhistory"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
 )
@@ -150,6 +151,8 @@ type pass struct {
 	// target whose privilege is user: privilege gaps are then not read by
 	// design.
 	gapsExpected bool
+	// dnf is the history read on a host of the RHEL family.
+	dnf *dnfhistory.History
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -375,6 +378,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return err
 	}
 	before := p.unexpectedErrors()
+	p.dnf = p.readDnfHistory(ctx, sess, doc)
 	obs, whole, err := p.observe(ctx, sess, doc, latest)
 	if err != nil {
 		return err

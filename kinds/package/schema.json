@@ -69,7 +69,7 @@
           "type": "boolean"
         },
         "manual": {
-          "description": "Whether the package was asked for rather than installed as a dependency.",
+          "description": "Whether the package was asked for rather than installed as a dependency: not marked automatically installed (apt); with dnf, the reason of its latest transaction is user, or no transaction records it (installed with rpm directly).",
           "type": "boolean"
         },
         "origin": {
@@ -83,12 +83,12 @@
           "minLength": 1
         },
         "unavailable": {
-          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host even when it only reads.",
+          "description": "Fields that cannot be read on this host, each with a fixed reason. NeedsDnf: reading the field needs dnf, which writes on the host even when it only reads. NoDnfHistory: the host has no dnf history database, so nothing records why a package is installed. DnfHistoryNotRead: the history database could not be read in this pass; the pass's errors say why.",
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,
           "properties": {
-            "manual": { "enum": ["NeedsDnf"] },
+            "manual": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
             "origin": { "enum": ["NeedsDnf"] },
             "candidate": { "enum": ["NeedsDnf"] }
           }
