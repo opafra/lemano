@@ -82,6 +82,7 @@ stored. With -o, each object carries its stored status.`,
 				printLastPassErrors(cmd, *t)
 				printCoverageNotes(cmd, *t)
 				printObjectConditions(cmd, *t)
+				printBaselineNote(cmd.OutOrStdout(), *t)
 				return nil
 			}
 			list, err := c.GetTargets(cmd.Context(), v1alpha1.GetTargetsRequest{Selector: selector})

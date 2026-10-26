@@ -275,6 +275,9 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 		if labels := targets.DerivedLabels(facts); len(labels) > 0 {
 			status.DerivedLabels = labels
 		}
+		if status.Baseline, err = e.baselineStatus(ctx, st.Name); err != nil {
+			return v1alpha1.Target{}, err
+		}
 	}
 	p, err := e.store.LatestPass(ctx, st.Name)
 	switch {

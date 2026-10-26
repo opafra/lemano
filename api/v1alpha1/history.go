@@ -64,11 +64,17 @@ type BlindWindow struct {
 	UnreachablePasses int        `json:"unreachablePasses"`
 }
 
-// DiffRequest compares two generations of one target.
+// DiffRequest compares two generations of one target, or, with Baseline,
+// the target's baseline with one of its generations.
 type DiffRequest struct {
 	Name string `json:"name"`
-	From int64  `json:"from"`
-	To   int64  `json:"to"`
+	// From is ignored with Baseline: the baseline is the generation
+	// compared from.
+	From int64 `json:"from"`
+	// To is the generation compared to; with Baseline, a negative To
+	// means the latest generation.
+	To       int64 `json:"to"`
+	Baseline bool  `json:"baseline,omitempty"`
 }
 
 // Diff is what changed between two generations.
@@ -92,6 +98,12 @@ type Diff struct {
 	// supported on the host in one generation and read in the other, in
 	// the order of the kind names.
 	Kinds []KindChange `json:"kinds,omitempty"`
+	// Baseline is set when From is the target's baseline. States then
+	// gives the state of every object compared, by its identity:
+	// ObjectInSync, ObjectChanged, ObjectAdded or ObjectMissing. The
+	// objects of a kind listed in Kinds have no state.
+	Baseline *BaselineRef      `json:"baseline,omitempty"`
+	States   map[string]string `json:"states,omitempty"`
 }
 
 // KindChange is a kind whose coverage state differs between two

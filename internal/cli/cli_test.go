@@ -27,6 +27,7 @@ type fakeClient struct {
 	objects  func(v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error)
 	verify   func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error)
 	unlock   func(v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
+	baseline func(v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error)
 	closed   bool
 }
 
@@ -81,6 +82,13 @@ func (f *fakeClient) GetObjects(_ context.Context, r v1alpha1.ObjectsRequest) (*
 		return nil, f.unexpected("GetObjects")
 	}
 	return f.objects(r)
+}
+
+func (f *fakeClient) Baseline(_ context.Context, r v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error) {
+	if f.baseline == nil {
+		return nil, f.unexpected("Baseline")
+	}
+	return f.baseline(r)
 }
 
 func (f *fakeClient) Verify(_ context.Context, r v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {

@@ -15,9 +15,12 @@ import (
 )
 
 func (a *app) diffCommand() *cobra.Command {
-	var output string
+	var (
+		output   string
+		baseline bool
+	)
 	cmd := &cobra.Command{
-		Use:   "diff NAME SEQ_A SEQ_B",
+		Use:   "diff NAME SEQ_A SEQ_B | diff NAME --baseline [SEQ]",
 		Short: "Show what changed between two generations of a target",
 		Long: `Show what changed between two generations of a target: the facts that
 differ, and the objects added (+), removed (-) or changed (~). Under each
@@ -39,26 +42,47 @@ has "sensitive": true and no from or to.
 A kind that one of the two generations did not read, because it needs root
 and the target runs without, or because the host cannot have it, holds no
 objects there. It is named under "Kinds not compared", and its objects are
-not listed as added or removed.`,
-		Example: `  lemano diff web-07 0 1`,
-		Args:    exactArgs("NAME", "SEQ_A", "SEQ_B"),
+not listed as added or removed.
+
+With --baseline, the target's baseline (see lemano baseline) is compared
+with generation SEQ, or with the latest generation: each object is in
+sync, changed, added (not in the baseline) or missing (in the baseline, no
+longer seen). The text counts the objects in sync and lists the others;
+-o json gives the state of every object under states.`,
+		Example: `  lemano diff web-07 0 1
+  lemano diff web-07 --baseline
+  lemano diff web-07 --baseline 5 -o json`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if baseline {
+				return rangeArgs("NAME", "SEQ")(cmd, args)
+			}
+			return exactArgs("NAME", "SEQ_A", "SEQ_B")(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkOutput(output); err != nil {
 				return err
 			}
-			from, err := parseSeq(args[1])
-			if err != nil {
-				return err
-			}
-			to, err := parseSeq(args[2])
-			if err != nil {
-				return err
+			req := v1alpha1.DiffRequest{Name: args[0], Baseline: baseline, To: -1}
+			var err error
+			if baseline {
+				if len(args) == 2 {
+					if req.To, err = parseSeq(args[1]); err != nil {
+						return err
+					}
+				}
+			} else {
+				if req.From, err = parseSeq(args[1]); err != nil {
+					return err
+				}
+				if req.To, err = parseSeq(args[2]); err != nil {
+					return err
+				}
 			}
 			c, err := a.getClient()
 			if err != nil {
 				return err
 			}
-			d, err := c.Diff(cmd.Context(), v1alpha1.DiffRequest{Name: args[0], From: from, To: to})
+			d, err := c.Diff(cmd.Context(), req)
 			if err != nil {
 				return err
 			}
@@ -69,6 +93,7 @@ not listed as added or removed.`,
 			return printDiff(cmd, d)
 		},
 	}
+	cmd.Flags().BoolVar(&baseline, "baseline", false, "compare the target's baseline with generation SEQ, or with the latest")
 	addOutputFlag(cmd, &output)
 	return cmd
 }
@@ -83,7 +108,11 @@ func parseSeq(s string) (int64, error) {
 
 func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	out := cmd.OutOrStdout()
-	_, _ = fmt.Fprintf(out, "%s: generation %d -> %d\n", d.Target, d.From, d.To)
+	if d.Baseline != nil {
+		_, _ = fmt.Fprintf(out, "%s: baseline (generation %d) -> generation %d\n", d.Target, d.From, d.To)
+	} else {
+		_, _ = fmt.Fprintf(out, "%s: generation %d -> %d\n", d.Target, d.From, d.To)
+	}
 	if d.FromTargetUID != d.ToTargetUID {
 		_, _ = fmt.Fprintf(out, "\nThe generations belong to different lives of the target (a new machine identity was confirmed in between):\n  targetUid %s -> %s\n",
 			d.FromTargetUID, d.ToTargetUID)
@@ -122,19 +151,33 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 		}
 	}
 	o := d.Objects
-	if len(o.Added)+len(o.Removed)+len(o.Changed) == 0 {
+	// Against a baseline, objects are named by their state: in sync,
+	// changed, added or missing.
+	added, removed, changed := "", "", ""
+	if d.Baseline != nil {
+		inSync := 0
+		for _, s := range d.States {
+			if s == v1alpha1.ObjectInSync {
+				inSync++
+			}
+		}
+		_, _ = fmt.Fprintf(out, "\nObjects against the baseline: %d in sync, %d changed, %d added, %d missing\n",
+			inSync, len(o.Changed), len(o.Added), len(o.Removed))
+		added, removed, changed = " (added)", " (missing)", " (changed)"
+	} else if len(o.Added)+len(o.Removed)+len(o.Changed) == 0 {
 		_, err := fmt.Fprintln(out, "\nObjects: no change")
 		return err
+	} else {
+		_, _ = fmt.Fprintln(out, "\nObjects:")
 	}
-	_, _ = fmt.Fprintln(out, "\nObjects:")
 	for _, id := range o.Added {
-		_, _ = fmt.Fprintf(out, "  + %s\n", id)
+		_, _ = fmt.Fprintf(out, "  + %s%s\n", id, added)
 	}
 	for _, id := range o.Removed {
-		_, _ = fmt.Fprintf(out, "  - %s\n", id)
+		_, _ = fmt.Fprintf(out, "  - %s%s\n", id, removed)
 	}
 	for _, id := range o.Changed {
-		_, _ = fmt.Fprintf(out, "  ~ %s\n", id)
+		_, _ = fmt.Fprintf(out, "  ~ %s%s\n", id, changed)
 		printFields(out, "      ", o.Fields[id])
 	}
 	return nil

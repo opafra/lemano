@@ -132,6 +132,9 @@ type TargetStatus struct {
 	// which were skipped because they need root, which are not supported
 	// on the host, and how many objects it holds.
 	Coverage *Coverage `json:"coverage,omitempty"`
+	// Baseline is the target's baseline, if one was set, and how the
+	// latest generation compares with it.
+	Baseline *BaselineStatus `json:"baseline,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
 	// ObjectConditions counts the objects of the latest generation that

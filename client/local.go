@@ -249,7 +249,21 @@ func (l *local) Diff(ctx context.Context, req v1alpha1.DiffRequest) (*v1alpha1.D
 	if err != nil {
 		return nil, err
 	}
-	resp, err := eng.Diff(ctx, req.Name, req.From, req.To)
+	var resp *v1alpha1.Diff
+	if req.Baseline {
+		resp, err = eng.DiffBaseline(ctx, req.Name, req.To)
+	} else {
+		resp, err = eng.Diff(ctx, req.Name, req.From, req.To)
+	}
+	return resp, apiErr(err)
+}
+
+func (l *local) Baseline(ctx context.Context, req v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.Baseline(ctx, req)
 	return resp, apiErr(err)
 }
 

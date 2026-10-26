@@ -34,11 +34,14 @@ type Interface interface {
 	GetTarget(ctx context.Context, req v1alpha1.GetTargetRequest) (*v1alpha1.Target, error)
 	// History returns a target's generations, and passes if asked.
 	History(ctx context.Context, req v1alpha1.HistoryRequest) (*v1alpha1.History, error)
-	// Diff compares two generations of a target.
+	// Diff compares two generations of a target, or its baseline with a
+	// generation.
 	Diff(ctx context.Context, req v1alpha1.DiffRequest) (*v1alpha1.Diff, error)
 	// GetObjects returns the objects of a generation of a target, with the
 	// conditions and notes their kinds declare.
 	GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error)
+	// Baseline sets or shows a target's baseline.
+	Baseline(ctx context.Context, req v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error)
 	// Verify checks a target's hash chain.
 	Verify(ctx context.Context, req v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error)
 	// Unlock releases a target's lock whoever holds it.
