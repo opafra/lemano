@@ -82,6 +82,21 @@ first_line=$(head -n 1 "$state/id_ed25519")
 chmod 600 "$state/id_ed25519"
 public_key=$(cat "$state/id_ed25519.pub")
 
+# A second key, for root on the host without sudo only (see below): the
+# lab key still gives no access to root anywhere.
+(
+	umask 077
+	docker run --rm --network none --entrypoint sh "$key_image" -c \
+		'ssh-keygen -q -t ed25519 -N "" -C lemano-lab-root -f /tmp/key && cat /tmp/key.pub /tmp/key' >"$state/keypair"
+	head -n 1 "$state/keypair" >"$state/id_ed25519_root.pub"
+	tail -n +2 "$state/keypair" >"$state/id_ed25519_root"
+	rm -f "$state/keypair"
+)
+first_line=$(head -n 1 "$state/id_ed25519_root")
+[ "$first_line" = "-----BEGIN OPENSSH PRIVATE KEY-----" ] || fail "key generation failed"
+chmod 600 "$state/id_ed25519_root"
+root_public_key=$(cat "$state/id_ed25519_root.pub")
+
 echo "==> starting the hosts"
 hosts up --detach
 
@@ -147,6 +162,20 @@ for service in $started; do
 		'cat >/home/lemano/.ssh/authorized_keys &&
 		 chown lemano:lemano /home/lemano/.ssh/authorized_keys &&
 		 chmod 600 /home/lemano/.ssh/authorized_keys'
+
+	# The host without sudo also takes a key for root, so that a test can
+	# change it (a file mode, say) as root: the lemano account has no way to,
+	# and a test must not reach for Docker. The account still has no sudo.
+	case "$service" in
+	*-nosudo)
+		printf '%s\n' "$root_public_key" | docker exec -i "$container" sh -c \
+			'install -d -m 0700 /root/.ssh &&
+			 cat >/root/.ssh/authorized_keys &&
+			 chmod 600 /root/.ssh/authorized_keys &&
+			 printf "Match User root\n\tPermitRootLogin prohibit-password\n\tAllowUsers root\n" >/etc/ssh/sshd_config.d/99-lemano-lab-root.conf &&
+			 systemctl reload ssh.service'
+		;;
+	esac
 
 	address=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$network\").IPAddress}}" "$container")
 	[ -n "$address" ] || fail "no address for $service on network $network"
