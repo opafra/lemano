@@ -182,6 +182,27 @@ func TestSensitiveBuiltin(t *testing.T) {
 	}
 }
 
+func TestIsSensitive(t *testing.T) {
+	k := &Kind{Sensitive: []string{"command", "rules.*.commands.*"}}
+	for _, tc := range []struct {
+		path []string
+		want bool
+	}{
+		{[]string{"command"}, true},
+		{[]string{"rules", "0", "commands", "12"}, true},
+		{[]string{"rules", "0", "commands"}, false},
+		{[]string{"rules", "x", "commands", "0"}, false},
+		{[]string{"rules", "0", "users", "0"}, false},
+		{[]string{"user"}, false},
+		{[]string{"command", "0"}, false},
+		{nil, false},
+	} {
+		if got := k.IsSensitive(tc.path); got != tc.want {
+			t.Errorf("IsSensitive(%q) = %v, want %v", tc.path, got, tc.want)
+		}
+	}
+}
+
 func TestSealSensitive(t *testing.T) {
 	set, err := Load(sudoRuleFS(t, func(y string) string { return y }))
 	if err != nil {

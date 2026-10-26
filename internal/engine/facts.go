@@ -9,9 +9,11 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/canonical"
+	"github.com/opafra/lemano/internal/crypto"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 )
@@ -103,9 +105,72 @@ func diffFacts(old, cur discovery.Facts) ([]v1alpha1.FactChange, error) {
 		if bytes.Equal(va, vb) {
 			continue
 		}
-		changes = append(changes, v1alpha1.FactChange{Name: name, Old: va, New: vb})
+		c := v1alpha1.FactChange{Name: name, Old: va, New: vb}
+		if sensitiveFact(name, va, vb) {
+			// Neither value is shown, not even the keyed hash that
+			// stands in the record for the secret one; the operation
+			// says whether the fact appeared, went or changed.
+			c = v1alpha1.FactChange{Name: name, Sensitive: true, Op: v1alpha1.FieldReplace}
+			switch {
+			case len(va) == 0:
+				c.Op = v1alpha1.FieldAdd
+			case len(vb) == 0:
+				c.Op = v1alpha1.FieldRemove
+			}
+		}
+		changes = append(changes, c)
 	}
 	return changes, nil
+}
+
+// sensitiveFact reports whether the fact called name holds a value that a
+// diff must not show: a setting of ssh.effective that Lemano keeps sealed
+// (its keyword says so), or any fact whose stored value holds a keyed hash,
+// which stands in for something that was not stored.
+func sensitiveFact(name string, values ...json.RawMessage) bool {
+	if keyword, ok := strings.CutPrefix(name, "ssh.effective."); ok && slices.Contains(discovery.SensitiveSSHSettings(), keyword) {
+		return true
+	}
+	for _, raw := range values {
+		if holdsKeyedHash(raw) {
+			return true
+		}
+	}
+	return false
+}
+
+// holdsKeyedHash reports whether a JSON value is, or holds in an array or
+// an object, a string with a keyed hash in it: as a whole, or as one of
+// its words ("sftp hmac-sha256:..." keeps a subsystem's name before the
+// hash of its command).
+func holdsKeyedHash(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var v any
+	return json.Unmarshal(raw, &v) == nil && valueHoldsKeyedHash(v)
+}
+
+// valueHoldsKeyedHash is holdsKeyedHash for a value already decoded from
+// JSON.
+func valueHoldsKeyedHash(v any) bool {
+	switch x := v.(type) {
+	case string:
+		for _, word := range strings.Fields(x) {
+			if _, err := crypto.ParseKeyedHash(word); err == nil {
+				return true
+			}
+		}
+	case []any:
+		return slices.ContainsFunc(x, valueHoldsKeyedHash)
+	case map[string]any:
+		for _, e := range x {
+			if valueHoldsKeyedHash(e) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // changedNames returns the names of the facts in changes.

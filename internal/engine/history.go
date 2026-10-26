@@ -216,7 +216,7 @@ func blindWindows(passes []store.Pass, interval time.Duration, now time.Time) []
 }
 
 // Diff compares generations from and to of a target: the facts that
-// differ and the object maps.
+// differ, the object maps, and the fields of each changed object.
 func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alpha1.Diff, error) {
 	if from < 0 || to < 0 {
 		return nil, invalidf("generation numbers start at 0")
@@ -245,6 +245,9 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64) (*v1alph
 		return nil, err
 	}
 	objs, kinds := diffObjectsByKind(a.Objects, b.Objects, generationKindStates(a), generationKindStates(b))
+	if err := e.fieldsOf(ctx, &objs, a.Objects, b.Objects); err != nil {
+		return nil, err
+	}
 	return &v1alpha1.Diff{
 		Target: name, From: from, To: to,
 		FromTargetUID: a.TargetUID, ToTargetUID: b.TargetUID,

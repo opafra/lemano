@@ -138,3 +138,39 @@ func sealAt(v any, parts []string, seal Seal) any {
 	}
 	return v
 }
+
+// IsSensitive reports whether the status field at path is one of the
+// kind's sensitive fields. path holds the field names from the status
+// down, with array elements as their index ("rules", "0", "commands",
+// "1"), as a field-by-field comparison walks a record.
+func (k *Kind) IsSensitive(path []string) bool {
+	for _, pattern := range k.Sensitive {
+		parts := strings.Split(pattern, ".")
+		if len(parts) != len(path) {
+			continue
+		}
+		match := true
+		for i, p := range parts {
+			if p == anyElement {
+				if !isIndex(path[i]) {
+					match = false
+					break
+				}
+				continue
+			}
+			if p != path[i] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return true
+		}
+	}
+	return false
+}
+
+// isIndex reports whether s is an array index: decimal digits.
+func isIndex(s string) bool {
+	return s != "" && strings.Trim(s, "0123456789") == ""
+}

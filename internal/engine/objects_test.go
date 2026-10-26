@@ -196,6 +196,10 @@ func TestSysctlObjectsAndCountedChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// diff also names the field that changed.
+	wantDiff.Fields = map[string][]v1alpha1.FieldChange{"Sysctl/net.ipv4.ip_forward": {
+		{Path: "/status/live", Op: v1alpha1.FieldReplace, From: json.RawMessage(`"0"`), To: json.RawMessage(`"1"`)},
+	}}
 	if diff := cmp.Diff(wantDiff, d.Objects); diff != "" || len(d.Facts) != 0 {
 		t.Errorf("diff 0 1: objects (-want +got):\n%s\nfacts: %v", diff, d.Facts)
 	}

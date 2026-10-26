@@ -109,15 +109,52 @@ type FactChange struct {
 	Name string          `json:"name"`
 	Old  json.RawMessage `json:"old,omitempty"`
 	New  json.RawMessage `json:"new,omitempty"`
+	// Sensitive marks a fact that Lemano keeps sealed (a setting of
+	// ssh.effective that holds a command line): neither value is shown,
+	// not even the keyed hash stored in its place. Op then says what
+	// happened, which the missing values no longer do: FieldAdd,
+	// FieldRemove or FieldReplace. Both are left out for other facts.
+	Sensitive bool   `json:"sensitive,omitempty"`
+	Op        string `json:"op,omitempty"`
 }
 
 // ObjectDiff lists object identities ("Kind/identity") that were added,
-// removed or changed, each sorted.
+// removed or changed, each sorted, and what changed in each changed one.
 type ObjectDiff struct {
 	Added   []string `json:"added"`
 	Removed []string `json:"removed"`
 	Changed []string `json:"changed"`
+	// Fields lists, for each changed object, the fields of its record
+	// that differ, in the order of their paths. Set by diff; a pass's
+	// result leaves it out.
+	Fields map[string][]FieldChange `json:"fields,omitempty"`
 }
+
+// FieldChange is one field of an object record that differs between two
+// records of the object. Nested fields are compared one by one, and an
+// array element by its index.
+type FieldChange struct {
+	// Path is the field's place in the record, as a JSON Pointer (RFC
+	// 6901): "/status/port", "/status/rules/0/users/1".
+	Path string `json:"path"`
+	// Op is FieldAdd, FieldRemove or FieldReplace.
+	Op string `json:"op"`
+	// From is the value before, absent for an added field; To is the
+	// value after, absent for a removed one. Both are JSON values, and
+	// both are absent for a sensitive field.
+	From json.RawMessage `json:"from,omitempty"`
+	To   json.RawMessage `json:"to,omitempty"`
+	// Sensitive marks a field the kind declares sensitive: its value is
+	// never shown, not even the keyed hash stored in its place.
+	Sensitive bool `json:"sensitive,omitempty"`
+}
+
+// The operations of a [FieldChange], named as in JSON Patch (RFC 6902).
+const (
+	FieldAdd     = "add"
+	FieldRemove  = "remove"
+	FieldReplace = "replace"
+)
 
 // VerifyRequest asks for a target's hash chain to be checked.
 type VerifyRequest struct {

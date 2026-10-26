@@ -185,6 +185,15 @@ func TestSensitiveFieldsStoredAsKeyedHashes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The changed setting is a sensitive fact: named, with neither value
+	// and not the keyed hash that stands for them.
+	wantFact := []v1alpha1.FactChange{{Name: "ssh.effective.forcecommand", Sensitive: true, Op: v1alpha1.FieldReplace}}
+	if !cmp.Equal(d.Facts, wantFact) {
+		t.Errorf("diff facts = %+v, want %+v", d.Facts, wantFact)
+	}
+	if dj, err := json.Marshal(d); err != nil || strings.Contains(string(dj), "hmac-sha256:") {
+		t.Errorf("the diff shows a keyed hash (%v): %s", err, dj)
+	}
 	hist, err := h.eng.History(t.Context(), "web-07", true)
 	if err != nil {
 		t.Fatal(err)
