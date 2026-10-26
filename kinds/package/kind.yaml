@@ -27,3 +27,10 @@ safety:
   heal: true
   delete: false
   needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown.
+conditions:
+  # Pinned against upgrades.
+  - name: Held
+    when: 'has(status.held) && status.held'

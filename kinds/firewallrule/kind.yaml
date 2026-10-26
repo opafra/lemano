@@ -34,3 +34,21 @@ safety:
   # Rules belong to the network namespace, so a container shows only its
   # own, and a rule that cuts the connection cannot be tried in one.
   needsVM: true
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown.
+conditions:
+  # The default policy of an incoming filter chain (an nftables input
+  # chain, ufw's incoming direction) accepts what no rule matches.
+  # firewalld's own chains are left out: they accept by policy and end
+  # in a rejecting rule, and a condition sees only the chain's status,
+  # not its last rule.
+  - name: NoDefaultDropPolicy
+    when: >-
+      status.entry == "policy" && has(status.policy) &&
+      status.policy == "accept" &&
+      ((has(status.hook) && status.hook == "input" &&
+      (!has(status.chainType) || status.chainType == "filter") &&
+      (!has(status.table) || status.table != "firewalld")) ||
+      (status.backend == "ufw" && has(status.chain) &&
+      status.chain == "incoming"))

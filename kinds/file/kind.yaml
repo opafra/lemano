@@ -28,3 +28,30 @@ safety:
   heal: true
   delete: false
   needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown.
+conditions:
+  # A regular file a package owns differs from the package's copy. A
+  # directory or a link of a package that differs in its owner or mode is
+  # not a configuration file changed by hand.
+  - name: ModifiedConffile
+    when: >-
+      status.type == "file" &&
+      has(status.ownership) && status.ownership == "package" &&
+      has(status.packageModified) && status.packageModified
+  # A copy parked by the package manager (*.dpkg-dist, *.rpmnew) waits to
+  # be merged.
+  - name: PendingConffileMerge
+    when: 'has(status.parkedCopies) && size(status.parkedCopies) > 0'
+  # The file is larger than the content limit: its content is not stored.
+  - name: OversizeContent
+    when: 'has(status.oversize) && status.oversize'
+
+notes:
+  - when: >-
+      status.type == "file" &&
+      has(status.ownership) && status.ownership == "package" &&
+      has(status.packageModified) && status.packageModified &&
+      has(status.packageOwner)
+    text: 'differs from the copy in the package {status.packageOwner}'

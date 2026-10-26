@@ -80,6 +80,16 @@ Volatile, never stored in object records: `handle`, `packets`, `bytes`.
   expression and get `#2`. The ufw view has the comments.
 - **Sets, maps and named counters** of nftables are not objects.
 
+## Conditions
+
+`NoDefaultDropPolicy` holds on the default policy of an incoming filter
+chain that accepts (an nftables `input` chain, ufw's incoming direction).
+A condition sees only the status of one object, not the rules after it.
+firewalld's chains accept by policy and end in a rule that rejects what
+nothing allowed, so the condition does not look at the chains of
+firewalld's own table (`firewalld`) until a chain's last rule is visible
+to it.
+
 ## Errors and privilege
 
 - Without `nft` the kind reports `nft: command not found`; ufw and

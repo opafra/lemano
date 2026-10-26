@@ -84,6 +84,61 @@ kind whose last part is no digest (a Cron script named by its path) is
 kept as it is. Such names are stable in
 one store and differ from one store to another.
 
+## Conditions and notes
+
+A kind can name states of its objects worth attention, and add remarks to
+them, in `kind.yaml`:
+
+```yaml
+conditions:
+  - name: LiveDiffersFromPersisted
+    when: >-
+      has(status.live) && has(status.persisted) &&
+      words(status.live) != words(status.persisted)
+
+notes:
+  - when: size(status.sources) > 1
+    text: "set in {size(status.sources)} files; {status.source} applies"
+```
+
+A `when` is an expression in the [Common Expression Language][cel]. It
+sees one variable, `status`, the object's status as the store holds it,
+and nothing else: no clock, no host, no network. The language is CEL as
+specified, with its standard functions and macros (`has()`, `size()`,
+`exists()`, `all()`, `filter()`, `map()`, `matches()`, `startsWith()`...),
+and two more functions that are pure:
+
+- `words(text)` is the list of the text's words, so that two values
+  compare the same whatever the white space between their parts.
+- `sealed(text)` is the stored form of a sensitive value (see above). A
+  command of a sudo rule is stored as a keyed hash, so a condition that
+  looks for `ALL` compares with `sealed("ALL")`.
+
+A condition holds while its expression is `true`. A note appears while its
+expression is `true`; its text may hold placeholders, `{expression}`,
+replaced by the value of an expression on the status (a string, a number
+or a boolean; `{{` and `}}` write a brace). Names are UpperCamelCase and
+unique in the kind.
+
+Expressions are checked when the kinds are loaded, and a kind with a
+faulty one is refused: each must compile, give a `bool` (a placeholder, a
+string, a number or a boolean), name only fields of the status in
+`schema.json`, and none of them volatile (a volatile field is not stored,
+so an expression could never see it). The length of an expression is
+limited (1024 characters).
+
+Conditions and notes are computed when an object is shown (`lemano get
+objects`, and the counts of `lemano get target`), from the stored status;
+they are never stored in a record. Changing an expression therefore never
+changes a recorded generation or its hash, and an older generation shows
+the conditions the current declaration gives it. Each evaluation has a
+cost limit, so a loop over a large status ends. A field the status lacks
+is an error ("no such key"), not `false`: guard it with `has()`. A
+condition that cannot be evaluated is shown as unknown (`Name?`) with the
+reason, never left out.
+
+[cel]: https://cel.dev
+
 The engine embeds the declarations, schemas, read steps and the library,
 and checks them when it starts. Every `.sh` file passes ShellCheck in
 POSIX mode.

@@ -30,3 +30,10 @@ safety:
   # What is mounted, and with which options, depends on the host's own
   # mount namespace and on devices a container does not have.
   needsVM: true
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown. usage is volatile, so no expression sees it.
+conditions:
+  # /etc/fstab has a line for the mount point and nothing is mounted there.
+  - name: NotMounted
+    when: 'status.inFstab && !status.mounted'

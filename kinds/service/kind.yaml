@@ -33,3 +33,22 @@ safety:
   heal: true
   delete: false
   needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown. subState and nRestarts are volatile, so no
+# expression sees them.
+conditions:
+  # systemd reports the unit as failed. Read, not judged.
+  - name: Failed
+    when: 'has(status.activeState) && status.activeState == "failed"'
+  # An enabled service that is not running, that nothing starts on demand
+  # (no socket, timer or path unit) and that is not a one-shot.
+  - name: Inactive
+    when: >-
+      has(status.unitFileState) && status.unitFileState == "enabled" &&
+      has(status.activeState) && status.activeState == "inactive" &&
+      !has(status.triggeredBy) &&
+      (!has(status.type) || status.type != "oneshot")
+  # A unit file changed on disk since systemd loaded it.
+  - name: NeedsDaemonReload
+    when: 'has(status.needsDaemonReload) && status.needsDaemonReload'

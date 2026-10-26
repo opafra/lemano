@@ -100,8 +100,53 @@
         "needsVM": { "description": "Whether the kind needs a virtual machine to be tested faithfully.", "type": "boolean" }
       }
     },
-    "conditions": { "description": "Reserved for a later contract version.", "type": "array" },
-    "notes": { "description": "Reserved for a later contract version.", "type": "array" },
+    "conditions": {
+      "description": "Named states of an object, each an expression in CEL on the object's status. They are computed when an object is shown and never stored, so changing an expression never rewrites history. The expression sees the variable status, the object's status as stored (volatile fields are not stored, so it cannot name them), and the function sealed(text), the stored form of a sensitive value; use has(status.field) before reading a field that may be absent. An expression that does not compile, names a field the kind's schema.json lacks, or does not give a bool, refuses the kind.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["name", "when"],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The condition's name, in UpperCamelCase, unique in the kind.",
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]{0,62}$"
+          },
+          "when": {
+            "description": "A CEL expression that gives true while the condition holds.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          }
+        }
+      }
+    },
+    "notes": {
+      "description": "Remarks about an object, shown while their expression is true. The text may hold placeholders, {status.field}, each an expression in CEL on the status, replaced by its value (a string, a number or a boolean); {{ and }} stand for a brace.",
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "object",
+        "required": ["when", "text"],
+        "additionalProperties": false,
+        "properties": {
+          "when": {
+            "description": "A CEL expression that gives true while the note applies.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "text": {
+            "description": "What the note says, in one line.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 300
+          }
+        }
+      }
+    },
     "reactions": { "description": "Reserved for a later contract version.", "type": "array" },
     "actions": { "description": "Reserved for a later contract version.", "type": "array" },
     "transitions": { "description": "Reserved for composite kinds.", "type": "array" },

@@ -69,6 +69,11 @@ type Kind struct {
 	// Safety holds the kind's safety defaults. They are recorded, not
 	// used yet.
 	Safety Safety
+	// Conditions are the named states an object of the kind can be in,
+	// computed from its status when it is shown.
+	Conditions []Condition
+	// Notes are remarks about an object, computed the same way.
+	Notes []Note
 	// ReadScript is the kind's read step, read.sh.
 	ReadScript string
 	// Dir is the kind's folder.
@@ -189,6 +194,20 @@ type declaration struct {
 	Adapters    map[string]map[string]any `json:"adapters"`
 	Effective   string                    `json:"effectiveRead"`
 	Safety      Safety                    `json:"safety"`
+	Conditions  []declaredCondition       `json:"conditions"`
+	Notes       []declaredNote            `json:"notes"`
+}
+
+// declaredCondition is one entry of conditions in kind.yaml.
+type declaredCondition struct {
+	Name string `json:"name"`
+	When string `json:"when"`
+}
+
+// declaredNote is one entry of notes in kind.yaml.
+type declaredNote struct {
+	When string `json:"when"`
+	Text string `json:"text"`
 }
 
 // declaredFields is the fields part of kind.yaml.
@@ -253,6 +272,10 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 	if d.Keyed != "" && d.Keyed != d.Identity[len(d.Identity)-1] {
 		return nil, fmt.Errorf("keyedIdentity %s must be the last identity field", d.Keyed)
 	}
+	conditions, notes, err := compileExpressions(d, status)
+	if err != nil {
+		return nil, err
+	}
 	script, err := readFile(fsys, path.Join(dir, "read.sh"))
 	if err != nil {
 		return nil, err
@@ -264,7 +287,7 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 	k := &Kind{
 		Name: d.Kind, Version: d.Version, Family: d.Family, Description: d.Description,
 		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, KeyedIdentity: d.Keyed, EffectiveRead: d.Effective,
-		Safety: d.Safety, ReadScript: string(script), Dir: dir,
+		Safety: d.Safety, Conditions: conditions, Notes: notes, ReadScript: string(script), Dir: dir,
 		Adapters: map[string]Adapter{}, schema: sch, status: status,
 	}
 	for name, a := range d.Adapters {

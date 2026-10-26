@@ -25,3 +25,16 @@ safety:
   heal: true
   delete: false
   needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown.
+conditions:
+  # A DSA key, or an RSA key under 3072 bits.
+  - name: WeakKey
+    when: >-
+      status.type == "ssh-dss" ||
+      (status.type == "ssh-rsa" && status.bits < 3072)
+
+notes:
+  - when: 'status.type == "ssh-rsa" && status.bits < 3072'
+    text: 'an RSA key of {status.bits} bits; 3072 bits or more is recommended'

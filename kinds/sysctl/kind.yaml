@@ -31,3 +31,26 @@ safety:
   # Most parameters belong to the host kernel or to a network namespace,
   # so a container shows only part of the real behaviour.
   needsVM: true
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown. has() guards a field that may be absent, and
+# words() compares values whatever the white space in them: the kernel
+# prints several numbers separated by tabs, a file writes them with spaces.
+conditions:
+  # A reboot would change the value the kernel uses now.
+  - name: LiveDiffersFromPersisted
+    when: >-
+      has(status.live) && has(status.persisted) &&
+      words(status.live) != words(status.persisted)
+  # Several files set the parameter and they do not agree: the last one
+  # applied wins.
+  - name: SetElsewhere
+    when: >-
+      has(status.sources) && status.sources.exists(s,
+      words(s.value) != words(status.sources[size(status.sources) - 1].value))
+
+notes:
+  - when: >-
+      has(status.sources) && status.sources.exists(s,
+      words(s.value) != words(status.sources[size(status.sources) - 1].value))
+    text: 'set in {size(status.sources)} files with different values; {status.source} applies'

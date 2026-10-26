@@ -23,3 +23,17 @@ safety:
   heal: true
   delete: false
   needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown.
+conditions:
+  # The password of an ordinary account, or of root, is locked. Service
+  # accounts have theirs locked as a rule.
+  - name: Locked
+    when: >-
+      has(status.locked) && status.locked &&
+      (!status.system || status.uid == 0)
+  # The password field is empty: the account may log in without a password
+  # where the system allows it.
+  - name: NoPassword
+    when: 'has(status.emptyPassword) && status.emptyPassword'

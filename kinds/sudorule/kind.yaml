@@ -28,3 +28,14 @@ safety:
   heal: true
   delete: false
   needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown. Commands are stored as keyed hashes, so a
+# command is compared with sealed("text"), its stored form.
+conditions:
+  # A rule that grants every command without a password.
+  - name: PermitsAll
+    when: >-
+      has(status.rules) &&
+      status.rules.exists(r, r.nopasswd &&
+      r.commands.exists(c, c == sealed("ALL")))
