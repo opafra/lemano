@@ -33,4 +33,9 @@ RUN dnf install --assumeyes --setopt=install_weak_deps=False \
 COPY common/ /tmp/lab/
 RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
 
+# The lab has no route out, so the timer that refreshes dnf's cache would
+# fail ten minutes after the first boot and leave its service "failed": a
+# change on the host that no test made, in the middle of a run.
+RUN systemctl mask dnf-makecache.timer
+
 CMD ["/sbin/init"]
