@@ -23,8 +23,11 @@ func (a *app) historyCommand() *cobra.Command {
 		Use:   "history NAME [--passes]",
 		Short: "Show a target's generations, and its passes and blind windows",
 		Long: `Show a target's generations, oldest first. With --passes, also show every
-discovery pass, and the blind windows: the periods in which the target could
-not be reached, from the last pass that saw it to the next one.`,
+discovery pass, and the blind windows: the periods in which the target was
+not seen, from the last pass that reached it to the next one. A window opens
+when no pass succeeded for two intervals, the interval being the target's
+spec.discovery.interval (one hour by default). Passes that found the target
+unreachable are counted in the window they fall in.`,
 		Args: exactArgs("NAME"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkOutput(output); err != nil {
@@ -88,7 +91,7 @@ func printHistory(cmd *cobra.Command, h *v1alpha1.History, passes bool) error {
 	if err := t.flush(); err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintln(out, "\nBlind windows:")
+	_, _ = fmt.Fprintf(out, "\nBlind windows (a window opens after two intervals of %s without a successful pass):\n", h.Interval)
 	if len(h.BlindWindows) == 0 {
 		_, _ = fmt.Fprintln(out, "none")
 		return nil

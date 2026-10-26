@@ -330,6 +330,9 @@ func TestHostKeyChangedCondition(t *testing.T) {
 
 func TestUnreachableAndBlindWindow(t *testing.T) {
 	h := newHarness(t)
+	clock := time.Date(2026, 11, 4, 8, 0, 0, 0, time.UTC)
+	h.eng.now = func() time.Time { return clock }
+	later := func(d time.Duration) { clock = clock.Add(d) }
 	facts := testutil.DebianFacts("web-07")
 	ts := []targets.Target{target("web-07", nil)}
 	h.host("web-07", ok(facts))
@@ -337,29 +340,83 @@ func TestUnreachableAndBlindWindow(t *testing.T) {
 	down := &connector.UnreachableError{Address: "10.0.0.1:22", Err: errors.New("connection refused")}
 	h.fake.Add("web-07", fake.Host{OpenErr: down})
 	for range 2 {
+		later(time.Hour)
 		got := h.discover(t, ts)
 		if got[0].Result != "unreachable" || got[0].Reason != string(v1alpha1.ReasonUnreachable) {
 			t.Fatalf("result = %+v, want unreachable", got[0])
 		}
 	}
+	later(time.Hour)
 	h.host("web-07", ok(facts))
 	h.discover(t, ts)
-	h.fake.Add("web-07", fake.Host{OpenErr: down})
-	h.discover(t, ts)
-
-	hist, err := h.eng.History(t.Context(), "web-07", true)
-	if err != nil {
-		t.Fatal(err)
+	history := func() *v1alpha1.History {
+		t.Helper()
+		hist, err := h.eng.History(t.Context(), "web-07", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hist
 	}
-	if len(hist.BlindWindows) != 2 {
-		t.Fatalf("blind windows = %+v, want 2", hist.BlindWindows)
+	hist := history()
+	if hist.Interval != "1h0m0s" {
+		t.Errorf("interval = %q, want the default hour", hist.Interval)
 	}
-	closed, open := hist.BlindWindows[0], hist.BlindWindows[1]
+	if len(hist.BlindWindows) != 1 {
+		t.Fatalf("blind windows = %+v, want the closed one", hist.BlindWindows)
+	}
+	closed := hist.BlindWindows[0]
 	if closed.UnreachablePasses != 2 || closed.To == nil || !closed.To.Equal(hist.Passes[3].StartedAt) {
 		t.Errorf("first window = %+v, want 2 passes ending at pass 3", closed)
 	}
-	if open.UnreachablePasses != 1 || open.To != nil {
+
+	// One unreachable pass an hour after the last success is one missed
+	// interval: no window yet.
+	later(time.Hour)
+	h.fake.Add("web-07", fake.Host{OpenErr: down})
+	h.discover(t, ts)
+	if hist := history(); len(hist.BlindWindows) != 1 {
+		t.Errorf("blind windows after one missed interval = %+v, want only the closed one", hist.BlindWindows)
+	}
+
+	// Three hours of silence is more than two intervals: the window opens,
+	// whether or not passes ran in it.
+	later(2 * time.Hour)
+	hist = history()
+	if len(hist.BlindWindows) != 2 {
+		t.Fatalf("blind windows = %+v, want 2", hist.BlindWindows)
+	}
+	if open := hist.BlindWindows[1]; open.UnreachablePasses != 1 || open.To != nil {
 		t.Errorf("second window = %+v, want 1 pass, still open", open)
+	}
+}
+
+func TestBlindWindowFollowsTheInterval(t *testing.T) {
+	h := newHarness(t)
+	clock := time.Date(2026, 11, 4, 8, 0, 0, 0, time.UTC)
+	h.eng.now = func() time.Time { return clock }
+	tg := target("web-07", nil)
+	tg.Discovery.Interval = 5 * time.Minute
+	h.host("web-07", ok(testutil.DebianFacts("web-07")))
+	h.discover(t, []targets.Target{tg})
+
+	blind := func() []v1alpha1.BlindWindow {
+		t.Helper()
+		hist, err := h.eng.History(t.Context(), "web-07", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if hist.Interval != "5m0s" {
+			t.Errorf("interval = %q, want the target's 5m", hist.Interval)
+		}
+		return hist.BlindWindows
+	}
+	clock = clock.Add(10 * time.Minute)
+	if w := blind(); len(w) != 0 {
+		t.Errorf("windows after exactly two intervals = %+v, want none", w)
+	}
+	clock = clock.Add(time.Minute)
+	if w := blind(); len(w) != 1 || w[0].To != nil || w[0].UnreachablePasses != 0 {
+		t.Errorf("windows after more than two intervals = %+v, want one open window with no pass in it", w)
 	}
 }
 
@@ -712,6 +769,10 @@ func TestDiffObjects(t *testing.T) {
 
 func TestBlindWindows(t *testing.T) {
 	at := func(m int) time.Time { return time.Date(2026, 11, 4, 9, m, 0, 0, time.UTC) }
+	// Passes start every 10 minutes and last one; the interval is 10, so a
+	// window needs more than 20 minutes between a pass that reached the
+	// target and the next one.
+	const interval = 10 * time.Minute
 	ps := func(results ...store.PassResult) []store.Pass {
 		var out []store.Pass
 		for i, r := range results {
@@ -723,21 +784,30 @@ func TestBlindWindows(t *testing.T) {
 	tests := []struct {
 		name   string
 		passes []store.Pass
+		now    time.Time
 		want   []v1alpha1.BlindWindow
 	}{
-		{"none", ps(store.PassChanged, store.PassUnchanged), []v1alpha1.BlindWindow{}},
-		{"closed", ps(store.PassChanged, store.PassUnreachable, store.PassUnreachable, store.PassUnchanged),
+		{"none", ps(store.PassChanged, store.PassUnchanged), at(15), []v1alpha1.BlindWindow{}},
+		{"one missed pass is not a window", ps(store.PassChanged, store.PassUnreachable, store.PassUnchanged), at(25), []v1alpha1.BlindWindow{}},
+		{"closed", ps(store.PassChanged, store.PassUnreachable, store.PassUnreachable, store.PassUnchanged), at(35),
 			[]v1alpha1.BlindWindow{{From: at(1), To: tm(30), UnreachablePasses: 2}}},
-		{"not yet seen", ps(store.PassUnreachable, store.PassPartial), []v1alpha1.BlindWindow{}},
-		{"never seen", ps(store.PassUnreachable, store.PassUnreachable), []v1alpha1.BlindWindow{}},
-		{"seen after a refused start", ps(store.PassUnreachable, store.PassChanged, store.PassUnreachable, store.PassUnchanged),
-			[]v1alpha1.BlindWindow{{From: at(11), To: tm(30), UnreachablePasses: 1}}},
-		{"open", ps(store.PassUnchanged, store.PassUnreachable),
+		{"not yet seen", ps(store.PassUnreachable, store.PassPartial), at(15), []v1alpha1.BlindWindow{}},
+		{"never seen", ps(store.PassUnreachable, store.PassUnreachable, store.PassUnreachable), at(90), []v1alpha1.BlindWindow{}},
+		{"seen after a refused start", ps(store.PassUnreachable, store.PassChanged, store.PassUnreachable, store.PassUnreachable, store.PassUnchanged), at(45),
+			[]v1alpha1.BlindWindow{{From: at(11), To: tm(40), UnreachablePasses: 2}}},
+		{"open", ps(store.PassUnchanged, store.PassUnreachable), at(30),
 			[]v1alpha1.BlindWindow{{From: at(1), UnreachablePasses: 1}}},
+		{"not open yet", ps(store.PassUnchanged, store.PassUnreachable), at(20), []v1alpha1.BlindWindow{}},
+		{"silence with no pass at all", ps(store.PassUnchanged), at(40),
+			[]v1alpha1.BlindWindow{{From: at(1)}}},
+		{"a partial pass reached the target", ps(store.PassChanged, store.PassPartial), at(20), []v1alpha1.BlindWindow{}},
+		{"unreachable passes before the first success do not count in the window",
+			ps(store.PassUnreachable, store.PassUnreachable, store.PassChanged, store.PassUnreachable, store.PassUnreachable, store.PassUnchanged), at(60),
+			[]v1alpha1.BlindWindow{{From: at(21), To: tm(50), UnreachablePasses: 2}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if diff := cmp.Diff(tt.want, blindWindows(tt.passes)); diff != "" {
+			if diff := cmp.Diff(tt.want, blindWindows(tt.passes, interval, tt.now)); diff != "" {
 				t.Errorf("blindWindows (-want +got):\n%s", diff)
 			}
 		})

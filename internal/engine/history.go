@@ -16,6 +16,7 @@ import (
 	"github.com/opafra/lemano/internal/canonical"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
+	"github.com/opafra/lemano/internal/targets"
 )
 
 // requireTarget fails with ErrNotFound when the store has no such target.
@@ -30,7 +31,15 @@ func (e *Engine) requireTarget(ctx context.Context, name string) error {
 // History returns a target's generations, and with withPasses its passes
 // and blind windows.
 func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1alpha1.History, error) {
-	if err := e.requireTarget(ctx, name); err != nil {
+	st, err := e.store.Target(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, fmt.Errorf("target %s: %w: it has not been discovered", name, ErrNotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	spec, err := storedSpec(st)
+	if err != nil {
 		return nil, err
 	}
 	sums, err := e.store.History(ctx, name)
@@ -98,7 +107,9 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		}
 		h.Passes = append(h.Passes, ap)
 	}
-	h.BlindWindows = blindWindows(passes)
+	interval := storedInterval(spec)
+	h.Interval = interval.String()
+	h.BlindWindows = blindWindows(passes, interval, e.now())
 	return h, nil
 }
 
@@ -149,46 +160,57 @@ func kindsNote(changes []v1alpha1.KindChange) string {
 	return strings.Join(parts, ", ")
 }
 
-// blindWindows returns the periods in which the target was not seen: each
-// run of unreachable passes, from the end of the last pass that reached
-// the target to the start of the next one that reached it, or open while
-// none has. Unreachable passes before the first pass that reached the
-// target open no window: the target was not observed yet, which is not the
-// same as losing sight of it. Passes are in the order they started.
-//
-// Windows from a missed cadence need a configured cadence, which does not
-// exist yet; only unreachable passes open a window.
-func blindWindows(passes []store.Pass) []v1alpha1.BlindWindow {
+// blindWindowIntervals is how many intervals without a successful pass it
+// takes for a blind window to open. One missed pass is not a loss of
+// sight: a timer fires late, a pass runs long, a host reboots. Two in a
+// row is.
+const blindWindowIntervals = 2
+
+// storedInterval returns the interval of a stored target: the one its
+// file declared at the last discover, or the default for a copy stored
+// before intervals existed.
+func storedInterval(t v1alpha1.Target) time.Duration {
+	if d := t.Spec.Discovery; d != nil && d.Interval != "" {
+		if v, err := time.ParseDuration(d.Interval); err == nil && v > 0 {
+			return v
+		}
+	}
+	return targets.DefaultInterval
+}
+
+// blindWindows returns the periods in which the target was not seen: from
+// the end of the last pass that reached it to the start of the next one
+// that reached it, when that is more than two intervals later, or open
+// while the last pass that reached it ended more than two intervals before
+// now. Unreachable passes do not open a window by themselves; each window
+// counts those it holds. Nothing is blind before the first pass that
+// reached the target: it was not observed yet, which is not the same as
+// losing sight of it. Passes are in the order they started.
+func blindWindows(passes []store.Pass, interval time.Duration, now time.Time) []v1alpha1.BlindWindow {
 	out := []v1alpha1.BlindWindow{}
+	limit := blindWindowIntervals * interval
 	var (
-		seen     bool
-		lastSeen time.Time
-		open     *v1alpha1.BlindWindow
+		seen        bool
+		lastSeen    time.Time
+		unreachable int
 	)
 	for _, p := range passes {
 		if p.Result == store.PassUnreachable {
-			if !seen {
-				// Not yet observed, not blind: a window lies between two
-				// passes that reached the target. The passes stay listed.
-				continue
+			if seen {
+				unreachable++
 			}
-			if open == nil {
-				open = &v1alpha1.BlindWindow{From: lastSeen}
-			}
-			open.UnreachablePasses++
 			continue
 		}
-		if open != nil {
+		if seen && p.StartedAt.Sub(lastSeen) > limit {
 			to := p.StartedAt
-			open.To = &to
-			out = append(out, *open)
-			open = nil
+			out = append(out, v1alpha1.BlindWindow{From: lastSeen, To: &to, UnreachablePasses: unreachable})
 		}
 		seen = true
+		unreachable = 0
 		lastSeen = p.StartedAt.Add(p.Duration)
 	}
-	if open != nil {
-		out = append(out, *open)
+	if seen && now.Sub(lastSeen) > limit {
+		out = append(out, v1alpha1.BlindWindow{From: lastSeen, UnreachablePasses: unreachable})
 	}
 	return out
 }

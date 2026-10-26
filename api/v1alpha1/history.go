@@ -22,6 +22,9 @@ type History struct {
 	Generations []GenerationSummary `json:"generations"`
 	// Passes are oldest first; set only when asked for.
 	Passes []Pass `json:"passes,omitempty"`
+	// Interval is the target's declared interval, which blind windows
+	// are measured against; set only when passes were asked for.
+	Interval string `json:"interval,omitempty"`
 	// BlindWindows are the periods in which the target was not seen; set
 	// only when passes were asked for.
 	BlindWindows []BlindWindow `json:"blindWindows,omitempty"`
@@ -50,9 +53,11 @@ type GenerationSummary struct {
 }
 
 // BlindWindow is a period in which the target was not seen: from the end
-// of the last pass that reached it to the start of the next one, holding
-// at least one unreachable pass. To is nil while the target has not been
-// reached again.
+// of the last pass that reached it to the start of the next one, when no
+// pass succeeded for more than two of the target's intervals. To is nil
+// while the target has not been reached again. UnreachablePasses counts
+// the passes in the window that found the target unreachable; it is zero
+// when no pass ran at all.
 type BlindWindow struct {
 	From              time.Time  `json:"from"`
 	To                *time.Time `json:"to,omitempty"`

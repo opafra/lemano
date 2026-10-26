@@ -162,7 +162,7 @@ func TestDiscoverHistoryDiffVerify(t *testing.T) {
 	stdout, _ = w.must(cli.ExitOK, "history", "web-07")
 	contains(t, "history", stdout, "SEQ", "first discovery", "changed: hostname")
 	stdout, _ = w.must(cli.ExitOK, "history", "web-07", "--passes")
-	contains(t, "history --passes", stdout, "unchanged", "Blind windows:", "none")
+	contains(t, "history --passes", stdout, "unchanged", "Blind windows", "none")
 
 	stdout, _ = w.must(cli.ExitOK, "diff", "web-07", "0", "1")
 	contains(t, "diff", stdout, `~ hostname: "web-07" -> "web-08"`, "Objects: no change")
@@ -207,8 +207,32 @@ func TestUnreachableAndBlindWindow(t *testing.T) {
 	stdout, stderr := w.must(cli.ExitConnection, "discover", "-f", w.targets)
 	contains(t, "unreachable discover", stdout, "unreachable")
 	contains(t, "unreachable stderr", stderr, "error: web-07: connect to 10.0.0.7:22: no route to host")
+
+	// One missed pass right after a success is no blind window: a window
+	// opens when no pass succeeded for two intervals (one hour each).
+	stdout, _ = w.must(cli.ExitOK, "history", "web-07", "--passes")
+	contains(t, "no window yet", stdout, "unreachable", "two intervals of 1h0m0s", "none")
+
+	// Five hours later the first pass is old enough for the window.
+	w.ageStore("passes", 5*time.Hour)
 	stdout, _ = w.must(cli.ExitOK, "history", "web-07", "--passes")
 	contains(t, "blind window", stdout, "unreachable", "(not reached since)")
+}
+
+// ageStore moves the time of every row of table (passes) back by d, as if
+// it had been recorded that long ago.
+func (w *world) ageStore(table string, d time.Duration) {
+	w.t.Helper()
+	db, err := sql.Open("sqlite", w.store)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE "+table+" SET started_at = started_at - ?", d.Milliseconds()); err != nil {
+		w.t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		w.t.Fatal(err)
+	}
 }
 
 func TestHostKeyRefusals(t *testing.T) {
