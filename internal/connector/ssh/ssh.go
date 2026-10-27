@@ -30,6 +30,9 @@ type Config struct {
 	// LookupEnv reads environment variables for env: credentials and
 	// SSH_AUTH_SOCK. Nil means [os.LookupEnv].
 	LookupEnv func(string) (string, bool)
+	// Passwords resolves the login and sudo password references of
+	// targets. Nil makes a target with a password fail.
+	Passwords connector.PasswordSource
 }
 
 // Connector opens SSH sessions. Use one Connector per known hosts file in
@@ -40,6 +43,7 @@ type Connector struct {
 	acceptNew  bool
 	secrets    SecretResolver
 	lookupEnv  func(string) (string, bool)
+	passwords  connector.PasswordSource
 
 	mu sync.Mutex // guards the known hosts file
 }
@@ -56,6 +60,7 @@ func New(cfg Config) (*Connector, error) {
 		acceptNew:  cfg.AcceptNewHostKey,
 		secrets:    cfg.Secrets,
 		lookupEnv:  cfg.LookupEnv,
+		passwords:  cfg.Passwords,
 	}
 	if c.secrets == nil {
 		c.secrets = noSecretProvider{}
@@ -83,21 +88,39 @@ func (c *Connector) Open(ctx context.Context, t connector.Target) (connector.Ses
 	if err != nil {
 		return nil, err
 	}
+	last := &eps[len(eps)-1]
+	if t.Password != "" {
+		ref, _ := connector.ParseSecretRef(t.Password) // checked by Validate
+		last.password = &passwordAuth{source: c.passwords, ctx: ctx, req: connector.PasswordRequest{
+			Ref: ref, Purpose: connector.PurposeLogin, Target: t.Name, User: t.Login(), Address: t.Address()}}
+		defer last.password.wipe()
+		if err := last.password.prefetch(); err != nil {
+			return nil, &connector.CredentialError{Credential: cred, Reason: "get the login password", Err: err}
+		}
+	}
+	sudo, err := c.newSudoPassword(ctx, t)
+	if err != nil {
+		return nil, err
+	}
 	passDeadline := time.Now().Add(timeouts.Pass)
 	ctx, cancelPass := connector.WithDeadline(ctx, connector.PhasePass, passDeadline, timeouts.Pass)
 	defer cancelPass()
 
 	r, check, err := c.connect(ctx, eps)
 	if err != nil {
+		sudo.wipe()
 		return nil, err
 	}
 	s := &session{
-		client:       r.final(),
-		route:        r,
-		address:      t.Address(),
-		hostKey:      check.presented,
-		timeouts:     timeouts,
-		passDeadline: passDeadline,
+		client:        r.final(),
+		route:         r,
+		address:       t.Address(),
+		user:          t.Login(),
+		hostKey:       check.presented,
+		timeouts:      timeouts,
+		passDeadline:  passDeadline,
+		sudoPassword:  sudo,
+		loginPassword: last.password != nil && last.password.wasUsed(),
 	}
 	s.hostKey.NewlyPinned = check.pinned
 	s.passTimer = time.AfterFunc(time.Until(passDeadline), func() { _ = r.Close() })
@@ -124,11 +147,21 @@ func classifyHandshakeError(ctx context.Context, err error, check *hostKeyCheck,
 	if ctx.Err() != nil {
 		return context.Cause(ctx)
 	}
+	if pw := plan.password; pw != nil {
+		pw.mu.Lock()
+		perr := pw.err
+		pw.mu.Unlock()
+		if perr != nil {
+			// The password could not be had: a credential problem, not
+			// the server's.
+			return &connector.CredentialError{Credential: plan.cred, Reason: "get the login password", Err: perr}
+		}
+	}
 	if err == nil {
 		return fmt.Errorf("handshake with %s: interrupted", address)
 	}
 	// x/crypto reports exhausted authentication only as text.
-	if strings.Contains(err.Error(), "unable to authenticate") {
+	if strings.Contains(err.Error(), "unable to authenticate") || errors.Is(err, errKeyboardRefused) {
 		return plan.authError(address, err)
 	}
 	if check.presented.Fingerprint == "" {

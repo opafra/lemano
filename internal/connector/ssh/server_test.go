@@ -17,6 +17,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -94,6 +95,24 @@ type serverOptions struct {
 	loginRoot   bool // the login account is root
 	sudoAllowed bool // sudo -n works for the login account
 	forward     bool // accept direct-tcpip channels, as a jump host does
+	// password, when set, is accepted as the login password, by the
+	// password method and by keyboard-interactive; kbdOnly offers only
+	// keyboard-interactive.
+	password string
+	kbdOnly  bool
+	// kbdQuestions and kbdEchos, when set, are the keyboard-interactive
+	// questions asked instead of one "Password: " that is not echoed.
+	kbdQuestions []string
+	kbdEchos     []bool
+	// sudoPassword, when set, is what the fake sudo -S asks for.
+	sudoPassword string
+	// sudoNoCache makes sudo -n refuse after sudo -v took the password, as
+	// with timestamp_timeout=0.
+	sudoNoCache bool
+	// sudoPrompt, when set, is printed by the fake sudo instead of the
+	// prompt the command gives it, as a host that tries to make Lemano
+	// answer another prompt would.
+	sudoPrompt string
 }
 
 // testServer is an SSH server on 127.0.0.1 that interprets a tiny script
@@ -117,10 +136,13 @@ type testServer struct {
 	cfg  *gossh.ServerConfig
 	wg   sync.WaitGroup
 
-	mu        sync.Mutex
-	commands  []string // exec commands received, in order
-	forwarded []string // addresses forwarded to, in order
-	logins    []string // users that authenticated, in order
+	mu         sync.Mutex
+	commands   []string // exec commands received, in order
+	forwarded  []string // addresses forwarded to, in order
+	logins     []string // users that authenticated, in order
+	passwords  int      // password and keyboard-interactive attempts
+	kbdAnswers []string // every keyboard-interactive answer received
+	sudoTries  []string // the lines the fake sudo read as passwords
 }
 
 func startServer(t *testing.T, opts serverOptions) *testServer {
@@ -141,6 +163,39 @@ func startServer(t *testing.T, opts serverOptions) *testServer {
 			}
 			return nil, errors.New("unknown key")
 		},
+	}
+	if opts.password != "" {
+		check := func(got []byte) error {
+			s.mu.Lock()
+			s.passwords++
+			s.mu.Unlock()
+			if string(got) != opts.password {
+				return errors.New("wrong password")
+			}
+			return nil
+		}
+		if !opts.kbdOnly {
+			s.cfg.PasswordCallback = func(_ gossh.ConnMetadata, pw []byte) (*gossh.Permissions, error) {
+				return &gossh.Permissions{}, check(pw)
+			}
+		}
+		s.cfg.KeyboardInteractiveCallback = func(_ gossh.ConnMetadata, client gossh.KeyboardInteractiveChallenge) (*gossh.Permissions, error) {
+			questions, echos := []string{"Password: "}, []bool{false}
+			if opts.kbdQuestions != nil {
+				questions, echos = opts.kbdQuestions, opts.kbdEchos
+			}
+			answers, err := client("", "", questions, echos)
+			s.mu.Lock()
+			s.kbdAnswers = append(s.kbdAnswers, answers...)
+			s.mu.Unlock()
+			if err != nil {
+				return nil, err
+			}
+			if len(answers) != len(questions) || len(answers) == 0 {
+				return nil, errors.New("one answer per question expected")
+			}
+			return &gossh.Permissions{}, check([]byte(answers[len(answers)-1]))
+		}
 	}
 	for _, k := range opts.hostKeys {
 		s.cfg.AddHostKey(k)
@@ -313,7 +368,63 @@ func (s *testServer) handleSession(ch gossh.Channel, reqs <-chan *gossh.Request)
 	_, _ = ch.SendRequest("exit-status", false, gossh.Marshal(struct{ Status uint32 }{status}))
 }
 
+// fakeSudoCommand matches the command that runs a script under sudo
+// with the sudo password, and captures its prompt and marker.
+// The command must remove sudo's recorded authentication when it ends.
+var fakeSudoCommand = regexp.MustCompile(`^trap 'sudo -K' EXIT; trap 'exit 129' HUP INT TERM; sudo -S -p '([^']+)' -v && \{ printf '%s\\n' (\S+) >&2; sudo -n sh -s; \}$`)
+
+// rootMarkerLine is the line Lemano puts first in a script run under sudo
+// with the password.
+var rootMarkerLine = regexp.MustCompile(`^printf '%s\\n' (\S+) >&2$`)
+
+// fakeSudo behaves as sudo -S does: it prints the prompt on standard
+// error, reads one line as the password, and on a match prints the marker
+// and runs the rest of standard input as root; on a mismatch it says so,
+// asks again, and gives up when standard input ends.
+func (s *testServer) fakeSudo(prompt, marker string, ch gossh.Channel, closed <-chan struct{}) uint32 {
+	in := bufio.NewReader(ch)
+	if s.opts.sudoPrompt != "" {
+		prompt = s.opts.sudoPrompt
+	}
+	for try := 0; try < 3; try++ {
+		_, _ = io.WriteString(ch.Stderr(), prompt)
+		line, err := in.ReadString('\n')
+		if err != nil {
+			_, _ = io.WriteString(ch.Stderr(), "\nsudo: no password was provided\n")
+			return 1
+		}
+		line = strings.TrimSuffix(line, "\n")
+		s.mu.Lock()
+		s.sudoTries = append(s.sudoTries, line)
+		s.mu.Unlock()
+		if s.opts.sudoPassword != "" && line == s.opts.sudoPassword {
+			_, _ = fmt.Fprintln(ch.Stderr(), marker)
+			if s.opts.sudoNoCache {
+				_, _ = fmt.Fprintln(ch.Stderr(), "sudo: a password is required")
+				return 1
+			}
+			script, err := io.ReadAll(in)
+			if err != nil {
+				return 1
+			}
+			// The root shell runs the marker line as sh would.
+			first, rest, _ := bytes.Cut(script, []byte("\n"))
+			if m := rootMarkerLine.FindSubmatch(first); m != nil {
+				_, _ = fmt.Fprintln(ch.Stderr(), string(m[1]))
+			} else {
+				rest = script
+			}
+			return interpret(rest, ch, true, closed)
+		}
+		_, _ = io.WriteString(ch.Stderr(), "Sorry, try again.\n")
+	}
+	return 1
+}
+
 func (s *testServer) runCommand(cmd string, ch gossh.Channel, closed <-chan struct{}) uint32 {
+	if m := fakeSudoCommand.FindStringSubmatch(cmd); m != nil {
+		return s.fakeSudo(m[1], m[2], ch, closed)
+	}
 	var root bool
 	switch cmd {
 	case shellCommand:

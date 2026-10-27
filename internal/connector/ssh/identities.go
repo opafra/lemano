@@ -26,12 +26,13 @@ const agentName = "the SSH agent"
 // authPlan is what one endpoint is offered, in order, and what was left
 // out and why, for the error when every key is refused.
 type authPlan struct {
-	signers []gossh.Signer
-	cred    connector.Credential
-	user    string
-	offered []string
-	skipped []string
-	release func()
+	signers  []gossh.Signer
+	cred     connector.Credential
+	user     string
+	password *passwordAuth
+	offered  []string
+	skipped  []string
+	release  func()
 }
 
 // identity is a key file from the ssh configuration: its public key, and
@@ -55,7 +56,7 @@ type identity struct {
 // passphrase-protected file is used only through the agent: Lemano never
 // prompts.
 func (c *Connector) authFor(ctx context.Context, ep endpoint) (*authPlan, error) {
-	p := &authPlan{release: func() {}, cred: ep.cred, user: ep.hop.Login()}
+	p := &authPlan{release: func() {}, cred: ep.cred, user: ep.hop.Login(), password: ep.password}
 	useAgent := ep.cred.Kind == connector.CredentialAgent
 	if !useAgent {
 		signers, err := c.credentialSigners(ctx, ep.cred)
@@ -133,6 +134,10 @@ func (c *Connector) authFor(ctx context.Context, ep endpoint) (*authPlan, error)
 		}
 	}
 
+	if len(p.signers) == 0 && ep.password != nil {
+		// The password alone can do.
+		return p, nil
+	}
 	if len(p.signers) == 0 {
 		p.release()
 		if agentErr != nil {
@@ -161,8 +166,12 @@ func (c *Connector) authFor(ctx context.Context, ep endpoint) (*authPlan, error)
 // authError reports that the endpoint refused everything offered.
 func (p *authPlan) authError(address string, err error) error {
 	ae := &connector.AuthError{Address: address, User: p.user, Credential: p.cred, Skipped: p.skipped, Err: err}
-	if len(p.offered) > 1 || (len(p.offered) == 1 && p.offered[0] != p.cred.String()) {
-		ae.Offered = p.offered
+	offered := p.offered
+	if p.password != nil && p.password.wasUsed() {
+		offered = append(offered, "the password ("+string(p.password.req.Ref.Kind)+")")
+	}
+	if len(offered) > 1 || (len(offered) == 1 && offered[0] != p.cred.String()) {
+		ae.Offered = offered
 	}
 	return ae
 }

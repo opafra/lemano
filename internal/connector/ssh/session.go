@@ -53,13 +53,18 @@ else echo ` + probePrefix + `user; fi
 const maxProbeOutput = 4 << 10
 
 type session struct {
-	client       *gossh.Client
-	route        *route
-	address      string
-	hostKey      connector.HostKey
-	timeouts     connector.Timeouts
-	passDeadline time.Time
-	passTimer    *time.Timer
+	client  *gossh.Client
+	route   *route
+	address string
+	user    string
+	// sudoPassword is the target's sudo password, nil without one;
+	// loginPassword reports that the login used the password.
+	sudoPassword  *sudoPassword
+	loginPassword bool
+	hostKey       connector.HostKey
+	timeouts      connector.Timeouts
+	passDeadline  time.Time
+	passTimer     *time.Timer
 
 	mu        sync.Mutex // guards the probe results
 	loginRoot *bool
@@ -85,6 +90,7 @@ func (s *session) closeConn() error {
 
 func (s *session) Close() error {
 	s.passTimer.Stop()
+	s.sudoPassword.wipe()
 	return s.closeConn()
 }
 
@@ -101,17 +107,20 @@ func (s *session) Run(ctx context.Context, req connector.Request) (connector.Res
 	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseCommand, limit)
 	defer cancel()
 
-	priv, useSudo, err := s.privilege(ctx, req.Sudo)
+	priv, how, err := s.privilege(ctx, req.Sudo)
 	if err != nil {
 		return connector.Result{}, err
-	}
-	cmd := shellCommand
-	if useSudo {
-		cmd = sudoCommand
 	}
 	stdout := req.Stdout
 	if stdout == nil {
 		stdout = io.Discard
+	}
+	if how == runSudoPassword {
+		return s.execSudoPassword(ctx, req.Script, stdout)
+	}
+	cmd := shellCommand
+	if how == runSudo {
+		cmd = sudoCommand
 	}
 	res, err := s.exec(ctx, cmd, req.Script, stdout)
 	if err != nil {
@@ -121,29 +130,52 @@ func (s *session) Run(ctx context.Context, req connector.Request) (connector.Res
 	return res, nil
 }
 
+// How a script is run.
+type runHow int
+
+const (
+	runShell        runHow = iota // as the login user (or root, the login)
+	runSudo                       // under sudo -n
+	runSudoPassword               // under sudo, given the sudo password
+)
+
 // privilege decides how to run the script and what privilege it gets,
-// probing the target once per session.
-func (s *session) privilege(ctx context.Context, mode connector.SudoMode) (connector.Privilege, bool, error) {
+// probing the target once per session. sudo -n comes first; the sudo
+// password is used only where sudo -n is refused.
+func (s *session) privilege(ctx context.Context, mode connector.SudoMode) (connector.Privilege, runHow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	trySudo := mode != connector.SudoNever
 	if s.loginRoot == nil || (trySudo && !*s.loginRoot && s.sudoOK == nil) {
 		if err := s.probe(ctx, trySudo); err != nil {
-			return "", false, err
+			return "", runShell, err
 		}
 	}
 	switch {
 	case *s.loginRoot:
-		return connector.PrivilegeRoot, false, nil
+		return connector.PrivilegeRoot, runShell, nil
 	case !trySudo:
-		return connector.PrivilegeUser, false, nil
+		return connector.PrivilegeUser, runShell, nil
 	case *s.sudoOK:
-		return connector.PrivilegeRoot, true, nil
+		return connector.PrivilegeRoot, runSudo, nil
+	case s.sudoPassword != nil:
+		return connector.PrivilegeRoot, runSudoPassword, nil
 	case mode == connector.SudoRequired:
-		return "", false, fmt.Errorf("run on %s: %w", s.address, connector.ErrSudoNotPermitted)
+		return "", runShell, fmt.Errorf("run on %s: %w", s.address, connector.ErrSudoNotPermitted)
 	default:
-		return connector.PrivilegeUser, false, nil
+		return connector.PrivilegeUser, runShell, nil
 	}
+}
+
+// PasswordsUsed reports whether the login used the password and whether
+// a script ran under sudo with the sudo password.
+func (s *session) PasswordsUsed() (login, sudo bool) {
+	if sp := s.sudoPassword; sp != nil {
+		sp.mu.Lock()
+		sudo = sp.used
+		sp.mu.Unlock()
+	}
+	return s.loginPassword, sudo
 }
 
 // probe runs a probe script and records its answer. The caller holds s.mu.

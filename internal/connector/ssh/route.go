@@ -35,6 +35,9 @@ type endpoint struct {
 	// index is the jump host's position from 1, 0 for the target; count
 	// the number of jump hosts.
 	index, count int
+	// password, for the target, offers its login password after the
+	// keys; nil for keys only.
+	password *passwordAuth
 }
 
 // isJump reports whether the endpoint is a jump host.
@@ -181,9 +184,17 @@ func (c *Connector) connectOne(ctx context.Context, r *route, eps []endpoint, i 
 		r.proxy = p
 	}
 	check := &hostKeyCheck{c: c, address: address}
+	var auth []gossh.AuthMethod
+	if len(plan.signers) > 0 {
+		auth = append(auth, gossh.PublicKeys(plan.signers...))
+	}
+	if ep.password != nil {
+		// Asked only after the host key callback accepted the key.
+		auth = append(auth, ep.password.methods()...)
+	}
 	cfg := &gossh.ClientConfig{
 		User:              ep.hop.Login(),
-		Auth:              []gossh.AuthMethod{gossh.PublicKeys(plan.signers...)},
+		Auth:              auth,
 		HostKeyCallback:   check.callback,
 		HostKeyAlgorithms: hostKeyAlgorithms(pinned),
 	}
