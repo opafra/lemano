@@ -152,6 +152,30 @@ services:
       - lab
     command: make test-e2e
 
+  # The same tests in an image that also has ansible-core, so that the tests
+  # that need a real Ansible run instead of being skipped, and the slow
+  # scenarios too. Start them with `make test-e2e-ansible-docker`.
+  tests-ansible:
+    profiles: ["test"]
+    image: lemano-ansible-runner:dev
+    build:
+      context: ./images/ansible-runner
+    working_dir: /src
+    depends_on:
+      tests-deps:
+        condition: service_completed_successfully
+    environment:
+      GOTOOLCHAIN: local
+      GOPROXY: "off"
+      LEMANO_LAB_STATE: ${LEMANO_LAB_STATE:-}
+    volumes:
+      - ..:/src:ro
+      - gomod:/go/pkg/mod
+      - gocache:/root/.cache/go-build
+    networks:
+      - lab
+    command: make test-e2e-full
+
 networks:
   # No route to the outside, no published ports. The integration tests join
   # this network by name.

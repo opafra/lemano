@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test test-integration test-e2e test-e2e-full test-e2e-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
+.PHONY: help deps build test test-integration test-e2e test-e2e-full test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -43,6 +43,12 @@ test-e2e-docker: ## Run the end-to-end tests in a container on the lab's network
 	docker volume create lemano-e2e-gomod >/dev/null
 	docker volume create lemano-e2e-gocache >/dev/null
 	docker compose --file lab/compose.yaml --profile test run --rm tests
+
+test-e2e-ansible-docker: ## Run every end-to-end test in a container that has ansible-core too (needs Docker)
+	docker volume create lemano-e2e-gomod >/dev/null
+	docker volume create lemano-e2e-gocache >/dev/null
+	docker compose --file lab/compose.yaml --profile test build tests-ansible
+	docker compose --file lab/compose.yaml --profile test run --rm tests-ansible
 
 lint: ## Run golangci-lint with .golangci.yml
 	golangci-lint config verify

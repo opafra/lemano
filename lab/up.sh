@@ -111,7 +111,7 @@ all=$(compose --profile '*' config --services)
 : >"$state/skipped"
 for service in $all; do
 	# The services of the test profile run the tests; they are not hosts.
-	case "$service" in tests | tests-deps) continue ;; esac
+	case "$service" in tests | tests-deps | tests-ansible) continue ;; esac
 	found=0
 	for s in $started; do
 		if [ "$s" = "$service" ]; then
@@ -148,7 +148,7 @@ wait_for_systemd() {
 
 echo "==> waiting for systemd and installing the key"
 for service in $started; do
-	case "$service" in tests | tests-deps) continue ;; esac
+	case "$service" in tests | tests-deps | tests-ansible) continue ;; esac
 	container=$(hosts ps --quiet "$service")
 	[ -n "$container" ] || fail "no container for $service"
 
