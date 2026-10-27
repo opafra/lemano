@@ -57,6 +57,12 @@ func printConnection(w io.Writer, t v1alpha1.Target) {
 		}
 		_, _ = fmt.Fprintf(w, "  identity files: %s (ssh config%s)\n", strings.Join(c.IdentityFiles, ", "), only)
 	}
+	if c.Password != "" {
+		_, _ = fmt.Fprintf(w, "  logged in with the password (%s)\n", c.Password)
+	}
+	if c.SudoPassword != "" {
+		_, _ = fmt.Fprintf(w, "  sudo with the sudo password (%s)\n", c.SudoPassword)
+	}
 	if c.IdentityAgent != "" {
 		_, _ = fmt.Fprintf(w, "  agent: %s (ssh config)\n", c.IdentityAgent)
 	}

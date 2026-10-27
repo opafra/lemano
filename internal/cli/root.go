@@ -87,6 +87,9 @@ type app struct {
 	storePath string
 	logLevel  string
 	sshConfig string
+	// passwordPrompt and sudoPasswordPrompt ask for the passwords of
+	// targets whose files name none.
+	passwordPrompt, sudoPasswordPrompt bool
 	// started is set once a command's own code runs.
 	started bool
 	client  client.Interface
@@ -131,6 +134,8 @@ treat any code not listed here as a failure.`,
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.storePath, "store", "", "path of the store (default $"+client.EnvStore+", else $XDG_DATA_HOME/lemano/lemano.db)")
 	pf.StringVar(&a.logLevel, "log-level", "warn", "log level on standard error: debug, info, warn or error")
+	pf.BoolVar(&a.passwordPrompt, "password-prompt", false, "ask on the terminal for the login password of each target whose file names none")
+	pf.BoolVar(&a.sudoPasswordPrompt, "sudo-password-prompt", false, "ask on the terminal for the sudo password of each target whose file names none")
 	pf.StringVar(&a.sshConfig, "ssh-config", "", "ssh configuration file that targets' connection settings are read from, or none to read none (default $"+client.EnvSSHConfig+", else the files ssh reads)")
 
 	root.AddCommand(
@@ -180,11 +185,14 @@ func (a *app) getClient() (client.Interface, error) {
 	}
 	logger := slog.New(slog.NewTextHandler(a.opts.Stderr, &slog.HandlerOptions{Level: level}))
 	c, err := a.opts.NewClient(client.Options{
-		StorePath:     a.storePath,
-		SSHConfig:     a.sshConfig,
-		EngineVersion: a.opts.Version,
-		Logger:        logger,
-		Getenv:        a.opts.Getenv,
+		StorePath: a.storePath,
+		SSHConfig: a.sshConfig,
+
+		PasswordPrompt:     a.passwordPrompt,
+		SudoPasswordPrompt: a.sudoPasswordPrompt,
+		EngineVersion:      a.opts.Version,
+		Logger:             logger,
+		Getenv:             a.opts.Getenv,
 	})
 	if err != nil {
 		return nil, err
