@@ -1,0 +1,14 @@
+groups:
+  - name: lemano
+    rules:
+      - alert: LemanoPassOverdue
+        expr: lemano_pass_overdue == 1
+        for: 2h
+        annotations:
+          summary: "No Lemano pass on {{ $labels.target }} since it was due"
+          description: "Run lemano history {{ $labels.target }} --passes on the machine that runs Lemano."
+      - alert: LemanoCondition
+        expr: lemano_condition == 1
+        annotations:
+          summary: "{{ $labels.target }} has the condition {{ $labels.condition }}"
+          description: "Run lemano summary {{ $labels.target }} for the command that answers it."

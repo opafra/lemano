@@ -115,6 +115,14 @@ with the periods when the server was not seen. Lemano runs no background
 process: [schedule](docs/guides/scheduling.md) `lemano discover` with a
 systemd timer or cron.
 
+The daily loop: the timer runs a pass every hour, then `lemano summary`,
+which says in one line what changed since yesterday and, below it, which
+servers need you and the command to act on each: who changed what,
+grouped ("12 packages upgraded by apt (unattended-upgrade)"), servers not
+read, open conditions. Keep it in a file for a dashboard, in Prometheus
+form for node_exporter, or in a shell's login file: see
+[seeing what changed every day](docs/guides/daily-summary.md).
+
 A field that can hold a secret, such as a cron command or sshd's
 `ForceCommand`, shows in a diff as `(sensitive value)`, never with its value
 or its keyed hash.

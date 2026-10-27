@@ -8,15 +8,15 @@
 #   SPDX-License-Identifier: AGPL-3.0-only   (Apache-2.0 under schemas/
 #                                             and kinds/)
 #
-# in the file's comment syntax. Documentation, test data and files that
-# cannot hold a comment are not checked; the LICENSE file of their
-# directory applies to them.
+# in the file's comment syntax. Documentation (docs/, its example files
+# included), test data and files that cannot hold a comment are not
+# checked; the LICENSE file of their directory applies to them.
 set -eu
 
 cd "$(dirname "$0")/.."
 
 find_files() {
-	find . \( -path ./.git -o -path ./bin -o -path ./lab/.state -o -name testdata \) -prune -o \
+	find . \( -path ./.git -o -path ./bin -o -path ./lab/.state -o -path ./docs -o -name testdata \) -prune -o \
 		-type f \( -name '*.go' -o -name '*.sh' -o -name '*.yaml' -o -name '*.yml' -o -name '*.sql' \
 		-o -name '*.service' -o -name Dockerfile -o -name Makefile \) -print
 }

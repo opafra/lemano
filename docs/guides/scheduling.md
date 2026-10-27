@@ -2,7 +2,19 @@
 
 Lemano runs no background process. A pass happens when something runs
 `lemano discover`: you, a systemd timer or cron. This page shows the last
-two and how Lemano tells you when a pass did not happen.
+two and how Lemano tells you when a pass did not happen. After each pass
+the jobs below write `lemano summary` to a file; [seeing what changed
+every day](daily-summary.md) shows what to do with it.
+
+## Where to run it
+
+Run the schedule on a machine that is always on and reaches the servers:
+a bastion, or an administration VM next to them. Not a laptop: while it
+sleeps, no pass runs, and every server's blind window opens.
+
+The store lives on that machine, and one machine keeps one store. Two
+machines that discover the same servers keep two separate histories, each
+with gaps where the other ran.
 
 ## The interval
 
@@ -66,15 +78,25 @@ next one fail with that code, not run twice.
 
 ```ini
 [Unit]
-Description=Lemano discovery pass
+Description=Lemano discovery pass and summary
 Wants=network-online.target
 After=network-online.target
 
 [Service]
 Type=oneshot
 User=lemano
+StateDirectory=lemano
 ExecStart=/usr/local/bin/lemano discover -f /etc/lemano/targets
+ExecStopPost=/usr/local/bin/lemano summary --out /var/lib/lemano/summary.txt
 ```
+
+The second step writes the summary of the last 24 hours to
+`/var/lib/lemano/summary.txt`, replacing the file in one rename so that a
+reader never sees half of it. It is an `ExecStopPost=` line, not a second
+`ExecStart=`: systemd runs no further `ExecStart=` line once one fails, and
+`ExecStopPost=` runs after the pass whatever its exit code, so the summary
+is written after a partial pass too, and says so. `StateDirectory=lemano`
+makes systemd create `/var/lib/lemano` owned by the `lemano` account.
 
 `/etc/systemd/system/lemano-discover.timer`:
 
@@ -112,8 +134,9 @@ systemctl list-timers lemano-discover.timer
   including 7 (a pass that could not read everything), so `OnFailure=` and
   `systemctl --failed` see a pass that went wrong.
 
-The unit files were checked with `systemd-analyze verify` and run on
-systemd 252.
+Both unit files are in [`docs/examples/`](../examples/); the end-to-end
+tests check them with `systemd-analyze verify` and start the service once,
+which runs the pass, then the summary, and writes the file.
 
 ### Telling a change from no change
 
@@ -140,14 +163,17 @@ ExecStopPost=/usr/local/bin/lemano-notify
 A line for `/etc/cron.d/lemano-discover` (the sixth field is the account):
 
 ```cron
-7 * * * *  lemano  /usr/local/bin/lemano discover -f /etc/lemano/targets >/dev/null
+7 * * * *  lemano  /usr/local/bin/lemano discover -f /etc/lemano/targets >/dev/null; /usr/local/bin/lemano summary --out /var/lib/lemano/summary.txt
 ```
 
 It runs at minute 7 of every hour: a minute other than 0 keeps several
 machines from starting together. `>/dev/null` drops the results table, so
 that cron mails the owner only when something is written to standard error,
 which is what `lemano discover` does for every failure and every partial
-pass. Cron does not run a job it missed while the machine was off, so a
+pass. The summary after the `;` runs whatever the pass's exit code, and
+writes to its file, not to standard output. Create `/var/lib/lemano`,
+owned by `lemano`, first. The line is
+[`docs/examples/lemano-discover.cron`](../examples/lemano-discover.cron). Cron does not run a job it missed while the machine was off, so a
 host that is often down is better served by the timer above.
 
 To act on a change, use the flag and read the code:

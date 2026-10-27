@@ -1,0 +1,11 @@
+[Unit]
+Description=Lemano discovery pass and summary
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=lemano
+StateDirectory=lemano
+ExecStart=/usr/local/bin/lemano discover -f /etc/lemano/targets
+ExecStopPost=/usr/local/bin/lemano summary --out /var/lib/lemano/summary.txt

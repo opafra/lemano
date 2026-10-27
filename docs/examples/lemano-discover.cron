@@ -1,0 +1,1 @@
+7 * * * *  lemano  /usr/local/bin/lemano discover -f /etc/lemano/targets >/dev/null; /usr/local/bin/lemano summary --out /var/lib/lemano/summary.txt
