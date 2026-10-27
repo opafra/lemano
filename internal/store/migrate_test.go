@@ -271,6 +271,27 @@ func TestLoadMigrations(t *testing.T) {
 	}
 }
 
+// A version of Lemano from before reverts, which knows migrations 1 to 3
+// only, refuses a store that holds them as newer, not as corrupt.
+func TestOlderLemanoRefusesAStoreWithReverts(t *testing.T) {
+	ctx := context.Background()
+	if SchemaVersion() < 4 {
+		t.Fatalf("schema version %d: reverts need version 4", SchemaVersion())
+	}
+	s := newTestStore(t)
+	var older []migration
+	for _, m := range embeddedMigrations(t) {
+		if m.version <= 3 {
+			older = append(older, m)
+		}
+	}
+	_, err := migrate(ctx, s.writer, older)
+	var se *SchemaError
+	if !errors.As(err, &se) || se.Have != SchemaVersion() || se.Supported != 3 || errors.Is(err, ErrCorrupt) {
+		t.Errorf("migrate with the migrations of an older version: %v; want the store refused as newer", err)
+	}
+}
+
 func TestSchemaVersion(t *testing.T) {
 	migrations, err := loadMigrations(migrationFiles, "migrations")
 	if err != nil {

@@ -245,6 +245,21 @@ func TestAppendGenerationRejects(t *testing.T) {
 			g.Objects = map[string]canonical.Digest{"Package/nginx": canonical.Sum([]byte("{}"))}
 		}, ErrNotFound},
 		{"invalid facts", func(g *Generation) { g.Observation.Facts = json.RawMessage(`{"a":1,"a":2}`) }, ErrInvalid},
+		{"source on a discover", func(g *Generation) { g.Source = &Parent{Seq: 0, Hash: canonical.Sum(nil)} }, ErrInvalid},
+		{"source without hash", func(g *Generation) { g.Trigger.Type = TriggerRevert; g.Source = &Parent{Seq: 0} }, ErrInvalid},
+		{"trial without trial", func(g *Generation) { g.Trigger.Type = TriggerTrial }, ErrInvalid},
+		{"trial on a revert", func(g *Generation) {
+			g.Trigger.Type = TriggerRevert
+			g.Trial = &Trial{ID: "t", Window: 600, ExpiresAt: testTime, Outcome: TrialPending}
+		}, ErrInvalid},
+		{"unknown outcome", func(g *Generation) {
+			g.Trigger.Type = TriggerTrial
+			g.Trial = &Trial{ID: "t", Window: 600, ExpiresAt: testTime, Outcome: "maybe"}
+		}, ErrInvalid},
+		{"unknown change result", func(g *Generation) {
+			g.Trigger.Type = TriggerRevert
+			g.Changes = []Change{{ID: "File//etc/hosts", Op: "update", Result: "done"}}
+		}, ErrInvalid},
 		{"unknown target", func(g *Generation) { g.Target = "nowhere" }, nil},
 	}
 	for _, tt := range tests {
@@ -262,6 +277,36 @@ func TestAppendGenerationRejects(t *testing.T) {
 	}
 	if h, err := s.History(ctx, "web-07"); err != nil || len(h) != 0 {
 		t.Errorf("rejected generations were written: %d, %v", len(h), err)
+	}
+}
+
+// A revert and a trial round-trip with their source, trial and change
+// reasons, and verify like any generation.
+func TestRevertGenerationRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	putTestTarget(t, s, "web-07")
+	g0 := mustAppend(t, s, testGeneration("web-07", "web-07", nil))
+	g := testGeneration("web-07", "web-07", nil)
+	g.Trigger.Type = TriggerTrial
+	g.Status = StatusPartial
+	g.Source = &Parent{Seq: g0.Seq, Hash: g0.Hash}
+	g.Trial = &Trial{ID: "019a4b2c-0000-7000-8000-0000000000ff", Window: 600, ExpiresAt: testTime.Add(10 * time.Minute), Outcome: TrialPending}
+	g.Changes = []Change{
+		{ID: "File//etc/hosts", Op: "update", Result: ChangeApplied},
+		{ID: "File//etc/motd", Op: "update", Result: ChangeSkipped, Reason: "changed since the preview"},
+	}
+	written := mustAppend(t, s, g)
+	got, err := s.Generation(ctx, "web-07", written.Seq)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Source == nil || got.Source.Hash != g0.Hash || got.Trial == nil || got.Trial.Outcome != TrialPending ||
+		len(got.Changes) != 2 || got.Changes[1].Reason != "changed since the preview" {
+		t.Errorf("read back %+v", got)
+	}
+	if r, err := s.Verify(ctx, "web-07"); err != nil || r.Break != nil {
+		t.Errorf("Verify = %+v, %v", r, err)
 	}
 }
 

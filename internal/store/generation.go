@@ -50,6 +50,15 @@ type Generation struct {
 	// Objects maps each resource's identity ("Kind/identity") to the hash
 	// of its object record.
 	Objects map[string]canonical.Digest `json:"objects"`
+	// Source is the earlier generation a revert or a trial put back:
+	// its number and its hash. Left out for other triggers.
+	Source *Parent `json:"source,omitempty"`
+	// Trial describes the trial a generation of trigger trial records:
+	// the one started, or its outcome. Left out for other triggers.
+	Trial *Trial `json:"trial,omitempty"`
+	// Approval says how a revert was approved, or a trial confirmed: one
+	// of the Approval values. Left out for other generations.
+	Approval string `json:"approval,omitempty"`
 	// Changes lists the changes an apply, revert or trial attempted.
 	Changes []Change `json:"changes"`
 	// Attribution records what is known about changes the engine did not
@@ -186,11 +195,97 @@ type SpecRef struct {
 	ContentHash canonical.Digest `json:"contentHash"`
 }
 
-// Change is one change an apply, revert or trial attempted.
+// Change is one change an apply, revert or trial attempted: the object
+// it is for ("Kind/identity"), its operation (create, update, delete or
+// reaction:<name>) and its result. Reason says why a change was skipped
+// or failed; it never holds a value or a file's content.
 type Change struct {
 	ID     string `json:"id"`
 	Op     string `json:"op"`
 	Result string `json:"result"`
+	Reason string `json:"reason,omitempty"`
+}
+
+// The results of a change.
+const (
+	ChangeApplied = "applied"
+	ChangeSkipped = "skipped"
+	ChangeFailed  = "failed"
+	// ChangeUnknown: the host did not say, for example because the
+	// connection was cut.
+	ChangeUnknown = "unknown"
+)
+
+func validChangeResult(r string) bool {
+	switch r {
+	case ChangeApplied, ChangeSkipped, ChangeFailed, ChangeUnknown:
+		return true
+	}
+	return false
+}
+
+// Trial is a change on the host that undoes itself when its window ends
+// unless it is confirmed. The generation that starts one has the outcome
+// TrialPending; the generation that records what became of it has the
+// same ID and another outcome.
+type Trial struct {
+	// ID names the trial on the host.
+	ID string `json:"id"`
+	// Window is how long the host waits before undoing, in seconds.
+	Window int64 `json:"window"`
+	// ExpiresAt is when the window ends, by the engine's clock.
+	ExpiresAt time.Time `json:"expiresAt"`
+	// Outcome is one of the trial outcomes.
+	Outcome string `json:"outcome"`
+}
+
+// The outcomes of a trial.
+const (
+	// TrialPending: the window is open; the host undoes the change when
+	// it ends unless it is confirmed.
+	TrialPending = "pending"
+	// TrialConfirmed: confirmed after a fresh login; the host keeps the
+	// change.
+	TrialConfirmed = "confirmed"
+	// TrialReverted: not confirmed, and a later pass found every change
+	// undone by the host.
+	TrialReverted = "reverted"
+	// TrialPartlyReverted: a later pass found some changes undone and
+	// others not.
+	TrialPartlyReverted = "partlyReverted"
+	// TrialNotReverted: not confirmed, and a later pass found no change
+	// undone: the host lost its timer (a reboot during the window) or
+	// could not undo.
+	TrialNotReverted = "notReverted"
+	// TrialUndone: not kept, and undone at once by Lemano on the host.
+	TrialUndone = "undone"
+)
+
+func validTrialOutcome(o string) bool {
+	switch o {
+	case TrialPending, TrialConfirmed, TrialReverted, TrialPartlyReverted, TrialNotReverted, TrialUndone:
+		return true
+	}
+	return false
+}
+
+// How a revert was approved, or a trial confirmed.
+const (
+	// ApprovalTyped: someone typed yes at the terminal.
+	ApprovalTyped = "typed"
+	// ApprovalAutoApprove: the command was run with --auto-approve.
+	ApprovalAutoApprove = "auto-approve"
+	// ApprovalAutoConfirm: the trial was kept with --auto-confirm, once
+	// the fresh login worked.
+	ApprovalAutoConfirm = "auto-confirm"
+)
+
+func validApproval(a string) bool {
+	switch a {
+	case "", ApprovalTyped, ApprovalAutoApprove, ApprovalAutoConfirm:
+		return true
+	}
+	return false
 }
 
 // Fields left out of the generation hash.
@@ -311,6 +406,27 @@ func (g *Generation) prepare() error {
 	case !g.Status.valid():
 		return fmt.Errorf("%w: unknown status %q", ErrInvalid, g.Status)
 	}
+	switch {
+	case g.Source != nil && g.Trigger.Type != TriggerRevert && g.Trigger.Type != TriggerTrial:
+		return fmt.Errorf("%w: only a revert or a trial names a source generation", ErrInvalid)
+	case g.Source != nil && (g.Source.Seq < 0 || g.Source.Hash.IsZero()):
+		return fmt.Errorf("%w: the source generation needs a number and a hash", ErrInvalid)
+	case g.Trial != nil && g.Trigger.Type != TriggerTrial:
+		return fmt.Errorf("%w: only a trial generation describes a trial", ErrInvalid)
+	case !validApproval(g.Approval):
+		return fmt.Errorf("%w: unknown approval %q", ErrInvalid, g.Approval)
+	case g.Approval != "" && g.Trigger.Type != TriggerRevert && g.Trigger.Type != TriggerTrial:
+		return fmt.Errorf("%w: only a revert or a trial records an approval", ErrInvalid)
+	case g.Trigger.Type == TriggerTrial && g.Trial == nil:
+		return fmt.Errorf("%w: a trial generation needs its trial", ErrInvalid)
+	case g.Trial != nil && (g.Trial.ID == "" || g.Trial.Window <= 0 || g.Trial.ExpiresAt.IsZero() || !validTrialOutcome(g.Trial.Outcome)):
+		return fmt.Errorf("%w: a trial needs an ID, a window, an end and a known outcome", ErrInvalid)
+	}
+	for _, c := range g.Changes {
+		if c.ID == "" || c.Op == "" || !validChangeResult(c.Result) {
+			return fmt.Errorf("%w: a change needs an object, an operation and a known result", ErrInvalid)
+		}
+	}
 	for id := range g.Objects {
 		kind, rest, ok := strings.Cut(id, "/")
 		if !ok || kind == "" || rest == "" {
@@ -344,6 +460,11 @@ func (g *Generation) prepare() error {
 		g.Attribution = []json.RawMessage{}
 	}
 	g.Signatures = []json.RawMessage{}
+	if g.Trial != nil {
+		t := *g.Trial
+		t.ExpiresAt = t.ExpiresAt.UTC()
+		g.Trial = &t
+	}
 	if g.Observation != nil {
 		// A copy, so the caller's value is left as it was.
 		o := *g.Observation
