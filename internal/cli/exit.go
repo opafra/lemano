@@ -35,7 +35,8 @@ const (
 	// ExitPartial: a pass completed but could not read everything (result
 	// partial: a stream cut off, a timeout, or facts it could not read).
 	// Privilege gaps on a target with privilege user are not read by
-	// design and never give this code.
+	// design and never give this code. A revert gives it when a change
+	// was not applied (a file changed since the preview, a failed check).
 	ExitPartial = 7
 	// ExitChanged: discover --detailed-exitcode wrote at least one
 	// generation and nothing failed. Any failure (1 to 7, 130) takes

@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/client"
+	"github.com/opafra/lemano/internal/term"
 )
 
 // Options are what the CLI needs from its environment.
@@ -25,8 +26,12 @@ type Options struct {
 	Version string
 	// Stdout receives data; Stderr receives messages, errors and logs.
 	Stdout, Stderr io.Writer
-	// Stdin is read by secret set --from-stdin; nil means no input.
+	// Stdin is read by secret set --from-stdin and by the questions of
+	// revert; nil means no input.
 	Stdin io.Reader
+	// StdinIsTerminal reports whether Stdin is a terminal someone can
+	// answer on; nil means checking Stdin itself.
+	StdinIsTerminal func() bool
 	// ReadPassword reads a value from the terminal without echo; nil
 	// means the controlling terminal.
 	ReadPassword func(prompt string) ([]byte, error)
@@ -57,6 +62,10 @@ func Run(ctx context.Context, args []string, opts Options) int {
 	}
 	if opts.Stdin == nil {
 		opts.Stdin = strings.NewReader("")
+	}
+	if opts.StdinIsTerminal == nil {
+		f, isFile := opts.Stdin.(*os.File)
+		opts.StdinIsTerminal = func() bool { return isFile && term.IsTerminal(f) }
 	}
 	a := &app{opts: opts}
 	root := a.rootCommand()
@@ -110,12 +119,17 @@ func (a *app) rootCommand() *cobra.Command {
 		Long: `Lemano discovers the state of Linux servers over SSH, without installing
 anything on them, and keeps it as numbered, hash-chained generations in a
 local encrypted store. It shows what changed and verifies the history.
+Only lemano revert writes on a server: it puts files and kernel
+parameters back to how a generation recorded them (and lemano target
+end-trial finishes a trial a revert left).
 
 Exit codes:
   0    success
-  1    other error
-  2    usage: unknown command or flag, missing argument, invalid selector
-  3    connection: a target could not be reached
+  1    other error; a revert cancelled, or a trial not kept
+  2    usage: unknown command or flag, missing argument, invalid selector;
+       a revert with no terminal to ask on
+  3    connection: a target could not be reached (also the fresh login
+       after a revert trial's write)
   4    host identity: unknown or changed host key, fingerprint mismatch,
        or a changed machine identity
   5    lock held: another command holds a target's lock
@@ -123,7 +137,9 @@ Exit codes:
   7    partial: a pass completed but could not read everything (on a
        target with privilege: user, what it cannot read for lack of
        privilege is skipped (needs root) and does not count); also
-       target import ansible, when a host could not be imported
+       target import ansible, when a host could not be imported, and
+       revert, when a change was not applied (a file changed since the
+       preview, a failed validation)
   8    changed: only with discover --detailed-exitcode, when at least one
        generation was written and nothing failed
   130  interrupted
@@ -154,6 +170,7 @@ treat any code not listed here as a failure.`,
 		a.getCommand(),
 		a.historyCommand(),
 		a.diffCommand(),
+		a.revertCommand(),
 		a.baselineCommand(),
 		a.verifyCommand(),
 		a.unlockCommand(),

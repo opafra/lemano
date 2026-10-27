@@ -1,0 +1,263 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package cli
+
+import (
+	"bytes"
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/client"
+)
+
+// runInput runs the CLI with stdin, as a terminal or not.
+func runInput(t *testing.T, fc *fakeClient, stdin string, tty bool, args ...string) (int, string, string) {
+	t.Helper()
+	var stdout, stderr bytes.Buffer
+	code := Run(t.Context(), args, Options{
+		Version: "v9", Stdout: &stdout, Stderr: &stderr,
+		Stdin: strings.NewReader(stdin), StdinIsTerminal: func() bool { return tty },
+		Getenv:    func(string) string { return "" },
+		NewClient: func(client.Options) (client.Interface, error) { return fc, nil },
+	})
+	return code, stdout.String(), stderr.String()
+}
+
+func samplePlan() *v1alpha1.RevertPlan {
+	return &v1alpha1.RevertPlan{
+		Target: "web-07", To: 3, Live: 5, Privilege: "root",
+		Changes: []v1alpha1.RevertChange{
+			{ID: "File//etc/hosts", Op: v1alpha1.OpUpdate, ContentChanged: true, Content: &v1alpha1.ContentChange{
+				Unified: "@@ -1,2 +1 @@\n 127.0.0.1 localhost\n-10.0.0.9 evil\n", Removed: 1,
+			}},
+			{ID: "File//etc/app/secret.conf", Op: v1alpha1.OpUpdate, ContentChanged: true,
+				Content: &v1alpha1.ContentChange{Reason: v1alpha1.ContentNotShownRestricted},
+				Fields:  []v1alpha1.FieldChange{{Path: "/status/mode", Op: v1alpha1.FieldReplace, From: []byte(`"0640"`), To: []byte(`"0600"`)}}},
+			{ID: "File//etc/added.conf", Op: v1alpha1.OpDelete, Skip: v1alpha1.SkipAdded},
+			{ID: "Sysctl/net.ipv4.ip_forward", Op: v1alpha1.OpUpdate,
+				Live: &v1alpha1.ValueChange{From: "1", To: "0"}, Persisted: &v1alpha1.ValueChange{From: "1", To: "0"},
+				Sources: []string{"/etc/sysctl.d/90-forward.conf"}},
+		},
+		NotReverted: []v1alpha1.KindNotReverted{{Kind: "Package", Changed: 2}},
+	}
+}
+
+// revertingClient approves through the prompter and applies every change,
+// except those named stale.
+func revertingClient(t *testing.T, got *v1alpha1.RevertRequest, stale ...string) *fakeClient {
+	return &fakeClient{t: t, revert: func(ctx context.Context, r v1alpha1.RevertRequest, p client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+		*got = r
+		plan := samplePlan()
+		resp := &v1alpha1.RevertResponse{Plan: plan}
+		if r.DryRun {
+			return resp, nil
+		}
+		approval, err := p.ApproveRevert(ctx, plan)
+		if err != nil {
+			return resp, err
+		}
+		if approval == "" {
+			resp.Cancelled = true
+			return resp, nil
+		}
+		resp.Written, resp.Status, resp.Approval = true, "complete", approval
+		for i := range plan.Changes {
+			c := &plan.Changes[i]
+			switch {
+			case c.Skip != "":
+				c.Result = v1alpha1.ResultSkipped
+			case strings.Contains(strings.Join(stale, " "), c.ID):
+				c.Result, c.Reason = v1alpha1.ResultSkipped, v1alpha1.ReasonChangedSincePreview
+				resp.Status = "partial"
+			default:
+				c.Result = v1alpha1.ResultApplied
+			}
+		}
+		seq, after := int64(6), int64(7)
+		resp.Generation = &seq
+		resp.After = &v1alpha1.DiscoverResult{Target: "web-07", Generation: &after}
+		return resp, nil
+	}}
+}
+
+func TestRevertRefusesWithoutTerminal(t *testing.T) {
+	fc := &fakeClient{t: t}
+	code, _, stderr := runInput(t, fc, "yes\n", false, "revert", "web-07", "--to", "3")
+	if code != ExitUsage || !strings.Contains(stderr, "no terminal") || !strings.Contains(stderr, "--auto-approve") {
+		t.Errorf("exit %d, stderr %q, want a usage error naming --auto-approve", code, stderr)
+	}
+	// The client was never called: nothing was read or written.
+}
+
+func TestRevertPrompt(t *testing.T) {
+	for _, tt := range []struct {
+		answer string
+		code   int
+	}{{"yes\n", ExitOK}, {"y\n", ExitError}, {"YES\n", ExitError}, {"", ExitError}} {
+		var got v1alpha1.RevertRequest
+		code, stdout, stderr := runInput(t, revertingClient(t, &got), tt.answer, true, "revert", "web-07", "--to", "3")
+		if code != tt.code {
+			t.Errorf("answer %q: exit %d, want %d; stderr %s", tt.answer, code, tt.code, stderr)
+		}
+		if !strings.Contains(stdout, revertQuestion+"\n  Enter a value: ") {
+			t.Errorf("answer %q: the question is missing:\n%s", tt.answer, stdout)
+		}
+		if tt.code == ExitError && !strings.Contains(stderr, "revert cancelled") {
+			t.Errorf("answer %q: stderr %q, want cancelled", tt.answer, stderr)
+		}
+		// The client is told how the revert was approved, and the result
+		// says it.
+		if typed := strings.Contains(stdout, "Approved: yes typed at a terminal.\n"); typed != (tt.code == ExitOK) {
+			t.Errorf("answer %q: approval line present %v:\n%s", tt.answer, typed, stdout)
+		}
+	}
+}
+
+// How a revert was approved reaches the client: a typed yes is "typed",
+// the flag is "auto-approve", and nothing else is taken for either.
+func TestRevertApprovalMethod(t *testing.T) {
+	var got v1alpha1.RevertRequest
+	_, stdout, _ := runInput(t, revertingClient(t, &got), "yes\n", true, "revert", "web-07", "--to", "3")
+	if strings.Contains(stdout, "--auto-approve") || !strings.Contains(stdout, "Approved: yes typed at a terminal.\n") {
+		t.Errorf("typed yes:\n%s", stdout)
+	}
+	_, stdout, _ = runInput(t, revertingClient(t, &got), "", false, "revert", "web-07", "--to", "3", "--auto-approve")
+	if strings.Contains(stdout, "typed") || !strings.Contains(stdout, "Approved: --auto-approve.\n") {
+		t.Errorf("--auto-approve:\n%s", stdout)
+	}
+	// With a terminal, the flag still wins and nothing is asked.
+	_, stdout, _ = runInput(t, revertingClient(t, &got), "yes\n", true, "revert", "web-07", "--to", "3", "--auto-approve")
+	if strings.Contains(stdout, "Enter a value") || !strings.Contains(stdout, "Approved: --auto-approve.\n") {
+		t.Errorf("--auto-approve at a terminal:\n%s", stdout)
+	}
+}
+
+func TestRevertPreview(t *testing.T) {
+	var got v1alpha1.RevertRequest
+	code, stdout, _ := runInput(t, revertingClient(t, &got), "", false, "revert", "web-07", "--to", "3", "--dry-run")
+	if code != ExitOK {
+		t.Fatalf("exit %d", code)
+	}
+	for _, want := range []string{
+		"web-07: revert to generation 3 (live state read just now, generation 5)",
+		"  ~ /etc/hosts\n      ~ content changes\n        --- /etc/hosts (live)\n        +++ /etc/hosts (generation 3)\n",
+		"        -10.0.0.9 evil\n",
+		"  ~ /etc/app/secret.conf\n      ~ status.mode: \"0640\" -> \"0600\"\n      ~ content changes (not shown: the file may hold secrets, it is not world-readable)\n",
+		"  ! /etc/added.conf: not reverted: added since that generation; kept (delete it with --delete-added)\n",
+		"      ~ live: \"1\" -> \"0\" (set with sysctl -w)\n      ~ at boot: \"1\" -> \"0\" (by reverting /etc/sysctl.d/90-forward.conf)\n",
+		"Not reverted in this version:\n  Package: 0 added, 0 removed, 2 changed since generation 3\n",
+		"Plan: 3 to revert, 1 not reverted, as root.\n",
+		"Dry run: nothing was written.\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the preview lacks %q:\n%s", want, stdout)
+		}
+	}
+	if got.Content != v1alpha1.ContentSafe || !got.DryRun {
+		t.Errorf("request = %+v, want safe content and a dry run", got)
+	}
+}
+
+func TestRevertFlags(t *testing.T) {
+	var got v1alpha1.RevertRequest
+	code, _, stderr := runInput(t, revertingClient(t, &got), "", false, "revert", "web-07", "--to", "3", "/etc/hosts",
+		"--sysctl", "vm.swappiness", "--reload", "sshd", "--trial=5m", "--show-secrets", "--auto-approve", "--auto-confirm", "--delete-added")
+	if code != ExitOK {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if got.To != 3 || len(got.Paths) != 1 || got.Paths[0] != "/etc/hosts" || got.SysctlKeys[0] != "vm.swappiness" ||
+		got.Reloads[0] != "sshd" || got.Trial != v1alpha1.TrialOn || got.TrialWindow != "5m" ||
+		got.Content != v1alpha1.ContentAll || !got.DeleteAdded {
+		t.Errorf("request = %+v", got)
+	}
+	for _, args := range [][]string{
+		{"revert", "web-07"},
+		{"revert", "web-07", "--to", "3", "--trial", "--no-trial", "--auto-approve"},
+		{"revert", "web-07", "--to", "3", "-o", "json"},
+		{"revert", "web-07", "--to", "3", "--dry-run", "--no-content", "--show-secrets"},
+		{"revert", "web-07", "--to", "3", "--dry-run", "--show-content"},
+	} {
+		if code, _, _ := runInput(t, &fakeClient{t: t}, "", true, args...); code != ExitUsage {
+			t.Errorf("%v: exit %d, want %d", args, code, ExitUsage)
+		}
+	}
+}
+
+func TestRevertResultsAndExitCodes(t *testing.T) {
+	var got v1alpha1.RevertRequest
+	code, stdout, _ := runInput(t, revertingClient(t, &got, "File//etc/hosts"), "", false, "revert", "web-07", "--to", "3", "--auto-approve")
+	if code != ExitPartial {
+		t.Errorf("exit %d, want %d for a file changed since the preview", code, ExitPartial)
+	}
+	for _, want := range []string{
+		"  skipped  /etc/hosts: changed since the preview\n",
+		"  applied  /etc/app/secret.conf\n",
+		"  applied  net.ipv4.ip_forward (sysctl -w)\n",
+		"Recorded as generation 6 (partial): reverted to 3.\n",
+		"The pass after it recorded generation 7.\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("the results lack %q:\n%s", want, stdout)
+		}
+	}
+}
+
+func TestRevertTrialOutcomes(t *testing.T) {
+	expires := time.Date(2026, 10, 27, 15, 0, 0, 0, time.UTC)
+	trialClient := func(loginFails bool) *fakeClient {
+		return &fakeClient{t: t, revert: func(ctx context.Context, _ v1alpha1.RevertRequest, p client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+			plan := samplePlan()
+			plan.Trial = &v1alpha1.TrialPlan{Window: "10m0s"}
+			approval, err := p.ApproveRevert(ctx, plan)
+			if err != nil || approval == "" {
+				return &v1alpha1.RevertResponse{Plan: plan, Cancelled: approval == ""}, err
+			}
+			seq := int64(6)
+			resp := &v1alpha1.RevertResponse{Plan: plan, Written: true, Status: "complete", Generation: &seq, Approval: approval,
+				Trial: &v1alpha1.TrialStatus{ID: "t1", Window: "10m0s", ExpiresAt: expires, Outcome: v1alpha1.TrialPending}}
+			if loginFails {
+				resp.Trial.LoginError = &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "connection refused"}
+				return resp, nil
+			}
+			keep, err := p.KeepTrial(ctx, resp.Trial)
+			if keep != "" {
+				resp.Trial.Outcome, resp.Trial.Approval = v1alpha1.TrialConfirmed, keep
+			}
+			return resp, err
+		}}
+	}
+	code, stdout, _ := runInput(t, trialClient(false), "yes\nyes\n", true, "revert", "web-07", "--to", "3")
+	if code != ExitOK || !strings.Contains(stdout, keepQuestion) ||
+		!strings.Contains(stdout, "Approved: yes typed at a terminal.\n") ||
+		!strings.Contains(stdout, "Trial confirmed (yes typed at a terminal)") {
+		t.Errorf("kept: exit %d\n%s", code, stdout)
+	}
+	// The flags answer the questions: the client is told which method
+	// approved the revert and which kept the trial.
+	code, stdout, _ = runInput(t, trialClient(false), "", false, "revert", "web-07", "--to", "3", "--auto-approve", "--auto-confirm")
+	if code != ExitOK || strings.Contains(stdout, "typed") ||
+		!strings.Contains(stdout, "Approved: --auto-approve.\n") || !strings.Contains(stdout, "Trial confirmed (--auto-confirm)") {
+		t.Errorf("flags: exit %d\n%s", code, stdout)
+	}
+	code, stdout, _ = runInput(t, trialClient(false), "yes\n", true, "revert", "web-07", "--to", "3", "--auto-confirm")
+	if code != ExitOK || !strings.Contains(stdout, "Approved: yes typed at a terminal.\n") || !strings.Contains(stdout, "Trial confirmed (--auto-confirm)") {
+		t.Errorf("typed revert, --auto-confirm: exit %d\n%s", code, stdout)
+	}
+	code, _, stderr := runInput(t, trialClient(false), "yes\nno\n", true, "revert", "web-07", "--to", "3")
+	if code != ExitError || !strings.Contains(stderr, "not kept") {
+		t.Errorf("not kept: exit %d, %s", code, stderr)
+	}
+	code, _, _ = runInput(t, trialClient(true), "yes\n", true, "revert", "web-07", "--to", "3")
+	if code != ExitConnection {
+		t.Errorf("login failed: exit %d, want %d", code, ExitConnection)
+	}
+	// Without a terminal, a trial needs --auto-confirm.
+	code, _, stderr = runInput(t, trialClient(false), "", false, "revert", "web-07", "--to", "3", "--auto-approve")
+	if code != ExitUsage || !strings.Contains(stderr, "--auto-confirm") {
+		t.Errorf("trial without a terminal: exit %d, %s", code, stderr)
+	}
+}

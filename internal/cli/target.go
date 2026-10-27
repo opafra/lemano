@@ -16,6 +16,6 @@ func (a *app) targetCommand() *cobra.Command {
 			return usagef("target needs a subcommand: import, rekey or confirm-identity")
 		},
 	}
-	cmd.AddCommand(a.targetImportCommand(), a.targetRekeyCommand(), a.targetConfirmIdentityCommand())
+	cmd.AddCommand(a.targetImportCommand(), a.targetRekeyCommand(), a.targetConfirmIdentityCommand(), a.targetEndTrialCommand())
 	return cmd
 }
