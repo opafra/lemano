@@ -31,7 +31,26 @@ var (
 	ErrTimeout = errors.New("timeout")
 	// ErrSudoNotPermitted means sudo -n was required and refused.
 	ErrSudoNotPermitted = errors.New("sudo not permitted")
+	// ErrSudoPassword means sudo refused the sudo password.
+	ErrSudoPassword = errors.New("sudo password refused")
 )
+
+// SudoPasswordError reports that sudo refused the password given to it,
+// or that sudo failed before running the script. It never holds the
+// password. It matches [ErrSudoPassword].
+type SudoPasswordError struct {
+	// Address is the target's host:port; User the login.
+	Address, User string
+	// Reason says what happened, in words safe to show.
+	Reason string
+}
+
+func (e *SudoPasswordError) Error() string {
+	return fmt.Sprintf("sudo on %s as %s: %s", e.Address, e.User, e.Reason)
+}
+
+// Is reports whether target is [ErrSudoPassword].
+func (e *SudoPasswordError) Is(target error) bool { return target == ErrSudoPassword }
 
 // UnknownHostKeyError reports a host key that is not pinned. It matches
 // [ErrHostKeyUnknown].

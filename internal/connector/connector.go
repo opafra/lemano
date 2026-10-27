@@ -112,6 +112,22 @@ type Target struct {
 	// ssh configuration's HostName replaced it: the %n of a proxy
 	// command. Empty means Host.
 	OriginalHost string
+
+	// Password is a reference to the login password (see
+	// [ParseSecretRef]); empty means keys only. The password is offered
+	// after the keys, and only once the host key is pinned.
+	Password string
+	// SudoPassword is a reference to the password sudo asks for; empty
+	// means sudo -n only.
+	SudoPassword string
+}
+
+// AuthReporter is implemented by sessions that can say which passwords
+// were used.
+type AuthReporter interface {
+	// PasswordsUsed reports whether the login used the password and
+	// whether a script ran under sudo with the sudo password.
+	PasswordsUsed() (login, sudo bool)
 }
 
 // Address returns the target's host and port in host:port form, with the
@@ -154,6 +170,14 @@ func (t Target) Validate() error {
 	}
 	if err := t.validateRoute(); err != nil {
 		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	for _, ref := range []string{t.Password, t.SudoPassword} {
+		if ref == "" {
+			continue
+		}
+		if _, err := ParseSecretRef(ref); err != nil {
+			return fmt.Errorf("target %s: %w", t.Name, err)
+		}
 	}
 	return nil
 }
