@@ -178,6 +178,126 @@ target files to name as `secret://<name>`:
 
 ## On the servers
 
-Nothing is installed or written on a server. Scripts travel over the SSH
-session and only read. The login account is a dedicated one (`lemano` by
-default) that escalates with `sudo -n` when allowed.
+Nothing is installed on a server, and discovery writes nothing there:
+its scripts travel over the SSH session and only read. A server is
+written to only when you run `lemano revert`, described below. The login
+account is a dedicated one (`lemano` by default) that escalates with
+`sudo -n` when allowed.
+
+## What a revert writes
+
+`lemano revert` is the only command that changes a server, and it
+changes only what you asked for:
+
+- the files you reverted (and, with `--delete-added`, the files it
+  deleted);
+- the sysctl keys you reverted, in the running kernel (`sysctl -w`);
+- with `--reload`, a reload of the units you named;
+- for a trial, the folder `/var/lib/lemano/trial/<id>/` and a timer, both
+  described below.
+
+Nothing else is written, and no package, service file or account is
+touched. The write step is one script, sent on the SSH session like every
+other, and it runs through the same `sudo` command (`sudo -n sh -s`, or
+with the sudo password), so the single sudoers rule shown above covers it.
+On a target declared to run without root (`privilege: user`), only files
+the login account can write are reverted, and `sysctl -w` is refused.
+
+### How a file is written
+
+For each file the step:
+
+1. makes a temporary file in the target's own folder, named
+   `.lemano-<pid>-<n>.tmp`, with a mode no wider than the final one, so
+   that nobody who could not read the file can read it meanwhile, and
+   writes the content to it;
+2. sets the owner and group, then the final mode, and flushes the file to
+   disk;
+3. runs the validator when the file has one: `sshd -t -f` for the sshd
+   configuration, `visudo -c -f` for sudoers files. A file the validator
+   refuses, or whose validator is not installed, is not written, and the
+   live file stays as it was. The validator's own words are dropped,
+   since they quote the configuration. It then checks that the temporary
+   file has the SHA-256 of the content the engine sent, which travels
+   with it: a content damaged on the way, or decoded wrongly, never
+   replaces the file;
+4. checks that the live file still has the SHA-256 the preview was built
+   from (or still does not exist), right before the rename, and refuses
+   the file otherwise as changed since the preview. Nothing else stops
+   the others;
+5. renames the temporary file over the live one, which is atomic, and
+   flushes the folder. A file that did not exist is put in place with a
+   hard link instead, which fails if the name appeared in the meantime;
+6. on a host that enforces SELinux, restores the label the policy gives
+   the file (`restorecon`).
+
+The temporary file is removed on every way out, including a dropped
+connection. A name with a dot is skipped by sudo's `sudoers.d`, so a
+temporary file there is never read as a rule.
+
+What is checked and what is not. The check in step 4 and the rename are
+two system calls: a process that replaces the file between them wins the
+race, which no shell can close. For a new file the hard link closes it.
+A symbolic link or a folder at the path is never followed or replaced.
+Access control lists, extended attributes and file capabilities of the
+replaced file are not carried over, and the SELinux step has been run
+only against a stand-in for `restorecon`, because the lab's hosts do not
+enforce SELinux.
+
+The content of a file travels inside the script, encoded in base64, on
+standard input: never on a command line, where other users of the server
+could read it. The answers carry fixed texts only, never content, and the
+engine escapes control characters in whatever a host prints.
+
+### What a trial leaves on the host
+
+A revert run as a trial (`--trial`, and by default for the files that
+control access: sshd's configuration, sudoers, PAM, `/etc/security`,
+firewall rules, `authorized_keys`, `/etc/passwd`, `/etc/shadow`,
+`/etc/group`, `/etc/gshadow`, `/etc/nsswitch.conf`, `/etc/hosts.allow`
+and `/etc/hosts.deny`) can undo itself if the change cuts the access that
+Lemano would use to undo it. Before writing anything, the step leaves:
+
+- `/var/lib/lemano/trial/<id>/`, owned by root with mode `0700`, holding
+  a copy of the current version of every file the revert will touch, the
+  previous live value of every sysctl key, and a small POSIX `sh` script
+  that puts them back;
+- a transient timer that runs that script when the window ends:
+  `lemano-trial-<id>.timer` and its service, made with `systemd-run`, or,
+  on a host without systemd, an `at` job (which needs `atd` to be
+  running). A host with neither refuses the trial before anything is
+  written.
+
+The copies are of files that may hold secrets, so the folder is readable
+by root only, exists only while the trial is pending, and is removed:
+
+- when you confirm (after Lemano has logged in again with a fresh
+  connection and found the host reachable): the timer is stopped and the
+  folder removed, leaving nothing;
+- when you answer anything but `yes`, or the fresh login fails: Lemano
+  runs the script at once, through the fresh connection or, when there is
+  none, through the connection that wrote (sshd keeps the sessions it
+  already has), and the timer is stopped first;
+- when the write changed nothing (every file changed since the preview,
+  for example): the trial is cancelled at once;
+- when the timer fires: the script restores the files with their owner,
+  group and mode, deletes the files the revert created, puts the sysctl
+  values back, checks the restored sshd configuration with `sshd -t` and
+  the sudoers files with `visudo -c`, and only then reloads the units the
+  revert reloaded (sshd is not reloaded if its check fails). It removes
+  its folder, itself included. If something could not be put back, the
+  folder is kept and the problem is written to the journal.
+
+The window is 10 minutes by default and can be 1 to 60. Confirming and
+the timer cannot both win: whichever takes the folder's marker first
+decides, and a confirmation that arrives after the undo began is told so.
+
+**The limit:** a transient timer lives in memory, in `/run`, and does not
+survive a reboot. If the host reboots during the window, nothing undoes
+the change; the new files stay, and the folder is left in
+`/var/lib/lemano/trial`. The next discovery reports it on the target as
+the condition `UnfinishedTrial`, with the command that finishes it:
+`lemano target end-trial NAME --undo` puts the old versions back,
+`--keep` keeps the new files; either removes the folder. It is never left
+silent, and a revert is refused while it is there. A trial therefore does
+not cover a change that needs a reboot.
