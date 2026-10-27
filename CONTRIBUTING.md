@@ -68,7 +68,11 @@ network access), makes a throwaway SSH key, starts the hosts on a Docker
 network that has no route to the outside and no published ports, waits for
 systemd on each host, and writes one target file per host into `lab/.state/`.
 The tests read those files and never pin a host key beforehand, so they
-exercise the pinning.
+exercise the pinning. Two more hosts serve the jump host tests: a bastion,
+and a host on a second internal network that only the bastion reaches;
+their addresses are in `lab/.state/jump/addresses`.
+The end-to-end tests that read an ssh configuration need an OpenSSH client
+where they run, and are skipped without one.
 
 The hosts run privileged, which systemd needs inside a container, and are
 for the lab only. Ubuntu 26.04 (systemd 259) does not start on a Docker

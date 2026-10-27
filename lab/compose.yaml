@@ -88,6 +88,26 @@ services:
       context: ./images
       dockerfile: rocky-9/Dockerfile
 
+  # A jump host: the Debian 12 image again, on the lab network and on an
+  # inner network that nothing else reaches. Its sshd forwards connections
+  # (AllowTcpForwarding keeps its default, yes).
+  bastion:
+    <<: *lab-host
+    hostname: bastion
+    image: lemano-lab/debian-12:dev
+    networks:
+      - lab
+      - inner
+
+  # A host reachable only through the bastion: it is on the inner network
+  # alone.
+  behind-bastion:
+    <<: *lab-host
+    hostname: behind-bastion
+    image: lemano-lab/debian-13:dev
+    networks:
+      - inner
+
   # The end-to-end tests of the binary, run in the Go toolchain's image on the
   # lab's network: Docker Desktop and similar setups cannot reach that network
   # from the host. Start them with `make test-e2e-docker`, once the lab is
@@ -129,6 +149,11 @@ networks:
   # this network by name.
   lab:
     name: lemano-lab
+    internal: true
+  # Only the bastion and the host behind it are on this one: the tests
+  # cannot reach that host but through the bastion.
+  inner:
+    name: lemano-lab-inner
     internal: true
 
 volumes:

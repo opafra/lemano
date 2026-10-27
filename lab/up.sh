@@ -9,7 +9,9 @@
 #   3. makes a throwaway SSH key pair,
 #   4. starts the hosts and waits until systemd is up on every one,
 #   5. installs the public key for the lemano user,
-#   6. writes one Lemano target file per host into lab/.state/.
+#   6. writes one Lemano target file per host into lab/.state/, and the
+#      addresses of the bastion and of the host behind it, which only the
+#      bastion reaches, into lab/.state/jump/addresses.
 #
 # The tests read the target files. Host keys are not pinned here: the tests
 # do that, so that they exercise the pinning.
@@ -26,6 +28,7 @@ export MSYS_NO_PATHCONV
 cd "$(dirname "$0")"
 state=.state
 network=lemano-lab
+inner_network=lemano-lab-inner
 key_image=lemano-lab/debian-12:dev
 boot_timeout=180 # seconds, per host
 
@@ -162,6 +165,26 @@ for service in $started; do
 		'cat >/home/lemano/.ssh/authorized_keys &&
 		 chown lemano:lemano /home/lemano/.ssh/authorized_keys &&
 		 chmod 600 /home/lemano/.ssh/authorized_keys'
+
+	# The bastion and the host behind it are not targets of their own: the
+	# jump host tests reach them with the addresses written here.
+	case "$service" in
+	bastion | behind-bastion)
+		jump_network=$network
+		if [ "$service" = behind-bastion ]; then
+			jump_network=$inner_network
+		else
+			docker exec "$container" sshd -T | grep -qx 'allowtcpforwarding yes' ||
+				fail "sshd on the bastion does not forward connections"
+		fi
+		address=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$jump_network\").IPAddress}}" "$container")
+		[ -n "$address" ] || fail "no address for $service on network $jump_network"
+		mkdir -p "$state/jump"
+		printf '%s=%s\n' "$service" "$address" >>"$state/jump/addresses"
+		printf '    %-18s %-9s %s (jump host tests)\n' "$service" "$systemd_state" "$address"
+		continue
+		;;
+	esac
 
 	# The host without sudo also takes a key for root, so that a test can
 	# change it (a file mode, say) as root: the lemano account has no way to,
