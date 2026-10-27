@@ -54,6 +54,32 @@ type GenerationSummary struct {
 	// Attribution counts the generation's attributed changes by
 	// confidence; nil when it records none.
 	Attribution *AttributionCounts `json:"attribution,omitempty"`
+	// Source is the generation a revert or a trial went back to.
+	Source *int64 `json:"source,omitempty"`
+	// Changes counts the changes a revert or a trial attempted, by
+	// result; nil for other generations.
+	Changes *ChangeCounts `json:"changes,omitempty"`
+	// Trial is the trial a generation of trigger trial records: its ID
+	// and outcome.
+	Trial *TrialRef `json:"trial,omitempty"`
+	// Approval says how a revert was approved, or a trial kept: one of
+	// the Approval values.
+	Approval string `json:"approval,omitempty"`
+}
+
+// ChangeCounts counts changes by result.
+type ChangeCounts struct {
+	Applied int `json:"applied"`
+	Skipped int `json:"skipped"`
+	Failed  int `json:"failed"`
+	Unknown int `json:"unknown"`
+}
+
+// TrialRef names a trial and its outcome.
+type TrialRef struct {
+	ID        string    `json:"id"`
+	Outcome   string    `json:"outcome"`
+	ExpiresAt time.Time `json:"expiresAt"`
 }
 
 // BlindWindow is a period in which the target was not seen: from the end

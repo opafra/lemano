@@ -393,7 +393,39 @@ const (
 	// pins the new key with `lemano target rekey`, or the target presents
 	// the pinned key again.
 	ConditionHostKeyChanged = "HostKeyChanged"
+	// ConditionUnfinishedTrial: a pass found the folder of a revert's
+	// trial on the host with nothing left to finish it (no timer, as after
+	// a reboot during the window). It stays until a pass no longer finds
+	// it: `lemano target end-trial` undoes or keeps the trial.
+	ConditionUnfinishedTrial = "UnfinishedTrial"
 )
+
+// EndTrialRequest finishes a trial a pass found unfinished on a target:
+// Undo puts back the files it saved, Keep keeps the current files; either
+// removes its folder. ID names the trial when the target has several.
+type EndTrialRequest struct {
+	Filename string `json:"filename,omitempty"`
+	Name     string `json:"name"`
+	ID       string `json:"id,omitempty"`
+	Undo     bool   `json:"undo,omitempty"`
+	Keep     bool   `json:"keep,omitempty"`
+}
+
+// EndTrialResponse is what the host answered, and the pass after it.
+type EndTrialResponse struct {
+	Target string `json:"target"`
+	ID     string `json:"id"`
+	// Action is "undo" or "keep"; Result applied, skipped or failed, with
+	// the host's reason.
+	Action string `json:"action"`
+	Result string `json:"result"`
+	Reason string `json:"reason,omitempty"`
+	// Generation is the generation that records the trial's outcome, when
+	// the trial is in the target's history.
+	Generation *int64 `json:"generation,omitempty"`
+	// After is the pass run once the trial is finished.
+	After *DiscoverResult `json:"after,omitempty"`
+}
 
 // PassSummary is the short form of a pass, shown with a target.
 type PassSummary struct {
