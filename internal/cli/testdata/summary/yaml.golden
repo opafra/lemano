@@ -1,0 +1,207 @@
+formatVersion: "1.0"
+since: "2026-10-26T09:15:00Z"
+until: "2026-10-27T09:15:00Z"
+headline: "4 servers since yesterday 09:15: 1 with a condition, 1 not read, 1 changed, 1 unchanged."
+counts:
+  targets: 4
+  attention: 1
+  notRead: 1
+  changed: 1
+  unchanged: 1
+targets:
+  - name: app-01
+    state: unchanged
+    from: 3
+    to: 3
+    objectsChanged: 0
+    objectsChangedSinceBaseline: 0
+    lastCompletePass: "2026-10-27T09:05:00Z"
+    kindsNotRead: 0
+  - name: db-01
+    state: attention
+    conditions:
+      - type: HostKeyChanged
+        status: "True"
+        reason: HostKeyChanged
+        message: "the host key changed (reinstalled, or the connection is intercepted?); after checking it, pin it with: lemano target rekey db-01 --fingerprint SHA256:Yk2b"
+        lastTransitionTime: "2026-10-27T07:15:00Z"
+    from: 4
+    to: 4
+    objectsChanged: 0
+    lastCompletePass: "2026-10-27T09:05:00Z"
+    kindsNotRead: 1
+    actions:
+      - lemano target rekey db-01 --fingerprint SHA256:...
+  - name: mail-02
+    state: notRead
+    notRead:
+      - reason: overdue
+        since: "2026-10-27T06:15:00Z"
+      - reason: blindWindow
+        since: "2026-10-27T03:15:00Z"
+      - reason: unreachable
+        since: "2026-10-27T04:15:00Z"
+        passes: 4
+    from: 8
+    to: 8
+    objectsChanged: 0
+    lastCompletePass: "2026-10-27T03:15:00Z"
+    overdue: true
+    kindsNotRead: 0
+    actions:
+      - lemano history mail-02 --passes
+  - name: web-07
+    state: changed
+    from: 12
+    to: 15
+    generations:
+      - seq: 13
+        trigger: discover
+        createdAt: "2026-10-27T01:15:00Z"
+        summary: "no fact changed; objects: 1 added, 0 removed, 44 changed"
+      - seq: 14
+        trigger: discover
+        createdAt: "2026-10-27T06:15:00Z"
+        summary: "changed: kernel.running"
+      - seq: 15
+        trigger: revert
+        createdAt: "2026-10-27T07:15:00Z"
+        summary: "reverted to 9: 1 applied; approved: yes typed at a terminal"
+        source: 9
+        approval: typed
+    facts:
+      - kernel.running
+    groups:
+      - kind: Package
+        change: changed
+        count: 41
+        attribution:
+          confidence: package
+          source: apt
+          program: /usr/bin/unattended-upgrade
+          action: upgrade
+        objects:
+          - Package/bash
+          - Package/curl
+          - Package/libc6
+          - Package/libssl3
+          - Package/openssl
+          - Package/perl
+          - Package/python3
+          - Package/sudo
+          - Package/tzdata
+          - Package/vim
+        more: 31
+      - kind: File
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - File//etc/hosts
+      - kind: File
+        change: changed
+        count: 1
+        attribution:
+          confidence: evidence
+          source: sudo
+          user: alice
+          program: /usr/bin/vi
+        objects:
+          - File//etc/nginx/nginx.conf
+      - kind: File
+        change: changed
+        count: 1
+        attribution:
+          confidence: lemano
+          source: revert
+          generation: 15
+        objects:
+          - File//etc/sysctl.d/99-lemano.conf
+      - kind: Package
+        change: added
+        count: 1
+        attribution:
+          confidence: package
+          source: apt
+          user: alice
+          program: apt-get
+          action: install
+        objects:
+          - Package/nginx
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k0
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k1
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k2
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k3
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k4
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k5
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k6
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k7
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k8
+      - kind: Sysctl
+        change: changed
+        count: 1
+        attribution:
+          confidence: unknown
+        objects:
+          - Sysctl/net.core.k9
+    objectsChanged: 55
+    objectsChangedSinceBaseline: 7
+    lastCompletePass: "2026-10-27T09:05:00Z"
+    kindsNotRead: 0
+    actions:
+      - lemano diff web-07 12 15

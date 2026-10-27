@@ -1,0 +1,24 @@
+4 servers since yesterday 09:15: 1 with a condition, 1 not read, 1 changed, 1 unchanged.
+
+db-01: needs attention
+  HostKeyChanged for 2h: the host key changed (reinstalled, or the connection is intercepted?); after checking it, pin it with: lemano target rekey db-01 --fingerprint SHA256:Yk2b
+  next: lemano target rekey db-01 --fingerprint SHA256:...
+
+mail-02: not read
+  next pass overdue by 3h
+  not seen for 6h (blind window open)
+  unreachable for 5h (4 passes)
+  next: lemano history mail-02 --passes
+
+web-07: changed, generation 12 -> 15
+  41 packages upgraded by apt (unattended-upgrade): bash, curl, libc6 and 38 more
+  File /etc/hosts changed (unknown)
+  File /etc/nginx/nginx.conf changed by alice (sudo)
+  File /etc/sysctl.d/99-lemano.conf changed by a revert (generation 15)
+  Package nginx installed by alice (apt-get)
+  Sysctl net.core.k0 changed (unknown)
+  Sysctl net.core.k1 changed (unknown)
+  and 8 more: lemano diff web-07 12 15
+  generation 15: reverted to 9: 1 applied; approved: yes typed at a terminal
+  facts changed: kernel.running
+  next: lemano diff web-07 12 15

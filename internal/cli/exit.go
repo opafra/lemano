@@ -38,8 +38,9 @@ const (
 	// design and never give this code. A revert gives it when a change
 	// was not applied (a file changed since the preview, a failed check).
 	ExitPartial = 7
-	// ExitChanged: discover --detailed-exitcode wrote at least one
-	// generation and nothing failed. Any failure (1 to 7, 130) takes
+	// ExitChanged: with --detailed-exitcode, discover wrote at least one
+	// generation and nothing failed, or summary found a target that
+	// needs attention. Any failure (1 to 7, 130) takes
 	// precedence, so a change never hides one.
 	ExitChanged = 8
 	// ExitInterrupted: the command was interrupted (Ctrl-C), as 128 plus

@@ -44,6 +44,9 @@ type Interface interface {
 	// GetObjects returns the objects of a generation of a target, with the
 	// conditions and notes their kinds declare.
 	GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error)
+	// Summary says what changed on targets in a period, who did it and
+	// what needs attention, from the store alone.
+	Summary(ctx context.Context, req v1alpha1.SummaryRequest) (*v1alpha1.Summary, error)
 	// Baseline sets or shows a target's baseline.
 	Baseline(ctx context.Context, req v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error)
 	// Verify checks a target's hash chain.

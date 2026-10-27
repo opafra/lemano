@@ -1,0 +1,31 @@
+# HELP lemano_last_complete_pass_timestamp_seconds When the latest discovery pass that read the whole target started, in seconds since the Unix epoch.
+# TYPE lemano_last_complete_pass_timestamp_seconds gauge
+lemano_last_complete_pass_timestamp_seconds{target="app-01"} 1793091900
+lemano_last_complete_pass_timestamp_seconds{target="db-01"} 1793091900
+lemano_last_complete_pass_timestamp_seconds{target="mail-02"} 1793070900
+lemano_last_complete_pass_timestamp_seconds{target="web-07"} 1793091900
+# HELP lemano_pass_overdue 1 when the target's next discovery pass is due and has not run, else 0.
+# TYPE lemano_pass_overdue gauge
+lemano_pass_overdue{target="app-01"} 0
+lemano_pass_overdue{target="db-01"} 0
+lemano_pass_overdue{target="mail-02"} 1
+lemano_pass_overdue{target="web-07"} 0
+# HELP lemano_objects_changed Objects added, removed or changed on the target in the summary's period.
+# TYPE lemano_objects_changed gauge
+lemano_objects_changed{target="app-01"} 0
+lemano_objects_changed{target="db-01"} 0
+lemano_objects_changed{target="mail-02"} 0
+lemano_objects_changed{target="web-07"} 55
+# HELP lemano_objects_changed_since_baseline Objects of the target's latest generation not in sync with its baseline; absent without a baseline.
+# TYPE lemano_objects_changed_since_baseline gauge
+lemano_objects_changed_since_baseline{target="app-01"} 0
+lemano_objects_changed_since_baseline{target="web-07"} 7
+# HELP lemano_kinds_not_read Kinds the target's latest generation did not read: failed, skipped because they need root, or not supported.
+# TYPE lemano_kinds_not_read gauge
+lemano_kinds_not_read{target="app-01"} 0
+lemano_kinds_not_read{target="db-01"} 1
+lemano_kinds_not_read{target="mail-02"} 0
+lemano_kinds_not_read{target="web-07"} 0
+# HELP lemano_condition 1 for each open condition of the target, by its type.
+# TYPE lemano_condition gauge
+lemano_condition{target="db-01",condition="HostKeyChanged"} 1

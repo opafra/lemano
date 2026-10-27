@@ -140,8 +140,9 @@ Exit codes:
        target import ansible, when a host could not be imported, and
        revert, when a change was not applied (a file changed since the
        preview, a failed validation)
-  8    changed: only with discover --detailed-exitcode, when at least one
-       generation was written and nothing failed
+  8    changed: only with --detailed-exitcode: discover, when at least one
+       generation was written and nothing failed; summary, when at least
+       one target needs attention
   130  interrupted
 With several targets the highest failure code is returned, and a failure
 always takes precedence over 8. New codes may be added;
@@ -170,6 +171,7 @@ treat any code not listed here as a failure.`,
 		a.getCommand(),
 		a.historyCommand(),
 		a.diffCommand(),
+		a.summaryCommand(),
 		a.revertCommand(),
 		a.baselineCommand(),
 		a.verifyCommand(),

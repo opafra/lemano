@@ -396,6 +396,19 @@ func (l *local) History(ctx context.Context, req v1alpha1.HistoryRequest) (*v1al
 	return resp, apiErr(err)
 }
 
+func (l *local) Summary(ctx context.Context, req v1alpha1.SummaryRequest) (*v1alpha1.Summary, error) {
+	sel, err := targets.ParseSelector(req.Selector)
+	if err != nil {
+		return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonInvalid, Message: err.Error()}
+	}
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.Summary(ctx, engine.SummaryInput{Names: req.Names, Selector: sel, Since: req.Since})
+	return resp, apiErr(err)
+}
+
 func (l *local) Diff(ctx context.Context, req v1alpha1.DiffRequest) (*v1alpha1.Diff, error) {
 	eng, err := l.engine(ctx)
 	if err != nil {

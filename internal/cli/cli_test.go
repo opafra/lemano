@@ -28,6 +28,7 @@ type fakeClient struct {
 	verify   func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error)
 	unlock   func(v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
 	baseline func(v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error)
+	summary  func(v1alpha1.SummaryRequest) (*v1alpha1.Summary, error)
 
 	setSecret    func(v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error)
 	listSecrets  func() (*v1alpha1.SecretList, error)
@@ -112,6 +113,13 @@ func (f *fakeClient) Baseline(_ context.Context, r v1alpha1.BaselineRequest) (*v
 		return nil, f.unexpected("Baseline")
 	}
 	return f.baseline(r)
+}
+
+func (f *fakeClient) Summary(_ context.Context, r v1alpha1.SummaryRequest) (*v1alpha1.Summary, error) {
+	if f.summary == nil {
+		return nil, f.unexpected("Summary")
+	}
+	return f.summary(r)
 }
 
 func (f *fakeClient) Verify(_ context.Context, r v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error) {
