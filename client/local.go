@@ -168,15 +168,16 @@ func (l *local) engine(ctx context.Context) (*engine.Engine, error) {
 		return nil, engine.APIError(err)
 	}
 	eng, err := engine.New(engine.Config{
-		Store:    st,
-		Locker:   l.newLocker(st, l.opts.EngineVersion, l.log),
-		Connect:  func(acceptNew bool) (connector.Connector, error) { return l.connect(knownHosts, acceptNew) },
-		Rekeyer:  rk,
-		Resolver: l.resolver,
-		Logger:   l.log,
-		Version:  l.opts.EngineVersion,
-		Actor:    actor(),
-		Via:      "cli",
+		Store:     st,
+		Locker:    l.newLocker(st, l.opts.EngineVersion, l.log),
+		Connect:   func(acceptNew bool) (connector.Connector, error) { return l.connect(knownHosts, acceptNew) },
+		Rekeyer:   rk,
+		Resolver:  l.resolver,
+		Logger:    l.log,
+		Version:   l.opts.EngineVersion,
+		Actor:     actor(),
+		Via:       "cli",
+		WriteStep: writeStep{},
 	})
 	if err != nil {
 		_ = st.Close()
