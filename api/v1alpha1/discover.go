@@ -75,6 +75,8 @@ type DiscoverResult struct {
 	Volatile *Volatile `json:"volatile,omitempty"`
 	// HostKey is the host key the target presented.
 	HostKey *HostKey `json:"hostKey,omitempty"`
+	// Connection is how the target was reached.
+	Connection *Connection `json:"connection,omitempty"`
 	// Errors lists what the pass could not read, expected privilege gaps
 	// included.
 	Errors []PassError `json:"errors,omitempty"`

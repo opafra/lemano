@@ -16,6 +16,10 @@ const (
 	// EnvPassphrase holds a passphrase that seals the store instead of
 	// the key file.
 	EnvPassphrase = "LEMANO_PASSPHRASE" //nolint:gosec // G101: the name of an environment variable, not a credential
+	// EnvSSHConfig names the ssh configuration file that connection
+	// settings are resolved from, or "none" to read none, unless the
+	// caller gives one.
+	EnvSSHConfig = "LEMANO_SSH_CONFIG"
 )
 
 // Interface is what a client of the engine can do. Every method returns

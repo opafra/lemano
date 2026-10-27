@@ -71,11 +71,17 @@ type RekeyRequest struct {
 	// Filename, if set, is where the target's file is read from; otherwise
 	// the copy the store keeps from the last discover is used.
 	Filename string `json:"filename,omitempty"`
+	// Jump, if set, names one of the target's jump hosts, as host:port or
+	// host: that hop's key is re-pinned instead of the target's.
+	Jump string `json:"jump,omitempty"`
 }
 
 // RekeyResponse names the key now pinned.
 type RekeyResponse struct {
-	Target  string  `json:"target"`
+	Target string `json:"target"`
+	// Jump is the jump host whose key was pinned, as host:port; empty
+	// for the target's own key.
+	Jump    string  `json:"jump,omitempty"`
 	HostKey HostKey `json:"hostKey"`
 }
 

@@ -85,6 +85,70 @@ type ConnectorSpec struct {
 	// Empty in the copies of targets stored before it existed, which
 	// means PrivilegeRoot.
 	Privilege string `json:"privilege,omitempty"`
+	// SSHConfig is false when the target file turns off reading the
+	// user's ssh configuration; nil means true.
+	SSHConfig *bool `json:"sshConfig,omitempty"`
+	// Defaulted names the settings the target file leaves out (port,
+	// user, credential): their values above are Lemano's defaults, which
+	// the user's ssh configuration may replace (see the status's
+	// connection). Empty in the copies of targets stored before it
+	// existed, which means every setting was stated.
+	Defaulted []string `json:"defaulted,omitempty"`
+}
+
+// The states of [Connection.SSHConfig].
+const (
+	// SSHConfigRead: the settings were resolved with the local ssh client.
+	SSHConfigRead = "read"
+	// SSHConfigOff: reading the ssh configuration is turned off.
+	SSHConfigOff = "off"
+	// SSHConfigUnavailable: the local ssh client is missing or cannot
+	// print its configuration; the target file's settings were used.
+	SSHConfigUnavailable = "unavailable"
+)
+
+// The values of [Connection.Sources].
+const (
+	SourceTarget    = "target"
+	SourceSSHConfig = "sshConfig"
+	SourceDefault   = "default"
+)
+
+// Connection is how a target is reached: the settings in effect once the
+// user's ssh configuration is applied, and where each came from. It never
+// holds a proxy command, only whether there is one.
+type Connection struct {
+	// SSHConfig says whether the ssh configuration was read: read, off or
+	// unavailable.
+	SSHConfig string `json:"sshConfig"`
+	// SSHConfigReason says why it was not read.
+	SSHConfigReason string `json:"sshConfigReason,omitempty"`
+	// Host is the host name or address connected to, after any HostName
+	// from the ssh configuration; host keys are pinned under it.
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	User string `json:"user"`
+	// IdentityFiles are the key files from the ssh configuration, tried
+	// after the target's credential.
+	IdentityFiles  []string `json:"identityFiles,omitempty"`
+	IdentitiesOnly bool     `json:"identitiesOnly,omitempty"`
+	// IdentityAgent is the agent socket the ssh configuration names, or
+	// "none".
+	IdentityAgent string `json:"identityAgent,omitempty"`
+	// Jumps are the jump hosts gone through, in order, as user@host:port.
+	Jumps []string `json:"jumps,omitempty"`
+	// ProxyCommand is set when the connection goes through a proxy
+	// command.
+	ProxyCommand bool `json:"proxyCommand,omitempty"`
+	// ConnectTimeout is the connect timeout in effect, as a Go duration.
+	ConnectTimeout string `json:"connectTimeout,omitempty"`
+	// Sources says where each setting came from: target (the target
+	// file), sshConfig or default. Keys: host, port, user, identityFile,
+	// identityAgent, proxyJump, proxyCommand, connectTimeout.
+	Sources map[string]string `json:"sources,omitempty"`
+	// Notes are parts of the ssh configuration that were ignored, and
+	// why.
+	Notes []string `json:"notes,omitempty"`
 }
 
 // The values of a connector's privilege.
@@ -135,6 +199,8 @@ type TargetStatus struct {
 	// Baseline is the target's baseline, if one was set, and how the
 	// latest generation compares with it.
 	Baseline *BaselineStatus `json:"baseline,omitempty"`
+	// Connection is how the latest discover reached the target.
+	Connection *Connection `json:"connection,omitempty"`
 	// Conditions are the target's conditions, such as IdentityChanged.
 	Conditions []Condition `json:"conditions"`
 	// ObjectConditions counts the objects of the latest generation that

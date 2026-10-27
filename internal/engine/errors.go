@@ -47,6 +47,10 @@ func APIError(err error) *v1alpha1.Error {
 	}
 	e := &v1alpha1.Error{Reason: v1alpha1.ReasonInternal, Message: err.Error()}
 
+	var jump *connector.JumpHostError
+	if errors.As(err, &jump) {
+		e.JumpHost = jump.Address
+	}
 	var (
 		held      *LockHeldError
 		unknown   *connector.UnknownHostKeyError
@@ -80,7 +84,8 @@ func APIError(err error) *v1alpha1.Error {
 		e.Reason = v1alpha1.ReasonIdentityChanged
 		e.Target = identity.target
 	case errors.Is(err, connector.ErrUnreachable), errors.Is(err, connector.ErrAuth),
-		errors.Is(err, connector.ErrCredential), errors.Is(err, connector.ErrTimeout):
+		errors.Is(err, connector.ErrCredential), errors.Is(err, connector.ErrTimeout),
+		errors.Is(err, connector.ErrSSHConfig):
 		e.Reason = v1alpha1.ReasonUnreachable
 	case errors.As(err, &loadErrs):
 		e.Reason = v1alpha1.ReasonInvalidTargets

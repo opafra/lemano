@@ -34,7 +34,12 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 				Connect: to.Connect.String(), Command: to.Command.String(), Pass: to.Pass.String(),
 			},
 			Privilege: cmp.Or(c.Privilege, targets.PrivilegeRoot),
+			Defaulted: slices.Clone(c.Defaulted),
 		}},
+	}
+	if !c.SSHConfig {
+		off := false
+		out.Spec.Connector.SSHConfig = &off
 	}
 	if len(t.Labels) > 0 {
 		out.Metadata.Labels = maps.Clone(t.Labels)
@@ -50,10 +55,22 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 }
 
 // connectorTarget turns a target's API form back into what a connector
-// needs.
+// needs. The settings its file left out stay empty, for the user's ssh
+// configuration to fill.
 func connectorTarget(t v1alpha1.Target) (connector.Target, error) {
 	c := t.Spec.Connector
-	out := connector.Target{Name: t.Metadata.Name, Host: c.Host, Port: c.Port, User: c.User, Credential: c.Credential}
+	out := connector.Target{Name: t.Metadata.Name, Host: c.Host, Port: c.Port, User: c.User, Credential: c.Credential,
+		SSHConfig: c.SSHConfig == nil || *c.SSHConfig}
+	for _, d := range c.Defaulted {
+		switch d {
+		case targets.SettingPort:
+			out.Port = 0
+		case targets.SettingUser:
+			out.User = ""
+		case targets.SettingCredential:
+			out.Credential = ""
+		}
+	}
 	for _, d := range []struct {
 		name string
 		s    string
@@ -150,7 +167,7 @@ func removeCondition(conds []condition, typ string) []condition {
 // markHostKeyChanged records on the target that it presented a host key
 // other than the pinned one. While the same key keeps being presented, the
 // condition keeps the time of the first refusal.
-func (p *pass) markHostKeyChanged(ctx context.Context, st *store.Target, presented string) error {
+func (p *pass) markHostKeyChanged(ctx context.Context, st *store.Target, presented, jump string) error {
 	conds, err := readConditions(*st)
 	if err != nil {
 		return err
@@ -158,11 +175,15 @@ func (p *pass) markHostKeyChanged(ctx context.Context, st *store.Target, present
 	if c, had := findCondition(conds, v1alpha1.ConditionHostKeyChanged); had && c.Observed == presented {
 		return nil
 	}
+	msg := "the host key changed (reinstalled, or the connection is intercepted?); after checking it, pin it with: lemano target rekey " + st.Name + " --fingerprint " + presented
+	if jump != "" {
+		msg = "the host key of jump host " + jump + " changed (reinstalled, or the connection is intercepted?); after checking it, pin it with: lemano target rekey " + st.Name + " --jump " + jump + " --fingerprint " + presented
+	}
 	conds = setCondition(conds, condition{
 		Type:               v1alpha1.ConditionHostKeyChanged,
 		Status:             "True",
 		Reason:             "HostKeyChanged",
-		Message:            "the host key changed (reinstalled, or the connection is intercepted?); after checking it, pin it with: lemano target rekey " + st.Name + " --fingerprint " + presented,
+		Message:            msg,
 		LastTransitionTime: p.e.now().UTC(),
 		Observed:           presented,
 	})
@@ -261,6 +282,11 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 		return v1alpha1.Target{}, err
 	}
 	status := &v1alpha1.TargetStatus{TargetUID: st.UID, Conditions: []v1alpha1.Condition{}}
+	if t.Status != nil {
+		// The copy of the target the store keeps carries how its last
+		// discover reached it.
+		status.Connection = t.Status.Connection
+	}
 	if st.MachineAppID != "" || st.HostKeySHA256 != "" {
 		status.Identity = &v1alpha1.Identity{MachineAppID: st.MachineAppID, HostKeySHA256: st.HostKeySHA256}
 	}
@@ -332,8 +358,9 @@ func apiFacts(f discovery.Facts) *v1alpha1.Facts {
 }
 
 // RekeyTarget pins the host key t presents now, if its fingerprint is
-// exactly fingerprint.
-func (e *Engine) RekeyTarget(ctx context.Context, t v1alpha1.Target, fingerprint string) (*v1alpha1.RekeyResponse, error) {
+// exactly fingerprint. With jump, it pins the key of that jump host of t
+// instead, reached through the hops before it.
+func (e *Engine) RekeyTarget(ctx context.Context, t v1alpha1.Target, fingerprint, jump string) (*v1alpha1.RekeyResponse, error) {
 	if e.rekeyer == nil {
 		return nil, errors.New("rekey: no SSH connector configured")
 	}
@@ -348,11 +375,21 @@ func (e *Engine) RekeyTarget(ctx context.Context, t v1alpha1.Target, fingerprint
 	}
 	defer e.release(ctx, name, lk)
 
+	if ct, _, err = e.resolve(ctx, ct); err != nil {
+		return nil, err
+	}
+	resp := &v1alpha1.RekeyResponse{Target: name}
+	if jump != "" {
+		if ct, err = jumpTarget(ct, jump); err != nil {
+			return nil, err
+		}
+		resp.Jump = ct.Address()
+	}
 	k, err := e.rekeyer.Rekey(ctx, ct, fingerprint)
 	if err != nil {
 		return nil, err
 	}
-	e.log.Info("host key pinned", "target", name, "fingerprint", k.Fingerprint)
+	e.log.Info("host key pinned", "target", name, "jump", resp.Jump, "fingerprint", k.Fingerprint)
 	// The key is pinned again: a HostKeyChanged condition is answered.
 	st, err := e.store.Target(ctx, name)
 	switch {
@@ -364,7 +401,8 @@ func (e *Engine) RekeyTarget(ctx context.Context, t v1alpha1.Target, fingerprint
 			return nil, err
 		}
 	}
-	return &v1alpha1.RekeyResponse{Target: t.Metadata.Name, HostKey: *apiHostKey(k)}, nil
+	resp.HostKey = *apiHostKey(k)
+	return resp, nil
 }
 
 // StoredTarget returns the copy of a target the store keeps from its last

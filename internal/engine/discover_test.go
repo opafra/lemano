@@ -303,7 +303,7 @@ func TestHostKeyChangedCondition(t *testing.T) {
 	t.Run("cleared by rekey", func(t *testing.T) {
 		h := refused(t)
 		h.eng.rekeyer = stubRekeyer{}
-		if _, err := h.eng.RekeyTarget(t.Context(), TargetFromFile(ts[0]), presented.Fingerprint); err != nil {
+		if _, err := h.eng.RekeyTarget(t.Context(), TargetFromFile(ts[0]), presented.Fingerprint, ""); err != nil {
 			t.Fatal(err)
 		}
 		if conds := conditions(t, h); len(conds) != 0 {

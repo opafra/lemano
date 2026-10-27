@@ -51,8 +51,10 @@ func newWorld(t *testing.T) *world {
 		home:    home,
 		targets: filepath.Join(home, "targets"),
 		store:   filepath.Join(home, ".local", "share", "lemano", "lemano.db"),
-		env:     map[string]string{},
-		fake:    fake.New(),
+		// The person running the tests may have an ssh configuration;
+		// it must not change where the fake targets are.
+		env:  map[string]string{client.EnvSSHConfig: "none"},
+		fake: fake.New(),
 	}
 	if err := os.MkdirAll(w.targets, 0o700); err != nil {
 		t.Fatal(err)

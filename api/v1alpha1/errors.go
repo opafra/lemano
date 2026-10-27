@@ -63,6 +63,10 @@ type Error struct {
 	// PinnedKeys are the keys pinned for the target, for
 	// ReasonHostKeyChanged.
 	PinnedKeys []HostKey `json:"pinnedKeys,omitempty"`
+	// JumpHost is the jump host, as host:port, when the error happened
+	// there rather than at the target: HostKey and PinnedKeys are then
+	// that hop's.
+	JumpHost string `json:"jumpHost,omitempty"`
 }
 
 // Error returns the message.

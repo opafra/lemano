@@ -11,11 +11,13 @@ import (
 	"log/slog"
 	"os"
 	"os/user"
+	"path/filepath"
 	"sync"
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/connector/ssh"
+	"github.com/opafra/lemano/internal/connector/sshconfig"
 	"github.com/opafra/lemano/internal/crypto"
 	"github.com/opafra/lemano/internal/engine"
 	"github.com/opafra/lemano/internal/store"
@@ -32,6 +34,11 @@ type Options struct {
 	// KnownHostsPath pins host keys; empty means
 	// $XDG_CONFIG_HOME/lemano/known_hosts.
 	KnownHostsPath string
+	// SSHConfig is the ssh configuration file targets' connection
+	// settings are resolved from, as ssh -F takes it: a path, or "none"
+	// to read no configuration. Empty means LEMANO_SSH_CONFIG, else the
+	// files ssh itself reads (~/.ssh/config and the system-wide file).
+	SSHConfig string
 	// EngineVersion is the release version recorded in generations.
 	EngineVersion string
 	// Logger receives the engine's logs; nil discards them.
@@ -45,6 +52,7 @@ type local struct {
 	opts       Options
 	passphrase string
 	log        *slog.Logger
+	resolver   engine.Resolver
 
 	// Seams for tests; production values are set by NewLocal.
 	connect   func(knownHosts string, acceptNew bool) (connector.Connector, error)
@@ -86,8 +94,16 @@ func newLocal(opts Options) (*local, error) {
 			return nil, engine.APIError(err)
 		}
 	}
+	if opts.SSHConfig == "" {
+		opts.SSHConfig = getenv(EnvSSHConfig)
+	}
+	resolver, err := newResolver(opts.SSHConfig)
+	if err != nil {
+		return nil, engine.APIError(err)
+	}
 	l := &local{
 		opts:       opts,
+		resolver:   resolver,
 		passphrase: getenv(EnvPassphrase),
 		log:        opts.Logger,
 		connect: func(knownHosts string, acceptNew bool) (connector.Connector, error) {
@@ -132,14 +148,15 @@ func (l *local) engine(ctx context.Context) (*engine.Engine, error) {
 		return nil, engine.APIError(err)
 	}
 	eng, err := engine.New(engine.Config{
-		Store:   st,
-		Locker:  l.newLocker(st, l.opts.EngineVersion, l.log),
-		Connect: func(acceptNew bool) (connector.Connector, error) { return l.connect(knownHosts, acceptNew) },
-		Rekeyer: rk,
-		Logger:  l.log,
-		Version: l.opts.EngineVersion,
-		Actor:   actor(),
-		Via:     "cli",
+		Store:    st,
+		Locker:   l.newLocker(st, l.opts.EngineVersion, l.log),
+		Connect:  func(acceptNew bool) (connector.Connector, error) { return l.connect(knownHosts, acceptNew) },
+		Rekeyer:  rk,
+		Resolver: l.resolver,
+		Logger:   l.log,
+		Version:  l.opts.EngineVersion,
+		Actor:    actor(),
+		Via:      "cli",
 	})
 	if err != nil {
 		_ = st.Close()
@@ -147,6 +164,25 @@ func (l *local) engine(ctx context.Context) (*engine.Engine, error) {
 	}
 	l.store, l.eng = st, eng
 	return eng, nil
+}
+
+// newResolver returns the resolver of connection settings for config, a
+// value of Options.SSHConfig. A relative path is made absolute here, so it
+// means the same file whatever directory ssh runs in.
+func newResolver(config string) (engine.Resolver, error) {
+	opts := sshconfig.Options{ConfigFile: config}
+	switch config {
+	case "":
+	case sshconfig.NoConfig:
+		opts.Off = "turned off with --ssh-config none or " + EnvSSHConfig + "=none"
+	default:
+		abs, err := filepath.Abs(config)
+		if err != nil {
+			return nil, fmt.Errorf("ssh configuration %s: %w", config, err)
+		}
+		opts.ConfigFile = abs
+	}
+	return sshconfig.New(opts), nil
 }
 
 // actor names the operating-system user running the client.
@@ -318,7 +354,7 @@ func (l *local) RekeyTarget(ctx context.Context, req v1alpha1.RekeyRequest) (*v1
 	} else if t, err = eng.StoredTarget(ctx, req.Name); err != nil {
 		return nil, apiErr(err)
 	}
-	resp, err := eng.RekeyTarget(ctx, t, req.Fingerprint)
+	resp, err := eng.RekeyTarget(ctx, t, req.Fingerprint, req.Jump)
 	return resp, apiErr(err)
 }
 

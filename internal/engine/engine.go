@@ -42,6 +42,9 @@ type Config struct {
 	Connect func(acceptNewHostKey bool) (connector.Connector, error)
 	// Rekeyer re-pins host keys; nil makes RekeyTarget fail.
 	Rekeyer Rekeyer
+	// Resolver fills targets' connection settings from the user's ssh
+	// configuration; nil connects with the target files' settings only.
+	Resolver Resolver
 	// Logger receives the engine's logs; nil discards them.
 	Logger *slog.Logger
 	// Version is the engine's release version, recorded in generations.
@@ -58,16 +61,17 @@ type Config struct {
 // Engine runs discovery passes and answers questions about the recorded
 // history. Its methods are safe for concurrent use.
 type Engine struct {
-	store   *store.Store
-	locker  Locker
-	connect func(bool) (connector.Connector, error)
-	rekeyer Rekeyer
-	log     *slog.Logger
-	version string
-	actor   string
-	via     string
-	kinds   *kinds.Set
-	now     func() time.Time
+	store    *store.Store
+	locker   Locker
+	connect  func(bool) (connector.Connector, error)
+	rekeyer  Rekeyer
+	resolver Resolver
+	log      *slog.Logger
+	version  string
+	actor    string
+	via      string
+	kinds    *kinds.Set
+	now      func() time.Time
 
 	// condEnv builds the condition environment at its first use.
 	condOnce     sync.Once
@@ -86,16 +90,17 @@ func New(cfg Config) (*Engine, error) {
 		return nil, errors.New("engine: no connector")
 	}
 	e := &Engine{
-		store:   cfg.Store,
-		locker:  cfg.Locker,
-		connect: cfg.Connect,
-		rekeyer: cfg.Rekeyer,
-		log:     cfg.Logger,
-		version: cfg.Version,
-		actor:   cfg.Actor,
-		via:     cfg.Via,
-		kinds:   cfg.Kinds,
-		now:     time.Now,
+		store:    cfg.Store,
+		locker:   cfg.Locker,
+		connect:  cfg.Connect,
+		rekeyer:  cfg.Rekeyer,
+		resolver: cfg.Resolver,
+		log:      cfg.Logger,
+		version:  cfg.Version,
+		actor:    cfg.Actor,
+		via:      cfg.Via,
+		kinds:    cfg.Kinds,
+		now:      time.Now,
 	}
 	if e.kinds == nil {
 		// Every declaration is checked here, at start, so a broken kind

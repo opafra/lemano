@@ -252,7 +252,13 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	case err != nil:
 		return err
 	}
-	spec, err := jsonOf(apiTarget(p.target))
+	ct, connection, resolveErr := e.resolve(ctx, p.target.ToConnector())
+	stored := apiTarget(p.target)
+	if connection != nil {
+		p.result.Connection = connection
+		stored.Status = &v1alpha1.TargetStatus{Connection: connection}
+	}
+	spec, err := jsonOf(stored)
 	if err != nil {
 		return err
 	}
@@ -261,8 +267,11 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return err
 	}
 
-	log.Debug("connecting", "address", p.target.ToConnector().Address())
-	sess, err := conn.Open(ctx, p.target.ToConnector())
+	var sess connector.Session
+	if err = resolveErr; err == nil {
+		log.Debug("connecting", "address", ct.Address(), "jumps", len(ct.Jumps))
+		sess, err = conn.Open(ctx, ct)
+	}
 	if err != nil {
 		p.rec.Result = store.PassUnreachable
 		if ctx.Err() != nil {
@@ -273,10 +282,15 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		p.addError("connector", "connect", err.Error())
 		var changed *connector.ChangedHostKeyError
 		if errors.As(err, &changed) {
-			if cerr := p.markHostKeyChanged(ctx, &st, changed.Presented.Fingerprint); cerr != nil {
+			var jump string
+			var jerr *connector.JumpHostError
+			if errors.As(err, &jerr) {
+				jump = jerr.Address
+			}
+			if cerr := p.markHostKeyChanged(ctx, &st, changed.Presented.Fingerprint, jump); cerr != nil {
 				return errors.Join(err, cerr)
 			}
-			log.Warn("host key changed: the pass was refused", "presented", changed.Presented.Fingerprint)
+			log.Warn("host key changed: the pass was refused", "presented", changed.Presented.Fingerprint, "jump", jump)
 		}
 		return errors.Join(err, p.record(ctx, nil))
 	}
