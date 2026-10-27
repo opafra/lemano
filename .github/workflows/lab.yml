@@ -69,6 +69,13 @@ jobs:
             --env GOPROXY=off --env GOTOOLCHAIN=local \
             "$GO_IMAGE" make test-integration
 
+      # The tests that use a real Ansible are skipped in the plain Go image.
+      # This one is that image plus ansible-core, installed from requirements
+      # that pin every file by hash. It is built here, with network access;
+      # the tests that run in it have none.
+      - name: Build the end-to-end test image
+        run: docker build --tag lemano-ansible-runner:ci lab/images/ansible-runner
+
       # The full set: `make test-e2e` leaves out the slow hand-change
       # scenarios, which a pull request's checks should still run.
       - name: End-to-end tests
@@ -81,7 +88,7 @@ jobs:
             --env HOME=/tmp --env GOCACHE=/tmp/gocache \
             --env GOMODCACHE=/gomodcache --env GOFLAGS=-mod=readonly \
             --env GOPROXY=off --env GOTOOLCHAIN=local \
-            "$GO_IMAGE" make test-e2e-full
+            lemano-ansible-runner:ci make test-e2e-full
 
       - name: Show the lab's state
         if: failure()
