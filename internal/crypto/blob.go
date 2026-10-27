@@ -80,31 +80,61 @@ func parseSealed(b []byte) (sealedBlob, error) {
 // must be passed to Open, and the sealed bytes.
 func (r *Keyring) Seal(plaintext []byte) (KeyedHash, []byte, error) {
 	id := r.Hash(plaintext)
+	out, err := r.sealAs(id, plaintext)
+	return id, out, err
+}
+
+// labelPrefix separates the identifiers of labelled values from the keyed
+// hashes of blob contents.
+const labelPrefix = "lemano.label\x00"
+
+// labelID is the identifier a labelled value is sealed under: the keyed
+// hash of its label, never of the value.
+func (r *Keyring) labelID(label string) KeyedHash {
+	return r.Hash([]byte(labelPrefix + label))
+}
+
+// SealLabelled encrypts plaintext as Seal does, under a fresh data key
+// wrapped by the current wrapping key, but binds it to label instead of
+// to the plaintext's keyed hash: the label (a secret's name, say) is
+// authenticated with it, so the sealed bytes cannot be opened under
+// another label, and nothing derived from the plaintext is kept.
+func (r *Keyring) SealLabelled(label string, plaintext []byte) ([]byte, error) {
+	return r.sealAs(r.labelID(label), plaintext)
+}
+
+// OpenLabelled authenticates and decrypts what SealLabelled sealed under
+// label. Any other label fails with ErrAuthFailed.
+func (r *Keyring) OpenLabelled(label string, sealed []byte) ([]byte, error) {
+	return r.Open(r.labelID(label), sealed)
+}
+
+// sealAs seals plaintext with id as its additional authenticated data.
+func (r *Keyring) sealAs(id KeyedHash, plaintext []byte) ([]byte, error) {
 	if len(plaintext) > maxContentSize {
-		return id, nil, fmt.Errorf("seal blob %s: content of %d bytes exceeds the limit of %d", id, len(plaintext), maxContentSize)
+		return nil, fmt.Errorf("seal blob %s: content of %d bytes exceeds the limit of %d", id, len(plaintext), maxContentSize)
 	}
 	dataKey, err := randomBytes(KeySize)
 	if err != nil {
-		return id, nil, fmt.Errorf("seal blob %s: %w", id, err)
+		return nil, fmt.Errorf("seal blob %s: %w", id, err)
 	}
 	defer clear(dataKey)
 	dataNonce, err := randomBytes(nonceSize)
 	if err != nil {
-		return id, nil, fmt.Errorf("seal blob %s: %w", id, err)
+		return nil, fmt.Errorf("seal blob %s: %w", id, err)
 	}
 	dataAEAD, err := newGCM(dataKey)
 	if err != nil {
-		return id, nil, fmt.Errorf("seal blob %s: %w", id, err)
+		return nil, fmt.Errorf("seal blob %s: %w", id, err)
 	}
 
 	out := make([]byte, 0, headerSize+len(plaintext)+tagSize)
 	out, err = appendSealedKey(out, r.keys.wrap[0], id, dataKey)
 	if err != nil {
-		return id, nil, fmt.Errorf("seal blob %s: %w", id, err)
+		return nil, fmt.Errorf("seal blob %s: %w", id, err)
 	}
 	out = append(out, dataNonce...)
-	out = dataAEAD.Seal(out, dataNonce, plaintext, contentAAD(id))
-	return id, out, nil
+	return dataAEAD.Seal(out, dataNonce, plaintext, contentAAD(id)), nil
 }
 
 // Open authenticates and decrypts a sealed blob. id is the keyed hash
