@@ -41,14 +41,16 @@ type sudoPassword struct {
 	used    bool
 }
 
-// newSudoPassword returns the sudo password of t, or nil when t has none.
-func (c *Connector) newSudoPassword(ctx context.Context, t connector.Target) (*sudoPassword, error) {
+// newSudoPassword returns the sudo password of t, or nil when t has none. pre
+// is the password if it was fetched ahead of the connection, else nil.
+func (c *Connector) newSudoPassword(ctx context.Context, t connector.Target, pre *connector.PasswordResult) (*sudoPassword, error) {
 	if t.SudoPassword == "" {
 		return nil, nil
 	}
 	ref, _ := connector.ParseSecretRef(t.SudoPassword) // checked by Validate
 	nonce := make([]byte, 12)
 	if _, err := rand.Read(nonce); err != nil {
+		wipeResult(pre)
 		return nil, err
 	}
 	n := hex.EncodeToString(nonce)
@@ -58,6 +60,11 @@ func (c *Connector) newSudoPassword(ctx context.Context, t connector.Target) (*s
 			Target: t.Name, User: t.Login(), Address: t.Address()},
 		prompt: "lemano-sudo-" + n + ":",
 		marker: "lemano-sudo-ok-" + n,
+	}
+	if pre != nil {
+		// A failure is kept until the sudo password is asked for: a pass
+		// that never needs sudo's password does not fail for it.
+		sp.fetched, sp.secret, sp.err = true, pre.Secret, pre.Err
 	}
 	if ref.Kind == connector.SecretPrompt {
 		if _, err := sp.get(ctx); err != nil {

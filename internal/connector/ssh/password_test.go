@@ -129,6 +129,95 @@ func TestKeysBeforePassword(t *testing.T) {
 	}
 }
 
+// batchPasswords registers a fake source that gives a target's passwords in
+// one go, and counts how often it is asked.
+func batchPasswords(t *testing.T, answer func(connector.PasswordRequest) connector.PasswordResult) (*connector.Passwords, *[][]connector.PasswordRequest) {
+	t.Helper()
+	p := connector.NewPasswords(nil, nil)
+	var calls [][]connector.PasswordRequest
+	p.RegisterBatch(connector.SecretAnsible, func(_ context.Context, reqs []connector.PasswordRequest) []connector.PasswordResult {
+		calls = append(calls, reqs)
+		out := make([]connector.PasswordResult, len(reqs))
+		for i, r := range reqs {
+			out[i] = answer(r)
+		}
+		return out
+	})
+	return p, &calls
+}
+
+// TestPrefetchedPasswordsComeFromOneBatchBeforeTheConnection checks that a
+// target's login and sudo passwords from one source are fetched together,
+// once, before the connection, and that each is wiped when it is done with:
+// the login one when the connection is made, the sudo one with the session.
+func TestPrefetchedPasswordsComeFromOneBatchBeforeTheConnection(t *testing.T) {
+	srv := startServer(t, serverOptions{password: loginPassword, authorized: []gossh.PublicKey{}})
+	var secrets []*connector.Secret
+	p, calls := batchPasswords(t, func(r connector.PasswordRequest) connector.PasswordResult {
+		pw := loginPassword
+		if r.Purpose == connector.PurposeSudo {
+			pw = sudoPW
+		}
+		s := connector.NewSecret([]byte(pw))
+		secrets = append(secrets, s)
+		return connector.PasswordResult{Secret: s}
+	})
+	c := newTestConnector(t, Config{AcceptNewHostKey: true, Passwords: p})
+	tgt := srv.target("")
+	tgt.Password, tgt.SudoPassword = "ansible://web?inventory=hosts", "ansible://web?inventory=hosts"
+	s, err := c.Open(t.Context(), tgt)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	if len(*calls) != 1 || len((*calls)[0]) != 2 {
+		t.Fatalf("the source was asked %d times: %+v", len(*calls), *calls)
+	}
+	if len(secrets) != 2 || secrets[0].Bytes() != nil {
+		t.Errorf("the login password is still in memory after the connection was made")
+	}
+	if secrets[1].Bytes() == nil {
+		t.Error("the sudo password was wiped before the session closed")
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if secrets[1].Bytes() != nil {
+		t.Error("the sudo password is still in memory after the session closed")
+	}
+}
+
+// TestPrefetchFailureMattersOnlyWhenThePasswordIsNeeded checks that a
+// password that could not be fetched ahead of the connection fails it only
+// if the server asks for the password: a key that works is enough.
+func TestPrefetchFailureMattersOnlyWhenThePasswordIsNeeded(t *testing.T) {
+	failing := func(r connector.PasswordRequest) connector.PasswordResult {
+		return connector.PasswordResult{Err: errors.New(string(r.Purpose) + " password of host web from Ansible: the sets-none reason")}
+	}
+	srv := startServer(t, serverOptions{password: loginPassword})
+	p, calls := batchPasswords(t, failing)
+	c := newTestConnector(t, Config{AcceptNewHostKey: true, Passwords: p})
+
+	tgt := srv.target("file:" + keyFile(t))
+	tgt.Password, tgt.SudoPassword = "ansible://web", "ansible://web"
+	s, err := c.Open(t.Context(), tgt)
+	if err != nil {
+		t.Fatalf("a working key and a password that could not be fetched: Open = %v", err)
+	}
+	_ = s.Close()
+	if len(*calls) != 1 {
+		t.Errorf("the source was asked %d times", len(*calls))
+	}
+
+	pwOnly := startServer(t, serverOptions{password: loginPassword, authorized: []gossh.PublicKey{}})
+	tgt = pwOnly.target("")
+	tgt.Password = "ansible://web"
+	_, err = c.Open(t.Context(), tgt)
+	var ce *connector.CredentialError
+	if !errors.Is(err, connector.ErrCredential) || !errors.As(err, &ce) || !strings.Contains(err.Error(), "sets-none reason") {
+		t.Errorf("Open error = %v, want a credential error with the reason", err)
+	}
+}
+
 func TestPasswordPromptWithoutTerminal(t *testing.T) {
 	srv := startServer(t, serverOptions{password: loginPassword})
 	c := passwordConnector(t, true, nil, nil)

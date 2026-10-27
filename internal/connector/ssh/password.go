@@ -41,6 +41,65 @@ type passwordAuth struct {
 	asked   int
 }
 
+// preload takes a password that was fetched ahead of the connection. A
+// failure is kept, not reported: it matters only if the server asks for the
+// password, so that a target whose key works does not fail for a password it
+// never needed.
+func (a *passwordAuth) preload(r connector.PasswordResult) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.fetched, a.secret, a.err = true, r.Secret, r.Err
+}
+
+// prefetch fetches the passwords whose source can give a target's passwords
+// in one go (see [connector.PasswordPrefetcher]), before the time limits of
+// the connection start, and returns the login and the sudo password, nil
+// for one that was not fetched. Nothing is fetched when the source cannot.
+func (c *Connector) prefetch(ctx context.Context, t connector.Target) (login, sudo *connector.PasswordResult) {
+	pf, ok := c.passwords.(connector.PasswordPrefetcher)
+	if !ok {
+		return nil, nil
+	}
+	var reqs []connector.PasswordRequest
+	var purposes []connector.PasswordPurpose
+	for _, p := range []struct {
+		ref     string
+		purpose connector.PasswordPurpose
+	}{{t.Password, connector.PurposeLogin}, {t.SudoPassword, connector.PurposeSudo}} {
+		if p.ref == "" {
+			continue
+		}
+		ref, err := connector.ParseSecretRef(p.ref) // checked by Validate
+		if err != nil {
+			continue
+		}
+		reqs = append(reqs, connector.PasswordRequest{Ref: ref, Purpose: p.purpose, Target: t.Name, User: t.Login(), Address: t.Address()})
+		purposes = append(purposes, p.purpose)
+	}
+	if len(reqs) == 0 {
+		return nil, nil
+	}
+	for i, r := range pf.Prefetch(ctx, reqs) {
+		if !r.Done {
+			continue
+		}
+		r := r
+		if purposes[i] == connector.PurposeLogin {
+			login = &r
+		} else {
+			sudo = &r
+		}
+	}
+	return login, sudo
+}
+
+// wipeResult wipes the secret of a fetched password that is not used.
+func wipeResult(r *connector.PasswordResult) {
+	if r != nil {
+		r.Secret.Wipe()
+	}
+}
+
 // prefetch fetches the password now, outside the connect timeout: a
 // password typed at a prompt takes longer than a key exchange.
 func (a *passwordAuth) prefetch() error {
