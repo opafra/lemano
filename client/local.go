@@ -61,6 +61,8 @@ type local struct {
 	passphrase string
 	log        *slog.Logger
 	resolver   engine.Resolver
+	// secrets serves secret:// references from the store once it is open.
+	secrets *lazySecrets
 
 	// Seams for tests; production values are set by NewLocal.
 	connect   func(knownHosts string, acceptNew bool) (connector.Connector, error)
@@ -110,16 +112,20 @@ func newLocal(opts Options) (*local, error) {
 		return nil, engine.APIError(err)
 	}
 	passwords := connector.NewPasswords(serialPrompt(opts.Prompt), nil)
+	secrets := &lazySecrets{}
+	passwords.Register(connector.SecretStored, connector.StoredPasswords(secrets))
 	l := &local{
 		opts:       opts,
 		resolver:   resolver,
+		secrets:    secrets,
 		passphrase: getenv(EnvPassphrase),
 		log:        opts.Logger,
 		connect: func(knownHosts string, acceptNew bool) (connector.Connector, error) {
-			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, AcceptNewHostKey: acceptNew, Passwords: passwords})
+			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, AcceptNewHostKey: acceptNew, Passwords: passwords,
+				Secrets: ssh.StoredKeys{Provider: secrets}})
 		},
 		rekeyer: func(knownHosts string) (engine.Rekeyer, error) {
-			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, Passwords: passwords})
+			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, Passwords: passwords, Secrets: ssh.StoredKeys{Provider: secrets}})
 		},
 		newLocker: newLocker,
 	}
@@ -172,7 +178,59 @@ func (l *local) engine(ctx context.Context) (*engine.Engine, error) {
 		return nil, engine.APIError(err)
 	}
 	l.store, l.eng = st, eng
+	l.secrets.set(eng.Secrets())
 	return eng, nil
+}
+
+// lazySecrets serves secret:// references from the store, which opens
+// only when the engine is first used.
+type lazySecrets struct {
+	mu sync.Mutex
+	p  connector.SecretProvider
+}
+
+func (l *lazySecrets) set(p connector.SecretProvider) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.p = p
+}
+
+func (l *lazySecrets) Secret(ctx context.Context, name string) (*connector.Secret, error) {
+	l.mu.Lock()
+	p := l.p
+	l.mu.Unlock()
+	if p == nil {
+		return nil, errors.New("the store is not open")
+	}
+	return p.Secret(ctx, name)
+}
+
+func (l *local) SetSecret(ctx context.Context, req v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error) {
+	defer clear(req.Value)
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.SetSecret(ctx, req)
+	return resp, apiErr(err)
+}
+
+func (l *local) ListSecrets(ctx context.Context) (*v1alpha1.SecretList, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.ListSecrets(ctx)
+	return resp, apiErr(err)
+}
+
+func (l *local) DeleteSecret(ctx context.Context, req v1alpha1.DeleteSecretRequest) (*v1alpha1.DeleteSecretResponse, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.DeleteSecret(ctx, req)
+	return resp, apiErr(err)
 }
 
 // serialPrompt asks one question at a time, as targets are read in

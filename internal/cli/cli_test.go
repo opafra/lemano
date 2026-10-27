@@ -28,7 +28,12 @@ type fakeClient struct {
 	verify   func(v1alpha1.VerifyRequest) (*v1alpha1.VerifyResult, error)
 	unlock   func(v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
 	baseline func(v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error)
-	closed   bool
+
+	setSecret    func(v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error)
+	listSecrets  func() (*v1alpha1.SecretList, error)
+	deleteSecret func(v1alpha1.DeleteSecretRequest) (*v1alpha1.DeleteSecretResponse, error)
+
+	closed bool
 }
 
 func (f *fakeClient) unexpected(name string) error {
@@ -111,6 +116,27 @@ func (f *fakeClient) RekeyTarget(context.Context, v1alpha1.RekeyRequest) (*v1alp
 
 func (f *fakeClient) ConfirmIdentity(context.Context, v1alpha1.ConfirmIdentityRequest) (*v1alpha1.ConfirmIdentityResponse, error) {
 	return nil, f.unexpected("ConfirmIdentity")
+}
+
+func (f *fakeClient) SetSecret(_ context.Context, r v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error) {
+	if f.setSecret == nil {
+		return nil, f.unexpected("SetSecret")
+	}
+	return f.setSecret(r)
+}
+
+func (f *fakeClient) ListSecrets(context.Context) (*v1alpha1.SecretList, error) {
+	if f.listSecrets == nil {
+		return nil, f.unexpected("ListSecrets")
+	}
+	return f.listSecrets()
+}
+
+func (f *fakeClient) DeleteSecret(_ context.Context, r v1alpha1.DeleteSecretRequest) (*v1alpha1.DeleteSecretResponse, error) {
+	if f.deleteSecret == nil {
+		return nil, f.unexpected("DeleteSecret")
+	}
+	return f.deleteSecret(r)
 }
 
 func (f *fakeClient) Close() error {

@@ -91,7 +91,8 @@ func APIError(err error) *v1alpha1.Error {
 		e.Reason = v1alpha1.ReasonInvalidTargets
 	case errors.Is(err, ErrInvalid):
 		e.Reason = v1alpha1.ReasonInvalid
-	case errors.Is(err, ErrNotFound), errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrNoStore):
+	case errors.Is(err, ErrNotFound), errors.Is(err, store.ErrNotFound), errors.Is(err, store.ErrNoStore),
+		errors.Is(err, connector.ErrSecretNotFound):
 		e.Reason = v1alpha1.ReasonNotFound
 	case errors.Is(err, store.ErrStoreExists):
 		e.Reason = v1alpha1.ReasonAlreadyExists

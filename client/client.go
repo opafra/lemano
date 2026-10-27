@@ -52,6 +52,13 @@ type Interface interface {
 	Unlock(ctx context.Context, req v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
 	// RekeyTarget re-pins a target's host key to the given fingerprint.
 	RekeyTarget(ctx context.Context, req v1alpha1.RekeyRequest) (*v1alpha1.RekeyResponse, error)
+	// SetSecret stores a secret, replacing one of the same name; the
+	// request's value is wiped.
+	SetSecret(ctx context.Context, req v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error)
+	// ListSecrets lists the stored secrets, never their values.
+	ListSecrets(ctx context.Context) (*v1alpha1.SecretList, error)
+	// DeleteSecret removes a stored secret.
+	DeleteSecret(ctx context.Context, req v1alpha1.DeleteSecretRequest) (*v1alpha1.DeleteSecretResponse, error)
 	// ConfirmIdentity accepts a target's new machine identity.
 	ConfirmIdentity(ctx context.Context, req v1alpha1.ConfirmIdentityRequest) (*v1alpha1.ConfirmIdentityResponse, error)
 	// Close releases what the client holds, such as an open store.

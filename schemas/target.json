@@ -124,18 +124,18 @@
               "default": "root"
             },
             "credential": {
-              "description": "A reference to the SSH key, never the key itself: agent (the keys of the SSH agent), file:<path> (a private key file; a relative path is relative to this file's directory), env:<NAME> (a key in an environment variable) or secret://<path> (a secret provider). It is offered before any key your ssh configuration names.",
+              "description": "A reference to the SSH key, never the key itself: agent (the keys of the SSH agent), file:<path> (a private key file; a relative path is relative to this file's directory), env:<NAME> (a key in an environment variable) or secret://<name> (a key stored with lemano secret set). It is offered before any key your ssh configuration names.",
               "type": "string",
               "maxLength": 1024,
               "default": "agent"
             },
             "password": {
-              "description": "A reference to the login password, never the password itself: env:<NAME> (an environment variable), file:<path> (a file only its owner can read; a relative path is relative to this file's directory) or prompt (asked on the terminal). It is offered after the keys, and only to a host whose key is pinned. Keys are recommended over passwords.",
+              "description": "A reference to the login password, never the password itself: env:<NAME> (an environment variable), file:<path> (a file only its owner can read; a relative path is relative to this file's directory), secret://<name> (stored with lemano secret set) or prompt (asked on the terminal). It is offered after the keys, and only to a host whose key is pinned. Keys are recommended over passwords.",
               "type": "string",
               "maxLength": 1024
             },
             "sudoPassword": {
-              "description": "A reference to the password sudo asks for, never the password itself: env:<NAME>, file:<path> or prompt. It is used only where sudo -n is refused, written to sudo's standard input when sudo asks for it, and tried once.",
+              "description": "A reference to the password sudo asks for, never the password itself: env:<NAME>, file:<path>, secret://<name> or prompt. It is used only where sudo -n is refused, written to sudo's standard input when sudo asks for it, and tried once.",
               "type": "string",
               "maxLength": 1024
             },
