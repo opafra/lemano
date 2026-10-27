@@ -12,7 +12,9 @@
 #   6. writes one Lemano target file per host into lab/.state/, and the
 #      addresses of the bastion and of the host behind it, which only the
 #      bastion reaches, into lab/.state/jump/addresses, and the address and
-#      the throwaway password of the password host into lab/.state/password/.
+#      the throwaway password of the password host into lab/.state/password/,
+#      and the addresses of the hosts only the revert tests write on, and
+#      the password of one of them, into lab/.state/revert/.
 #
 # The tests read the target files. Host keys are not pinned here: the tests
 # do that, so that they exercise the pinning.
@@ -146,6 +148,25 @@ wait_for_systemd() {
 	return 1
 }
 
+# give_password CONTAINER SERVICE DIR: gives lemano on the host a password
+# generated now (written to DIR/password, mode 600, and nowhere else), a
+# sudo rule that asks for it, and password login. The password travels on
+# standard input only, never on a command line.
+give_password() {
+	password=$(docker exec "$1" sh -c 'tr -dc A-Za-z0-9 </dev/urandom | head -c 24')
+	[ "${#password}" -eq 24 ] || fail "could not make a password for $2"
+	mkdir -p "$3"
+	(umask 077 && printf '%s\n' "$password" >"$3/password")
+	printf 'lemano:%s\n' "$password" | docker exec -i "$1" chpasswd
+	unset password
+	docker exec "$1" sh -c \
+		'printf "lemano ALL=(root) /bin/sh -s\n" >/etc/sudoers.d/lemano-password &&
+		 chmod 440 /etc/sudoers.d/lemano-password &&
+		 visudo --check --file /etc/sudoers.d/lemano-password >/dev/null &&
+		 printf "Match User lemano\n\tPasswordAuthentication yes\n\tKbdInteractiveAuthentication yes\n\tAuthenticationMethods publickey password keyboard-interactive\n" >/etc/ssh/sshd_config.d/99-lemano-lab-password.conf &&
+		 sshd -t && systemctl reload ssh.service'
+}
+
 echo "==> waiting for systemd and installing the key"
 for service in $started; do
 	case "$service" in tests | tests-deps | tests-ansible) continue ;; esac
@@ -182,7 +203,7 @@ for service in $started; do
 		[ -n "$address" ] || fail "no address for $service on network $jump_network"
 		mkdir -p "$state/jump"
 		printf '%s=%s\n' "$service" "$address" >>"$state/jump/addresses"
-		printf '    %-18s %-9s %s (jump host tests)\n' "$service" "$systemd_state" "$address"
+		printf '    %-19s %-9s %s (jump host tests)\n' "$service" "$systemd_state" "$address"
 		continue
 		;;
 	esac
@@ -193,22 +214,34 @@ for service in $started; do
 	# input only, never on a command line.
 	case "$service" in
 	debian-12-password)
-		password=$(docker exec "$container" sh -c 'tr -dc A-Za-z0-9 </dev/urandom | head -c 24')
-		[ "${#password}" -eq 24 ] || fail "could not make a password for $service"
-		mkdir -p "$state/password"
-		(umask 077 && printf '%s\n' "$password" >"$state/password/password")
-		printf 'lemano:%s\n' "$password" | docker exec -i "$container" chpasswd
-		unset password
-		docker exec "$container" sh -c \
-			'printf "lemano ALL=(root) /bin/sh -s\n" >/etc/sudoers.d/lemano-password &&
-			 chmod 440 /etc/sudoers.d/lemano-password &&
-			 visudo --check --file /etc/sudoers.d/lemano-password >/dev/null &&
-			 printf "Match User lemano\n\tPasswordAuthentication yes\n\tKbdInteractiveAuthentication yes\n\tAuthenticationMethods publickey password keyboard-interactive\n" >/etc/ssh/sshd_config.d/99-lemano-lab-password.conf &&
-			 sshd -t && systemctl reload ssh.service'
+		give_password "$container" "$service" "$state/password"
 		address=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$network\").IPAddress}}" "$container")
 		[ -n "$address" ] || fail "no address for $service on network $network"
 		printf '%s\n' "$address" >"$state/password/address"
-		printf '    %-18s %-9s %s (password tests)\n' "$service" "$systemd_state" "$address"
+		printf '    %-19s %-9s %s (password tests)\n' "$service" "$systemd_state" "$address"
+		continue
+		;;
+	esac
+
+	# The revert hosts are written on by the revert tests alone, so that
+	# the tests that only read the lab never see a change. They are not
+	# targets of their own: the tests reach them with the addresses
+	# written here, and the lockout host is the only one whose sshd the
+	# tests may break.
+	case "$service" in
+	revert-*)
+		revert_network=$network
+		if [ "$service" = revert-inner ]; then
+			revert_network=$inner_network
+		fi
+		address=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$revert_network\").IPAddress}}" "$container")
+		[ -n "$address" ] || fail "no address for $service on network $revert_network"
+		mkdir -p "$state/revert"
+		printf '%s=%s\n' "$service" "$address" >>"$state/revert/addresses"
+		if [ "$service" = revert-password ]; then
+			give_password "$container" "$service" "$state/revert"
+		fi
+		printf '    %-19s %-9s %s (revert tests)\n' "$service" "$systemd_state" "$address"
 		continue
 		;;
 	esac
@@ -256,7 +289,7 @@ spec:
     user: lemano
     credential: file:id_ed25519$privilege
 EOF
-	printf '    %-18s %-9s %s\n' "$service" "$systemd_state" "$address"
+	printf '    %-19s %-9s %s\n' "$service" "$systemd_state" "$address"
 done
 
 finished=1

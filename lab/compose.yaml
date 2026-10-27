@@ -116,6 +116,50 @@ services:
     hostname: debian-12-password
     image: lemano-lab/debian-12-nosudo:dev
 
+  # The hosts that the revert tests write on, and no other test: a revert
+  # changes files, sysctl values and, in a trial, the sshd configuration,
+  # and the tests that read the lab must never see that. They are made from
+  # the same images and are new at every lab-up. Each has a job of its own,
+  # so that the revert tests can run side by side:
+  #   revert-debian        the files, the validators, the trials (Debian family)
+  #   revert-rocky         the same on the RHEL family
+  #   revert-ubuntu-26-04  the same where sudo is sudo-rs (cgroup v2 only)
+  #   revert-inner         reached only through the bastion
+  #   revert-password      the nosudo image, with a login and a sudo password
+  #   revert-lockout       the one host whose sshd a test locks itself out of
+  revert-debian:
+    <<: *lab-host
+    hostname: revert-debian
+    image: lemano-lab/debian-12:dev
+
+  revert-rocky:
+    <<: *lab-host
+    hostname: revert-rocky
+    image: lemano-lab/rocky-9:dev
+
+  revert-ubuntu-26-04:
+    <<: *lab-host
+    profiles: ["cgroup-v2"]
+    hostname: revert-ubuntu-26-04
+    image: lemano-lab/ubuntu-26.04:dev
+
+  revert-inner:
+    <<: *lab-host
+    hostname: revert-inner
+    image: lemano-lab/debian-13:dev
+    networks:
+      - inner
+
+  revert-password:
+    <<: *lab-host
+    hostname: revert-password
+    image: lemano-lab/debian-12-nosudo:dev
+
+  revert-lockout:
+    <<: *lab-host
+    hostname: revert-lockout
+    image: lemano-lab/debian-12:dev
+
   # The end-to-end tests of the binary, run in the Go toolchain's image on the
   # lab's network: Docker Desktop and similar setups cannot reach that network
   # from the host. Start them with `make test-e2e-docker`, once the lab is
