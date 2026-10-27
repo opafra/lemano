@@ -14,6 +14,7 @@ import (
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/store"
 )
 
 // Resolver fills a target's connection settings from the user's ssh
@@ -72,6 +73,57 @@ func apiConnection(t connector.Target, res connector.Resolution) *v1alpha1.Conne
 		}
 	}
 	return c
+}
+
+// refKind is the kind of a password reference, "" for none.
+func refKind(ref string) string {
+	if ref == "" {
+		return ""
+	}
+	r, err := connector.ParseSecretRef(ref)
+	if err != nil {
+		return ""
+	}
+	return string(r.Kind)
+}
+
+// notePasswords records in the result, and in the copy of the target the
+// store keeps, which passwords the pass used. It runs when the pass ends:
+// the sudo password is used, or not, by the scripts.
+func (p *pass) notePasswords(ctx context.Context, st *store.Target, sess connector.Session) error {
+	ar, ok := sess.(connector.AuthReporter)
+	if !ok {
+		return nil
+	}
+	login, sudo := ar.PasswordsUsed()
+	if !login && !sudo {
+		return nil
+	}
+	if p.result.Connection == nil {
+		p.result.Connection = &v1alpha1.Connection{}
+	}
+	if login {
+		p.result.Connection.Password = refKind(p.target.Connector.Password)
+	}
+	if sudo {
+		p.result.Connection.SudoPassword = refKind(p.target.Connector.SudoPassword)
+	}
+	stored := apiTarget(p.target)
+	stored.Status = &v1alpha1.TargetStatus{Connection: p.result.Connection}
+	spec, err := jsonOf(stored)
+	if err != nil {
+		return err
+	}
+	ctx = context.WithoutCancel(ctx)
+	// The pass may have written the target since st was read (its first
+	// identity, its targetUid, its conditions): only the spec changes here.
+	current, err := p.e.store.Target(ctx, st.Name)
+	if err != nil {
+		return err
+	}
+	current.Spec = spec
+	*st = current
+	return p.e.store.PutTarget(ctx, current)
 }
 
 // jumpTarget returns, as a target of its own, the jump host of t that

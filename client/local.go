@@ -22,6 +22,7 @@ import (
 	"github.com/opafra/lemano/internal/engine"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
+	"github.com/opafra/lemano/internal/term"
 )
 
 // Options configures a local client. Empty paths take their defaults.
@@ -39,6 +40,13 @@ type Options struct {
 	// to read no configuration. Empty means LEMANO_SSH_CONFIG, else the
 	// files ssh itself reads (~/.ssh/config and the system-wide file).
 	SSHConfig string
+	// PasswordPrompt and SudoPasswordPrompt ask for the login and the
+	// sudo password on the terminal for every target whose file names
+	// none, once per target and command.
+	PasswordPrompt, SudoPasswordPrompt bool
+	// Prompt asks for a password without echo; nil means the
+	// controlling terminal.
+	Prompt connector.Prompter
 	// EngineVersion is the release version recorded in generations.
 	EngineVersion string
 	// Logger receives the engine's logs; nil discards them.
@@ -101,16 +109,17 @@ func newLocal(opts Options) (*local, error) {
 	if err != nil {
 		return nil, engine.APIError(err)
 	}
+	passwords := connector.NewPasswords(serialPrompt(opts.Prompt), nil)
 	l := &local{
 		opts:       opts,
 		resolver:   resolver,
 		passphrase: getenv(EnvPassphrase),
 		log:        opts.Logger,
 		connect: func(knownHosts string, acceptNew bool) (connector.Connector, error) {
-			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, AcceptNewHostKey: acceptNew})
+			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, AcceptNewHostKey: acceptNew, Passwords: passwords})
 		},
 		rekeyer: func(knownHosts string) (engine.Rekeyer, error) {
-			return ssh.New(ssh.Config{KnownHostsPath: knownHosts})
+			return ssh.New(ssh.Config{KnownHostsPath: knownHosts, Passwords: passwords})
 		},
 		newLocker: newLocker,
 	}
@@ -164,6 +173,36 @@ func (l *local) engine(ctx context.Context) (*engine.Engine, error) {
 	}
 	l.store, l.eng = st, eng
 	return eng, nil
+}
+
+// serialPrompt asks one question at a time, as targets are read in
+// parallel; nil asks on the controlling terminal.
+func serialPrompt(prompt connector.Prompter) connector.Prompter {
+	if prompt == nil {
+		prompt = func(_ context.Context, label string) ([]byte, error) { return term.ReadPassword(label) }
+	}
+	var mu sync.Mutex
+	return func(ctx context.Context, label string) ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return prompt(ctx, label)
+	}
+}
+
+// withPrompts makes the targets that name no password ask for it, when
+// the options say so. Every command that loads targets to log in to them
+// goes through it; a password is asked for only when a login needs it.
+func (l *local) withPrompts(ts []targets.Target) []targets.Target {
+	for i := range ts {
+		c := &ts[i].Connector
+		if l.opts.PasswordPrompt && c.Password == "" {
+			c.Password = string(connector.SecretPrompt)
+		}
+		if l.opts.SudoPasswordPrompt && c.SudoPassword == "" {
+			c.SudoPassword = string(connector.SecretPrompt)
+		}
+	}
+	return ts
 }
 
 // newResolver returns the resolver of connection settings for config, a
@@ -243,7 +282,7 @@ func (l *local) Discover(ctx context.Context, req v1alpha1.DiscoverRequest) (*v1
 		return nil, apiErr(err)
 	}
 	resp, err := eng.Discover(ctx, engine.DiscoverInput{
-		Targets: loaded, Names: req.Names, Selector: sel,
+		Targets: l.withPrompts(loaded), Names: req.Names, Selector: sel,
 		AcceptNewHostKey: req.AcceptNewHostKey, Parallel: req.Parallel,
 	})
 	return resp, apiErr(err)
@@ -342,7 +381,9 @@ func (l *local) RekeyTarget(ctx context.Context, req v1alpha1.RekeyRequest) (*v1
 			return nil, apiErr(err)
 		}
 		found := false
-		for _, lt := range loaded {
+		// Rekey logs in only to the jump hosts, with keys; the prompt
+		// options are applied as for every command that may log in.
+		for _, lt := range l.withPrompts(loaded) {
 			if lt.Name == req.Name {
 				t, found = engine.TargetFromFile(lt), true
 			}

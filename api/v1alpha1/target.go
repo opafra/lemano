@@ -88,6 +88,11 @@ type ConnectorSpec struct {
 	// SSHConfig is false when the target file turns off reading the
 	// user's ssh configuration; nil means true.
 	SSHConfig *bool `json:"sshConfig,omitempty"`
+	// Password and SudoPassword are the kinds of the target file's
+	// password references (env, file, prompt): never the reference's
+	// variable or path, never a password.
+	Password     string `json:"password,omitempty"`
+	SudoPassword string `json:"sudoPassword,omitempty"`
 	// Defaulted names the settings the target file leaves out (port,
 	// user, credential): their values above are Lemano's defaults, which
 	// the user's ssh configuration may replace (see the status's
@@ -142,6 +147,11 @@ type Connection struct {
 	ProxyCommand bool `json:"proxyCommand,omitempty"`
 	// ConnectTimeout is the connect timeout in effect, as a Go duration.
 	ConnectTimeout string `json:"connectTimeout,omitempty"`
+	// Password is the kind of the password reference (env, file,
+	// prompt) when the login used the password; SudoPassword the same
+	// when a script ran under sudo with the sudo password.
+	Password     string `json:"password,omitempty"`
+	SudoPassword string `json:"sudoPassword,omitempty"`
 	// Sources says where each setting came from: target (the target
 	// file), sshConfig or default. Keys: host, port, user, identityFile,
 	// identityAgent, proxyJump, proxyCommand, connectTimeout.

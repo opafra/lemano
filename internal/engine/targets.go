@@ -41,6 +41,8 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 		off := false
 		out.Spec.Connector.SSHConfig = &off
 	}
+	out.Spec.Connector.Password = refKind(c.Password)
+	out.Spec.Connector.SudoPassword = refKind(c.SudoPassword)
 	if len(t.Labels) > 0 {
 		out.Metadata.Labels = maps.Clone(t.Labels)
 	}

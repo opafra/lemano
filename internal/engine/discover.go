@@ -300,6 +300,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return err
 	}
 	defer func() {
+		if perr := p.notePasswords(ctx, &st, sess); perr != nil {
+			log.Error("record the passwords used", "error", perr)
+		}
 		if cerr := sess.Close(); cerr != nil {
 			log.Debug("close session", "error", cerr)
 		}
