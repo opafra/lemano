@@ -57,6 +57,10 @@ type Session interface {
 // Target holds what a connector needs to reach one target: the target
 // file's spec.connector, resolved to plain values. Credential is a
 // reference (see [ParseCredential]), never a secret value.
+//
+// A zero Port, an empty User and an empty Credential mean the target file
+// does not state them: a resolver may fill them from the user's ssh
+// configuration, and the connector applies its defaults to what is left.
 type Target struct {
 	// Name is the target's name, used in errors.
 	Name string
@@ -67,9 +71,47 @@ type Target struct {
 	// User is the login; empty means [DefaultUser].
 	User string
 	// Credential is a credential reference; empty means the SSH agent.
+	// It is offered before any key the ssh configuration names.
 	Credential string
 	// Timeouts bounds the connection, each command and the whole pass.
 	Timeouts Timeouts
+
+	// SSHConfig asks a resolver to read the user's ssh configuration for
+	// this target. The connector itself never reads it.
+	SSHConfig bool
+	// ProxyJump lists jump hosts in OpenSSH's syntax ([user@]host[:port],
+	// separated by commas, reached in order); empty or "none" for none.
+	// A resolver turns it into Jumps; without one, the connector reads it
+	// as it is (see [ParseProxyJump]).
+	ProxyJump string
+	// ProxyCommand is a command run on this machine, through the user's
+	// shell, whose standard input and output carry the connection to the
+	// target; empty or "none" for none. It accepts the tokens %h, %n, %p,
+	// %r and %%. It is never logged or shown, nor put in an error.
+	ProxyCommand string
+
+	// The fields below come from the user's ssh configuration, through a
+	// resolver.
+
+	// IdentityFiles are private or public key files to authenticate
+	// with, in order, after Credential.
+	IdentityFiles []string
+	// DefaultIdentityFiles reports that IdentityFiles are OpenSSH's
+	// default files, none being configured: those missing are skipped
+	// without a word.
+	DefaultIdentityFiles bool
+	// IdentityAgent is the SSH agent's socket: empty means SSH_AUTH_SOCK,
+	// "none" means no agent.
+	IdentityAgent string
+	// IdentitiesOnly limits the agent's keys to those of IdentityFiles.
+	IdentitiesOnly bool
+	// Jumps are the jump hosts to go through, in order, each resolved
+	// with its own settings. When set, ProxyJump is not read.
+	Jumps []Hop
+	// OriginalHost is the host as the target file names it, before the
+	// ssh configuration's HostName replaced it: the %n of a proxy
+	// command. Empty means Host.
+	OriginalHost string
 }
 
 // Address returns the target's host and port in host:port form, with the
@@ -108,6 +150,9 @@ func (t Target) Validate() error {
 		return fmt.Errorf("target %s: %w", t.Name, err)
 	}
 	if err := t.Timeouts.Validate(); err != nil {
+		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	if err := t.validateRoute(); err != nil {
 		return fmt.Errorf("target %s: %w", t.Name, err)
 	}
 	return nil

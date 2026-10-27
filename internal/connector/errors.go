@@ -85,12 +85,27 @@ type AuthError struct {
 	User string
 	// Credential is the reference that was tried.
 	Credential Credential
+	// Offered names what else was offered: "the SSH agent" and the
+	// identity files from the ssh configuration.
+	Offered []string
+	// Skipped names the identity files that were not offered, each with
+	// the reason, for example a passphrase-protected key that is not in
+	// the agent.
+	Skipped []string
 	// Err is the underlying error.
 	Err error
 }
 
 func (e *AuthError) Error() string {
-	return fmt.Sprintf("authenticate to %s as %s with %s: %v", e.Address, e.User, e.Credential, e.Err)
+	with := e.Credential.String()
+	if len(e.Offered) > 0 {
+		with = strings.Join(e.Offered, ", ")
+	}
+	msg := fmt.Sprintf("authenticate to %s as %s with %s: %v", e.Address, e.User, with, e.Err)
+	if len(e.Skipped) > 0 {
+		msg += "; not offered: " + strings.Join(e.Skipped, "; ")
+	}
+	return msg
 }
 
 // Unwrap returns the underlying error.
