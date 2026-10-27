@@ -122,7 +122,8 @@ Exit codes:
   6    integrity: the recorded history does not verify
   7    partial: a pass completed but could not read everything (on a
        target with privilege: user, what it cannot read for lack of
-       privilege is skipped (needs root) and does not count)
+       privilege is skipped (needs root) and does not count); also
+       target import ansible, when a host could not be imported
   8    changed: only with discover --detailed-exitcode, when at least one
        generation was written and nothing failed
   130  interrupted
