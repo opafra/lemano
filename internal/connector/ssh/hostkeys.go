@@ -17,7 +17,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	gossh "golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/knownhosts"
@@ -246,9 +245,13 @@ func (c *Connector) appendKnownHost(raw []byte, address string, key gossh.Public
 // line and accepts whatever key comes next. A target with no pinned key is
 // pinned the same way.
 //
-// Rekey does not authenticate: it stops each handshake once the host key
-// is known. It asks for each host key algorithm in turn, so the
-// fingerprint of any of the target's keys can be pinned.
+// A target behind jump hosts is reached through them, authenticated, and
+// their own pinned keys must match: a jump host is re-pinned by passing it
+// as the target, with the hosts before it as its jump hosts.
+//
+// Rekey does not authenticate to the target: it stops each handshake once
+// the host key is known. It asks for each host key algorithm in turn, so
+// the fingerprint of any of the target's keys can be pinned.
 func (c *Connector) Rekey(ctx context.Context, t connector.Target, fingerprint string) (connector.HostKey, error) {
 	if err := t.Validate(); err != nil {
 		return connector.HostKey{}, err
@@ -256,12 +259,28 @@ func (c *Connector) Rekey(ctx context.Context, t connector.Target, fingerprint s
 	if err := validFingerprint(fingerprint); err != nil {
 		return connector.HostKey{}, err
 	}
+	cred, err := connector.ParseCredential(t.Credential)
+	if err != nil {
+		return connector.HostKey{}, err
+	}
 	timeouts := t.Timeouts.WithDefaults()
-	address := t.Address()
+	eps, err := endpoints(t, cred, timeouts)
+	if err != nil {
+		return connector.HostKey{}, err
+	}
+	r := &route{}
+	if len(eps) > 1 {
+		if r, _, err = c.connect(ctx, eps[:len(eps)-1]); err != nil {
+			return connector.HostKey{}, err
+		}
+	}
+	defer func() { _ = r.Close() }()
+	last := len(eps) - 1
+	address := eps[last].hop.Address()
 	var presented []string
 	var lastErr error
 	for _, algo := range []string{gossh.KeyAlgoED25519, gossh.KeyAlgoECDSA256, gossh.KeyAlgoECDSA384, gossh.KeyAlgoECDSA521, gossh.KeyAlgoRSASHA512} {
-		key, err := c.fetchHostKey(ctx, t.Login(), address, timeouts.Connect, algo)
+		key, err := c.fetchHostKey(ctx, r, eps, last, algo)
 		if err != nil {
 			if errors.Is(err, connector.ErrUnreachable) || errors.Is(err, connector.ErrTimeout) || ctx.Err() != nil {
 				return connector.HostKey{}, err
@@ -300,26 +319,29 @@ func validFingerprint(fp string) error {
 	return nil
 }
 
-// fetchHostKey runs a key exchange offering one host key algorithm and
-// returns the key the target presents.
-func (c *Connector) fetchHostKey(ctx context.Context, user, address string, limit time.Duration, algo string) (gossh.PublicKey, error) {
-	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseConnect, limit)
+// fetchHostKey runs a key exchange with endpoint i of eps, offering one
+// host key algorithm, and returns the key it presents. The endpoints
+// before i are already connected in r.
+func (c *Connector) fetchHostKey(ctx context.Context, r *route, eps []endpoint, i int, algo string) (gossh.PublicKey, error) {
+	ep := eps[i]
+	address := ep.hop.Address()
+	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseConnect, ep.connect)
 	defer cancel()
-	conn, err := dial(ctx, address)
+	conn, err := c.rawConn(ctx, r, eps, i)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = conn.Close() }()
 	var key gossh.PublicKey
 	cfg := &gossh.ClientConfig{
-		User:              user,
+		User:              ep.hop.Login(),
 		HostKeyAlgorithms: []string{algo},
 		HostKeyCallback: func(_ string, _ net.Addr, k gossh.PublicKey) error {
 			key = k
 			return errKeyCaptured
 		},
 	}
-	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(longAgo) })
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
 	_, _, _, err = gossh.NewClientConn(conn, address, cfg)
 	if key != nil {
@@ -327,6 +349,11 @@ func (c *Connector) fetchHostKey(ctx context.Context, user, address string, limi
 	}
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
+	}
+	if p, ok := conn.(*proxyConn); ok {
+		if perr := p.exitError(proxyExitGrace); perr != nil {
+			return nil, perr
+		}
 	}
 	return nil, fmt.Errorf("key exchange with %s offering %s: %w", address, algo, err)
 }

@@ -93,6 +93,7 @@ type serverOptions struct {
 	authorized  []gossh.PublicKey
 	loginRoot   bool // the login account is root
 	sudoAllowed bool // sudo -n works for the login account
+	forward     bool // accept direct-tcpip channels, as a jump host does
 }
 
 // testServer is an SSH server on 127.0.0.1 that interprets a tiny script
@@ -116,8 +117,10 @@ type testServer struct {
 	cfg  *gossh.ServerConfig
 	wg   sync.WaitGroup
 
-	mu       sync.Mutex
-	commands []string // exec commands received, in order
+	mu        sync.Mutex
+	commands  []string // exec commands received, in order
+	forwarded []string // addresses forwarded to, in order
+	logins    []string // users that authenticated, in order
 }
 
 func startServer(t *testing.T, opts serverOptions) *testServer {
@@ -163,6 +166,57 @@ func (s *testServer) target(credential string) connector.Target {
 	return connector.Target{Name: "test", Host: "127.0.0.1", Port: s.port(), User: "tester", Credential: credential}
 }
 
+// forwardChannel connects a direct-tcpip channel to the address it asks
+// for, as sshd does for ssh -W and ProxyJump.
+func (s *testServer) forwardChannel(nc gossh.NewChannel) {
+	var req struct {
+		Host       string
+		Port       uint32
+		OriginHost string
+		OriginPort uint32
+	}
+	if err := gossh.Unmarshal(nc.ExtraData(), &req); err != nil {
+		_ = nc.Reject(gossh.ConnectionFailed, "bad request")
+		return
+	}
+	addr := net.JoinHostPort(req.Host, strconv.Itoa(int(req.Port)))
+	s.mu.Lock()
+	s.forwarded = append(s.forwarded, addr)
+	s.mu.Unlock()
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		_ = nc.Reject(gossh.ConnectionFailed, err.Error())
+		return
+	}
+	ch, reqs, err := nc.Accept()
+	if err != nil {
+		_ = conn.Close()
+		return
+	}
+	go gossh.DiscardRequests(reqs)
+	done := make(chan struct{}, 2)
+	go func() { _, _ = io.Copy(ch, conn); _ = ch.CloseWrite(); done <- struct{}{} }()
+	go func() { _, _ = io.Copy(conn, ch); _ = conn.Close(); done <- struct{}{} }()
+	<-done
+	<-done
+	_ = ch.Close()
+	_ = conn.Close()
+}
+
+// forwards returns the addresses the server forwarded to.
+func (s *testServer) forwards() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.forwarded...)
+}
+
+// users returns the users that logged in.
+func (s *testServer) users() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.logins...)
+}
+
 func (s *testServer) received() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -193,7 +247,18 @@ func (s *testServer) handleConn(conn net.Conn) {
 	defer func() { _ = sconn.Close() }()
 	go gossh.DiscardRequests(reqs)
 	var wg sync.WaitGroup
+	s.mu.Lock()
+	s.logins = append(s.logins, sconn.User())
+	s.mu.Unlock()
 	for nc := range chans {
+		if nc.ChannelType() == "direct-tcpip" && s.opts.forward {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				s.forwardChannel(nc)
+			}()
+			continue
+		}
 		if nc.ChannelType() != "session" {
 			_ = nc.Reject(gossh.UnknownChannelType, "only sessions")
 			continue

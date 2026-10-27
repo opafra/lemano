@@ -8,14 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 
 	gossh "golang.org/x/crypto/ssh"
-	"golang.org/x/crypto/ssh/agent"
 
 	"github.com/opafra/lemano/internal/connector"
 )
@@ -42,60 +40,38 @@ func (noSecretProvider) Signers(context.Context, connector.Credential) ([]gossh.
 	return nil, ErrNoSecretProvider
 }
 
-// authMethod resolves a credential into an SSH authentication method. The
-// returned cleanup releases what the method holds open (the agent
-// connection) and must be called once the handshake is over.
-func (c *Connector) authMethod(ctx context.Context, cred connector.Credential) (gossh.AuthMethod, func(), error) {
-	noop := func() {}
+// credentialSigners resolves a credential that names a key (file:, env:
+// or secret://) into signers. The agent is handled with the identities.
+func (c *Connector) credentialSigners(ctx context.Context, cred connector.Credential) ([]gossh.Signer, error) {
 	switch cred.Kind {
-	case connector.CredentialAgent:
-		return c.agentAuth(ctx, cred)
 	case connector.CredentialFile:
 		signer, err := signerFromFile(cred)
 		if err != nil {
-			return nil, noop, err
+			return nil, err
 		}
-		return gossh.PublicKeys(signer), noop, nil
+		return []gossh.Signer{signer}, nil
 	case connector.CredentialEnv:
 		v, ok := c.lookupEnv(cred.Value)
 		if !ok || v == "" {
-			return nil, noop, &connector.CredentialError{Credential: cred, Reason: "environment variable is not set"}
+			return nil, &connector.CredentialError{Credential: cred, Reason: "environment variable is not set"}
 		}
 		signer, err := parseKey(cred, []byte(v))
 		if err != nil {
-			return nil, noop, err
+			return nil, err
 		}
-		return gossh.PublicKeys(signer), noop, nil
+		return []gossh.Signer{signer}, nil
 	case connector.CredentialSecret:
 		signers, err := c.secrets.Signers(ctx, cred)
 		if err != nil {
-			return nil, noop, &connector.CredentialError{Credential: cred, Reason: "resolve secret", Err: err}
+			return nil, &connector.CredentialError{Credential: cred, Reason: "resolve secret", Err: err}
 		}
 		if len(signers) == 0 {
-			return nil, noop, &connector.CredentialError{Credential: cred, Reason: "secret provider returned no keys"}
+			return nil, &connector.CredentialError{Credential: cred, Reason: "secret provider returned no keys"}
 		}
-		return gossh.PublicKeys(signers...), noop, nil
+		return signers, nil
 	default:
-		return nil, noop, &connector.CredentialError{Credential: cred, Reason: "unsupported credential kind"}
+		return nil, &connector.CredentialError{Credential: cred, Reason: "unsupported credential kind"}
 	}
-}
-
-func (c *Connector) agentAuth(ctx context.Context, cred connector.Credential) (gossh.AuthMethod, func(), error) {
-	sock, ok := c.lookupEnv("SSH_AUTH_SOCK")
-	if !ok || sock == "" {
-		return nil, func() {}, &connector.CredentialError{Credential: cred, Reason: "SSH_AUTH_SOCK is not set"}
-	}
-	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", sock)
-	if err != nil {
-		return nil, func() {}, &connector.CredentialError{Credential: cred, Reason: "connect to the SSH agent", Err: err}
-	}
-	// The agent is local; its deadline only guards against a hung agent
-	// holding the handshake past the connect timeout.
-	if d, ok := ctx.Deadline(); ok {
-		_ = conn.SetDeadline(d)
-	}
-	client := agent.NewClient(conn)
-	return gossh.PublicKeysCallback(client.Signers), func() { _ = conn.Close() }, nil
 }
 
 func signerFromFile(cred connector.Credential) (gossh.Signer, error) {

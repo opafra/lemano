@@ -54,6 +54,7 @@ const maxProbeOutput = 4 << 10
 
 type session struct {
 	client       *gossh.Client
+	route        *route
 	address      string
 	hostKey      connector.HostKey
 	timeouts     connector.Timeouts
@@ -69,13 +70,22 @@ var _ connector.Session = (*session)(nil)
 
 func (s *session) HostKey() connector.HostKey { return s.hostKey }
 
-func (s *session) Close() error {
-	s.passTimer.Stop()
+// closeConn closes the connection to the target and, when it was reached
+// through jump hosts or a proxy command, every connection on the way.
+func (s *session) closeConn() error {
+	if s.route != nil {
+		return s.route.Close()
+	}
 	err := s.client.Close()
 	if errors.Is(err, net.ErrClosed) {
 		return nil
 	}
 	return err
+}
+
+func (s *session) Close() error {
+	s.passTimer.Stop()
+	return s.closeConn()
 }
 
 // Run runs the script under the pass deadline and the command timeout
@@ -237,13 +247,13 @@ func (s *session) exec(ctx context.Context, cmd string, stdin []byte, stdout io.
 		if ch != nil {
 			_ = ch.Close()
 		} else {
-			_ = s.client.Close()
+			_ = s.closeConn()
 		}
 		chMu.Unlock()
 		select {
 		case r = <-done:
 		case <-time.After(closeGrace):
-			_ = s.client.Close()
+			_ = s.closeConn()
 			r = <-done
 		}
 	}

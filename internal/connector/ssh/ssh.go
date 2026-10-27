@@ -13,14 +13,8 @@ import (
 	"sync"
 	"time"
 
-	gossh "golang.org/x/crypto/ssh"
-
 	"github.com/opafra/lemano/internal/connector"
 )
-
-// longAgo is a deadline in the past: setting it on a connection makes
-// blocked reads and writes return at once.
-var longAgo = time.Unix(1, 0)
 
 // Config configures a [Connector].
 type Config struct {
@@ -72,9 +66,10 @@ func New(cfg Config) (*Connector, error) {
 	return c, nil
 }
 
-// Open connects to the target, checks its host key against the known hosts
-// file and authenticates with the target's credential. The pass timeout
-// starts now; once it runs out the connection is closed.
+// Open connects to the target, through its proxy command or jump hosts
+// if it has any, checks every host key on the way against the known hosts
+// file and authenticates with the target's credential and identities. The
+// pass timeout starts now; once it runs out the connection is closed.
 func (c *Connector) Open(ctx context.Context, t connector.Target) (connector.Session, error) {
 	if err := t.Validate(); err != nil {
 		return nil, err
@@ -84,60 +79,28 @@ func (c *Connector) Open(ctx context.Context, t connector.Target) (connector.Ses
 		return nil, err
 	}
 	timeouts := t.Timeouts.WithDefaults()
-	address := t.Address()
+	eps, err := endpoints(t, cred, timeouts)
+	if err != nil {
+		return nil, err
+	}
 	passDeadline := time.Now().Add(timeouts.Pass)
-
 	ctx, cancelPass := connector.WithDeadline(ctx, connector.PhasePass, passDeadline, timeouts.Pass)
 	defer cancelPass()
-	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseConnect, timeouts.Connect)
-	defer cancel()
 
-	auth, release, err := c.authMethod(ctx, cred)
+	r, check, err := c.connect(ctx, eps)
 	if err != nil {
 		return nil, err
 	}
-	defer release()
-
-	pinned, err := c.pinnedKeys(address)
-	if err != nil {
-		return nil, err
-	}
-	check := &hostKeyCheck{c: c, address: address}
-	cfg := &gossh.ClientConfig{
-		User:              t.Login(),
-		Auth:              []gossh.AuthMethod{auth},
-		HostKeyCallback:   check.callback,
-		HostKeyAlgorithms: hostKeyAlgorithms(pinned),
-	}
-
-	conn, err := dial(ctx, address)
-	if err != nil {
-		return nil, err
-	}
-	// The handshake has no context of its own: a past deadline on the
-	// connection interrupts it when ctx ends.
-	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(longAgo) })
-	sshConn, chans, reqs, err := gossh.NewClientConn(conn, address, cfg)
-	interrupted := !stop()
-	if err != nil || interrupted {
-		_ = conn.Close()
-		return nil, classifyHandshakeError(ctx, err, check, address, t.Login(), cred)
-	}
-	if err := conn.SetDeadline(time.Time{}); err != nil {
-		_ = sshConn.Close()
-		return nil, fmt.Errorf("connect to %s: %w", address, err)
-	}
-
-	client := gossh.NewClient(sshConn, chans, reqs)
 	s := &session{
-		client:       client,
-		address:      address,
+		client:       r.final(),
+		route:        r,
+		address:      t.Address(),
 		hostKey:      check.presented,
 		timeouts:     timeouts,
 		passDeadline: passDeadline,
 	}
 	s.hostKey.NewlyPinned = check.pinned
-	s.passTimer = time.AfterFunc(time.Until(passDeadline), func() { _ = client.Close() })
+	s.passTimer = time.AfterFunc(time.Until(passDeadline), func() { _ = r.Close() })
 	return s, nil
 }
 
@@ -154,7 +117,7 @@ func dial(ctx context.Context, address string) (net.Conn, error) {
 	return conn, nil
 }
 
-func classifyHandshakeError(ctx context.Context, err error, check *hostKeyCheck, address, user string, cred connector.Credential) error {
+func classifyHandshakeError(ctx context.Context, err error, check *hostKeyCheck, address string, plan *authPlan) error {
 	if check.err != nil {
 		return check.err
 	}
@@ -166,7 +129,7 @@ func classifyHandshakeError(ctx context.Context, err error, check *hostKeyCheck,
 	}
 	// x/crypto reports exhausted authentication only as text.
 	if strings.Contains(err.Error(), "unable to authenticate") {
-		return &connector.AuthError{Address: address, User: user, Credential: cred, Err: err}
+		return plan.authError(address, err)
 	}
 	if check.presented.Fingerprint == "" {
 		// The connection broke before the host key was seen: no SSH
