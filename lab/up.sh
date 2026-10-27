@@ -11,7 +11,8 @@
 #   5. installs the public key for the lemano user,
 #   6. writes one Lemano target file per host into lab/.state/, and the
 #      addresses of the bastion and of the host behind it, which only the
-#      bastion reaches, into lab/.state/jump/addresses.
+#      bastion reaches, into lab/.state/jump/addresses, and the address and
+#      the throwaway password of the password host into lab/.state/password/.
 #
 # The tests read the target files. Host keys are not pinned here: the tests
 # do that, so that they exercise the pinning.
@@ -182,6 +183,32 @@ for service in $started; do
 		mkdir -p "$state/jump"
 		printf '%s=%s\n' "$service" "$address" >>"$state/jump/addresses"
 		printf '    %-18s %-9s %s (jump host tests)\n' "$service" "$systemd_state" "$address"
+		continue
+		;;
+	esac
+
+	# The password host is not a target of its own either: lemano gets a
+	# password generated now (it never leaves lab/.state), a sudo rule that
+	# asks for it, and may log in with it. The password travels on standard
+	# input only, never on a command line.
+	case "$service" in
+	debian-12-password)
+		password=$(docker exec "$container" sh -c 'tr -dc A-Za-z0-9 </dev/urandom | head -c 24')
+		[ "${#password}" -eq 24 ] || fail "could not make a password for $service"
+		mkdir -p "$state/password"
+		(umask 077 && printf '%s\n' "$password" >"$state/password/password")
+		printf 'lemano:%s\n' "$password" | docker exec -i "$container" chpasswd
+		unset password
+		docker exec "$container" sh -c \
+			'printf "lemano ALL=(root) /bin/sh -s\n" >/etc/sudoers.d/lemano-password &&
+			 chmod 440 /etc/sudoers.d/lemano-password &&
+			 visudo --check --file /etc/sudoers.d/lemano-password >/dev/null &&
+			 printf "Match User lemano\n\tPasswordAuthentication yes\n\tKbdInteractiveAuthentication yes\n\tAuthenticationMethods publickey password keyboard-interactive\n" >/etc/ssh/sshd_config.d/99-lemano-lab-password.conf &&
+			 sshd -t && systemctl reload ssh.service'
+		address=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$network\").IPAddress}}" "$container")
+		[ -n "$address" ] || fail "no address for $service on network $network"
+		printf '%s\n' "$address" >"$state/password/address"
+		printf '    %-18s %-9s %s (password tests)\n' "$service" "$systemd_state" "$address"
 		continue
 		;;
 	esac

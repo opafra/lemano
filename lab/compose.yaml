@@ -108,6 +108,14 @@ services:
     networks:
       - inner
 
+  # A host for password login and sudo with a password: the image without
+  # a sudo rule; lab/up.sh gives lemano a password made for this lab only,
+  # a sudo rule that asks for it, and password login.
+  debian-12-password:
+    <<: *lab-host
+    hostname: debian-12-password
+    image: lemano-lab/debian-12-nosudo:dev
+
   # The end-to-end tests of the binary, run in the Go toolchain's image on the
   # lab's network: Docker Desktop and similar setups cannot reach that network
   # from the host. Start them with `make test-e2e-docker`, once the lab is
