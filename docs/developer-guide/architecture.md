@@ -67,7 +67,8 @@ Packages marked *planned* do not exist yet.
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
-| `internal/connector/ssh` | The SSH connector: sessions, host key pinning, timeouts, `sudo`. |
+| `internal/connector/ssh` | The SSH connector: sessions, host key pinning, jump hosts, proxy commands, identities, timeouts, `sudo`. |
+| `internal/connector/sshconfig` | Resolves the settings a target file leaves out from the user's ssh configuration with `ssh -G`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
 | `internal/discovery` | The scripts a pass sends (the frame, the facts step, the evidence step, the assembly of the inventory, data, content and evidence scripts) and the builder of the discovery document. |
@@ -106,9 +107,15 @@ whatever else it fixes.
   keyed hash, never a plain one, and errors name fields, never values.
   A command line found in a host's logs for attribution (sudo's, apt's,
   dnf's) is kept as its keyed hash beside the program's name, never as
-  text, and no output shows the hash.
+  text, and no output shows the hash. A proxy command is never logged,
+  shown or put in an error; its failures carry its exit status and the
+  start of its standard error.
 - **Host keys are pinned.** An unknown host key is refused unless the
   operator accepts it explicitly; a changed host key is always refused.
+  Every jump host on the way to a target is pinned the same way, under its
+  own address. Nothing in the user's ssh configuration changes this: the
+  ssh client is only asked to print its settings (`ssh -G`), and the
+  settings about host keys are never read.
 - **History is append-only.** Generations are numbered and chained by
   hash when they are written, and a stored generation is never changed.
   The canonical JSON of a generation is the record; any other column is a

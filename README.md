@@ -210,6 +210,11 @@ is not supported there, which does not make the pass partial.
   reads, what it hides, and what needs root
 - [Scheduling](docs/guides/scheduling.md): the discovery interval, a
   systemd timer and a cron line, and blind windows
+- [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts,
+  proxy commands and keys from `~/.ssh/config`
+- [Target files](docs/reference/targets.md): every field of a target file
+- [Security](docs/security.md): what Lemano trusts, stores and never
+  honours
 - [Exit codes](docs/reference/exit-codes.md): what each code of `lemano`
   means
 - [Architecture](docs/developer-guide/architecture.md): a map of the code
