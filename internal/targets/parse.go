@@ -236,9 +236,20 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	}
 	if p, ok := conn["port"].(int64); ok {
 		t.Connector.Port = int(p)
+	} else {
+		t.Connector.Defaulted = append(t.Connector.Defaulted, SettingPort)
 	}
 	if u := stringField(conn, "user"); u != "" {
 		t.Connector.User = u
+	} else {
+		t.Connector.Defaulted = append(t.Connector.Defaulted, SettingUser)
+	}
+	if _, ok := conn["credential"]; !ok {
+		t.Connector.Defaulted = append(t.Connector.Defaulted, SettingCredential)
+	}
+	t.Connector.SSHConfig = true
+	if b, ok := conn["sshConfig"].(bool); ok {
+		t.Connector.SSHConfig = b
 	}
 	if p := stringField(conn, "privilege"); p != "" {
 		t.Connector.Privilege = p

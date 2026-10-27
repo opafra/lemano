@@ -114,6 +114,7 @@ func TestLoadToConnector(t *testing.T) {
 		User:       "deploy",
 		Credential: "file:" + abs(t, "testdata", "valid", "keys", "web-07"),
 		Timeouts:   connector.Timeouts{Connect: 5 * time.Second, Command: 90 * time.Second, Pass: 15 * time.Minute},
+		SSHConfig:  true,
 	}
 	ct := got[0].ToConnector()
 	if diff := cmp.Diff(want, ct); diff != "" {

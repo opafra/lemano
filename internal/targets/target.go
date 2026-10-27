@@ -4,6 +4,7 @@
 package targets
 
 import (
+	"slices"
 	"time"
 
 	"github.com/opafra/lemano/internal/connector"
@@ -72,6 +73,27 @@ type Connector struct {
 	// Privilege is what a pass runs as: [PrivilegeRoot] (the default) or
 	// [PrivilegeUser].
 	Privilege string
+	// SSHConfig is spec.connector.sshConfig: whether the settings the file
+	// leaves out are read from the user's ssh configuration. True when the
+	// file does not say.
+	SSHConfig bool
+	// Defaulted names the settings the file leaves out ([SettingPort],
+	// [SettingUser], [SettingCredential]): Port, User and Credential then
+	// hold Lemano's default, which the user's ssh configuration may
+	// replace.
+	Defaulted []string
+}
+
+// The settings [Connector.Defaulted] names.
+const (
+	SettingPort       = "port"
+	SettingUser       = "user"
+	SettingCredential = "credential"
+)
+
+// IsDefaulted reports whether the file leaves setting out.
+func (c Connector) IsDefaulted(setting string) bool {
+	return slices.Contains(c.Defaulted, setting)
 }
 
 // The bounds of spec.discovery.interval.
@@ -107,14 +129,28 @@ type Discovery struct {
 }
 
 // ToConnector returns what the connector package needs to reach the
-// target. The credential stays a reference; nothing here reads a key.
+// target. The credential stays a reference; nothing here reads a key. The
+// settings the file leaves out stay empty, so the user's ssh
+// configuration can set them; the connector applies the same defaults to
+// what is left.
 func (t Target) ToConnector() connector.Target {
-	return connector.Target{
+	c := connector.Target{
 		Name:       t.Name,
 		Host:       t.Connector.Host,
 		Port:       t.Connector.Port,
 		User:       t.Connector.User,
 		Credential: t.Connector.Credential,
 		Timeouts:   t.Connector.Timeouts,
+		SSHConfig:  t.Connector.SSHConfig,
 	}
+	if t.Connector.IsDefaulted(SettingPort) {
+		c.Port = 0
+	}
+	if t.Connector.IsDefaulted(SettingUser) {
+		c.User = ""
+	}
+	if t.Connector.IsDefaulted(SettingCredential) {
+		c.Credential = ""
+	}
+	return c
 }

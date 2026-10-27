@@ -124,10 +124,15 @@
               "default": "root"
             },
             "credential": {
-              "description": "A reference to the SSH key, never the key itself: agent (the keys of the SSH agent), file:<path> (a private key file; a relative path is relative to this file's directory), env:<NAME> (a key in an environment variable) or secret://<path> (a secret provider).",
+              "description": "A reference to the SSH key, never the key itself: agent (the keys of the SSH agent), file:<path> (a private key file; a relative path is relative to this file's directory), env:<NAME> (a key in an environment variable) or secret://<path> (a secret provider). It is offered before any key your ssh configuration names.",
               "type": "string",
               "maxLength": 1024,
               "default": "agent"
+            },
+            "sshConfig": {
+              "description": "Whether the settings this file leaves out (the host name behind an alias, port, user, identity files, jump hosts, proxy command, connect timeout) are read from your ssh configuration, as ssh -G prints it. Settings this file states always win, and host keys are always checked against Lemano's own known_hosts file. Set it to false for a target that must use this file's settings only.",
+              "type": "boolean",
+              "default": true
             },
             "timeouts": {
               "description": "Limits on the work on this target. Each takes a duration; one left out takes its default.",

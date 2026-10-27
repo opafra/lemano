@@ -47,6 +47,10 @@ var defaultTimeouts = connector.Timeouts{}.WithDefaults()
 
 // withDefaultDiscovery returns ts with the default content limit and
 // privilege where none is set, as Parse fills them in.
+// allDefaulted is Connector.Defaulted for a file that states no port, user
+// or credential.
+var allDefaulted = []string{SettingPort, SettingUser, SettingCredential}
+
 func withDefaultDiscovery(ts []Target) []Target {
 	out := make([]Target, len(ts))
 	for i, t := range ts {
@@ -59,6 +63,8 @@ func withDefaultDiscovery(ts []Target) []Target {
 		if t.Connector.Privilege == "" {
 			t.Connector.Privilege = PrivilegeRoot
 		}
+		// Every case here reads the ssh configuration: the default.
+		t.Connector.SSHConfig = true
 		out[i] = t
 	}
 	return out
@@ -135,7 +141,7 @@ func TestParseValid(t *testing.T) {
 				Labels: map[string]string{},
 				Connector: Connector{
 					Type: "ssh", Host: "h", Port: 22, User: "lemano", Credential: "agent",
-					Timeouts: defaultTimeouts,
+					Timeouts: defaultTimeouts, Defaulted: allDefaulted,
 				},
 				File: file, Line: 1,
 			}},
@@ -181,7 +187,8 @@ func TestParseValid(t *testing.T) {
 				Labels: map[string]string{},
 				Connector: Connector{
 					Type: "ssh", Host: "h", Port: 22, User: "lemano", Credential: "agent",
-					Timeouts: connector.Timeouts{Connect: connector.DefaultConnectTimeout, Command: connector.DefaultCommandTimeout, Pass: 30 * time.Minute},
+					Timeouts:  connector.Timeouts{Connect: connector.DefaultConnectTimeout, Command: connector.DefaultCommandTimeout, Pass: 30 * time.Minute},
+					Defaulted: allDefaulted,
 				},
 				File: file, Line: 1,
 			}},
@@ -198,7 +205,7 @@ func TestParseValid(t *testing.T) {
 				Labels: map[string]string{"a": "prod", "b": "prod"},
 				Connector: Connector{
 					Type: "ssh", Host: "h", Port: 22, User: "lemano", Credential: "agent",
-					Timeouts: defaultTimeouts,
+					Timeouts: defaultTimeouts, Defaulted: allDefaulted,
 				},
 				File: file, Line: 1,
 			}},
@@ -217,12 +224,12 @@ func TestParseValid(t *testing.T) {
 			want: []Target{
 				{
 					Name: "a", Labels: map[string]string{},
-					Connector: Connector{Type: "ssh", Host: "a", Port: 22, User: "lemano", Credential: "agent", Timeouts: defaultTimeouts},
+					Connector: Connector{Type: "ssh", Host: "a", Port: 22, User: "lemano", Credential: "agent", Timeouts: defaultTimeouts, Defaulted: allDefaulted},
 					File:      file, Line: 5,
 				},
 				{
 					Name: "b", Labels: map[string]string{},
-					Connector: Connector{Type: "ssh", Host: "b", Port: 22, User: "lemano", Credential: "agent", Timeouts: defaultTimeouts},
+					Connector: Connector{Type: "ssh", Host: "b", Port: 22, User: "lemano", Credential: "agent", Timeouts: defaultTimeouts, Defaulted: allDefaulted},
 					File:      file, Line: 13,
 				},
 			},
