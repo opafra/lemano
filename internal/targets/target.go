@@ -78,7 +78,8 @@ type Connector struct {
 	// file does not say.
 	SSHConfig bool
 	// Password and SudoPassword are references to the login password and
-	// to the password sudo asks for (see [connector.ParseSecretRef]),
+	// to the password sudo asks for (see [connector.ParseSecretRef]; the
+	// inventories of an ansible: reference are relative to the file),
 	// never passwords; empty when the file does not say. A relative
 	// file: path has been made absolute against the declaring file's
 	// directory.

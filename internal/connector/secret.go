@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 )
@@ -75,15 +76,27 @@ const (
 	// SecretStored reads the password from a secret store, as
 	// secret://<name>.
 	SecretStored SecretKind = "secret"
+	// SecretAnsible asks Ansible for the password of an inventory host,
+	// each time it is needed, as ansible://<host>.
+	SecretAnsible SecretKind = "ansible"
 )
 
 // SecretRef is a parsed password reference: where the password is, never
 // the password. It is safe to log.
 type SecretRef struct {
 	Kind SecretKind
-	// Value is the variable name for SecretEnv, the path for SecretFile
-	// and the secret's name for SecretStored; empty for SecretPrompt.
+	// Value is the variable name for SecretEnv, the path for SecretFile,
+	// the secret's name for SecretStored and the inventory host name for
+	// SecretAnsible; empty for SecretPrompt.
 	Value string
+	// Inventories are the sources Ansible is asked about the host, as
+	// ansible-inventory -i takes them; only for SecretAnsible. Empty means
+	// Ansible's own default.
+	Inventories []string
+	// Config is the Ansible configuration file that was in effect when the
+	// reference was made, passed to Ansible as ANSIBLE_CONFIG; only for
+	// SecretAnsible. Empty means none was.
+	Config string
 }
 
 // String returns the reference in the form ParseSecretRef accepts.
@@ -93,19 +106,22 @@ func (r SecretRef) String() string {
 		return string(SecretPrompt)
 	case SecretStored:
 		return secretScheme + r.Value
+	case SecretAnsible:
+		return formatAnsibleRef(r.Value, r.Config, r.Inventories)
 	}
 	return string(r.Kind) + ":" + r.Value
 }
 
 // errSecretSyntax never repeats what it rejects: it may be a password
 // written where a reference belongs.
-var errSecretSyntax = errors.New("a password is given as a reference, env:<NAME>, file:<path>, secret://<name> or prompt, never as the password itself")
+var errSecretSyntax = errors.New("a password is given as a reference, env:<NAME>, file:<path>, secret://<name>, ansible://<host> or prompt, never as the password itself")
 
 // ParseSecretRef parses a password reference:
 //
 //	env:<NAME>    the environment variable NAME
 //	file:<path>   a file that only its owner can read
 //	secret://<name> a secret stored in a secret store (see SecretProvider)
+//	ansible://<host>[?inventory=<source>]...  asked of Ansible
 //	prompt        asked on the terminal, once per target and command
 //
 // Errors never repeat the input.
@@ -113,6 +129,8 @@ func ParseSecretRef(ref string) (SecretRef, error) {
 	switch {
 	case ref == string(SecretPrompt):
 		return SecretRef{Kind: SecretPrompt}, nil
+	case strings.HasPrefix(ref, ansibleScheme):
+		return parseAnsibleRef(strings.TrimPrefix(ref, ansibleScheme))
 	case strings.HasPrefix(ref, "env:"):
 		name := strings.TrimPrefix(ref, "env:")
 		if !validEnvName(name) {
@@ -170,8 +188,9 @@ type Prompter func(ctx context.Context, label string) ([]byte, error)
 // Passwords is the PasswordSource of the built-in reference kinds; other
 // kinds can be registered.
 type Passwords struct {
-	mu    sync.Mutex
-	kinds map[SecretKind]PasswordKind
+	mu      sync.Mutex
+	kinds   map[SecretKind]PasswordKind
+	batches map[SecretKind]PasswordBatchKind
 }
 
 // maxPasswordFile is the largest password file read.
@@ -254,6 +273,84 @@ func (p *Passwords) Register(kind SecretKind, fn PasswordKind) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.kinds[kind] = fn
+}
+
+// PasswordResult is the outcome of fetching one password ahead of its use:
+// the secret, or the reason it could not be had. Done is false for a
+// request that was not fetched ahead, and is left to be asked for when it
+// is needed. The caller wipes the secret.
+type PasswordResult struct {
+	Done   bool
+	Secret *Secret
+	Err    error
+}
+
+// PasswordBatchKind returns the passwords of several requests whose
+// references name the same source, in one go, one result for each request in
+// order. A kind with a batch is asked for all the passwords of a target at
+// once, so that a slow source is read once per connection.
+type PasswordBatchKind func(ctx context.Context, reqs []PasswordRequest) []PasswordResult
+
+// PasswordPrefetcher is implemented by a [PasswordSource] that can fetch
+// passwords before a connection is made, outside its time limits.
+type PasswordPrefetcher interface {
+	// Prefetch fetches the passwords of the requests whose kind has a
+	// batch, grouping the requests that name the same source so that each
+	// source is read once. It returns one result for each request, in
+	// order; a request of another kind has a result that is not Done.
+	Prefetch(ctx context.Context, reqs []PasswordRequest) []PasswordResult
+}
+
+// RegisterBatch adds the batch fetch of one reference kind, for [Prefetch].
+func (p *Passwords) RegisterBatch(kind SecretKind, fn PasswordBatchKind) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.batches == nil {
+		p.batches = map[SecretKind]PasswordBatchKind{}
+	}
+	p.batches[kind] = fn
+}
+
+// Prefetch fetches the passwords of the requests whose kind has a batch.
+func (p *Passwords) Prefetch(ctx context.Context, reqs []PasswordRequest) []PasswordResult {
+	results := make([]PasswordResult, len(reqs))
+	p.mu.Lock()
+	batches := p.batches
+	p.mu.Unlock()
+	done := make([]bool, len(reqs))
+	for i, req := range reqs {
+		fn, ok := batches[req.Ref.Kind]
+		if !ok || done[i] {
+			continue
+		}
+		// Every request that names the same source goes in one batch.
+		group := []int{i}
+		for j := i + 1; j < len(reqs); j++ {
+			if !done[j] && sameSource(req.Ref, reqs[j].Ref) {
+				group = append(group, j)
+			}
+		}
+		batch := make([]PasswordRequest, len(group))
+		for k, idx := range group {
+			batch[k] = reqs[idx]
+			done[idx] = true
+		}
+		out := fn(ctx, batch)
+		for k, idx := range group {
+			if k < len(out) {
+				results[idx] = out[k]
+			} else {
+				results[idx].Err = errors.New("the password source gave no answer")
+			}
+			results[idx].Done = true
+		}
+	}
+	return results
+}
+
+// sameSource reports whether two references name the same place to read.
+func sameSource(a, b SecretRef) bool {
+	return a.Kind == b.Kind && a.Value == b.Value && a.Config == b.Config && slices.Equal(a.Inventories, b.Inventories)
 }
 
 // Password returns the password req names.
