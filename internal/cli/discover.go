@@ -29,8 +29,14 @@ Targets are read from the target files in PATH (a file or a directory, read
 recursively; default the current directory). Name targets, select them by
 label with -l, or give neither to read every target found.
 
+Settings a target file leaves out (the host name behind an alias, port,
+user, identity files, jump hosts, proxy command) are read from your ssh
+configuration through ssh -G; settings the file states always win. Every
+jump host's key is pinned like a target's. Turn this off for one target
+with spec.connector.sshConfig: false, or for the run with --ssh-config none.
+
 An unknown host key is refused unless --accept-new-host-key is given; a
-changed host key is always refused.
+changed host key is always refused, whatever the ssh configuration says.
 
 A pass runs as root through sudo -n; when sudo is refused it runs as the
 login user, and what it cannot read makes it partial (exit code 7). A
@@ -102,6 +108,7 @@ func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 	if err := t.flush(); err != nil {
 		return err
 	}
+	printSSHConfigNotes(cmd.ErrOrStderr(), resp.Results)
 	// What was skipped because it needs root is information, not a
 	// failure: it goes with the results, never to standard error.
 	out := cmd.OutOrStdout()

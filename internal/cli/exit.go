@@ -106,8 +106,14 @@ func exitCode(err error) int {
 func hint(e *v1alpha1.Error) string {
 	switch e.Reason {
 	case v1alpha1.ReasonHostKeyUnknown:
+		if e.JumpHost != "" {
+			return "the key is jump host " + e.JumpHost + "'s; check the fingerprint with its administrator, then rerun with --accept-new-host-key to pin it"
+		}
 		return "check the fingerprint with the host's administrator, then rerun with --accept-new-host-key to pin it"
 	case v1alpha1.ReasonHostKeyChanged:
+		if e.HostKey != nil && e.Target != "" && e.JumpHost != "" {
+			return fmt.Sprintf("if the change of jump host %s is expected, pin its new key: lemano target rekey %s --jump %s --fingerprint %s", e.JumpHost, e.Target, e.JumpHost, e.HostKey.Fingerprint)
+		}
 		if e.HostKey != nil && e.Target != "" {
 			return fmt.Sprintf("if the change is expected, pin the new key: lemano target rekey %s --fingerprint %s", e.Target, e.HostKey.Fingerprint)
 		}

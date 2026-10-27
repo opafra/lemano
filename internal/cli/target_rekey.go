@@ -22,13 +22,19 @@ fingerprint from a trusted channel, for example by running
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub on the host's console.
 
 The target's connection settings come from the copy the store keeps from
-its last discover, or from the target files with -f.
+its last discover, or from the target files with -f, with the settings it
+leaves out read from your ssh configuration as discover reads them.
+
+With --jump, the key re-pinned is that of one of the target's jump hosts,
+named as host:port (or host, for port 22) as discover's error shows it.
+The jump hosts before it must present their pinned keys.
 
 A new host key and a new machine ID are confirmed separately: if the
 machine was reinstalled, the next discover also reports IdentityChanged,
 to be confirmed with lemano target confirm-identity.`,
-		Example: `  lemano target rekey web-07 --fingerprint SHA256:Qx3...`,
-		Args:    exactArgs("NAME"),
+		Example: `  lemano target rekey web-07 --fingerprint SHA256:Qx3...
+  lemano target rekey web-07 --jump bastion.example.com:22 --fingerprint SHA256:k9T...`,
+		Args: exactArgs("NAME"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if req.Fingerprint == "" {
 				return usagef("--fingerprint is required")
@@ -43,6 +49,10 @@ to be confirmed with lemano target confirm-identity.`,
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if resp.Jump != "" {
+				_, err = fmt.Fprintf(out, "Pinned %s %s for jump host %s of %s\n", resp.HostKey.Type, resp.HostKey.Fingerprint, resp.Jump, resp.Target)
+				return err
+			}
 			_, _ = fmt.Fprintf(out, "Pinned %s %s for %s\n", resp.HostKey.Type, resp.HostKey.Fingerprint, resp.Target)
 			_, err = fmt.Fprintf(out, "\nNote: a reinstalled or replaced machine usually has a new machine ID as well.\n"+
 				"If so, the next discover reports IdentityChanged and records nothing until\n"+
@@ -52,5 +62,6 @@ to be confirmed with lemano target confirm-identity.`,
 	}
 	cmd.Flags().StringVar(&req.Fingerprint, "fingerprint", "", "the new host key's SHA-256 fingerprint, as ssh-keygen -l prints it")
 	cmd.Flags().StringVarP(&req.Filename, "filename", "f", "", "read the target from this file or directory instead of the store")
+	cmd.Flags().StringVar(&req.Jump, "jump", "", "re-pin this jump host of the target (host:port) instead of the target itself")
 	return cmd
 }

@@ -79,6 +79,7 @@ stored. With -o, each object carries its stored status.`,
 					return err
 				}
 				printSchedule(cmd, *t)
+				printConnection(cmd.OutOrStdout(), *t)
 				printLastPassErrors(cmd, *t)
 				printCoverageNotes(cmd, *t)
 				printObjectConditions(cmd, *t)
