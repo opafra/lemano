@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -70,12 +71,35 @@ func evalArgs(q Query) []string {
 	return append(args, "--module-name=debug", "--args="+string(arg))
 }
 
-// evalEnv is what Evaluate changes in Ansible's environment: the plain
-// "minimal" screen output (the one that is parsed), no colour, and no log
-// file, so that the evaluated values are not copied into a log the user's
-// ansible.cfg names.
-func evalEnv() []string {
-	return []string{"ANSIBLE_STDOUT_CALLBACK=minimal", "ANSIBLE_NOCOLOR=1", "ANSIBLE_LOG_PATH=/dev/null"}
+// ansibleEnv is what is changed in Ansible's environment for every
+// evaluation, here and when a password is asked for: the plain "minimal"
+// screen output (the one that is parsed), no colour, and nothing that
+// records what Ansible evaluates. The evaluated values can be passwords, a
+// ProxyCommand with a credential, a user name; the user's ansible.cfg can
+// name a log file and callbacks that copy results into a log, a file, a
+// database or a web service (a result logger, a mail or chat notifier, a
+// run recorder), and none of that may see them. So:
+//
+//   - the log file is /dev/null (log_path);
+//   - callbacks other than the screen output are not loaded: an ad-hoc
+//     command loads them only when bin_ansible_callbacks is set, and that
+//     is turned off here (load_callback_plugins=false);
+//   - and in case a version loads them anyway, the list of enabled
+//     callbacks is only the screen output's own name, and the folders
+//     callbacks are searched in are none (the ones that need no enabling
+//     live in those folders).
+//
+// ANSIBLE_CALLBACK_WHITELIST is the older name of the enabled list.
+func ansibleEnv() []string {
+	return []string{
+		"ANSIBLE_STDOUT_CALLBACK=minimal",
+		"ANSIBLE_NOCOLOR=1",
+		"ANSIBLE_LOG_PATH=" + os.DevNull,
+		"ANSIBLE_LOAD_CALLBACK_PLUGINS=false",
+		"ANSIBLE_CALLBACKS_ENABLED=ansible.builtin.minimal",
+		"ANSIBLE_CALLBACK_WHITELIST=ansible.builtin.minimal",
+		"ANSIBLE_CALLBACK_PLUGINS=" + os.DevNull,
+	}
 }
 
 // Evaluate has Ansible compute, for every host of inv, the final value of
@@ -98,7 +122,7 @@ func evalEnv() []string {
 // Like [Run], it shows no error output of Ansible, except the one-line
 // message of each failed host.
 func Evaluate(ctx context.Context, q Query, inv *Inventory) error {
-	out, status, err := execute(ctx, AdHoc, evalArgs(q), evalEnv(), evaluateTimeout)
+	out, status, err := execute(ctx, AdHoc, evalArgs(q), ansibleEnv(), evaluateTimeout)
 	if err != nil {
 		return err
 	}

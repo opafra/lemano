@@ -69,13 +69,16 @@ func (q Query) selection() []string {
 // The commands run with the caller's environment, so ansible.cfg, the
 // ANSIBLE_* variables and the vault settings apply as they do for the
 // user's own runs, with their standard input closed (/dev/null): they can
-// never wait for a prompt. Each is stopped after a time limit.
+// never wait for a prompt. Each is stopped after a time limit. Nothing is
+// recorded of what they print, whatever ansible.cfg says (see [ansibleEnv]):
+// ansible-inventory prints every variable as it is written, plain-text
+// passwords included.
 //
 // When one fails, the error carries its exit status and not its error
 // output, which can quote lines of the inventory, passwords among them;
 // the same command, run by hand, shows it.
 func Run(ctx context.Context, q Query) (*Inventory, error) {
-	out, status, err := execute(ctx, Command, q.Args(), nil, runTimeout)
+	out, status, err := execute(ctx, Command, q.Args(), ansibleEnv(), runTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -100,18 +103,46 @@ func Run(ctx context.Context, q Query) (*Inventory, error) {
 // bytes) and its exit status. It stops the program, and what the program
 // started, when timeout passes or ctx is done.
 func execute(ctx context.Context, name string, args, env []string, timeout time.Duration) (out []byte, status int, err error) {
-	path, err := exec.LookPath(name)
-	if err != nil {
+	if _, err := exec.LookPath(name); err != nil {
 		return nil, 0, fmt.Errorf("%s was not found on PATH: install ansible-core, or save the output of "+
 			"'ansible-inventory --list' on a machine that has it and use --from-json", name)
+	}
+	return executeCapturing(ctx, name, args, env, "", timeout, MaxInventorySize, nil)
+}
+
+// timeoutError is the error of a program stopped after its time limit.
+type timeoutError struct {
+	name    string
+	timeout time.Duration
+}
+
+func (e *timeoutError) Error() string {
+	return fmt.Sprintf("%s did not finish in %s and was stopped", e.name, e.timeout)
+}
+
+// executeCapturing is execute with the folder to run in (empty for the
+// caller's), the limit of the standard output given, and standard error
+// written to stderr, which nil discards. What the
+// program printed is wiped from memory when the program fails or is
+// stopped: it can be a password.
+func executeCapturing(ctx context.Context, name string, args, env []string, dir string, timeout time.Duration, limit int, stderr io.Writer) (out []byte, status int, err error) {
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return nil, 0, fmt.Errorf("%s was not found on PATH", name)
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	stdout := cappedBuffer{limit: MaxInventorySize}
+	stdout := cappedBuffer{limit: limit}
+	// The usual answer fits: growing would leave a copy of it behind.
+	stdout.buf.Grow(min(limit, 16<<10))
 	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // G204: the programs are ansible-inventory and ansible, and the arguments are the operator's own inventory choices
 	cmd.Stdout = &stdout
-	cmd.Stderr = io.Discard // never kept or shown: see Run
+	cmd.Dir = dir
+	cmd.Stderr = io.Discard // never shown: see Run
+	if stderr != nil {
+		cmd.Stderr = stderr
+	}
 	if len(env) > 0 {
 		cmd.Env = append(os.Environ(), env...)
 	}
@@ -121,11 +152,14 @@ func execute(ctx context.Context, name string, args, env []string, timeout time.
 	runErr := cmd.Run()
 	switch {
 	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return nil, 0, fmt.Errorf("%s did not finish in %s and was stopped", name, timeout)
+		clear(stdout.buf.Bytes())
+		return nil, 0, &timeoutError{name: name, timeout: timeout}
 	case ctx.Err() != nil:
+		clear(stdout.buf.Bytes())
 		return nil, 0, fmt.Errorf("%s was interrupted: %w", name, ctx.Err())
 	case stdout.over:
-		return nil, 0, fmt.Errorf("%w: larger than %d MiB", ErrInventory, MaxInventorySize>>20)
+		clear(stdout.buf.Bytes())
+		return nil, 0, fmt.Errorf("%w: larger than %d MiB", ErrInventory, limit>>20)
 	case runErr != nil:
 		var ee *exec.ExitError
 		if errors.As(runErr, &ee) {

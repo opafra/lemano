@@ -57,13 +57,14 @@ func fixturePath(t *testing.T, name string) string {
 func TestRun(t *testing.T) {
 	dir := fakeAnsible(t, `
 printf '%s\n' "$@" > "$0.args"
-printf '%s' "$LEMANO_TEST_ENV" > "$0.env"
+printf '%s|%s' "$LEMANO_TEST_ENV" "$ANSIBLE_LOG_PATH" > "$0.env"
 if read -r line; then echo "stdin was not closed" >&2; exit 9; fi
 cat `+fixturePath(t, "rich/list.json")+`
 `)
 	fakeAdHoc(t, dir, `
 printf '%s\n' "$@" > "$0.args"
 printf '%s|%s|%s|%s' "$LEMANO_TEST_ENV" "$ANSIBLE_STDOUT_CALLBACK" "$ANSIBLE_LOG_PATH" "$ANSIBLE_NOCOLOR" > "$0.env"
+printf '%s|%s|%s|%s' "$ANSIBLE_LOAD_CALLBACK_PLUGINS" "$ANSIBLE_CALLBACKS_ENABLED" "$ANSIBLE_CALLBACK_WHITELIST" "$ANSIBLE_CALLBACK_PLUGINS" > "$0.callbacks"
 if read -r line; then echo "stdin was not closed" >&2; exit 9; fi
 cat `+fixturePath(t, "rich/evaluate.txt")+`
 exit 2
@@ -124,11 +125,16 @@ exit 2
 			t.Errorf("the evaluation does not ask for %s", v)
 		}
 	}
-	if env, _ := os.ReadFile(filepath.Join(dir, Command+".env")); string(env) != "visible" { //nolint:gosec // G304: a test reads the files it wrote
-		t.Errorf("%s did not get the caller's environment: %q", Command, env)
+	if env, _ := os.ReadFile(filepath.Join(dir, Command+".env")); string(env) != "visible|/dev/null" { //nolint:gosec // G304: a test reads the files it wrote
+		t.Errorf("%s did not get the caller's environment, with no log file: %q", Command, env)
 	}
 	if env, _ := os.ReadFile(filepath.Join(dir, AdHoc+".env")); string(env) != "visible|minimal|/dev/null|1" { //nolint:gosec // G304: a test reads the files it wrote
 		t.Errorf("environment of the evaluation = %q", env)
+	}
+	// Nothing but the screen output may see the evaluated values: no
+	// callback is loaded, enabled or searched for, whatever ansible.cfg says.
+	if cb, _ := os.ReadFile(filepath.Join(dir, AdHoc+".callbacks")); string(cb) != "false|ansible.builtin.minimal|ansible.builtin.minimal|/dev/null" { //nolint:gosec // G304: a test reads the files it wrote
+		t.Errorf("callback settings of the evaluation = %q", cb)
 	}
 }
 
