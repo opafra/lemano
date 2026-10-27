@@ -25,6 +25,11 @@ type Options struct {
 	Version string
 	// Stdout receives data; Stderr receives messages, errors and logs.
 	Stdout, Stderr io.Writer
+	// Stdin is read by secret set --from-stdin; nil means no input.
+	Stdin io.Reader
+	// ReadPassword reads a value from the terminal without echo; nil
+	// means the controlling terminal.
+	ReadPassword func(prompt string) ([]byte, error)
 	// Getenv reads environment variables; nil means os.Getenv.
 	Getenv func(string) string
 	// NewClient makes the client commands use; nil means
@@ -38,7 +43,7 @@ type Options struct {
 func Main(version string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	return Run(ctx, os.Args[1:], Options{Version: version, Stdout: os.Stdout, Stderr: os.Stderr})
+	return Run(ctx, os.Args[1:], Options{Version: version, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr})
 }
 
 // Run runs the CLI with args (without the program name) and returns the
@@ -49,6 +54,9 @@ func Run(ctx context.Context, args []string, opts Options) int {
 	}
 	if opts.NewClient == nil {
 		opts.NewClient = client.NewLocal
+	}
+	if opts.Stdin == nil {
+		opts.Stdin = strings.NewReader("")
 	}
 	a := &app{opts: opts}
 	root := a.rootCommand()
@@ -149,6 +157,7 @@ treat any code not listed here as a failure.`,
 		a.verifyCommand(),
 		a.unlockCommand(),
 		a.targetCommand(),
+		a.secretCommand(),
 	)
 	return root
 }
