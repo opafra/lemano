@@ -11,6 +11,12 @@ import (
 	"golang.org/x/sys/unix"
 )
 
+// IsTerminal reports whether f is a terminal.
+func IsTerminal(f *os.File) bool {
+	_, err := unix.IoctlGetTermios(int(f.Fd()), ioctlGet)
+	return err == nil
+}
+
 // noEcho turns echo off on the terminal tty and returns how to turn it
 // back on. It fails when tty is not a terminal.
 func noEcho(tty *os.File) (func(), error) {

@@ -10,6 +10,10 @@ import (
 	"os"
 )
 
+// IsTerminal reports whether f is a terminal; on this system no file is
+// taken for one, so nothing is asked on it.
+func IsTerminal(*os.File) bool { return false }
+
 // noEcho cannot turn echo off on this system: a password is never read
 // with echo on, so there is no prompt here.
 func noEcho(*os.File) (func(), error) {
