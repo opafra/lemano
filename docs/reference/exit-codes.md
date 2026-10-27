@@ -7,13 +7,13 @@ script can tell an unreachable host from a held lock or a broken history.
 | Code | Meaning |
 |---|---|
 | 0 | Success: the command did what it was asked. |
-| 1 | Any failure without a code of its own. |
+| 1 | Any failure without a code of its own; also a `revert` that was cancelled, or a trial that was not kept. |
 | 2 | Usage: an unknown command or flag, a missing argument, an invalid selector. |
-| 3 | Connection: a target could not be reached (network, authentication, credential, connect timeout). |
+| 3 | Connection: a target could not be reached (network, authentication, credential, connect timeout); also the fresh login after a `revert` trial's write. |
 | 4 | Host identity: an unknown or changed host key, a fingerprint mismatch, or a changed machine identity. |
 | 5 | Lock held: another command holds a target's lock. |
 | 6 | Integrity: the recorded history does not verify, or is corrupt. |
-| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. Also `target import ansible`, when at least one host could not be imported (a host that is not reached over SSH does not count), after the targets were printed or written. |
+| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. Also `target import ansible`, when at least one host could not be imported (a host that is not reached over SSH does not count), after the targets were printed or written. Also `revert`, when at least one change was not applied (a file changed since the preview, a failed check). |
 | 8 | Changed: only with `discover --detailed-exitcode`, when at least one generation was written and nothing failed. |
 | 130 | Interrupted (Ctrl-C). |
 

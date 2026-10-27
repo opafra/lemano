@@ -8,12 +8,14 @@ Lemano keeps a history of your Linux servers: what is on each one, what
 changed, and when. It connects over SSH, installs nothing on the server,
 and records every observed state as a numbered generation in a local,
 encrypted store. Generations are hash-chained, so the history can be
-verified, and any two of them can be compared.
+verified, and any two of them can be compared. Lemano writes nothing on a
+server unless you run `lemano revert`.
 
 Use Lemano to:
 
 - Record what a server looks like, without an agent on it
 - See exactly what changed between two points in time
+- Put files and kernel parameters back to how a generation recorded them
 - Notice when a server was reinstalled, rebooted, or could not be reached
 - Prove that the recorded history has not been altered
 
@@ -28,8 +30,9 @@ services, users, groups, SSH authorized keys, sudo rules, cron jobs,
 firewall rules, kernel parameters and mounts, with facts such as the
 operating system, kernel, pending updates and the effective SSH settings.
 It records a generation when something changes, logs every pass, and
-verifies the history. The next milestones show changes field by field and
-detect drift, compare servers with Ansible, and revert files.
+verifies the history. It shows changes field by field, compares a server
+with an accepted baseline, and reverts files and kernel parameters to an
+earlier generation. The next milestones compare servers with Ansible.
 
 Further ahead: declare the state a server should have, preview the exact
 change before it is made, apply it, and revert it.
@@ -156,6 +159,45 @@ Against it, generation 1 has 1580 in sync, 1 changed, 0 added, 0 missing; see: l
 `lemano diff web-01 --baseline` lists the objects that are not in sync,
 with their changed fields.
 
+To put files back, revert to a generation. Lemano takes the server's lock,
+reads it again, shows what the revert changes and asks before it writes:
+
+```sh
+$ bin/lemano revert web-01 --to 1 /etc/hosts
+web-01: revert to generation 1 (live state read just now, generation 2)
+
+Files:
+  ~ /etc/hosts
+      ~ content changes
+        --- /etc/hosts (live)
+        +++ /etc/hosts (generation 1)
+        @@ -1,3 +1,3 @@
+         127.0.0.1 localhost
+        -::1 localhost ip6-localhost
+        +::1 localhost
+         10.0.0.5 db
+
+Plan: 1 to revert, 0 not reverted, as root.
+
+Do you want to revert these changes? Only 'yes' will be accepted.
+  Enter a value: yes
+
+Results:
+  applied  /etc/hosts
+
+Recorded as generation 3 (complete): reverted to 1.
+Approved: yes typed at a terminal.
+The pass after it recorded generation 4.
+```
+
+Right before replacing each file, the server checks that the file still
+has the content the preview showed, and refuses it otherwise: a file
+edited by someone else in between is reported as changed since the
+preview, never overwritten. A revert of sshd's configuration, sudoers, PAM
+or firewall files runs as a trial that the server undoes by itself unless
+you confirm it after a fresh login. See the
+[revert reference](docs/reference/revert.md).
+
 Run `bin/lemano --help` for every command and the exit codes.
 
 ## How it works
@@ -163,10 +205,14 @@ Run `bin/lemano --help` for every command and the exit codes.
 - **Agentless.** Each pass opens one SSH session and sends a POSIX `sh`
   script on standard input. It runs under `sudo -n` when the account may,
   and as the login user otherwise, or always when the target file says
-  `privilege: user`. Lemano writes no files on the server, with one
+  `privilege: user`. A pass writes no files on the server, with one
   exception: on Red Hat family servers the pending updates are counted by
   `dnf -C` run as an ordinary account, which keeps a small folder of its
-  own in `/var/tmp` (about 13 KB, plus under 1 KB of log per pass).
+  own in `/var/tmp` (about 13 KB, plus under 1 KB of log per pass). Only
+  `lemano revert` writes: the files and kernel parameters it reverts, and
+  for a trial a root-only folder under `/var/lib/lemano` that is removed
+  when the trial ends (`lemano target end-trial` finishes one that a
+  reboot left).
 - **Host keys are pinned.** An unknown key is refused unless you accept it
   with `--accept-new-host-key`; a changed key is always refused and flagged
   on the target until you re-pin it with `lemano target rekey`.
@@ -217,6 +263,8 @@ is not supported there, which does not make the pass partial.
 - [Importing an Ansible inventory](docs/guides/importing-an-ansible-inventory.md):
   write the hosts of an inventory as targets, with their groups as labels
 - [Target files](docs/reference/targets.md): every field of a target file
+- [`revert`](docs/reference/revert.md): what a revert writes, the
+  staleness check, trials, and how a revert is recorded
 - [`target import ansible`](docs/reference/target-import-ansible.md): the
   command's flags, mapping and errors
 - [Security](docs/security.md): what Lemano trusts, stores and never

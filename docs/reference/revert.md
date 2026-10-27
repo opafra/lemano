@@ -1,0 +1,205 @@
+# `lemano revert`
+
+```
+lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
+              [--dry-run] [--auto-approve] [--trial[=DURATION]] [--no-trial]
+              [--auto-confirm] [--reload NAME]... [-f PATH]
+```
+
+`lemano revert` puts the files and kernel parameters of a target back to
+how generation `SEQ` recorded them. It is the only command that writes on
+a server; every other command only reads.
+
+## What is reverted
+
+| Given | Reverted |
+|---|---|
+| Neither paths nor `--sysctl` | every `File` and `Sysctl` object that differs between generation `SEQ` and the live server |
+| Paths | those files only |
+| `--sysctl KEY` | that parameter's live value, and the files that set it at boot |
+
+Only regular files and kernel parameters are reverted in this version.
+The preview lists the other kinds that differ (packages, services, users,
+...) under "Not reverted in this version", and directories and symbolic
+links as not reverted; nothing is ignored without a word.
+
+For each file:
+
+- **Changed since `SEQ`:** written back with generation `SEQ`'s content,
+  owner, group and mode.
+- **Deleted since `SEQ`:** created again, with its owner, group and mode.
+- **Added since `SEQ`:** listed, and deleted only with `--delete-added`.
+- **Content not stored in `SEQ`** (larger than the content limit,
+  excluded with `contentExcludePaths`, or not read): listed with the
+  reason. The other files are reverted if you approve.
+- **Not read by the fresh pass** (no permission): listed; its live state
+  is not known, so it is not touched.
+- **Named by the target's `excludePaths`:** listed and not touched.
+
+For a kernel parameter, the live value is set with `sysctl -w` and the
+value at boot is restored by reverting the files that set it (its
+`sources` in either generation). Both show as separate lines, because
+removing a line from a file does not change the live value. A file
+outside the places the `File` kind reads (for example under
+`/usr/lib/sysctl.d`) is named as not kept by Lemano, and not reverted.
+
+## The preview and the question
+
+The revert takes the target's lock, then runs a fresh pass, recorded like
+any `discover`. The preview is the difference between that live state and
+generation `SEQ`, in the direction of the revert: `-` is what the server
+has now, `+` what it will have. Content is shown with the rules of
+`lemano diff`: a file that only some users can read, or one that holds
+sealed text (a crontab, sudoers, sshd's configuration, `/etc/fstab`, an
+`authorized_keys` file), shows only that its content changes, unless you
+add `--show-secrets`. `--no-content` shows no content. With `-o json` or
+`-o yaml` the plan carries the same content diffs.
+
+Then the command asks:
+
+```
+Do you want to revert these changes? Only 'yes' will be accepted.
+  Enter a value:
+```
+
+Any other answer cancels, with exit code 1, and nothing is written.
+
+- `--dry-run` shows the preview and stops.
+- `--auto-approve` writes without asking.
+- Without a terminal to ask on (cron, a pipeline) and without
+  `--auto-approve`, the command refuses before it connects (exit code 2).
+- With `-o json` or `-o yaml`, give `--dry-run` or `--auto-approve`.
+
+The lock is held from the fresh pass to the end, so no other Lemano
+command reads or writes the target in between. The revert's generation
+records how it was approved: `typed` (yes at a terminal) or
+`auto-approve`.
+
+## How a file is written
+
+The changes travel on the session's standard input, never on a command
+line. For each file, the server:
+
+1. creates a temporary file in the same directory, with its final mode
+   from the start, so it is never readable by others meanwhile, and sets
+   its owner and group;
+2. writes the content and flushes it to disk;
+3. checks it, when a check applies: `sshd -t` for sshd's configuration,
+   `visudo -c` for sudoers; a file that fails is not written, and the live
+   one stays as it was;
+   then checks that the file it wrote has the SHA-256 of the content
+   Lemano sent, which travels with it; a content damaged on the way is
+   refused;
+4. **checks that the live file still has the content the preview showed**
+   (its SHA-256, which the fresh pass read); otherwise the file is
+   refused and reported as "changed since the preview";
+5. renames the temporary file over the live one, and flushes the
+   directory;
+6. restores the SELinux label on servers that use SELinux.
+
+The check in step 4 comes from the recorded state: the preview was made
+from a pass that Lemano keeps, so the server can tell, file by file,
+whether someone changed the file after you approved. Writing over a newer
+version without knowing it is what the check exists to prevent.
+
+No backup is left on the server: the version being replaced is in the
+store, from the fresh pass, and the next revert can put it back.
+
+Writing needs root through `sudo -n` (or the sudo password the target
+names). On a target with `privilege: user`, only files the login owns are
+reverted, kernel parameters are not, and the rest is listed with the
+reason.
+
+## Services
+
+Nothing is restarted or reloaded unless you ask. The preview names the
+services that probably read a file: a unit whose file or drop-in it is,
+and the SSH service for sshd's configuration. `--reload NAME` (repeatable)
+reloads a service after a successful write. The name is resolved to the
+unit the server has, from the fresh pass: `--reload sshd` reloads
+`ssh.service` on Debian and Ubuntu and `sshd.service` on the Red Hat
+family. A name the server does not have stops the revert before anything
+is written.
+
+## Trials
+
+A revert that writes a file controlling access to the server runs as a
+trial: sshd's configuration, sudoers, `/etc/pam.d`, `/etc/security` and
+below, firewall rule files (`/etc/nftables.conf`, `/etc/ufw`,
+`/etc/firewalld`, `/etc/iptables`, `/etc/sysconfig/iptables`),
+`authorized_keys` files, `/etc/passwd`, `/etc/shadow`, `/etc/group`,
+`/etc/gshadow`, `/etc/nsswitch.conf`, `/etc/hosts.allow` and
+`/etc/hosts.deny`. `--trial[=DURATION]` runs any revert as a trial;
+`--no-trial` turns it off.
+
+1. Before writing, the server keeps a copy of each file (content, owner,
+   group, mode) and an undo script in a root-only folder under
+   `/var/lib/lemano/trial/`, and starts a transient timer
+   (`systemd-run`, or `at` without systemd) that runs the script when the
+   window ends: 10 minutes by default, from 1 to 60 minutes. With neither,
+   the trial is refused and nothing is written.
+2. After writing, Lemano opens a **new connection**, a fresh login through
+   the same route (jump hosts, proxy command), and runs a command with the
+   same privilege. A change that cut access is caught here. A connection
+   refused or cut (sshd refuses connections for a moment while it
+   reloads) is tried again for up to 20 seconds; a refused login is not.
+3. If the login works, it asks: `Keep these changes? Only 'yes' will be
+   accepted.` (`--auto-confirm` answers yes once the login worked). On yes,
+   the server stops the timer and removes the folder, and the generation
+   records how it was kept (`typed` or `auto-confirm`).
+4. On any other answer, the change is undone at once through the fresh
+   connection. When the fresh login failed, it is undone at once through
+   the connection that wrote, which sshd keeps open. The undo checks
+   sshd's configuration and sudoers before any reload, and removes the
+   folder; the outcome `undone` is recorded.
+5. When neither connection works, the server's timer undoes the change
+   when the window ends, and the next pass after it records the outcome.
+
+A write that changed nothing (every file changed since the preview, for
+example) cancels its trial at once.
+
+**Limit:** the timer is transient: it does not survive a reboot. A server
+that reboots during the window keeps the new files, the next pass records
+the trial as not undone, and the folder stays in `/var/lib/lemano/trial`.
+That pass reports it on the target as the condition `UnfinishedTrial`
+(`lemano get target NAME`), with the command that finishes it:
+
+```
+lemano target end-trial NAME --undo    # put the saved files back
+lemano target end-trial NAME --keep    # keep the current files
+```
+
+Either removes the folder, and a pass follows, which clears the
+condition. A revert is refused while an unfinished trial is on the
+server, and while a trial waits for its window to end.
+
+## History
+
+A revert writes a new generation; no generation is removed or replaced.
+
+| Generation | Trigger | Records |
+|---|---|---|
+| the fresh pass, when something changed | `discover` | the live state the preview was made from |
+| the revert | `revert` (or `trial`) | the source generation, how it was approved, and for each change its operation and result: `applied`, `skipped` or `failed`, with the reason |
+| a confirmed trial | `trial` | the outcome `confirmed`, and how it was kept |
+| a trial undone at once | `trial` | the outcome `undone` |
+| the pass after the revert | `discover` | the state the revert left |
+| a trial left to the timer, at the next pass after its window | `trial` | the outcome: undone by the server, partly, or not undone |
+
+`lemano history` shows the revert as "reverted to SEQ: 2 applied, 1
+skipped; approved: --auto-approve", and `-o json` gives `source`,
+`changes` and `approval`. The changes Lemano made are not attributed to
+anyone in the pass that follows.
+
+## Exit codes
+
+| Code | When |
+|---|---|
+| 0 | every change was applied; or `--dry-run`; or nothing differs |
+| 1 | the revert was cancelled, or a trial was not kept (undone at once) |
+| 2 | no terminal to ask on, or a wrong command line |
+| 3 | the target could not be reached, or the fresh login of a trial failed (the change is undone) |
+| 5 | another command holds the target's lock |
+| 7 | at least one change was not applied: a file changed since the preview, a failed check, no answer from the server |
+
+See [exit codes](exit-codes.md) for the others.

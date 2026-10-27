@@ -61,14 +61,14 @@ Packages marked *planned* do not exist yet.
 | `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
-| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory, data, content and evidence scripts, discovery document, object records, decision, attribution, record), targets, history and blind windows (measured against each target's interval), diff (objects and their fields), baselines, verify, and the objects of a generation with their conditions and notes. |
+| `internal/engine` | Orchestration: discovery passes (lock, connect, inventory, data, content and evidence scripts, discovery document, object records, decision, attribution, record), targets, history and blind windows (measured against each target's interval), diff (objects and their fields), baselines, verify, and the objects of a generation with their conditions and notes; revert (the plan against a fresh pass, the write step's records and answers, the trial's fresh login, confirmation and outcome). |
 | `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, baselines, the locks table, encrypted secrets. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, jump hosts, proxy commands, identities, timeouts, `sudo`. |
-| `internal/term` | Reads a password on the terminal without echo. |
+| `internal/term` | Reads a password on the terminal without echo, and tells whether a file is a terminal. |
 | `internal/connector/sshconfig` | Resolves the settings a target file leaves out from the user's ssh configuration with `ssh -G`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |
@@ -132,10 +132,21 @@ whatever else it fixes.
 - **Raw machine and boot IDs are never stored.** A host is identified by
   an application-specific value derived from its machine ID, never by the
   ID itself.
-- **Nothing is installed or written on target hosts.** Scripts travel
-  over the SSH session and their commands only read: Lemano writes no file
-  on the host. The host still logs the login, and some tools update their
-  own metadata as they read.
+- **Nothing is installed or written on target hosts, except by a
+  revert.** Scripts travel over the SSH session and the commands of a pass
+  only read: a pass writes no file on the host. The host still logs the
+  login, and some tools update their own metadata as they read. Only
+  `lemano revert` writes, and only the files and kernel parameters of its
+  plan, plus a trial's root-only folder and timer (`lemano target
+  end-trial` runs or removes a trial's folder that a reboot left). The
+  file helpers that write live in `internal/writestep/writefile.sh` and
+  travel with the write step only, never with a pass.
+- **A revert plans against a fresh pass under the lock, and the host
+  refuses stale files.** The engine sends, with each file to write, the
+  SHA-256 the fresh pass read; the write step compares it with the live
+  file right before the rename and skips a file that changed. The revert
+  is recorded as a new generation (trigger `revert` or `trial`, with its
+  source generation and a result per change): history only moves forward.
 - **A kind never stops a pass.** A step that fails, runs out of time or
   lacks its tool gives error records for its kind; the other kinds are
   still read. The objects of a kind that failed are carried from the
