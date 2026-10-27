@@ -111,16 +111,19 @@ func isAlnum(r rune) bool {
 // ".-_@", without "." or ".." segments, so that a path means the same thing
 // to every provider and cannot climb out of its namespace.
 func validSecretPath(path string) error {
+	if len(path) > maxSecretName {
+		return fmt.Errorf("a secret name is longer than %d characters", maxSecretName)
+	}
 	if path == "" {
-		return errors.New("credential secret:// needs a path, for example secret://ssh/lemano")
+		return errors.New("a secret name is empty; for example secret://ssh/lemano")
 	}
 	for _, seg := range strings.Split(path, "/") {
 		if seg == "" || seg == "." || seg == ".." {
-			return fmt.Errorf("credential secret:// path has an empty, '.' or '..' segment")
+			return fmt.Errorf("a secret name has an empty, '.' or '..' segment")
 		}
 		for _, r := range seg {
 			if !isAlnum(r) && !strings.ContainsRune(".-_@", r) {
-				return errors.New("credential secret:// path may contain only letters, digits, '/', '.', '-', '_' and '@'")
+				return errors.New("a secret name may contain only letters, digits, '/', '.', '-', '_' and '@'")
 			}
 		}
 	}

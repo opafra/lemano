@@ -52,7 +52,11 @@ func TestParseSecretRef(t *testing.T) {
 		{"hunter2", SecretRef{}, false},
 		{"env:1BAD", SecretRef{}, false},
 		{"file:", SecretRef{}, false},
-		{"secret://x", SecretRef{}, false},
+		{"secret://lab/pw", SecretRef{Kind: SecretStored, Value: "lab/pw"}, true},
+		{"secret://Lab/PW", SecretRef{Kind: SecretStored, Value: "Lab/PW"}, true},
+		{"secret://../x", SecretRef{}, false},
+		{"secret://a b", SecretRef{}, false},
+		{"secret://", SecretRef{}, false},
 	} {
 		got, err := ParseSecretRef(tc.in)
 		if (err == nil) != tc.ok || got != tc.want {

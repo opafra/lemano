@@ -72,33 +72,40 @@ const (
 	SecretFile SecretKind = "file"
 	// SecretPrompt asks for the password on the terminal, without echo.
 	SecretPrompt SecretKind = "prompt"
+	// SecretStored reads the password from a secret store, as
+	// secret://<name>.
+	SecretStored SecretKind = "secret"
 )
 
 // SecretRef is a parsed password reference: where the password is, never
 // the password. It is safe to log.
 type SecretRef struct {
 	Kind SecretKind
-	// Value is the variable name for SecretEnv and the path for
-	// SecretFile; empty for SecretPrompt.
+	// Value is the variable name for SecretEnv, the path for SecretFile
+	// and the secret's name for SecretStored; empty for SecretPrompt.
 	Value string
 }
 
 // String returns the reference in the form ParseSecretRef accepts.
 func (r SecretRef) String() string {
-	if r.Kind == SecretPrompt {
+	switch r.Kind {
+	case SecretPrompt:
 		return string(SecretPrompt)
+	case SecretStored:
+		return secretScheme + r.Value
 	}
 	return string(r.Kind) + ":" + r.Value
 }
 
 // errSecretSyntax never repeats what it rejects: it may be a password
 // written where a reference belongs.
-var errSecretSyntax = errors.New("a password is given as a reference, env:<NAME>, file:<path> or prompt, never as the password itself")
+var errSecretSyntax = errors.New("a password is given as a reference, env:<NAME>, file:<path>, secret://<name> or prompt, never as the password itself")
 
 // ParseSecretRef parses a password reference:
 //
 //	env:<NAME>    the environment variable NAME
 //	file:<path>   a file that only its owner can read
+//	secret://<name> a secret stored in a secret store (see SecretProvider)
 //	prompt        asked on the terminal, once per target and command
 //
 // Errors never repeat the input.
@@ -112,6 +119,12 @@ func ParseSecretRef(ref string) (SecretRef, error) {
 			return SecretRef{}, errors.New("password env: needs a variable name of letters, digits and '_', not starting with a digit")
 		}
 		return SecretRef{Kind: SecretEnv, Value: name}, nil
+	case strings.HasPrefix(ref, secretScheme):
+		name := strings.TrimPrefix(ref, secretScheme)
+		if err := ValidateSecretName(name); err != nil {
+			return SecretRef{}, err
+		}
+		return SecretRef{Kind: SecretStored, Value: name}, nil
 	case strings.HasPrefix(ref, "file:"):
 		path := strings.TrimPrefix(ref, "file:")
 		if path == "" || strings.ContainsFunc(path, isControl) {
@@ -195,6 +208,45 @@ func NewPasswords(prompt Prompter, lookupEnv func(string) (string, bool)) *Passw
 		return NewSecret(b), nil
 	})
 	return p
+}
+
+// ErrSecretNotFound means a secret store has no secret of that name.
+var ErrSecretNotFound = errors.New("no such secret")
+
+// SecretProvider holds secrets that references name as secret://<name>:
+// Lemano's own encrypted store, or later an external secret manager
+// behind the same form. Secret returns the value for the caller to wipe;
+// a missing secret gives an error matching ErrSecretNotFound that names
+// it, never a value.
+type SecretProvider interface {
+	Secret(ctx context.Context, name string) (*Secret, error)
+}
+
+// StoredPasswords returns the PasswordKind for secret:// references,
+// read from provider.
+func StoredPasswords(provider SecretProvider) PasswordKind {
+	return func(ctx context.Context, req PasswordRequest) (*Secret, error) {
+		s, err := provider.Secret(ctx, req.Ref.Value)
+		if err != nil {
+			return nil, fmt.Errorf("%s password %s: %w", req.Purpose, req.Ref, err)
+		}
+		return s, nil
+	}
+}
+
+// maxSecretName is the longest secret name accepted.
+const maxSecretName = 256
+
+// ValidateSecretName checks a secret's name: one or more segments
+// separated by '/', each of letters, digits, '.', '-', '_' and '@', not
+// "." or "..", at most 256 characters in all. Names are case-sensitive.
+// Errors never repeat the name, which may be a value typed in the wrong
+// place.
+func ValidateSecretName(name string) error {
+	if len(name) > maxSecretName {
+		return fmt.Errorf("a secret name is at most %d characters", maxSecretName)
+	}
+	return validSecretPath(name)
 }
 
 // Register adds or replaces the source of one reference kind.
