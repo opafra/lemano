@@ -143,6 +143,18 @@
               "description": "Whether the settings this file leaves out (the host name behind an alias, port, user, identity files, jump hosts, proxy command, connect timeout) are read from your ssh configuration, as ssh -G prints it. Settings this file states always win, and host keys are always checked against Lemano's own known_hosts file. Set it to false for a target that must use this file's settings only.",
               "type": "boolean",
               "default": true
+              },
+            "proxyJump": {
+              "description": "The jump hosts to reach the target through, in OpenSSH's ProxyJump syntax: one or more [user@]host[:port] separated by commas, visited in order (an IPv6 address goes in square brackets), or none to turn a jump host from another source off. Each hop's host key is pinned like the target's own. Not combined with proxyCommand.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "proxyCommand": {
+              "description": "A command whose standard input and output carry the connection to the target, in OpenSSH's ProxyCommand form (%h, %p and %r stand for the host, port and user). It runs on the machine that runs lemano, with that user's rights, through the user's shell: read a target file with a proxyCommand as you would read a script. Not combined with a proxyJump other than none.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
             },
             "timeouts": {
               "description": "Limits on the work on this target. Each takes a duration; one left out takes its default.",

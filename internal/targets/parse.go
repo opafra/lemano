@@ -313,6 +313,27 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	}
 	t.Connector.Timeouts = t.Connector.Timeouts.WithDefaults()
 
+	t.Connector.ProxyJump = stringField(conn, "proxyJump")
+	t.Connector.ProxyCommand = stringField(conn, "proxyCommand")
+	if t.Connector.ProxyJump != "" {
+		if _, err := ParseProxyJump(t.Connector.ProxyJump); err != nil {
+			issues = append(issues, issue{pos: c.keyOrValue(base + "/proxyJump"), msg: err.Error()})
+		} else if _, err := connector.ParseProxyJump(t.Connector.ProxyJump); err != nil {
+			// The connector reads the list again when it connects; a list
+			// it would refuse is refused here, without repeating it.
+			issues = append(issues, issue{pos: c.keyOrValue(base + "/proxyJump"), msg: "is not a jump host list the SSH connector accepts"})
+		}
+	}
+	if cmd := t.Connector.ProxyCommand; cmd != "" {
+		// The command may hold a secret: say what is wrong, not what it says.
+		if strings.ContainsFunc(cmd, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+			issues = append(issues, issue{pos: c.keyOrValue(base + "/proxyCommand"), msg: "must be one line without control characters"})
+		}
+		if j := t.Connector.ProxyJump; j != "" && j != ProxyJumpNone {
+			issues = append(issues, issue{pos: c.keyOrValue(base + "/proxyCommand"), msg: "cannot be combined with proxyJump: use one or the other"})
+		}
+	}
+
 	disc := mapField(mapField(root, "spec"), "discovery")
 	t.Discovery.IncludePaths = stringList(disc, "includePaths")
 	t.Discovery.ExcludePaths = stringList(disc, "excludePaths")

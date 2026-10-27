@@ -84,6 +84,13 @@ type Connector struct {
 	// directory.
 	Password     string
 	SudoPassword string
+	// ProxyJump is spec.connector.proxyJump as written (OpenSSH's
+	// [user@]host[:port] list, or "none"); empty when the file does not
+	// say. [ParseProxyJump] splits it.
+	ProxyJump string
+	// ProxyCommand is spec.connector.proxyCommand as written; empty when
+	// the file does not say. It runs on the operator's machine.
+	ProxyCommand string
 	// Defaulted names the settings the file leaves out ([SettingPort],
 	// [SettingUser], [SettingCredential]): Port, User and Credential then
 	// hold Lemano's default, which the user's ssh configuration may
@@ -152,6 +159,9 @@ func (t Target) ToConnector() connector.Target {
 
 		Password:     t.Connector.Password,
 		SudoPassword: t.Connector.SudoPassword,
+
+		ProxyJump:    t.Connector.ProxyJump,
+		ProxyCommand: t.Connector.ProxyCommand,
 	}
 	if t.Connector.IsDefaulted(SettingPort) {
 		c.Port = 0
