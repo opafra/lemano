@@ -1,0 +1,102 @@
+{
+    "_meta": {
+        "hostvars": {
+            "app-01": {
+                "ansible_host": "10.0.4.1",
+                "ansible_ssh_extra_args": "-J ops@jump.example.com:2200"
+            },
+            "db-01": {
+                "ansible_become_method": "su",
+                "ansible_become_password": "dummy-not-a-secret-2",
+                "ansible_host": "10.0.2.21",
+                "ansible_ssh_common_args": "-o ProxyCommand=\"ssh -W %h:%p -q jump@bastion.example.com\" -o StrictHostKeyChecking=no",
+                "ansible_user": "dbadmin"
+            },
+            "old-01": {
+                "ansible_host": "10.0.9.9"
+            },
+            "tmpl-01": {
+                "ansible_host": "{{ inventory_hostname }}.example.org"
+            },
+            "web-01": {
+                "ansible_host": "10.0.1.11",
+                "ansible_port": 2222,
+                "ansible_ssh_common_args": "-o ProxyCommand=\"ssh -W %h:%p -q jump@bastion.example.com\" -o StrictHostKeyChecking=no",
+                "ansible_ssh_private_key_file": "~/.ssh/web_key",
+                "ansible_user": "deploy"
+            },
+            "web-02": {
+                "ansible_become_method": "doas",
+                "ansible_host": "10.0.1.12",
+                "ansible_ssh_common_args": "-o ProxyCommand=\"ssh -W %h:%p -q jump@bastion.example.com\" -o StrictHostKeyChecking=no",
+                "ansible_ssh_pass": "dummy-not-a-secret-1"
+            },
+            "win-01": {
+                "ansible_connection": "winrm",
+                "ansible_host": "10.0.3.5",
+                "ansible_password": "dummy-not-a-secret-3"
+            }
+        },
+        "profile": "inventory_legacy"
+    },
+    "all": {
+        "children": [
+            "ungrouped",
+            "db_primary",
+            "legacy_",
+            "eu-west.1",
+            "internal",
+            "winbox",
+            "edge"
+        ]
+    },
+    "db": {
+        "hosts": [
+            "db-01"
+        ]
+    },
+    "db_primary": {
+        "hosts": [
+            "db-01"
+        ]
+    },
+    "edge": {
+        "hosts": [
+            "app-01",
+            "Odd_Name.example",
+            "tmpl-01"
+        ]
+    },
+    "eu-west.1": {
+        "hosts": [
+            "web-01"
+        ]
+    },
+    "internal": {
+        "children": [
+            "web",
+            "db"
+        ]
+    },
+    "legacy_": {
+        "hosts": [
+            "old-01"
+        ]
+    },
+    "ungrouped": {
+        "hosts": [
+            "bare-01"
+        ]
+    },
+    "web": {
+        "hosts": [
+            "web-01",
+            "web-02"
+        ]
+    },
+    "winbox": {
+        "hosts": [
+            "win-01"
+        ]
+    }
+}

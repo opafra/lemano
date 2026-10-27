@@ -1,0 +1,193 @@
+{
+    "_meta": {
+        "hostvars": {
+            "My Host": {
+                "ansible_host": "192.0.2.15",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "WEB-01": {
+                "ansible_host": "192.0.2.13",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "Web_Odd.Name": {
+                "ansible_host": "192.0.2.11",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "b-01": {
+                "ansible_become": false,
+                "ansible_become_method": "su",
+                "ansible_host": "192.0.2.6",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "b-02": {
+                "ansible_become": "no",
+                "ansible_host": "192.0.2.7",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "d-01": {
+                "ansible_connection": "community.docker.docker",
+                "ansible_host": "192.0.2.9",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "h-01": {
+                "ansible_host": "192.0.2.16",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "home-01": {
+                "ansible_host": "192.0.2.18",
+                "ansible_ssh_private_key_file": "~root/.ssh/id_rich",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "k-01": {
+                "ansible_host": "192.0.2.3",
+                "ansible_ssh_private_key_file": {
+                    "__ansible_vault": "$ANSIBLE_VAULT;1.1;AES256\n39363830303639383336633664303166366533373432653365643230303534363034386238356463\n3464346330353138653531613930663233643566633334350a353637323764386261393538363935\n36373539303034616432646366383662393666633538333936333533646432646433386335363165\n3136376637303231360a333136303665393131313735623661313531363731313732633165346464\n30356334393731666530376361363733386638353865616466363861343061643139\n"
+                },
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "l-01": {
+                "ansible_connection": "local",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "p-01": {
+                "ansible_host": "192.0.2.17",
+                "ansible_password": "dummy-not-a-secret-pw",
+                "ansible_ssh_common_args": "-o ProxyCommand=\"sshpass -p dummy-not-a-secret ssh -W %h:%p gw\"",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "t-01": {
+                "ansible_host": "{{ inventory_hostname }}.{{ domain }}",
+                "ansible_port": "{{ 2000 + 22 }}",
+                "ansible_ssh_common_args": "-J {{ jump_user }}@jump.{{ domain }}:2200",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "t-02": {
+                "ansible_host": "192.0.2.5",
+                "ansible_ssh_common_args": "-J {{ jump_user }}@jump.{{ domain }}:2200",
+                "ansible_user": "{{ lookup('env', 'HOME') | basename }}",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "v-01": {
+                "ansible_host": "192.0.2.1",
+                "ansible_user": {
+                    "__ansible_vault": "$ANSIBLE_VAULT;1.1;AES256\n64323339303035646632313164323131323234343938393533303638623438313735313832386132\n3336633037646539633162393530616331333266343435380a396435323832316361396234383434\n34653662613332613737643138323635613533343534613437393034646336653032633436383562\n6534306630656230310a383534316539363538636436656330336532343362633833353637333238\n3432\n"
+                },
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "v-02": {
+                "ansible_host": "192.0.2.2",
+                "ansible_user": {
+                    "__ansible_vault": "$ANSIBLE_VAULT;1.1;AES256\n64323339303035646632313164323131323234343938393533303638623438313735313832386132\n3336633037646539633162393530616331333266343435380a396435323832316361396234383434\n34653662613332613737643138323635613533343534613437393034646336653032633436383562\n6534306630656230310a383534316539363538636436656330336532343362633833353637333238\n3432\n"
+                },
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "w-01": {
+                "ansible_connection": "winrm",
+                "ansible_host": "192.0.2.8",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "web-01": {
+                "ansible_host": "192.0.2.14",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "web_01": {
+                "ansible_host": "192.0.2.12",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            },
+            "x-01": {
+                "ansible_host": "192.0.2.10",
+                "ansible_user": "{{ undefined_thing }}",
+                "domain": "example.invalid",
+                "jump_user": "ops"
+            }
+        },
+        "profile": "inventory_legacy"
+    },
+    "all": {
+        "children": [
+            "ungrouped",
+            "vaulted_users",
+            "vaulted_keys",
+            "templated",
+            "flags",
+            "other",
+            "broken",
+            "names",
+            "host",
+            "misc"
+        ]
+    },
+    "broken": {
+        "hosts": [
+            "x-01"
+        ]
+    },
+    "flags": {
+        "hosts": [
+            "b-01",
+            "b-02"
+        ]
+    },
+    "host": {
+        "hosts": [
+            "h-01"
+        ]
+    },
+    "misc": {
+        "hosts": [
+            "p-01",
+            "home-01"
+        ]
+    },
+    "names": {
+        "hosts": [
+            "Web_Odd.Name",
+            "web_01",
+            "WEB-01",
+            "web-01",
+            "My Host"
+        ]
+    },
+    "other": {
+        "hosts": [
+            "w-01",
+            "d-01",
+            "l-01"
+        ]
+    },
+    "templated": {
+        "hosts": [
+            "t-01",
+            "t-02"
+        ]
+    },
+    "vaulted_keys": {
+        "hosts": [
+            "k-01"
+        ]
+    },
+    "vaulted_users": {
+        "hosts": [
+            "v-01",
+            "v-02"
+        ]
+    }
+}
