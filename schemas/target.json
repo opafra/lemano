@@ -28,7 +28,7 @@
           "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
         },
         "labels": {
-          "description": "Key-value pairs to select targets with, for example env=prod. A name is letters, digits, '-', '_' and '.', starting and ending with a letter or digit, at most 63 characters. The names os, os.version, family and arch are set by Lemano from what it discovers and cannot be declared.",
+          "description": "Key-value pairs to select targets with, for example env=prod. A name is letters, digits, '-', '_' and '.', starting and ending with a letter or digit, at most 63 characters. The names os, os.version, family and arch are set by Lemano from what it discovers and cannot be declared. Names that start with ansible.lemano. are written by lemano target import ansible, one per Ansible group, and only the files it generates may declare them.",
           "type": "object",
           "properties": {
             "os": { "$ref": "#/$defs/derivedLabel" },

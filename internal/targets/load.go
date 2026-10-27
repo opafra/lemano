@@ -78,6 +78,20 @@ func Load(ctx context.Context, path string) ([]Target, error) {
 	return targets, nil
 }
 
+// Files lists the YAML files Load reads in the directory root, in the
+// order it reads them, without reading them. Problems walking the tree
+// are returned as [Errors] for the paths they hit, with the files found.
+func Files(ctx context.Context, root string) ([]string, error) {
+	files, errs := yamlFiles(ctx, root)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("list target files: %w", err)
+	}
+	if len(errs) > 0 {
+		return files, errs
+	}
+	return files, nil
+}
+
 // yamlFiles lists the YAML files under root, skipping what Load does not
 // follow. Problems walking are returned as errors for the files they hit.
 func yamlFiles(ctx context.Context, root string) ([]string, Errors) {

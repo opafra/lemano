@@ -57,6 +57,7 @@ func Parse(file string, data []byte) ([]Target, error) {
 		errs    Errors
 		names   = map[string]Target{}
 	)
+	generated := IsGenerated(data)
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	for i := 0; ; i++ {
 		var doc yaml.Node
@@ -70,7 +71,7 @@ func Parse(file string, data []byte) ([]Target, error) {
 			errs = append(errs, &Error{File: file, Line: doc.Line, Message: fmt.Sprintf("file has more than %d documents", MaxDocuments)})
 			break
 		}
-		t, docErrs := readDocument(file, dir, sch, &doc)
+		t, docErrs := readDocument(file, dir, generated, sch, &doc)
 		errs = append(errs, docErrs...)
 		if t == nil {
 			continue
@@ -118,9 +119,11 @@ func syntaxError(file string, err error) *Error {
 	return e
 }
 
-// readDocument reads one YAML document. It returns nil and no errors for a
+// readDocument reads one YAML document, from a file that a command
+// generated when generated is set (only those may use the labels of
+// [ImportedLabelPrefix]). It returns nil and no errors for a
 // document that is not Lemano's.
-func readDocument(file, dir string, sch *jsonschema.Schema, doc *yaml.Node) (*Target, []*Error) {
+func readDocument(file, dir string, generated bool, sch *jsonschema.Schema, doc *yaml.Node) (*Target, []*Error) {
 	root := doc
 	if root.Kind == yaml.DocumentNode {
 		if len(root.Content) == 0 {
@@ -174,6 +177,16 @@ func readDocument(file, dir string, sch *jsonschema.Schema, doc *yaml.Node) (*Ta
 		var more []issue
 		t, more = c.build(file, dir, inst, root.Line)
 		issues = append(issues, more...)
+		if t != nil && !generated {
+			names := importedLabels(t)
+			slices.Sort(names)
+			for _, name := range names {
+				issues = append(issues, issue{
+					pos: c.keyOrValue("/metadata/labels/" + escapePointer(name)),
+					msg: "the label prefix " + ImportedLabelPrefix + " is reserved for the files lemano target import ansible writes",
+				})
+			}
+		}
 	}
 	if len(issues) > 0 {
 		return nil, toErrors(file, issues)
