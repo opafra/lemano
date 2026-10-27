@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
@@ -43,6 +44,11 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 	}
 	out.Spec.Connector.Password = refKind(c.Password)
 	out.Spec.Connector.SudoPassword = refKind(c.SudoPassword)
+	out.Spec.Connector.ProxyJump = c.ProxyJump
+	if cmd := strings.TrimSpace(c.ProxyCommand); cmd != "" && cmd != connector.NoProxy {
+		out.Spec.Connector.ProxyCommand = true
+		out.Spec.Connector.ProxyCommandLine = c.ProxyCommand
+	}
 	if len(t.Labels) > 0 {
 		out.Metadata.Labels = maps.Clone(t.Labels)
 	}
@@ -62,7 +68,11 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 func connectorTarget(t v1alpha1.Target) (connector.Target, error) {
 	c := t.Spec.Connector
 	out := connector.Target{Name: t.Metadata.Name, Host: c.Host, Port: c.Port, User: c.User, Credential: c.Credential,
-		SSHConfig: c.SSHConfig == nil || *c.SSHConfig}
+		SSHConfig: c.SSHConfig == nil || *c.SSHConfig, ProxyJump: c.ProxyJump, ProxyCommand: c.ProxyCommandLine}
+	if c.ProxyCommand && c.ProxyCommandLine == "" {
+		// A stored copy: the command was never stored.
+		return connector.Target{}, fmt.Errorf("%w: target %s is reached through the proxy command of its target file, which Lemano does not store: give the file with -f", ErrInvalid, t.Metadata.Name)
+	}
 	for _, d := range c.Defaulted {
 		switch d {
 		case targets.SettingPort:

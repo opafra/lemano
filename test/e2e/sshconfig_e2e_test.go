@@ -484,6 +484,45 @@ func TestConnectorProxyFields(t *testing.T) {
 	}
 }
 
+// TestProxyFieldsFromTargetFile reaches the host behind the bastion with a
+// jump host and with a proxy command declared in the target file itself,
+// with the ssh configuration off.
+func TestProxyFieldsFromTargetFile(t *testing.T) {
+	t.Parallel()
+	j := newJumpLab(t)
+	e := newEnv(t)
+	e.initStore()
+	bastion := j.bastion + ":22"
+	e.writeRawTarget("via-jump", j.behind, "sshConfig: false", "user: lemano", "credential: file:"+j.key,
+		"proxyJump: lemano@"+j.bastion)
+	ok := e.discover(0, "via-jump", "--accept-new-host-key")
+	if c := ok.Connection; c == nil || len(c.Jumps) != 1 || c.Jumps[0] != "lemano@"+bastion {
+		t.Errorf("connection = %+v, want one jump host lemano@%s", ok.Connection, bastion)
+	}
+	if !e.knownHostsHas(bastion) || !e.knownHostsHas(j.behind+":22") {
+		t.Errorf("both keys should be pinned:\n%s", readFile(t, e.knownHostsPath()))
+	}
+
+	requireOpenSSH(t) // the proxy command is ssh -W
+	const marker = "lemano-e2e-proxy-marker"
+	cmdLine := "ssh -F none -i " + j.key + " -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o SetEnv=M=" + marker + " -W %h:%p lemano@" + j.bastion
+	e.writeRawTarget("via-proxy", j.behind, "sshConfig: false", "user: lemano", "credential: file:"+j.key,
+		"proxyCommand: '"+cmdLine+"'")
+	ok = e.discover(0, "via-proxy", "--accept-new-host-key")
+	if c := ok.Connection; c == nil || !c.ProxyCommand {
+		t.Errorf("connection = %+v, want the proxy command used", ok.Connection)
+	}
+	for _, f := range []string{e.storePath(), e.storePath() + "-wal"} {
+		b, err := os.ReadFile(f) //nolint:gosec // the test's own store
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), marker) {
+			t.Errorf("%s holds the proxy command", filepath.Base(f))
+		}
+	}
+}
+
 // runWith runs the binary with extra environment entries for this run.
 func (e *env) runWith(vars []string, args ...string) result {
 	e.t.Helper()

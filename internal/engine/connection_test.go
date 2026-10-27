@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -251,6 +252,40 @@ func TestAPITargetKeepsSSHConfigOff(t *testing.T) {
 	}
 	if !ct.SSHConfig || ct.Port != 22 || ct.User != "lemano" || ct.Credential != "agent" {
 		t.Errorf("old stored copy gives %+v", ct)
+	}
+}
+
+func TestAPITargetCarriesProxyFieldsButNotTheCommand(t *testing.T) {
+	const cmdLine = "gw-connect --token sekret-do-not-store %h"
+	tg := target("web", nil)
+	tg.Connector.ProxyJump = "ops@gw.example.com:2200"
+	ct, err := connectorTarget(apiTarget(tg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ct.ProxyJump != "ops@gw.example.com:2200" {
+		t.Errorf("proxyJump = %q, want the target file's", ct.ProxyJump)
+	}
+
+	tg = target("web", nil)
+	tg.Connector.ProxyCommand = cmdLine
+	inMemory := apiTarget(tg)
+	if ct, err = connectorTarget(inMemory); err != nil || ct.ProxyCommand != cmdLine {
+		t.Fatalf("from a loaded file: proxyCommand %q, error %v", ct.ProxyCommand, err)
+	}
+	stored, err := jsonOf(inMemory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(stored), "sekret") || !strings.Contains(string(stored), `"proxyCommand":true`) {
+		t.Fatalf("stored copy = %s; want the marker and no command", stored)
+	}
+	var back v1alpha1.Target
+	if err := json.Unmarshal(stored, &back); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := connectorTarget(back); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "-f") {
+		t.Errorf("from the stored copy: error = %v, want ErrInvalid asking for the target file", err)
 	}
 }
 

@@ -99,6 +99,16 @@ type ConnectorSpec struct {
 	// connection). Empty in the copies of targets stored before it
 	// existed, which means every setting was stated.
 	Defaulted []string `json:"defaulted,omitempty"`
+	// ProxyJump is the target file's jump host list, in OpenSSH's
+	// ProxyJump syntax; empty when the file names none.
+	ProxyJump string `json:"proxyJump,omitempty"`
+	// ProxyCommand is true when the target file names a proxy command.
+	// The command itself is not part of this form, so a stored copy never
+	// holds it: a command line can carry a secret.
+	ProxyCommand bool `json:"proxyCommand,omitempty"`
+	// ProxyCommandLine is the target file's proxy command, carried in
+	// memory from a loaded file to the connector and never encoded.
+	ProxyCommandLine string `json:"-"`
 }
 
 // The states of [Connection.SSHConfig].
