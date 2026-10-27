@@ -52,6 +52,9 @@ type Interface interface {
 	Unlock(ctx context.Context, req v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
 	// RekeyTarget re-pins a target's host key to the given fingerprint.
 	RekeyTarget(ctx context.Context, req v1alpha1.RekeyRequest) (*v1alpha1.RekeyResponse, error)
+	// EndTrial undoes or keeps a trial a pass found unfinished on a
+	// target.
+	EndTrial(ctx context.Context, req v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error)
 	// SetSecret stores a secret, replacing one of the same name; the
 	// request's value is wiped.
 	SetSecret(ctx context.Context, req v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error)
@@ -64,6 +67,23 @@ type Interface interface {
 	// ImportAnsible writes the hosts of an Ansible inventory as targets in
 	// one generated file. It needs no store.
 	ImportAnsible(ctx context.Context, req v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error)
+	// Revert puts a target's files and kernel parameters back to how a
+	// generation recorded them. The prompter is asked to approve the plan
+	// and, for a trial, to keep the change; both are asked while the
+	// target's lock is held.
+	Revert(ctx context.Context, req v1alpha1.RevertRequest, prompts RevertPrompter) (*v1alpha1.RevertResponse, error)
 	// Close releases what the client holds, such as an open store.
 	Close() error
+}
+
+// RevertPrompter answers what a revert asks.
+type RevertPrompter interface {
+	// ApproveRevert is shown the plan and says how it was approved
+	// (v1alpha1.ApprovalTyped or ApprovalAutoApprove), or "" for no.
+	ApproveRevert(ctx context.Context, plan *v1alpha1.RevertPlan) (string, error)
+	// KeepTrial is asked once the fresh login after a trial's write
+	// succeeded, and says how the change was kept
+	// (v1alpha1.ApprovalTyped or ApprovalAutoConfirm), or "" for no: the
+	// trial is then undone at once.
+	KeepTrial(ctx context.Context, trial *v1alpha1.TrialStatus) (string, error)
 }

@@ -36,6 +36,22 @@ type fakeClient struct {
 	closed bool
 
 	importAnsible func(v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error)
+	revert        func(context.Context, v1alpha1.RevertRequest, client.RevertPrompter) (*v1alpha1.RevertResponse, error)
+	endTrial      func(v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error)
+}
+
+func (f *fakeClient) EndTrial(_ context.Context, r v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error) {
+	if f.endTrial == nil {
+		return nil, f.unexpected("EndTrial")
+	}
+	return f.endTrial(r)
+}
+
+func (f *fakeClient) Revert(ctx context.Context, r v1alpha1.RevertRequest, p client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+	if f.revert == nil {
+		return nil, f.unexpected("Revert")
+	}
+	return f.revert(ctx, r, p)
 }
 
 func (f *fakeClient) unexpected(name string) error {

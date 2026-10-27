@@ -351,6 +351,19 @@ func (l *local) Discover(ctx context.Context, req v1alpha1.DiscoverRequest) (*v1
 	return resp, apiErr(err)
 }
 
+func (l *local) Revert(ctx context.Context, req v1alpha1.RevertRequest, prompts RevertPrompter) (*v1alpha1.RevertResponse, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	loaded, err := loadTargets(ctx, req.Filename)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+	resp, err := eng.Revert(ctx, engine.RevertInput{Targets: l.withPrompts(loaded), Request: req}, prompts)
+	return resp, apiErr(err)
+}
+
 func (l *local) GetTargets(ctx context.Context, req v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
 	sel, err := targets.ParseSelector(req.Selector)
 	if err != nil {
@@ -429,6 +442,19 @@ func (l *local) Unlock(ctx context.Context, req v1alpha1.UnlockRequest) (*v1alph
 		return nil, err
 	}
 	resp, err := eng.Unlock(ctx, req.Name)
+	return resp, apiErr(err)
+}
+
+func (l *local) EndTrial(ctx context.Context, req v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	loaded, err := loadTargets(ctx, req.Filename)
+	if err != nil {
+		return nil, apiErr(err)
+	}
+	resp, err := eng.EndTrial(ctx, engine.EndTrialInput{Targets: l.withPrompts(loaded), Request: req})
 	return resp, apiErr(err)
 }
 
