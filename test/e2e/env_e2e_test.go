@@ -70,11 +70,18 @@ func newEnvAt(t *testing.T, root string) *env {
 		dataHome:   filepath.Join(root, "data"),
 		targetsDir: filepath.Join(root, "targets"),
 	}
-	for _, dir := range []string{e.home, e.configHome, e.dataHome, e.targetsDir} {
+	for _, dir := range []string{e.home, e.configHome, e.dataHome, e.targetsDir, e.sshDir()} {
 		if err := os.Mkdir(dir, 0o700); err != nil {
 			t.Fatalf("make %s: %v", dir, err)
 		}
 	}
+	// ssh reads the configuration of the account running it, whatever HOME
+	// says; every run reads the test's own file instead, empty unless the
+	// test writes one.
+	if err := os.WriteFile(e.sshConfigPath(), nil, 0o600); err != nil {
+		t.Fatalf("write %s: %v", e.sshConfigPath(), err)
+	}
+	e.setenv("LEMANO_SSH_CONFIG", e.sshConfigPath())
 	return e
 }
 
@@ -87,6 +94,11 @@ func (e *env) storePath() string { return filepath.Join(e.dataHome, "lemano", "l
 func (e *env) knownHostsPath() string {
 	return filepath.Join(e.configHome, "lemano", "known_hosts")
 }
+
+// sshDir and sshConfigPath are the test's own ssh configuration.
+func (e *env) sshDir() string { return filepath.Join(e.home, ".ssh") }
+
+func (e *env) sshConfigPath() string { return filepath.Join(e.sshDir(), "config") }
 
 // setenv adds an environment entry to every later run.
 func (e *env) setenv(name, value string) {

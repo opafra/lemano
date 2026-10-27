@@ -28,6 +28,7 @@ type discoverResult struct {
 	Privilege  string      `json:"privilege"`
 	Changed    []string    `json:"changed"`
 	HostKey    *hostKey    `json:"hostKey"`
+	Connection *connection `json:"connection"`
 	Errors     []passError `json:"errors"`
 	Error      *apiError   `json:"error"`
 	Objects    *objectDiff `json:"objects"`
@@ -109,6 +110,7 @@ type apiError struct {
 	Holder     *lockHolder `json:"holder"`
 	HostKey    *hostKey    `json:"hostKey"`
 	PinnedKeys []hostKey   `json:"pinnedKeys"`
+	JumpHost   string      `json:"jumpHost"`
 }
 
 type lockHolder struct {
@@ -135,6 +137,7 @@ type targetList struct {
 }
 
 type targetStatus struct {
+	Connection    *connection       `json:"connection"`
 	TargetUID     string            `json:"targetUid"`
 	DerivedLabels map[string]string `json:"derivedLabels"`
 	Facts         *facts            `json:"facts"`
