@@ -60,6 +60,10 @@ type ImportAnsibleResponse struct {
 	Warnings []ImportWarning `json:"warnings"`
 	// BadGroups are the groups that cannot be a label.
 	BadGroups []ImportBadGroup `json:"badGroups"`
+	// Referenced are the password variables that became ansible://
+	// references in the targets: information, since the password is asked
+	// of Ansible at each use and never stored.
+	Referenced []ImportReference `json:"referenced"`
 	// Unchecked are target files that did not load, so that their names
 	// could not be checked against the import's.
 	Unchecked []string `json:"unchecked"`
@@ -99,6 +103,14 @@ type ImportRename struct {
 // ImportWarning is something left out of an import: Variable is the
 // variable or ssh option, never its value.
 type ImportWarning struct {
+	Host     string `json:"host"`
+	Variable string `json:"variable"`
+	Message  string `json:"message"`
+}
+
+// ImportReference is a password variable of a host that became a reference:
+// Variable is the variable's name, never its value.
+type ImportReference struct {
 	Host     string `json:"host"`
 	Variable string `json:"variable"`
 	Message  string `json:"message"`

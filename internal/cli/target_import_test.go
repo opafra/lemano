@@ -33,6 +33,10 @@ func importResponse() *v1alpha1.ImportAnsibleResponse {
 			{Host: "web-02", Variable: "ansible_ssh_pass", Message: "is set and is never stored"},
 			{Host: "db-01", Variable: "StrictHostKeyChecking", Message: "ssh option ignored: Lemano always pins and checks host keys itself"},
 		},
+		Referenced: []v1alpha1.ImportReference{
+			{Host: "web-01", Variable: "ansible_password", Message: "password taken from the inventory at each run, never stored"},
+			{Host: "web-02", Variable: "ansible_password", Message: "password taken from the inventory at each run, never stored"},
+		},
 		BadGroups: []v1alpha1.ImportBadGroup{{Group: "legacy_", Hosts: 1, Reason: "a label name must end with a letter or a digit"}, {Group: "a b", Hosts: 3, Reason: "x"}},
 		Unchecked: []string{"targets/broken.yaml:3:1: spec: required field is missing"},
 	}
@@ -71,6 +75,8 @@ func TestTargetImportAnsibleWritesAFile(t *testing.T) {
 		"groups that cannot be a label, left out of the labels (2):",
 		"  legacy_ (1 host): a label name must end with a letter or a digit",
 		"  a b (3 hosts): x",
+		"in the targets as ansible:// references:",
+		"  ansible_password: password taken from the inventory at each run, never stored (web-01, web-02)",
 		"  ansible_ssh_pass: is set and is never stored (db-01, web-02)",
 		"  StrictHostKeyChecking: ssh option ignored: Lemano always pins and checks host keys itself (db-01)",
 		"not checked for name conflicts, because they do not load (1):",
@@ -284,7 +290,7 @@ func TestTargetImportAnsibleHelpStatesWhatItDoes(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	for _, want := range []string{
-		"Passwords are never stored", "ansible-inventory --list", "--from-json", "runs on this\n                 machine", "--prune",
+		"Passwords are never stored", "ansible://HOST?config=FILE&inventory=SOURCE", "ansible-inventory --list", "--from-json", "runs on this\n                 machine", "--prune",
 		"Without --out the\ntargets are printed", "templates rendered and vault values\ndecrypted", "ansible.lemano.host",
 	} {
 		if !strings.Contains(stdout, want) {

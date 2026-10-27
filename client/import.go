@@ -57,6 +57,10 @@ func importResponse(r *ansibleinv.Report) *v1alpha1.ImportAnsibleResponse {
 		BadGroups: make([]v1alpha1.ImportBadGroup, len(r.BadGroups)),
 		Unchecked: r.Unchecked,
 	}
+	resp.Referenced = make([]v1alpha1.ImportReference, len(r.Referenced))
+	for i, w := range r.Referenced {
+		resp.Referenced[i] = v1alpha1.ImportReference{Host: w.Host, Variable: w.Variable, Message: w.Message}
+	}
 	for i, n := range r.Renamed {
 		resp.Renamed[i] = v1alpha1.ImportRename{Inventory: n.Inventory, Name: n.Name, Reason: n.Reason, Label: n.Label}
 	}

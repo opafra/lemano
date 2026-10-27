@@ -83,10 +83,21 @@ What each host maps to:
                  so that lemano discover -l ansible.lemano.web=true selects
                  by group
 
-Passwords are never stored: ansible_password, ansible_ssh_pass,
-ansible_become_password and the like are named in a warning, with the host,
-and their values are not asked for. A ProxyCommand that looks like it holds
-a password is not imported, with a warning. A host that is not reached over
+Passwords are never stored and never read by the import. When the inventory
+is read by Ansible itself, a host that sets ansible_password (or
+ansible_ssh_pass, ansible_ssh_password) gets the target field password, and
+one that sets ansible_become_password (or ansible_become_pass,
+ansible_sudo_pass) gets sudoPassword, each as the reference
+ansible://HOST?config=FILE&inventory=SOURCE: it names the host, the Ansible
+configuration file in effect and the inventory (paths relative to the target
+file), and Ansible is asked for the value each time a login or sudo needs
+it, with that configuration and your vault settings, from any folder. The
+report says so, in a line of its own. Other password variables
+(ansible_sudo_password, ansible_su_pass, a key passphrase), a host name
+Ansible would read as a pattern and a saved output (--from-json), which
+cannot be asked again, are named in a warning instead, with the host, and
+their values are not asked for. A ProxyCommand that looks like it holds a
+password is not imported, with a warning. A host that is not reached over
 SSH is left out; a host whose values Ansible cannot evaluate or a target
 cannot hold is listed with the reason, and is kept as it is in the file
 when an earlier import wrote it. SSH options other than the two proxy
@@ -228,22 +239,17 @@ func printImport(w io.Writer, r *v1alpha1.ImportAnsibleResponse) error {
 			p.linef("  %s (%s): %s", g.Group, hostCount(g.Hosts), g.Reason)
 		}
 	}
+	if len(r.Referenced) > 0 {
+		p.linef("\nin the targets as ansible:// references:")
+		refs := make([]v1alpha1.ImportWarning, len(r.Referenced))
+		for i, ref := range r.Referenced {
+			refs[i] = v1alpha1.ImportWarning(ref)
+		}
+		printByVariable(p, refs)
+	}
 	if len(r.Warnings) > 0 {
 		p.linef("\nnot stored or not imported:")
-		type key struct{ variable, message string }
-		hosts := map[key][]string{}
-		var order []key
-		for _, wn := range r.Warnings {
-			k := key{wn.Variable, wn.Message}
-			if _, seen := hosts[k]; !seen {
-				order = append(order, k)
-			}
-			hosts[k] = append(hosts[k], wn.Host)
-		}
-		slices.SortFunc(order, func(a, b key) int { return strings.Compare(a.variable+a.message, b.variable+b.message) })
-		for _, k := range order {
-			p.linef("  %s: %s (%s)", k.variable, k.message, listed(hosts[k]))
-		}
+		printByVariable(p, r.Warnings)
 	}
 	if len(r.Unchecked) > 0 {
 		p.linef("\nnot checked for name conflicts, because they do not load (%d):", len(r.Unchecked))
@@ -255,6 +261,25 @@ func printImport(w io.Writer, r *v1alpha1.ImportAnsibleResponse) error {
 		p.linef("\nEach host's key is pinned the first time it is discovered: lemano discover -f %s", r.Out)
 	}
 	return p.err
+}
+
+// printByVariable lists the variables of the warnings with their message,
+// each once, with the hosts it applies to.
+func printByVariable(p *printer, warnings []v1alpha1.ImportWarning) {
+	type key struct{ variable, message string }
+	hosts := map[key][]string{}
+	var order []key
+	for _, wn := range warnings {
+		k := key{wn.Variable, wn.Message}
+		if _, seen := hosts[k]; !seen {
+			order = append(order, k)
+		}
+		hosts[k] = append(hosts[k], wn.Host)
+	}
+	slices.SortFunc(order, func(a, b key) int { return strings.Compare(a.variable+a.message, b.variable+b.message) })
+	for _, k := range order {
+		p.linef("  %s: %s (%s)", k.variable, k.message, listed(hosts[k]))
+	}
 }
 
 func printSkips(p *printer, title string, skips []v1alpha1.ImportSkip) {
