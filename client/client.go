@@ -61,6 +61,9 @@ type Interface interface {
 	DeleteSecret(ctx context.Context, req v1alpha1.DeleteSecretRequest) (*v1alpha1.DeleteSecretResponse, error)
 	// ConfirmIdentity accepts a target's new machine identity.
 	ConfirmIdentity(ctx context.Context, req v1alpha1.ConfirmIdentityRequest) (*v1alpha1.ConfirmIdentityResponse, error)
+	// ImportAnsible writes the hosts of an Ansible inventory as targets in
+	// one generated file. It needs no store.
+	ImportAnsible(ctx context.Context, req v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error)
 	// Close releases what the client holds, such as an open store.
 	Close() error
 }

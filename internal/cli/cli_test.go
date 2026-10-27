@@ -34,6 +34,8 @@ type fakeClient struct {
 	deleteSecret func(v1alpha1.DeleteSecretRequest) (*v1alpha1.DeleteSecretResponse, error)
 
 	closed bool
+
+	importAnsible func(v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error)
 }
 
 func (f *fakeClient) unexpected(name string) error {
@@ -137,6 +139,13 @@ func (f *fakeClient) DeleteSecret(_ context.Context, r v1alpha1.DeleteSecretRequ
 		return nil, f.unexpected("DeleteSecret")
 	}
 	return f.deleteSecret(r)
+}
+
+func (f *fakeClient) ImportAnsible(_ context.Context, r v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error) {
+	if f.importAnsible == nil {
+		return nil, f.unexpected("ImportAnsible")
+	}
+	return f.importAnsible(r)
 }
 
 func (f *fakeClient) Close() error {
