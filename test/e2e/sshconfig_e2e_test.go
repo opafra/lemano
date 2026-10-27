@@ -37,6 +37,8 @@ type connection struct {
 	IdentityFiles   []string          `json:"identityFiles"`
 	Jumps           []string          `json:"jumps"`
 	ProxyCommand    bool              `json:"proxyCommand"`
+	Password        string            `json:"password"`
+	SudoPassword    string            `json:"sudoPassword"`
 	Sources         map[string]string `json:"sources"`
 }
 
