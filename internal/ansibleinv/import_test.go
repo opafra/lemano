@@ -457,8 +457,13 @@ func TestImportRunsAnsibleAndEvaluatesTheHosts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readFile(t, out); got != string(golden) {
+	// The password reference names the inventory as the file reaches it.
+	want := strings.ReplaceAll(string(golden), "/work/rich", referenceSource("rich", "/work", filepath.Dir(out)))
+	if got := readFile(t, out); got != want {
 		t.Errorf("the file differs from testdata/rich/imported.yaml:\n%s", got)
+	}
+	if !strings.Contains(readFile(t, out), "password: ansible://p-01?inventory=../") {
+		t.Errorf("the inventory is not written relative to the file:\n%s", readFile(t, out))
 	}
 	if _, err := targets.Load(context.Background(), out); err != nil {
 		t.Errorf("the file does not load: %v", err)
@@ -509,6 +514,7 @@ func TestImportPreviewWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A preview has no file to be relative to: the inventory is absolute.
 	if rep.Out != "" || rep.Written || rep.Content != string(golden) || len(rep.Added) != 15 {
 		t.Errorf("report = %+v", rep)
 	}

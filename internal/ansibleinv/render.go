@@ -34,6 +34,8 @@ type (
 		User         string `yaml:"user,omitempty"`
 		Privilege    string `yaml:"privilege,omitempty"`
 		Credential   string `yaml:"credential,omitempty"`
+		Password     string `yaml:"password,omitempty"`
+		SudoPassword string `yaml:"sudoPassword,omitempty"`
 		ProxyJump    string `yaml:"proxyJump,omitempty"`
 		ProxyCommand string `yaml:"proxyCommand,omitempty"`
 	}
@@ -52,6 +54,8 @@ func renderHost(h *Host) (string, error) {
 			Host:         h.Address,
 			Port:         h.Port,
 			User:         h.User,
+			Password:     h.Password,
+			SudoPassword: h.SudoPassword,
 			ProxyJump:    h.ProxyJump,
 			ProxyCommand: h.ProxyCommand,
 		}},

@@ -1,23 +1,29 @@
-v-01 | SUCCESS => {
-    "msg": "{\"inventory_hostname\": \"v-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.1\", \"ansible_ssh_host\": \"192.0.2.1\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": \"vaulted-user\", \"ansible_ssh_user\": \"vaulted-user\", \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": \"vaulted-user\", \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
-}
 v-02 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"v-02\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.2\", \"ansible_ssh_host\": \"192.0.2.2\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": \"vaulted-user\", \"ansible_ssh_user\": \"vaulted-user\", \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": \"vaulted-user\", \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
 k-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"k-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.3\", \"ansible_ssh_host\": \"192.0.2.3\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": \"/keys/vaulted_key\", \"ansible_ssh_private_key_file\": \"/keys/vaulted_key\", \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": \"/keys/vaulted_key\", \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
-t-02 | SUCCESS => {
-    "msg": "{\"inventory_hostname\": \"t-02\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.5\", \"ansible_ssh_host\": \"192.0.2.5\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": \"op\", \"ansible_ssh_user\": \"op\", \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": \"-J ops@jump.example.invalid:2200\", \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": \"op\", \"config_private_key_file\": null, \"config_ssh_common_args\": \"-J ops@jump.example.invalid:2200\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
-}
 t-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"t-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"t-01.example.invalid\", \"ansible_ssh_host\": \"t-01.example.invalid\", \"ansible_port\": 2022, \"ansible_ssh_port\": 2022, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": \"-J ops@jump.example.invalid:2200\", \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"-J ops@jump.example.invalid:2200\", \"config_ssh_extra_args\": \"\", \"config_port\": 2022, \"ansible_become\": null}"
 }
-b-01 | SUCCESS => {
-    "msg": "{\"inventory_hostname\": \"b-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.6\", \"ansible_ssh_host\": \"192.0.2.6\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": \"su\", \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": false}"
+v-01 | SUCCESS => {
+    "msg": "{\"inventory_hostname\": \"v-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.1\", \"ansible_ssh_host\": \"192.0.2.1\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": \"vaulted-user\", \"ansible_ssh_user\": \"vaulted-user\", \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": \"vaulted-user\", \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
+}
+t-02 | SUCCESS => {
+    "msg": "{\"inventory_hostname\": \"t-02\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.5\", \"ansible_ssh_host\": \"192.0.2.5\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": \"op\", \"ansible_ssh_user\": \"op\", \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": \"-J ops@jump.example.invalid:2200\", \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": \"op\", \"config_private_key_file\": null, \"config_ssh_common_args\": \"-J ops@jump.example.invalid:2200\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
 b-02 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"b-02\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.7\", \"ansible_ssh_host\": \"192.0.2.7\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": false}"
+}
+[ERROR]: Task failed: the connection plugin 'community.docker.docker' was not found
+Origin: <adhoc 'debug' task>
+
+{'action': 'debug', 'args': {'msg': "{{ {'inventory_hostname': inventory_hostname, 'ansible_connection': [...]
+
+d-01 | FAILED! => {
+    "changed": false,
+    "msg": "Task failed: the connection plugin 'community.docker.docker' was not found"
 }
 [ERROR]: Task failed: Error processing keyword 'remote_user': 'undefined_thing' is undefined
 
@@ -29,7 +35,7 @@ Origin: <adhoc 'debug' task>
 <<< caused by >>>
 
 Error processing keyword 'remote_user': 'undefined_thing' is undefined
-Origin: /w/rich/hosts.yml:30:56
+Origin: /work/rich/hosts.yml:30:56
 
 28     broken:
 29       hosts:
@@ -40,26 +46,17 @@ x-01 | FAILED! => {
     "changed": false,
     "msg": "Task failed: Error processing keyword 'remote_user': 'undefined_thing' is undefined"
 }
-[ERROR]: Task failed: the connection plugin 'community.docker.docker' was not found
-Origin: <adhoc 'debug' task>
-
-{'action': 'debug', 'args': {'msg': "{{ {'inventory_hostname': inventory_hostname, 'ansible_connection': [...]
-
-d-01 | FAILED! => {
-    "changed": false,
-    "msg": "Task failed: the connection plugin 'community.docker.docker' was not found"
-}
 w-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"w-01\", \"ansible_connection\": \"winrm\", \"ansible_host\": \"192.0.2.8\", \"ansible_ssh_host\": \"192.0.2.8\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
-l-01 | SUCCESS => {
-    "msg": "{\"inventory_hostname\": \"l-01\", \"ansible_connection\": \"local\", \"ansible_host\": \"l-01\", \"ansible_ssh_host\": \"l-01\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
+b-01 | SUCCESS => {
+    "msg": "{\"inventory_hostname\": \"b-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.6\", \"ansible_ssh_host\": \"192.0.2.6\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": \"su\", \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": false}"
 }
 Web_Odd.Name | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"Web_Odd.Name\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.11\", \"ansible_ssh_host\": \"192.0.2.11\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
-web_01 | SUCCESS => {
-    "msg": "{\"inventory_hostname\": \"web_01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.12\", \"ansible_ssh_host\": \"192.0.2.12\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
+l-01 | SUCCESS => {
+    "msg": "{\"inventory_hostname\": \"l-01\", \"ansible_connection\": \"local\", \"ansible_host\": \"l-01\", \"ansible_ssh_host\": \"l-01\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
 WEB-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"WEB-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.13\", \"ansible_ssh_host\": \"192.0.2.13\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
@@ -67,8 +64,8 @@ WEB-01 | SUCCESS => {
 web-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"web-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.14\", \"ansible_ssh_host\": \"192.0.2.14\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
-My Host | SUCCESS => {
-    "msg": "{\"inventory_hostname\": \"My Host\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.15\", \"ansible_ssh_host\": \"192.0.2.15\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
+web_01 | SUCCESS => {
+    "msg": "{\"inventory_hostname\": \"web_01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.12\", \"ansible_ssh_host\": \"192.0.2.12\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }
 h-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"h-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.16\", \"ansible_ssh_host\": \"192.0.2.16\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
@@ -78,4 +75,7 @@ p-01 | SUCCESS => {
 }
 home-01 | SUCCESS => {
     "msg": "{\"inventory_hostname\": \"home-01\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.18\", \"ansible_ssh_host\": \"192.0.2.18\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": \"~root/.ssh/id_rich\", \"ansible_ssh_private_key_file\": \"~root/.ssh/id_rich\", \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": \"~root/.ssh/id_rich\", \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
+}
+My Host | SUCCESS => {
+    "msg": "{\"inventory_hostname\": \"My Host\", \"ansible_connection\": \"ssh\", \"ansible_host\": \"192.0.2.15\", \"ansible_ssh_host\": \"192.0.2.15\", \"ansible_port\": null, \"ansible_ssh_port\": null, \"ansible_user\": null, \"ansible_ssh_user\": null, \"ansible_private_key_file\": null, \"ansible_ssh_private_key_file\": null, \"ansible_ssh_common_args\": null, \"ansible_ssh_extra_args\": null, \"ansible_become_method\": null, \"config_remote_user\": null, \"config_private_key_file\": null, \"config_ssh_common_args\": \"\", \"config_ssh_extra_args\": \"\", \"config_port\": null, \"ansible_become\": null}"
 }

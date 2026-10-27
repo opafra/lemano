@@ -67,6 +67,9 @@ type Report struct {
 	Skipped   []Skip     `json:"skipped"`
 	Warnings  []Warning  `json:"warnings"`
 	BadGroups []BadGroup `json:"badGroups"`
+	// Referenced are the password variables that became references in the
+	// targets: information, the password is asked of Ansible at each use.
+	Referenced []Warning `json:"referenced"`
 	// Unchecked are target files that could not be read to check their
 	// names against the import's, with what is wrong with each.
 	Unchecked []string `json:"unchecked"`
@@ -142,6 +145,22 @@ func Import(ctx context.Context, o ImportOptions) (*Report, error) {
 	if len(inv.Hosts) == 0 {
 		return nil, ErrNoHosts
 	}
+	// A saved output cannot be asked again: only a live inventory gives
+	// password references.
+	o.References = o.FromJSON == ""
+	o.Inventories = referenceSources(o.Query.Inventories, o.Cwd, out)
+	if o.References && setsPasswords(inv) {
+		// The references name the configuration file in effect, so that
+		// Ansible finds it, and the relative paths in it, wherever lemano
+		// runs later. If Ansible cannot say, they name none.
+		if cfg, err := ConfigFile(ctx); err == nil && cfg != "" {
+			var dir string
+			if out != "" {
+				dir = filepath.Dir(out)
+			}
+			o.Config = referenceSource(cfg, o.Cwd, dir)
+		}
+	}
 	res, err := Convert(inv, o.Options)
 	if err != nil {
 		return nil, err
@@ -153,6 +172,7 @@ func Import(ctx context.Context, o ImportOptions) (*Report, error) {
 	rep := &Report{
 		Out: o.Out, Source: source, Hosts: len(inv.Hosts), Pruned: o.Prune,
 		Renamed: res.Renames, Skipped: res.Skipped, Warnings: res.Warnings, BadGroups: res.BadGroups,
+		Referenced: res.Referenced,
 	}
 	if !preview {
 		conflicts, unchecked, err := findConflicts(ctx, out, res.Hosts)
@@ -214,7 +234,61 @@ func Import(ctx context.Context, o ImportOptions) (*Report, error) {
 	if rep.BadGroups == nil {
 		rep.BadGroups = []BadGroup{}
 	}
+	if rep.Referenced == nil {
+		rep.Referenced = []Warning{}
+	}
 	return rep, nil
+}
+
+// setsPasswords reports whether any host of the inventory sets a login or a
+// sudo password variable to something.
+func setsPasswords(inv *Inventory) bool {
+	for _, vars := range inv.Hosts {
+		for _, names := range [][]string{loginPasswordVars, sudoPasswordVars} {
+			for _, n := range names {
+				if v, ok := vars[n]; ok && !emptyValue(v) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// referenceSources writes the inventories as the password references of the
+// generated file name them: a path relative to the file's directory (the
+// directory of out), or absolute for a preview. A host list, a ~ path and
+// a source relative to an unknown directory stay as they were given.
+func referenceSources(inventories []string, cwd, out string) []string {
+	var dir string
+	if out != "" {
+		dir = filepath.Dir(out)
+	}
+	var sources []string
+	for _, inv := range inventories {
+		sources = append(sources, referenceSource(inv, cwd, dir))
+	}
+	return sources
+}
+
+func referenceSource(inv, cwd, dir string) string {
+	if strings.Contains(inv, ",") || strings.HasPrefix(inv, "~") {
+		return inv
+	}
+	p := inv
+	if !filepath.IsAbs(p) && cwd != "" {
+		p = filepath.Join(cwd, p)
+	}
+	if !filepath.IsAbs(p) {
+		return inv
+	}
+	p = filepath.Clean(p)
+	if dir != "" {
+		if rel, err := filepath.Rel(dir, p); err == nil && !strings.HasPrefix(rel, "~") && !strings.Contains(rel, ",") {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.ToSlash(p)
 }
 
 // maxSkipsShown is how many skipped hosts an error lists.

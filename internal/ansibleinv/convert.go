@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/targets"
 )
 
@@ -28,6 +29,19 @@ type Options struct {
 	// LookupHome returns the home directory of a user, for a ~user path;
 	// nil means the system's user database.
 	LookupHome func(name string) (string, error)
+	// References is set when Ansible can be asked again, at each use, for
+	// the passwords of the hosts (the inventory was read from a live
+	// source, not from a saved output): a host's password variables then
+	// become ansible:// references to Inventories. Without it they are
+	// only named in a warning.
+	References bool
+	// Inventories are the sources the references name, as written in the
+	// target file: relative to the file's directory.
+	Inventories []string
+	// Config is the Ansible configuration file that was in effect, as the
+	// references write it (relative to the target file's folder); empty when
+	// none was.
+	Config string
 }
 
 // Host is one inventory host, mapped to a target.
@@ -52,6 +66,12 @@ type Host struct {
 	// PrivilegeUser is set when escalation is not sudo, or is off, so that
 	// the pass is declared to run as the login user.
 	PrivilegeUser bool `json:"privilegeUser,omitempty"`
+	// Password and SudoPassword are ansible:// references (see
+	// [connector.SecretAnsible]) to the login and sudo passwords of the
+	// host, which Ansible gives at each use; PasswordVars names the
+	// variables that made the references. Never a password.
+	Password, SudoPassword string   `json:"-"`
+	PasswordVars           []string `json:"passwordVars,omitempty"`
 	// Groups are the groups the host is in, direct and inherited, whose
 	// names fit a label; each becomes the label ansible.lemano.<group>.
 	Groups []string `json:"groups,omitempty"`
@@ -122,6 +142,10 @@ type Result struct {
 	Renames []Rename
 	// Warnings are sorted by host and variable.
 	Warnings []Warning
+	// Referenced are the password variables that became references, for
+	// the hosts imported, sorted by host and variable. Information, not a
+	// warning: the password is asked of Ansible at each use.
+	Referenced []Warning
 	// BadGroups are sorted by name.
 	BadGroups []BadGroup
 }
@@ -219,6 +243,9 @@ func Convert(inv *Inventory, opts Options) (*Result, error) {
 		}
 		res.Hosts = append(res.Hosts, h)
 		res.Warnings = append(res.Warnings, warns...)
+		for _, v := range h.PasswordVars {
+			res.Referenced = append(res.Referenced, Warning{Host: orig, Variable: v, Message: "password taken from the inventory at each run, never stored"})
+		}
 		if h.Name != orig {
 			res.Renames = append(res.Renames, Rename{Inventory: orig, Name: h.Name, Reason: nm.reason, Label: h.HostLabel})
 		}
@@ -229,6 +256,9 @@ func Convert(inv *Inventory, opts Options) (*Result, error) {
 	}
 	slices.SortFunc(res.Warnings, func(a, b Warning) int {
 		return strings.Compare(a.Host+"\x00"+a.Variable+"\x00"+a.Message, b.Host+"\x00"+b.Variable+"\x00"+b.Message)
+	})
+	slices.SortFunc(res.Referenced, func(a, b Warning) int {
+		return strings.Compare(a.Host+"\x00"+a.Variable, b.Host+"\x00"+b.Variable)
 	})
 	return res, nil
 }
@@ -455,16 +485,76 @@ func mapHost(inv *Inventory, name string, opts Options) (h Host, kind, reason st
 	}
 
 	for _, n := range secretVars {
-		if _, ok := raw.vars[n]; ok {
+		if _, ok := raw.vars[n]; ok && !slices.Contains(loginPasswordVars, n) && !slices.Contains(sudoPasswordVars, n) {
 			warns = append(warns, Warning{Host: name, Variable: n, Message: "is set and is never stored"})
 		}
 	}
+	warns = append(warns, referencePasswords(&h, raw.vars, opts)...)
 	for _, n := range otherSSHVars {
 		if _, ok := raw.vars[n]; ok {
 			warns = append(warns, Warning{Host: name, Variable: n, Message: "has no counterpart in a target and is not imported"})
 		}
 	}
 	return h, "", "", warns
+}
+
+// referencePasswords turns the password variables of a host into
+// ansible:// references, when Ansible can be asked for them again, and
+// returns what is not turned into one as warnings. It reads no value: only
+// whether a variable is set. A variable that is set and empty is ignored,
+// as Ansible ignores it.
+func referencePasswords(h *Host, vars map[string]any, opts Options) []Warning {
+	var warns []Warning
+	for _, p := range []struct {
+		names []string
+		sudo  bool
+		dst   *string
+	}{
+		{loginPasswordVars, false, &h.Password},
+		{sudoPasswordVars, true, &h.SudoPassword},
+	} {
+		var set []string
+		for _, n := range p.names {
+			if v, ok := vars[n]; ok && !emptyValue(v) {
+				set = append(set, n)
+			}
+		}
+		if len(set) == 0 {
+			continue
+		}
+		unreferenced := func(why string) {
+			for _, n := range set {
+				warns = append(warns, Warning{Host: h.Inventory, Variable: n, Message: "is set and is never stored" + why})
+			}
+		}
+		switch {
+		case !opts.References:
+			unreferenced("")
+		case p.sudo && h.PrivilegeUser:
+			unreferenced(": the privilege is user, which uses no sudo password, so none is referenced")
+		case !connector.ValidAnsibleHost(h.Inventory):
+			unreferenced(": the host name has characters that Ansible reads as a pattern, so no ansible:// reference can name it")
+		default:
+			ref := connector.SecretRef{Kind: connector.SecretAnsible, Value: h.Inventory, Inventories: opts.Inventories, Config: opts.Config}.String()
+			if _, err := connector.ParseSecretRef(ref); err != nil {
+				unreferenced(": no ansible:// reference can be made (" + err.Error() + ")")
+				continue
+			}
+			*p.dst = ref
+			h.PasswordVars = append(h.PasswordVars, set...)
+		}
+	}
+	return warns
+}
+
+// emptyValue reports whether a variable is set to nothing, which Ansible
+// takes for not set.
+func emptyValue(v any) bool {
+	if v == nil {
+		return true
+	}
+	s, ok := v.(string)
+	return ok && s == ""
 }
 
 func isSSHConnection(v string) bool {
@@ -628,6 +718,8 @@ func refusal(e *targets.Error) string {
 		return "ansible_user is not a valid login: it is longer than 256 characters, or has a space or a control character"
 	case "spec.connector.credential":
 		return "the private key file path (ansible_private_key_file) is not valid: it is empty after '~' or has a control character"
+	case "spec.connector.password", "spec.connector.sudoPassword":
+		return "the password reference made for it is not valid: the inventory sources it names are not usable in a reference"
 	case "spec.connector.proxyJump", "spec.connector.proxyCommand":
 		// These messages name the hop and the rule and never the value.
 		return "ansible_ssh_common_args or ansible_ssh_extra_args: " + e.Message
@@ -657,6 +749,16 @@ func readsBack(h *Host, t targets.Target) bool {
 	}
 	if c.Credential != wantCred {
 		return false
+	}
+	// A reference reads back as the same host and sources; its inventories
+	// are made absolute by the loader, against the directory of the file.
+	for _, p := range [][2]string{{h.Password, c.Password}, {h.SudoPassword, c.SudoPassword}} {
+		want, _ := connector.ParseSecretRef(p[0])
+		got, err := connector.ParseSecretRef(p[1])
+		if (p[0] == "") != (p[1] == "") || (p[0] != "" && (err != nil || got.Kind != want.Kind || got.Value != want.Value ||
+			len(got.Inventories) != len(want.Inventories))) {
+			return false
+		}
 	}
 	wantLabels := len(h.Groups)
 	if h.HostLabel {
