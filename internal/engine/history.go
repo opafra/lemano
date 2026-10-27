@@ -13,8 +13,6 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
-	"github.com/opafra/lemano/internal/canonical"
-	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
 )
@@ -47,63 +45,18 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		return nil, err
 	}
 	h := &v1alpha1.History{Target: name, Generations: []v1alpha1.GenerationSummary{}}
-	var (
-		prev        discovery.Facts
-		prevUID     string
-		prevObjs    map[string]canonical.Digest
-		prevKind    map[string]string
-		prevNotRead []store.NotRead
-	)
+	var prev *store.Generation
 	for _, s := range sums {
 		g, err := e.store.Generation(ctx, name, s.Seq)
 		if err != nil {
 			return nil, err
 		}
-		facts, err := generationFacts(g)
+		gs, err := e.generationSummary(ctx, prev, g, s)
 		if err != nil {
 			return nil, err
 		}
-		gs := v1alpha1.GenerationSummary{
-			Seq: s.Seq, TargetUID: g.TargetUID, Hash: s.Hash.String(), CreatedAt: s.CreatedAt,
-			Trigger: string(s.Trigger), Status: string(s.Status), PassID: s.PassID,
-			Changed: []string{},
-		}
-		kindState := generationKindStates(g)
-		if s.Seq == 0 {
-			gs.Summary = "first discovery"
-			if note := kindsNote(firstKindChanges(kindState)); note != "" {
-				gs.Summary += "; " + note
-			}
-		} else {
-			changes, err := diffFacts(prev, facts)
-			if err != nil {
-				return nil, err
-			}
-			gs.Changed = changedNames(changes)
-			objs, kinds, err := e.diffObjectMaps(ctx, prevObjs, g.Objects, prevKind, kindState)
-			if err != nil {
-				return nil, err
-			}
-			gs.Summary = summarise(gs.Changed, objs, prevUID != g.TargetUID, g.TargetUID)
-			if note := kindsNote(kinds); note != "" {
-				gs.Summary += "; " + note
-			}
-		}
-		if note := notReadNote(prevNotRead, latestNotRead(&g)); note != "" {
-			gs.Summary += "; " + note
-		}
-		if gs.Attribution, err = attributionCounts(g); err != nil {
-			return nil, err
-		}
-		gs.Summary += attributionNote(gs.Attribution)
-		if g.Trigger.Type == store.TriggerRevert || g.Trigger.Type == store.TriggerTrial {
-			// What a revert or a trial did is the point of its
-			// generation; its objects are those it was planned against.
-			revertSummary(&gs, g)
-		}
 		h.Generations = append(h.Generations, gs)
-		prev, prevUID, prevObjs, prevKind = facts, g.TargetUID, g.Objects, kindState
-		prevNotRead = latestNotRead(&g)
+		prev = &g
 	}
 	if !withPasses {
 		return h, nil
@@ -128,6 +81,61 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 	h.Interval = interval.String()
 	h.BlindWindows = blindWindows(passes, interval, e.now())
 	return h, nil
+}
+
+// generationSummary returns the history line of generation g, whose
+// summary columns are s, compared with prev, the generation before it;
+// prev is nil for generation 0.
+func (e *Engine) generationSummary(ctx context.Context, prev *store.Generation, g store.Generation, s store.GenerationSummary) (v1alpha1.GenerationSummary, error) {
+	gs := v1alpha1.GenerationSummary{
+		Seq: s.Seq, TargetUID: g.TargetUID, Hash: s.Hash.String(), CreatedAt: s.CreatedAt,
+		Trigger: string(s.Trigger), Status: string(s.Status), PassID: s.PassID,
+		Changed: []string{},
+	}
+	facts, err := generationFacts(g)
+	if err != nil {
+		return gs, err
+	}
+	kindState := generationKindStates(g)
+	var prevNotRead []store.NotRead
+	if prev == nil {
+		gs.Summary = "first discovery"
+		if note := kindsNote(firstKindChanges(kindState)); note != "" {
+			gs.Summary += "; " + note
+		}
+	} else {
+		prevFacts, err := generationFacts(*prev)
+		if err != nil {
+			return gs, err
+		}
+		changes, err := diffFacts(prevFacts, facts)
+		if err != nil {
+			return gs, err
+		}
+		gs.Changed = changedNames(changes)
+		objs, kinds, err := e.diffObjectMaps(ctx, prev.Objects, g.Objects, generationKindStates(*prev), kindState)
+		if err != nil {
+			return gs, err
+		}
+		gs.Summary = summarise(gs.Changed, objs, prev.TargetUID != g.TargetUID, g.TargetUID)
+		if note := kindsNote(kinds); note != "" {
+			gs.Summary += "; " + note
+		}
+		prevNotRead = latestNotRead(prev)
+	}
+	if note := notReadNote(prevNotRead, latestNotRead(&g)); note != "" {
+		gs.Summary += "; " + note
+	}
+	if gs.Attribution, err = attributionCounts(g); err != nil {
+		return gs, err
+	}
+	gs.Summary += attributionNote(gs.Attribution)
+	if g.Trigger.Type == store.TriggerRevert || g.Trigger.Type == store.TriggerTrial {
+		// What a revert or a trial did is the point of its generation;
+		// its objects are those it was planned against.
+		revertSummary(&gs, g)
+	}
+	return gs, nil
 }
 
 // summarise says in a few words which facts changed, how many objects

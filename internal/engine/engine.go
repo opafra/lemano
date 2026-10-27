@@ -75,6 +75,8 @@ type Engine struct {
 	via      string
 	kinds    *kinds.Set
 	now      func() time.Time
+	// loc is the time zone a summary's headline speaks in.
+	loc *time.Location
 	// sleep waits, or returns early with ctx's error.
 	sleep func(ctx context.Context, d time.Duration) error
 
@@ -108,6 +110,7 @@ func New(cfg Config) (*Engine, error) {
 		via:      cfg.Via,
 		kinds:    cfg.Kinds,
 		now:      time.Now,
+		loc:      time.Local,
 		sleep:    sleepCtx,
 
 		writeStep: cfg.WriteStep,
