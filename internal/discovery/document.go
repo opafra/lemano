@@ -110,6 +110,11 @@ type Facts struct {
 	CPUs           *int64   `json:"cpus,omitempty"`
 	MemoryBytes    *int64   `json:"memoryBytes,omitempty"`
 	SSH            *SSH     `json:"ssh,omitempty"`
+	// UnfinishedTrials lists the IDs of the trials of a revert whose
+	// folder is still on the host with nothing left to finish them: no
+	// timer, no confirmation (a reboot during the window). Volatile: it
+	// is reported with the pass and turned into a condition of the target.
+	UnfinishedTrials []string `json:"unfinishedTrials,omitempty"`
 }
 
 // Updates counts the package updates the host's package cache knows of;

@@ -96,6 +96,11 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 			return nil, err
 		}
 		gs.Summary += attributionNote(gs.Attribution)
+		if g.Trigger.Type == store.TriggerRevert || g.Trigger.Type == store.TriggerTrial {
+			// What a revert or a trial did is the point of its
+			// generation; its objects are those it was planned against.
+			revertSummary(&gs, g)
+		}
 		h.Generations = append(h.Generations, gs)
 		prev, prevUID, prevObjs, prevKind = facts, g.TargetUID, g.Objects, kindState
 		prevNotRead = latestNotRead(&g)

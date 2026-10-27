@@ -222,6 +222,10 @@ func (p *pass) planContent(ctx context.Context, objs []discovery.Object, latest 
 			p.addError(o.Kind, o.ID, "the reported SHA-256 is not 64 lowercase hexadecimal digits")
 			continue
 		}
+		if p.sums == nil {
+			p.sums = map[string]string{}
+		}
+		p.sums[o.ID] = hexSum
 		mac := p.e.store.BlobHash(digest[:])
 		o.Status[files.SHA256MacField] = mac.String()
 		if files.MatchPaths(p.target.Discovery.ContentExcludePaths, o.ID) {
@@ -359,6 +363,7 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 			p.addError(o.Kind, path, "the content changed during the pass")
 			o.Status[files.SHA256MacField] = p.e.store.BlobHash(sum[:]).String()
 			o.Status[files.SizeField] = int64(len(content))
+			p.sums[path] = hex.EncodeToString(sum[:])
 		}
 		if files.Binary(content) {
 			o.Status[files.BinaryField] = true

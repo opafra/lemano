@@ -365,3 +365,38 @@ else
 	fail ssh.permitRootLogin "sshd -T failed"
 	fail ssh.effective "sshd -T failed"
 fi
+
+# lemano.unfinishedTrials: the trials of a revert that nothing will
+# finish: the folder still has its pending marker and no timer is left to
+# undo it, as after a reboot during the window. Only root can see the
+# folder; the fact is sent only when there is such a trial, and nothing is
+# changed.
+trial_ids=
+if [ "$(id -u)" -eq 0 ] && [ -d /var/lib/lemano/trial ]; then
+	for trial_dir in /var/lib/lemano/trial/*/; do
+		[ -f "${trial_dir}pending" ] || continue
+		trial_id=${trial_dir%/}
+		trial_id=${trial_id##*/}
+		case $trial_id in
+		'' | *[!a-z0-9]*) continue ;;
+		esac
+		trial_how=$(cat "${trial_dir}how" 2>/dev/null) || trial_how=
+		case $trial_how in
+		systemd)
+			if systemctl is-active --quiet "lemano-trial-$trial_id.timer" 2>/dev/null; then
+				continue
+			fi
+			;;
+		at)
+			trial_job=$(cat "${trial_dir}atjob" 2>/dev/null) || trial_job=
+			if [ -n "$trial_job" ] && atq 2>/dev/null | awk -v j="$trial_job" '$1 == j { f = 1 } END { exit !f }'; then
+				continue
+			fi
+			;;
+		esac
+		trial_ids="$trial_ids $trial_id"
+	done
+fi
+if [ -n "$trial_ids" ]; then
+	fact lemano.unfinishedTrials "${trial_ids# }"
+fi

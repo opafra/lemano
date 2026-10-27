@@ -178,6 +178,12 @@
         },
         "cpus": { "description": "The number of processors available.", "type": "integer", "minimum": 0 },
         "memoryBytes": { "description": "Total memory, in bytes.", "type": "integer", "minimum": 0 },
+        "unfinishedTrials": {
+          "description": "The IDs of the trials of a revert whose folder is on the host with nothing left to finish them (no timer, as after a reboot during the window). Volatile. Absent when there is none.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[a-z0-9]{8,32}$" }
+        },
         "ssh": {
           "description": "Facts from sshd's effective configuration.",
           "type": "object",

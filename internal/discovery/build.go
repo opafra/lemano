@@ -366,6 +366,15 @@ func (b *builder) fact(name string, value []byte) {
 				f.Updates.Security = &n
 			}
 		}
+	case FactUnfinishedTrials:
+		for _, id := range strings.Fields(string(value)) {
+			if len(id) < 8 || len(id) > 32 || strings.ContainsFunc(id, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') }) {
+				b.addError("fact", name, "not a list of trial IDs")
+				return
+			}
+			f.UnfinishedTrials = append(f.UnfinishedTrials, id)
+		}
+		slices.Sort(f.UnfinishedTrials)
 	case FactRebootRequired:
 		switch string(value) {
 		case "true", "false":

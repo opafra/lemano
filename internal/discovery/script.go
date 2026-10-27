@@ -19,7 +19,7 @@ import (
 
 // ScriptVersion is the version of the discovery scripts, sent in the
 // header of their streams. It changes whenever their output changes.
-const ScriptVersion = "0.3.0"
+const ScriptVersion = "0.4.0"
 
 // DefaultStepTimeout is the time limit of one step when none is given.
 const DefaultStepTimeout = 60 * time.Second

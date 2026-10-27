@@ -353,7 +353,7 @@
   "result": "complete",
   "script": {
     "wire": 1,
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "target": "rocky-9",
   "objects": [

@@ -56,6 +56,9 @@ type Config struct {
 	Via string
 	// Kinds are the kinds a pass reads; nil means the built-in kinds.
 	Kinds *kinds.Set
+	// WriteStep runs the write step of a revert; nil makes a revert
+	// fail before it connects, except a dry run.
+	WriteStep WriteStep
 }
 
 // Engine runs discovery passes and answers questions about the recorded
@@ -72,6 +75,10 @@ type Engine struct {
 	via      string
 	kinds    *kinds.Set
 	now      func() time.Time
+	// sleep waits, or returns early with ctx's error.
+	sleep func(ctx context.Context, d time.Duration) error
+
+	writeStep WriteStep
 
 	// condEnv builds the condition environment at its first use.
 	condOnce     sync.Once
@@ -101,6 +108,9 @@ func New(cfg Config) (*Engine, error) {
 		via:      cfg.Via,
 		kinds:    cfg.Kinds,
 		now:      time.Now,
+		sleep:    sleepCtx,
+
+		writeStep: cfg.WriteStep,
 	}
 	if e.kinds == nil {
 		// Every declaration is checked here, at start, so a broken kind

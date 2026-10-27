@@ -157,6 +157,19 @@ type pass struct {
 	sess connector.Session
 	dnf  *dnfhistory.History
 	skew time.Duration
+
+	// What a revert needs from the pass it plans against: the target as
+	// it was connected, the whole observation, and the SHA-256 of each
+	// regular file as the pass read it (lowercase hexadecimal, by path).
+	// The digests stay in memory, never in the store.
+	ct       connector.Target
+	observed *observation
+	doc      *discovery.Document
+	sums     map[string]string
+	// own lists the objects ("Kind/identity") that Lemano itself changed
+	// since the latest generation: a revert, or a trial the host undid.
+	// Their changes are not attributed.
+	own map[string]bool
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -209,18 +222,42 @@ func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Con
 		return v1alpha1.DiscoverResult{Target: name, Error: targetError(name, err)}
 	}
 	defer e.release(ctx, name, lk)
+	return e.passLocked(ctx, run, conn, t, nil).result
+}
 
+// passLocked runs one pass on a target whose lock the caller holds,
+// records it, and returns it. own names the objects Lemano changed since
+// the latest generation, whose changes are not attributed. A trial that
+// ended without being confirmed is settled from what the pass read.
+func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Connector, t targets.Target, own map[string]bool) *pass {
+	name := t.Name
 	p := &pass{
 		e:      e,
 		target: t,
 		start:  e.now(),
 		rec:    store.Pass{ID: newID("pass"), Target: name, Run: run},
+		own:    own,
 	}
 	p.rec.StartedAt = p.start
 	p.result = v1alpha1.DiscoverResult{Target: name, PassID: p.rec.ID}
 	log := e.log.With("target", name, "pass", p.rec.ID)
 
-	if err := p.run(ctx, conn, log); err != nil {
+	trial, err := e.expiredTrial(ctx, name)
+	if err == nil && trial != nil {
+		if p.own == nil {
+			p.own = map[string]bool{}
+		}
+		for _, c := range trial.Changes {
+			p.own[c.ID] = true
+		}
+	}
+	if err == nil {
+		err = p.run(ctx, conn, log)
+	}
+	if err == nil && trial != nil && p.observed != nil {
+		err = e.settleTrial(ctx, p, trial)
+	}
+	if err != nil {
 		p.result.Error = targetError(name, err)
 	}
 	p.result.Result = v1alpha1.PassResult(p.rec.Result)
@@ -236,7 +273,7 @@ func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Con
 		attrs = append(attrs, "error", p.result.Error.Message)
 	}
 	log.Info("pass recorded", attrs...)
-	return p.result
+	return p
 }
 
 // run carries out the pass and records it. The returned error is the
@@ -267,6 +304,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return err
 	}
 
+	p.ct = ct
 	var sess connector.Session
 	if err = resolveErr; err == nil {
 		log.Debug("connecting", "address", ct.Address(), "jumps", len(ct.Jumps))
@@ -424,7 +462,13 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		p.result.Coverage.SourcesNotRead = apiNotRead(obs.notRead)
 	}
 	p.result.Volatile = apiVolatile(doc.Facts, obs.volatile)
-	return p.decide(ctx, st, doc, obs)
+	if err := p.decide(ctx, st, doc, obs); err != nil {
+		return err
+	}
+	// The pass read the whole target and recorded it: what it observed is
+	// the live state a revert plans against.
+	p.observed, p.doc = obs, doc
+	return nil
 }
 
 // latestGeneration returns a target's latest generation, or nil when it
@@ -511,6 +555,11 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if _, had := findCondition(conds, v1alpha1.ConditionIdentityChanged); had {
 		// The target is back to the identity it is known by.
 		conds = removeCondition(conds, v1alpha1.ConditionIdentityChanged)
+	}
+	if p.rec.Privilege == store.PrivilegeRoot {
+		// Only root can see the trial folders: without it, nothing is
+		// known either way.
+		conds = unfinishedTrialCondition(conds, facts.UnfinishedTrials, name, e.now())
 	}
 
 	latest, prev, hasGen, err := e.latestFacts(ctx, name)
@@ -615,11 +664,30 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
 	}
 	if hasGen && !newLife {
-		if g.Attribution, err = p.attribute(ctx, latest, objDiff, obs.objects); err != nil {
+		if g.Attribution, err = p.attribute(ctx, latest, withoutOwn(objDiff, p.own), obs.objects); err != nil {
 			return err
 		}
 	}
 	return p.record(ctx, &g)
+}
+
+// withoutOwn returns d without the objects of own, the changes Lemano
+// made itself, which need no attribution.
+func withoutOwn(d v1alpha1.ObjectDiff, own map[string]bool) v1alpha1.ObjectDiff {
+	if len(own) == 0 {
+		return d
+	}
+	keep := func(ids []string) []string {
+		var out []string
+		for _, id := range ids {
+			if !own[id] {
+				out = append(out, id)
+			}
+		}
+		return out
+	}
+	d.Added, d.Removed, d.Changed = keep(d.Added), keep(d.Removed), keep(d.Changed)
+	return d
 }
 
 // record writes the pass, with the generation g when there is one, and

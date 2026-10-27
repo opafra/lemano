@@ -32,6 +32,8 @@ const (
 	FactMemoryBytes        = "memoryBytes"
 	FactSSHPermitRootLogin = "ssh.permitRootLogin"
 	FactSSHEffective       = "ssh.effective"
+	// FactUnfinishedTrials is sent only when there is such a trial.
+	FactUnfinishedTrials = "lemano.unfinishedTrials"
 )
 
 // unknownValue is what the facts step sends for a fact it could not
@@ -121,7 +123,7 @@ func CountedFacts() []string {
 // package archives. They are reported with each pass, never a reason for
 // a generation; a changed boot ID tells the engine the host rebooted.
 func VolatileFacts() []string {
-	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity}
+	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials}
 }
 
 // IsVolatile reports whether the named fact is volatile.
@@ -137,6 +139,7 @@ func (f Facts) Counted() Facts {
 	c.UptimeSeconds = nil
 	c.RebootRequired = nil
 	c.Updates = nil
+	c.UnfinishedTrials = nil
 	if f.OS != nil {
 		o := *f.OS
 		o.IDLike = append([]string{}, f.OS.IDLike...)
