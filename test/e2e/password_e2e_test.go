@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -22,6 +23,12 @@ type passwordLab struct {
 	// file is a private copy of the password, mode 0600.
 	file string
 }
+
+// passwordHostMu makes the tests that use the password host take turns. A
+// pass under sudo with a password ends with "sudo -K", which removes the
+// timestamps of every session of the account: two passes at once, from two
+// tests, break each other.
+var passwordHostMu sync.Mutex
 
 func newPasswordLab(t *testing.T) passwordLab {
 	t.Helper()
@@ -42,6 +49,8 @@ func newPasswordLab(t *testing.T) passwordLab {
 	if err := os.WriteFile(l.file, []byte(l.password+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	passwordHostMu.Lock()
+	t.Cleanup(passwordHostMu.Unlock)
 	return l
 }
 
