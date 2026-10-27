@@ -62,12 +62,13 @@ Packages marked *planned* do not exist yet.
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
 | `internal/engine` | Orchestration: discovery passes (lock, connect, inventory, data, content and evidence scripts, discovery document, object records, decision, attribution, record), targets, history and blind windows (measured against each target's interval), diff (objects and their fields), baselines, verify, and the objects of a generation with their conditions and notes. |
-| `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, baselines, the locks table. |
+| `internal/store` | The SQLite store: schema and migrations, generations and the hash chain, objects, encrypted blobs, passes, baselines, the locks table, encrypted secrets. |
 | `internal/lock` | The lock per target: one writer at a time, stale-lock takeover, forced unlock. Backed by the store's locks table. |
 | `internal/canonical` | Canonical JSON (RFC 8785) and SHA-256 digests. |
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, jump hosts, proxy commands, identities, timeouts, `sudo`. |
+| `internal/term` | Reads a password on the terminal without echo. |
 | `internal/connector/sshconfig` | Resolves the settings a target file leaves out from the user's ssh configuration with `ssh -G`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
 | `internal/wire` | The parser for the record stream that discovery scripts emit. |

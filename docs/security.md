@@ -109,6 +109,24 @@ does not outlive the run: the same command removes it with `sudo -K` when
 it ends, whether the script succeeded, failed or was interrupted. Lemano
 never runs any other command through sudo.
 
+## The secret store
+
+`lemano secret set` keeps passwords and private keys in the store, for
+target files to name as `secret://<name>`:
+
+- Each value is encrypted with AES-256-GCM under a fresh data key, itself
+  encrypted with the store's wrapping key, as the store's other contents
+  are. The secret's name is authenticated with the value, so a value
+  copied into another secret's row fails to decrypt.
+- Nothing derived from a value is stored: no hash, no length. Secrets are
+  in no generation, record, history, verification or hash chain.
+- The store's keys are sealed by its key file (or passphrase). Whoever has
+  the store and its key file can read the secrets; the store alone is not
+  enough. **Losing the key file loses the secrets**, along with the rest of
+  the store: back it up as you back up the store.
+- Values are read from the terminal or standard input, never from the
+  command line, held in memory only while needed, then overwritten.
+
 ## On the servers
 
 Nothing is installed or written on a server. Scripts travel over the SSH

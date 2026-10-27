@@ -45,9 +45,9 @@ spec:
 | `host` | | A host name, an IP address, or an alias of your ssh configuration. |
 | `port` | 22 | The SSH port. |
 | `user` | `lemano` | The login: a dedicated, non-root account that escalates with `sudo -n`. |
-| `credential` | `agent` | A reference to the key, never the key: `agent`, `file:<path>` (relative to the target file's folder), `env:<NAME>` or `secret://<path>`. It is offered before any key your ssh configuration names. |
-| `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder) or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
-| `sudoPassword` | | A reference to the password sudo asks for: `env:<NAME>`, `file:<path>` or `prompt`. Used only where `sudo -n` is refused, tried once. |
+| `credential` | `agent` | A reference to the key, never the key: `agent`, `file:<path>` (relative to the target file's folder), `env:<NAME>` or `secret://<name>` (a key stored with `lemano secret set`). It is offered before any key your ssh configuration names. |
+| `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder), `secret://<name>` or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
+| `sudoPassword` | | A reference to the password sudo asks for: `env:<NAME>`, `file:<path>`, `secret://<name>` or `prompt`. Used only where `sudo -n` is refused, tried once. |
 | `privilege` | `root` | `root`: the pass runs through `sudo -n` when allowed. `user`: the target runs without sudo on purpose. |
 | `sshConfig` | `true` | Read the settings this file leaves out from your ssh configuration, through `ssh -G`. `false` uses this file's settings only. |
 | `proxyJump` | | Jump hosts in OpenSSH's syntax: `[user@]host[:port]`, separated by commas, reached in order. Each one's key is pinned. |
@@ -64,7 +64,8 @@ terminal, without echo, once per target and command; without a terminal
 the command fails. The global flags `--password-prompt` and
 `--sudo-password-prompt` do the same for every target whose file names
 no password. `lemano get target` shows only that a password was used and
-the kind of its reference. See [Security](../security.md).
+the kind of its reference. See [Storing passwords and keys in
+Lemano](../guides/secrets.md) and [Security](../security.md).
 
 ### Settings from your ssh configuration
 

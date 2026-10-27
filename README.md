@@ -212,6 +212,8 @@ is not supported there, which does not make the pass partial.
   systemd timer and a cron line, and blind windows
 - [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts,
   proxy commands and keys from `~/.ssh/config`
+- [Storing passwords and keys in Lemano](docs/guides/secrets.md): which
+  reference to use, and the encrypted secret store
 - [Target files](docs/reference/targets.md): every field of a target file
 - [Security](docs/security.md): what Lemano trusts, stores and never
   honours
