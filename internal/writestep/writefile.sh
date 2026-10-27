@@ -1,0 +1,349 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The file helpers of the write step: the only shell code of Lemano that
+# writes or removes a file on a host. The write step evaluates them after
+# the helper library, and the undo script of a trial carries them too;
+# discovery scripts never carry them.
+#
+#   lemano_write_file PATH OWNER GROUP MODE VALIDATOR EXPECT SHA CONTENT_B64
+#                                       replace a file atomically
+#   lemano_delete_file PATH EXPECT      remove a file
+# shellcheck shell=sh
+
+# lemano_fsync PATH...: asks the system to flush files or folders to disk
+# (sync with file arguments, coreutils 8.24 and later); where sync takes
+# no argument, every file system is flushed instead.
+lemano_fsync() {
+	sync -- "$@" || sync
+}
+
+# lemano_wf_end STATUS REASON: ends lemano_write_file and
+# lemano_delete_file unsuccessfully: sets the result variables and
+# removes the temporary file, if one was made. It returns 1; callers
+# follow it with "return 1".
+lemano_wf_end() {
+	lemano_wf_status=$1
+	lemano_wf_reason=$2
+	if [ -n "$lemano_wf_tmp" ]; then
+		rm -f -- "$lemano_wf_tmp"
+		lemano_wf_tmp=
+	fi
+	return 1
+}
+
+# lemano_wf_current PATH: sets lemano_wf_cur to what is at PATH: "absent",
+# "link" (a symbolic link, never followed), "other" (not a regular file),
+# "unreadable", or the SHA-256 of a regular file's content in hexadecimal.
+lemano_wf_current() {
+	if [ -h "$1" ]; then
+		lemano_wf_cur="link"
+	elif [ ! -e "$1" ]; then
+		lemano_wf_cur="absent"
+	elif [ ! -f "$1" ]; then
+		lemano_wf_cur="other"
+	elif lemano_wf_cur=$(sha256sum -- "$1" </dev/null); then
+		lemano_wf_cur=${lemano_wf_cur%% *}
+	else
+		lemano_wf_cur="unreadable"
+	fi
+}
+
+# lemano_wf_stale EXPECT: checks lemano_wf_cur (see lemano_wf_current)
+# against what the caller expects the file to be. EXPECT is "absent", the
+# SHA-256 the file must have, or "any" (the undo script of a trial only).
+# It returns 0 when the file is as expected and, otherwise, sets the
+# result variables and returns 1.
+lemano_wf_stale() {
+	case $lemano_wf_cur in
+	unreadable)
+		lemano_wf_end failed "could not read the file to check it"
+		return 1
+		;;
+	link | other)
+		if [ "$1" = absent ]; then
+			lemano_wf_end skipped "changed since the preview"
+		else
+			lemano_wf_end skipped "not a regular file"
+		fi
+		return 1
+		;;
+	esac
+	case $1 in
+	any) return 0 ;;
+	absent) [ "$lemano_wf_cur" = absent ] && return 0 ;;
+	*) [ "$lemano_wf_cur" = "$1" ] && return 0 ;;
+	esac
+	lemano_wf_end skipped "changed since the preview"
+	return 1
+}
+
+# lemano_wf_validate NAME FILE: runs the validator NAME on FILE. The
+# validators are a short list of tools that check a configuration file
+# without applying it:
+#
+#   sshd      sshd -t -f FILE
+#   sudoers   visudo -c -f FILE
+#
+# A validator is named by the caller, never by the host. A validator that
+# is not installed refuses the file: an unchecked file is not written. The
+# tool's output is dropped: it quotes the configuration. It returns 0 when
+# FILE passes; otherwise it sets the result variables and returns 1.
+lemano_wf_validate() {
+	case $1 in
+	'' | -) return 0 ;;
+	sshd) lemano_wv_tool=sshd ;;
+	sudoers) lemano_wv_tool=visudo ;;
+	*)
+		lemano_wf_end failed "unknown validator"
+		return 1
+		;;
+	esac
+	if ! command -v "$lemano_wv_tool" >/dev/null 2>&1; then
+		lemano_wf_end failed "the $1 validator ($lemano_wv_tool) is not installed on the host"
+		return 1
+	fi
+	lemano_wv_rc=0
+	case $1 in
+	sshd) "$lemano_wv_tool" -t -f "$2" </dev/null >/dev/null 2>&1 || lemano_wv_rc=$? ;;
+	sudoers) "$lemano_wv_tool" -c -f "$2" </dev/null >/dev/null 2>&1 || lemano_wv_rc=$? ;;
+	esac
+	if [ "$lemano_wv_rc" != 0 ]; then
+		lemano_wf_end failed "the $1 validator refused the file (exit status $lemano_wv_rc)"
+		return 1
+	fi
+	return 0
+}
+
+# lemano_wf_label PATH: restores the SELinux label of PATH from the
+# policy when the host enforces SELinux. A file made beside its target
+# gets the label of the folder, which is not always the policy's label for
+# that name. It returns 1 when the label could not be restored.
+lemano_wf_label() {
+	command -v restorecon >/dev/null 2>&1 || return 0
+	if command -v selinuxenabled >/dev/null 2>&1; then
+		selinuxenabled || return 0
+	elif [ ! -e /sys/fs/selinux/enforce ]; then
+		return 0
+	fi
+	restorecon -- "$1" </dev/null >/dev/null 2>&1
+}
+
+# lemano_wf_token KIND VALUE: returns 0 when VALUE is a plain token of
+# the KIND: "name" (a user or group, by name or number), "mode" (four
+# octal digits) or "sha" (64 lower-case hexadecimal digits).
+lemano_wf_token() {
+	case $1 in
+	name)
+		case $2 in '' | -* | *[!A-Za-z0-9._-]*) return 1 ;; esac
+		;;
+	mode)
+		case $2 in [0-7][0-7][0-7][0-7]) ;; *) return 1 ;; esac
+		;;
+	sha)
+		case $2 in '' | *[!0-9a-f]*) return 1 ;; esac
+		[ "${#2}" -eq 64 ] || return 1
+		;;
+	*) return 1 ;;
+	esac
+	return 0
+}
+
+# lemano_write_file PATH OWNER GROUP MODE VALIDATOR EXPECT SHA CONTENT_B64:
+# replaces the regular file PATH, or creates it, with the content given in
+# base64 ("-" for an empty file), the owner and group (names or numbers)
+# and the mode (four octal digits). SHA is the SHA-256 of the content: the
+# temporary file must have it, or the file is refused. The content is an
+# argument of this function, which no command line carries; it is never
+# printed.
+#
+# VALIDATOR is a name for lemano_wf_validate, or "-". EXPECT says what the
+# caller believes is at PATH now: the file's SHA-256, or "absent" for a
+# file to create ("any" is for the undo script of a trial, which puts a
+# file back whatever it has become). The write happens only if that is
+# still true, checked right before the rename, and never over a symbolic
+# link or a folder.
+#
+# The steps:
+#   1. a temporary file in PATH's own folder, made with a mode no wider
+#      than the final one (umask), so that it is never readable by anyone
+#      who could not read the file; the content is written;
+#   2. owner and group, then the final mode, then fsync;
+#   3. the validator on the temporary file, then its SHA-256 checked
+#      against SHA;
+#   4. the check of EXPECT, then an atomic rename (for a new file, a hard
+#      link, which fails if the name has appeared meanwhile), then fsync
+#      of the folder;
+#   5. the SELinux label restored from the policy.
+# Nothing else is written. ACLs, extended attributes and file capabilities
+# of the replaced file are not carried over.
+#
+# It returns 0 and sets lemano_wf_sha to the SHA-256 of the new content
+# when the file is written; lemano_wf_status is then "applied", and
+# lemano_wf_reason holds a note when the folder could not be flushed or
+# the label could not be restored. Otherwise it returns 1 with
+# lemano_wf_status "skipped" (nothing was touched: the file changed, or is
+# not a regular file) or "failed", and a fixed text in lemano_wf_reason.
+# shellcheck disable=SC2034 # the lemano_wf_ results are read by the caller
+lemano_write_file() {
+	lemano_wf_status=failed
+	lemano_wf_reason=
+	lemano_wf_sha=
+	lemano_wf_tmp=
+	lemano_wf_path=$1
+	lemano_wf_mode=$4
+	lemano_wf_b64=$8
+	if [ -z "$lemano_wf_path" ] || [ -z "$lemano_wf_b64" ] || ! lemano_wf_token name "$2" ||
+		! lemano_wf_token name "$3" || ! lemano_wf_token mode "$4" || ! lemano_wf_token sha "$7"; then
+		lemano_wf_end failed "invalid arguments"
+		return 1
+	fi
+	case $6 in
+	absent | any) ;;
+	*)
+		if ! lemano_wf_token sha "$6"; then
+			lemano_wf_end failed "invalid arguments"
+			return 1
+		fi
+		;;
+	esac
+	lemano_wf_dir=${lemano_wf_path%/*}
+	[ -n "$lemano_wf_dir" ] || lemano_wf_dir=/
+	if [ ! -d "$lemano_wf_dir" ]; then
+		lemano_wf_end failed "the folder does not exist"
+		return 1
+	fi
+	lemano_wf_current "$lemano_wf_path"
+	lemano_wf_stale "$6" || return 1
+
+	# The temporary file: a name that does not exist (noclobber has the
+	# shell create the file exclusively), a mode no wider than the final
+	# one. The file is opened once and the content written through that
+	# descriptor, so that a mode that forbids writing does not matter.
+	lemano_wf_n=0
+	while :; do
+		lemano_wf_tmp="$lemano_wf_dir/.lemano-$$-$lemano_wf_n.tmp"
+		if [ ! -e "$lemano_wf_tmp" ] && [ ! -h "$lemano_wf_tmp" ]; then
+			break
+		fi
+		lemano_wf_n=$((lemano_wf_n + 1))
+		if [ "$lemano_wf_n" -ge 20 ]; then
+			lemano_wf_tmp=
+			lemano_wf_end failed "could not create a temporary file"
+			return 1
+		fi
+	done
+	lemano_wf_umask=$(umask)
+	umask "$(printf '%04o' $((0777 & ~0$lemano_wf_mode)))"
+	set -C
+	lemano_wf_rc=0
+	if [ "$lemano_wf_b64" = - ]; then
+		{ :; } >"$lemano_wf_tmp" || lemano_wf_rc=$?
+	else
+		{ printf '%s' "$lemano_wf_b64" | base64 -d; } >"$lemano_wf_tmp" || lemano_wf_rc=$?
+	fi
+	set +C
+	umask "$lemano_wf_umask"
+	if [ "$lemano_wf_rc" != 0 ]; then
+		if [ -f "$lemano_wf_tmp" ]; then
+			lemano_wf_end failed "could not write the content"
+		else
+			lemano_wf_tmp=
+			lemano_wf_end failed "could not create a temporary file"
+		fi
+		return 1
+	fi
+
+	if ! chown -- "$2:$3" "$lemano_wf_tmp"; then
+		lemano_wf_end failed "could not set the owner or group"
+		return 1
+	fi
+	if ! chmod -- "$lemano_wf_mode" "$lemano_wf_tmp"; then
+		lemano_wf_end failed "could not set the mode"
+		return 1
+	fi
+	lemano_fsync "$lemano_wf_tmp" || {
+		lemano_wf_end failed "could not flush the temporary file"
+		return 1
+	}
+	lemano_wf_validate "$5" "$lemano_wf_tmp" || return 1
+	lemano_wf_sha=$(sha256sum -- "$lemano_wf_tmp" </dev/null) || {
+		lemano_wf_end failed "could not read back the temporary file"
+		return 1
+	}
+	lemano_wf_sha=${lemano_wf_sha%% *}
+	# What is on the disk must be what was sent: a content damaged on the
+	# way, or decoded wrongly, never replaces the file.
+	if [ "$lemano_wf_sha" != "$7" ]; then
+		lemano_wf_sha=
+		lemano_wf_end failed "the content written does not match the content sent"
+		return 1
+	fi
+
+	# The check that counts: right before the rename.
+	lemano_wf_current "$lemano_wf_path"
+	lemano_wf_stale "$6" || return 1
+	if [ "$lemano_wf_cur" = absent ]; then
+		# A hard link cannot replace a name that has appeared meanwhile.
+		if ! ln -- "$lemano_wf_tmp" "$lemano_wf_path"; then
+			if [ -e "$lemano_wf_path" ] || [ -h "$lemano_wf_path" ]; then
+				lemano_wf_end skipped "changed since the preview"
+			else
+				lemano_wf_end failed "could not create the file"
+			fi
+			return 1
+		fi
+		rm -f -- "$lemano_wf_tmp"
+	elif ! mv -f -- "$lemano_wf_tmp" "$lemano_wf_path"; then
+		lemano_wf_end failed "could not replace the file"
+		return 1
+	fi
+	lemano_wf_tmp=
+	lemano_wf_status=applied
+	lemano_wf_reason=
+	lemano_fsync "$lemano_wf_dir" || lemano_wf_reason="the folder could not be flushed to disk"
+	if ! lemano_wf_label "$lemano_wf_path"; then
+		lemano_wf_reason="the SELinux label could not be restored"
+	fi
+	return 0
+}
+
+# lemano_delete_file PATH EXPECT: removes the regular file PATH if its
+# SHA-256 is still EXPECT ("any" for the undo script), checked right
+# before the removal; never a symbolic link or a folder. The result is
+# reported as by lemano_write_file, with an empty lemano_wf_sha.
+# shellcheck disable=SC2034 # the lemano_wf_ results are read by the caller
+lemano_delete_file() {
+	lemano_wf_status=failed
+	lemano_wf_reason=
+	lemano_wf_sha=
+	lemano_wf_tmp=
+	if [ -z "$1" ]; then
+		lemano_wf_end failed "invalid arguments"
+		return 1
+	fi
+	case $2 in
+	any) ;;
+	*)
+		if ! lemano_wf_token sha "$2"; then
+			lemano_wf_end failed "invalid arguments"
+			return 1
+		fi
+		;;
+	esac
+	lemano_wf_current "$1"
+	if [ "$lemano_wf_cur" = absent ]; then
+		lemano_wf_end skipped "already absent"
+		return 1
+	fi
+	lemano_wf_stale "$2" || return 1
+	if ! rm -f -- "$1"; then
+		lemano_wf_end failed "could not remove the file"
+		return 1
+	fi
+	lemano_wf_status=applied
+	lemano_wf_dir=${1%/*}
+	[ -n "$lemano_wf_dir" ] || lemano_wf_dir=/
+	lemano_fsync "$lemano_wf_dir" || lemano_wf_reason="the folder could not be flushed to disk"
+	return 0
+}

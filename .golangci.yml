@@ -65,6 +65,8 @@ linters:
               desc: "engine test helpers; the CLI's tests use a fake client"
             - pkg: "github.com/opafra/lemano/internal/cond"
               desc: "conditions are computed by the engine"
+            - pkg: "github.com/opafra/lemano/internal/writestep"
+              desc: "the write step is run by the engine"
         # The expression language is reached through one package, which
         # fixes what an expression can do.
         expression-boundary:
