@@ -214,7 +214,11 @@ is not supported there, which does not make the pass partial.
   proxy commands and keys from `~/.ssh/config`
 - [Storing passwords and keys in Lemano](docs/guides/secrets.md): which
   reference to use, and the encrypted secret store
+- [Importing an Ansible inventory](docs/guides/importing-an-ansible-inventory.md):
+  write the hosts of an inventory as targets, with their groups as labels
 - [Target files](docs/reference/targets.md): every field of a target file
+- [`target import ansible`](docs/reference/target-import-ansible.md): the
+  command's flags, mapping and errors
 - [Security](docs/security.md): what Lemano trusts, stores and never
   honours
 - [Exit codes](docs/reference/exit-codes.md): what each code of `lemano`

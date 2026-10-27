@@ -13,7 +13,7 @@ script can tell an unreachable host from a held lock or a broken history.
 | 4 | Host identity: an unknown or changed host key, a fingerprint mismatch, or a changed machine identity. |
 | 5 | Lock held: another command holds a target's lock. |
 | 6 | Integrity: the recorded history does not verify, or is corrupt. |
-| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. |
+| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. Also `target import ansible`, when at least one host could not be imported (a host that is not reached over SSH does not count), after the targets were printed or written. |
 | 8 | Changed: only with `discover --detailed-exitcode`, when at least one generation was written and nothing failed. |
 | 130 | Interrupted (Ctrl-C). |
 

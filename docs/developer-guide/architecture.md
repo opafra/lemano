@@ -80,7 +80,8 @@ Packages marked *planned* do not exist yet.
 | `internal/files` | The rules for `File` objects: the shipped exclusion list, a target's exclusions and content exclusions, parked package copies, the content size limit. |
 | `internal/linediff` | Comparing two texts line by line and writing the differences as unified hunks, with a bound on the search and on the length of the output. |
 | `kinds` | The built-in kinds, one folder each, and the shell helper library, embedded for the engine, under Apache-2.0. |
-| `internal/targets` | Loading and validating target files; derived labels and selectors. |
+| `internal/targets` | Loading and validating target files; derived labels and selectors; the jump host syntax and the marker of generated files. |
+| `internal/ansibleinv` | Importing an Ansible inventory: running `ansible-inventory --list`, then Ansible's `debug` action to get the final value of each host's connection variables (never parsing an inventory or a template itself), mapping each host to a target with a valid name and each group to a label, and previewing or rewriting one generated target file. The client calls it; it needs no store. |
 | `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
 | `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, cloud-init data for a VM, and the script that reads the kinds that need a VM (`needsVM` in their `kind.yaml`) on it. |

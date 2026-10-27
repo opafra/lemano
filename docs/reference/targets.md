@@ -34,8 +34,8 @@ spec:
 
 | Field | Meaning |
 |---|---|
-| `name` | Unique across all target files: lowercase letters, digits, `-` and `.`, at most 253 characters. |
-| `labels` | Key-value pairs to select targets with (`-l env=prod`). `os`, `os.version`, `family` and `arch` are set by Lemano from what it discovers and cannot be declared. |
+| `name` | Unique across all the target files loaded: lowercase letters, digits, `-` and `.`, starting and ending with a letter or a digit, at most 253 characters. |
+| `labels` | Pairs to select targets with (`lemano discover -l env=prod`). A name is letters, digits, `-`, `_` and `.`, starting and ending with a letter or a digit, at most 63 characters; a value is empty or follows the same rule, and values YAML could read as another type (`"1.10"`) are quoted. `os`, `os.version`, `family` and `arch` are set by Lemano from what it discovers and cannot be declared. Names that start with `ansible.lemano.` are written by [`lemano target import ansible`](../guides/importing-an-ansible-inventory.md) and only the files it generates may declare them. |
 
 ## spec.connector
 
@@ -48,13 +48,39 @@ spec:
 | `credential` | `agent` | A reference to the key, never the key: `agent`, `file:<path>` (relative to the target file's folder), `env:<NAME>` or `secret://<name>` (a key stored with `lemano secret set`). It is offered before any key your ssh configuration names. |
 | `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder), `secret://<name>` or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
 | `sudoPassword` | | A reference to the password sudo asks for: `env:<NAME>`, `file:<path>`, `secret://<name>` or `prompt`. Used only where `sudo -n` is refused, tried once. |
-| `privilege` | `root` | `root`: the pass runs through `sudo -n` when allowed. `user`: the target runs without sudo on purpose. |
+| `privilege` | `root` | `root`: the pass runs as root through `sudo -n`, and falls back to the login user when sudo is refused (what it cannot read then makes the pass partial). `user`: the target is run without sudo on purpose and what needs root is recorded as skipped. |
 | `sshConfig` | `true` | Read the settings this file leaves out from your ssh configuration, through `ssh -G`. `false` uses this file's settings only. |
-| `proxyJump` | | Jump hosts in OpenSSH's syntax: `[user@]host[:port]`, separated by commas, reached in order. Each one's key is pinned. |
-| `proxyCommand` | | A command run on your machine, through your shell, whose standard input and output carry the connection; `%h`, `%n`, `%p`, `%r` and `%%` are replaced. It cannot be combined with `proxyJump`. See [Security](../security.md). |
+| `proxyJump` | | Jump hosts in OpenSSH's syntax: `[user@]host[:port]`, separated by commas, reached in order. Each one's key is pinned. See [proxyJump](#proxyjump). |
+| `proxyCommand` | | A command run on your machine, through your shell, whose standard input and output carry the connection; `%h`, `%n`, `%p`, `%r` and `%%` are replaced. It cannot be combined with a `proxyJump` other than `none`. See [proxyCommand](#proxycommand). |
 | `timeouts.connect` | `10s` | To connect and authenticate, for the target and for each jump host. |
 | `timeouts.command` | `1m` | For one command. |
 | `timeouts.pass` | `10m` | For a whole pass, jump hosts included. |
+
+### proxyJump
+
+`proxyJump` is OpenSSH's `ProxyJump` syntax: one or more hops, separated by
+commas and visited in order, each `[user@]host[:port]`; an IPv6 address goes
+in square brackets (`ops@[2001:db8::1]:2200`). `ssh://[user@]host[:port]` is
+accepted for a hop too. The value `none` turns a jump host off, for a target
+that a jump host from your ssh configuration would otherwise be applied to.
+An error names the hop that is wrong. Each hop's host key is pinned like the
+target's own, and a changed key is refused; `lemano target rekey NAME --jump
+HOST:PORT` re-pins one.
+
+### proxyCommand
+
+`proxyCommand` is the command OpenSSH's `ProxyCommand` runs: its standard
+input and output are the connection to the target, and `%h`, `%n`, `%p`, `%r`
+and `%%` are replaced. It is one line without control characters.
+
+**A `proxyCommand` runs on the machine where `lemano` runs, with the rights of
+the user who runs it, through that user's shell.** Reading a target file with
+a `proxyCommand` is running its command, and a target imported from an
+inventory that sets `-o ProxyCommand=...` carries that command. Read a target
+file that you did not write, or that was generated from an inventory you did
+not write, before you run `lemano discover` on it. Lemano never puts a command
+line in an error message or a log, because a command can carry a secret; keep
+passwords out of it all the same, and use a key or the agent.
 
 ### Passwords
 
@@ -88,3 +114,9 @@ and the global switch `--ssh-config`, are in
 | `excludePaths` | | Files or directories not to read; `*`, `?` and `[...]` match within one path element. |
 | `contentExcludePaths` | | Files or directories read without storing their content: a change still shows, by a keyed hash. |
 | `contentLimit` | `1Mi` | The largest file whose content is stored, at most `50M`. |
+
+## Limits
+
+A file is at most 1 MiB and holds at most 1000 documents. Credentials are
+references only: a document that holds something shaped like private key
+material is refused, without the value being repeated.
