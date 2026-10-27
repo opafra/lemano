@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/ansibleinv"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/connector/ssh"
 	"github.com/opafra/lemano/internal/connector/sshconfig"
@@ -114,6 +115,10 @@ func newLocal(opts Options) (*local, error) {
 	passwords := connector.NewPasswords(serialPrompt(opts.Prompt), nil)
 	secrets := &lazySecrets{}
 	passwords.Register(connector.SecretStored, connector.StoredPasswords(secrets))
+	passwords.Register(connector.SecretAnsible, ansibleinv.Password)
+	// Ansible is slow to start: both of a target's passwords come from one
+	// run, before the connection's time limits start.
+	passwords.RegisterBatch(connector.SecretAnsible, ansibleinv.Passwords)
 	l := &local{
 		opts:       opts,
 		resolver:   resolver,
