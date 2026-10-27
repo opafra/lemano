@@ -62,6 +62,53 @@ escaped, and never the command line. Values put into it (`%h`, `%n`, `%p`,
   host, port, user, jump hosts, the paths of identity files and the agent
   socket: no key, no passphrase, no proxy command.
 
+## Passwords
+
+Keys are recommended: a key never leaves your machine, while a password
+is sent to the server, which can then use it elsewhere if it is
+compromised. For servers that only take a password, a target file may
+name one, and the password sudo asks for, by reference
+(`spec.connector.password`, `spec.connector.sudoPassword`: `env:`,
+`file:` or `prompt`):
+
+- A target file never holds a password; the loader refuses one.
+- A password file that others can read is refused, as a key is.
+- The login password is offered after the keys, and only to a server
+  whose host key is pinned: an unknown key is refused before anything is
+  sent, and a changed key always.
+- The sudo password is used only where `sudo -n` is refused. It is written
+  to sudo's standard input, never to a command line or the remote
+  environment, and only once sudo's own prompt has appeared. A refused
+  password is not tried again: a wrong guess is not repeated against the
+  account's lockout limit.
+- Passwords are held in memory only while needed, then overwritten. They
+  never reach the store, a log, an error, the JSON output or a fixture;
+  Lemano records only that a password was used and the kind of its
+  reference.
+- `prompt` reads from the controlling terminal with echo off; without a
+  terminal the command fails rather than read a password from a pipe.
+
+### What sudo runs
+
+A pass runs its scripts as `sudo -n sh -s`, the script on standard input.
+With a sudo password, the login shell first runs `sudo -S -p <prompt> -v`,
+which reads the password and records the authentication, then the same
+`sudo -n sh -s`. So one sudoers rule covers both:
+
+```
+# /etc/sudoers.d/lemano
+# Without a password:
+lemano ALL=(root) NOPASSWD: /bin/sh -s
+# Or, with the sudo password:
+lemano ALL=(root) /bin/sh -s
+```
+
+With a password, sudo must keep the authentication for the next command
+(its default; `timestamp_timeout` must not be 0). That authentication
+does not outlive the run: the same command removes it with `sudo -K` when
+it ends, whether the script succeeded, failed or was interrupted. Lemano
+never runs any other command through sudo.
+
 ## On the servers
 
 Nothing is installed or written on a server. Scripts travel over the SSH
