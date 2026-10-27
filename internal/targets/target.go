@@ -77,6 +77,13 @@ type Connector struct {
 	// leaves out are read from the user's ssh configuration. True when the
 	// file does not say.
 	SSHConfig bool
+	// Password and SudoPassword are references to the login password and
+	// to the password sudo asks for (see [connector.ParseSecretRef]),
+	// never passwords; empty when the file does not say. A relative
+	// file: path has been made absolute against the declaring file's
+	// directory.
+	Password     string
+	SudoPassword string
 	// Defaulted names the settings the file leaves out ([SettingPort],
 	// [SettingUser], [SettingCredential]): Port, User and Credential then
 	// hold Lemano's default, which the user's ssh configuration may
@@ -142,6 +149,9 @@ func (t Target) ToConnector() connector.Target {
 		Credential: t.Connector.Credential,
 		Timeouts:   t.Connector.Timeouts,
 		SSHConfig:  t.Connector.SSHConfig,
+
+		Password:     t.Connector.Password,
+		SudoPassword: t.Connector.SudoPassword,
 	}
 	if t.Connector.IsDefaulted(SettingPort) {
 		c.Port = 0

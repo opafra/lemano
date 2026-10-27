@@ -268,6 +268,26 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	}
 	t.Connector.Credential = cred.String()
 
+	for _, f := range []struct {
+		field string
+		dst   *string
+	}{{"password", &t.Connector.Password}, {"sudoPassword", &t.Connector.SudoPassword}} {
+		ref, ok := conn[f.field].(string)
+		if !ok {
+			continue
+		}
+		parsed, err := connector.ParseSecretRef(ref)
+		if err != nil {
+			// The message never repeats the value: it may be a password.
+			issues = append(issues, issue{pos: c.keyOrValue(base + "/" + f.field), msg: err.Error()})
+			continue
+		}
+		if parsed.Kind == connector.SecretFile && !filepath.IsAbs(parsed.Value) {
+			parsed.Value = filepath.Join(dir, filepath.FromSlash(parsed.Value))
+		}
+		*f.dst = parsed.String()
+	}
+
 	for _, d := range []struct {
 		name string
 		dst  *time.Duration

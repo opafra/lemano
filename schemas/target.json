@@ -129,6 +129,16 @@
               "maxLength": 1024,
               "default": "agent"
             },
+            "password": {
+              "description": "A reference to the login password, never the password itself: env:<NAME> (an environment variable), file:<path> (a file only its owner can read; a relative path is relative to this file's directory) or prompt (asked on the terminal). It is offered after the keys, and only to a host whose key is pinned. Keys are recommended over passwords.",
+              "type": "string",
+              "maxLength": 1024
+            },
+            "sudoPassword": {
+              "description": "A reference to the password sudo asks for, never the password itself: env:<NAME>, file:<path> or prompt. It is used only where sudo -n is refused, written to sudo's standard input when sudo asks for it, and tried once.",
+              "type": "string",
+              "maxLength": 1024
+            },
             "sshConfig": {
               "description": "Whether the settings this file leaves out (the host name behind an alias, port, user, identity files, jump hosts, proxy command, connect timeout) are read from your ssh configuration, as ssh -G prints it. Settings this file states always win, and host keys are always checked against Lemano's own known_hosts file. Set it to false for a target that must use this file's settings only.",
               "type": "boolean",
