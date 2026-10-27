@@ -46,8 +46,8 @@ spec:
 | `port` | 22 | The SSH port. |
 | `user` | `lemano` | The login: a dedicated, non-root account that escalates with `sudo -n`. |
 | `credential` | `agent` | A reference to the key, never the key: `agent`, `file:<path>` (relative to the target file's folder), `env:<NAME>` or `secret://<name>` (a key stored with `lemano secret set`). It is offered before any key your ssh configuration names. |
-| `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder), `secret://<name>` or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
-| `sudoPassword` | | A reference to the password sudo asks for: `env:<NAME>`, `file:<path>`, `secret://<name>` or `prompt`. Used only where `sudo -n` is refused, tried once. |
+| `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder), `secret://<name>`, `ansible://<host>?config=<file>&inventory=<source>` (asked of Ansible at each use; a relative config or source is relative to the target file's folder) or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
+| `sudoPassword` | | A reference to the password sudo asks for: `env:<NAME>`, `file:<path>`, `secret://<name>`, `ansible://<host>?config=<file>&inventory=<source>` or `prompt`. Used only where `sudo -n` is refused, tried once. |
 | `privilege` | `root` | `root`: the pass runs as root through `sudo -n`, and falls back to the login user when sudo is refused (what it cannot read then makes the pass partial). `user`: the target is run without sudo on purpose and what needs root is recorded as skipped. |
 | `sshConfig` | `true` | Read the settings this file leaves out from your ssh configuration, through `ssh -G`. `false` uses this file's settings only. |
 | `proxyJump` | | Jump hosts in OpenSSH's syntax: `[user@]host[:port]`, separated by commas, reached in order. Each one's key is pinned. See [proxyJump](#proxyjump). |

@@ -47,6 +47,7 @@ golangci-lint.
 | `make test-e2e` | Runs the fast end-to-end tests of the binary against the running lab (`go test -short`) |
 | `make test-e2e-full` | Runs every end-to-end test, the slow hand-change scenarios too (what CI runs) |
 | `make test-e2e-docker` | Runs the end-to-end tests in a container on the lab's network |
+| `make test-e2e-ansible-docker` | Runs every end-to-end test in a container on the lab's network that also has `ansible-core`, so that the tests that use a real Ansible run |
 | `make check` | Runs every check except the lab and the integration tests |
 
 ### The test lab
@@ -123,6 +124,26 @@ one, and `LEMANO_LAB_STATE` names another folder of target files
 (`lab/.state/vm` for the virtual machine). `make test-e2e-docker` runs the
 `tests` service of `lab/compose.yaml`; it fetches the Go modules in a first
 step and then runs the tests without a route to the outside.
+
+The tests that import an Ansible inventory and ask Ansible for passwords use a
+real `ansible-inventory`, `ansible` and `ansible-vault`, and are skipped
+where those are not on `PATH`, which is the case in the usual test image.
+`lab/images/ansible-runner` builds an image with `ansible-core` added to the
+Go toolchain's image, installed from `requirements.txt`, where every file is
+pinned by hash (`pip install --require-hashes`). To run every end-to-end test
+in it, on the lab's network:
+
+```sh
+make lab-up
+make test-e2e-ansible-docker
+```
+
+To change the version, install the new `ansible-core` in a throwaway
+container, list its dependencies, and write each package's hashes from PyPI
+(`https://pypi.org/pypi/<package>/<version>/json`) into `requirements.txt`;
+take releases at least a week old, and check that the build and the tests
+pass. Both Ansible and the lab's hosts are needed for these tests, so they run
+in CI's Lab job, in that image, and nowhere else.
 
 The test that reboots the virtual machine runs only with
 `LEMANO_E2E_REBOOT=1`, against the machine's target files; containers cannot

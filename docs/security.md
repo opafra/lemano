@@ -69,7 +69,7 @@ is sent to the server, which can then use it elsewhere if it is
 compromised. For servers that only take a password, a target file may
 name one, and the password sudo asks for, by reference
 (`spec.connector.password`, `spec.connector.sudoPassword`: `env:`,
-`file:` or `prompt`):
+`file:`, `secret://`, `ansible://` or `prompt`):
 
 - A target file never holds a password; the loader refuses one.
 - A password file that others can read is refused, as a key is.
@@ -87,6 +87,55 @@ name one, and the password sudo asks for, by reference
   reference.
 - `prompt` reads from the controlling terminal with echo off; without a
   terminal the command fails rather than read a password from a pipe.
+
+### Asking Ansible for a password
+
+A password reference `ansible://<host>?config=<file>&inventory=<source>` has
+Lemano run `ansible` (the `debug` action, which runs on your machine and
+connects to no host) to print the password variables of that one host: both
+the login and the sudo password of a target in one run, before the
+connection starts. Ansible reads the configuration file the reference names
+(passed as `ANSIBLE_CONFIG`, and run from that file's folder) and your vault
+settings, and decrypts or renders the values. When a host sets several
+password variables, Lemano uses the one Ansible uses. The value is printed encoded in base64 on one
+line, which Lemano decodes into memory that it overwrites after use. Nothing
+Ansible printed is kept or shown: an error says what is wrong in its own
+words (no vault password, a wrong one, a missing variable, Ansible not
+installed), with the host and the variable names, never a value.
+
+Ansible has settings that copy what it evaluates somewhere: a log file
+(`log_path`), and callbacks that write results to a file, a database or a
+web service, or notify someone. They apply to any command that evaluates a
+password, including this one, so Lemano starts Ansible, for this and for
+the import, so that none of them sees the value:
+
+- `ANSIBLE_LOG_PATH=/dev/null`: no log file, also for `ansible-inventory`,
+  which prints every variable as written;
+- `ANSIBLE_LOAD_CALLBACK_PLUGINS=false`: an ad-hoc command loads callbacks
+  other than its screen output only when `bin_ansible_callbacks` is set, and
+  that is turned off;
+- and, in case a version loads them anyway, `ANSIBLE_CALLBACKS_ENABLED` and
+  its older name `ANSIBLE_CALLBACK_WHITELIST` list only the screen output's
+  own name, and `ANSIBLE_CALLBACK_PLUGINS` names no folder, so neither a
+  callback that needs enabling nor one that does not can be found.
+
+The end-to-end tests check this with a real Ansible whose `ansible.cfg` names
+a log file and two callbacks that copy every result into files, after
+checking that a plain run of Ansible does write them.
+
+Naming a configuration file and an inventory in a target file makes Lemano
+run Ansible with them on your machine, and they can run code: a vault
+password script, a dynamic inventory, a lookup. Read a target file that
+holds such a reference as you read a script, as you do one with a
+`proxyCommand`.
+
+The reference names a host, a configuration file and the inventory sources,
+never a value. A host
+name with a character that Ansible reads as part of a host pattern (`:`, `,`,
+`*`, `[`, `!` and the like) cannot be referenced, so that a password is never
+asked for through a pattern that reaches other hosts. The inventory is
+yours: Ansible runs the lookups and filters it contains, as any use of it
+does.
 
 ### What sudo runs
 

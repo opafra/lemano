@@ -36,14 +36,19 @@ closed, each stopped after a time limit and with everything it started:
    `_meta.hostvars`. The hosts are those the groups list: a host with no
    variable is not in `hostvars`.
 2. `ansible all --inventory=<value>... --limit=<value> --module-name=debug
-   --args=<JSON>`, for five minutes at most, with `ANSIBLE_STDOUT_CALLBACK=minimal`,
-   `ANSIBLE_NOCOLOR=1` and `ANSIBLE_LOG_PATH=/dev/null` added to the
-   environment. The `debug` action runs on this machine and makes no
-   connection. Its argument is one expression that has Ansible print, for
+   --args=<JSON>`, for five minutes at most. The `debug` action runs on this
+   machine and makes no connection. Its argument is one expression that has Ansible print, for
    each host, the final value of the variables in the table below, as JSON.
    Templates are rendered and vault values decrypted with the settings of
    your own runs; a value Ansible cannot compute makes that host fail, with a
    one-line message that is kept. No password variable is asked for.
+
+Both are started with these entries added to the environment, so that
+nothing Ansible prints or computes is recorded, whatever `ansible.cfg` says:
+`ANSIBLE_STDOUT_CALLBACK=minimal`, `ANSIBLE_NOCOLOR=1`,
+`ANSIBLE_LOG_PATH=/dev/null`, `ANSIBLE_LOAD_CALLBACK_PLUGINS=false`,
+`ANSIBLE_CALLBACKS_ENABLED=ansible.builtin.minimal` (and its older name
+`ANSIBLE_CALLBACK_WHITELIST`) and `ANSIBLE_CALLBACK_PLUGINS=/dev/null`.
 
 Output made with `--export` is refused, since it leaves group variables out
 of the hosts' variables. With `--from-json` only the first step's output
@@ -85,21 +90,51 @@ as in OpenSSH. Every other option is named in the report as not imported, by
 keyword or flag and never by value; the options that concern host keys are
 named as ignored.
 
-The variables that hold a password, a private key or a passphrase
-(`ansible_password`, `ansible_ssh_pass`, `ansible_ssh_password`,
-`ansible_become_password`, `ansible_become_pass`, `ansible_sudo_pass`,
-`ansible_sudo_password`, `ansible_su_pass`, `ansible_su_password`,
-`ansible_private_key`, `ansible_ssh_private_key`,
-`ansible_private_key_passphrase`, `ansible_ssh_private_key_passphrase`) are
-not asked for or read: the report names the one that is set (in the output of
-step 1) and the host. So are `ansible_ssh_args` and `ansible_ssh_executable`,
-which have no counterpart.
+No password variable is asked for or read. The report names the ones that
+are set (in the output of step 1) and the host:
+
+- `ansible_password`, `ansible_ssh_pass`, `ansible_ssh_password` (login) and
+  `ansible_become_password`, `ansible_become_pass`, `ansible_sudo_pass`
+  (sudo) become `password` and `sudoPassword`, the reference
+  `ansible://<host>?config=<file>&inventory=<source>`, where `<host>` is the
+  inventory name, `<file>` the Ansible configuration file in effect (the
+  `config file =` line of `ansible --version`, run in the folder the import
+  runs in, only when a password variable is set; left out when there is none
+  or Ansible cannot say), and each `<source>` an `-i` value, all
+  percent-encoded: a path relative to
+  the directory of `--out` (absolute without it), a host list (it has a
+  comma) or a `~` path as given. The report lists them in `referenced`, with
+  the message "password taken from the inventory at each run, never
+  stored". A variable that is empty is ignored. No reference is written, and
+  the variable is a `warnings` entry instead, with `--from-json`; for a
+  `sudoPassword` when the privilege is `user`; and for a host name with a
+  character other than letters, digits and `.`, `_`, `-`, `+`, `@`.
+- `ansible_sudo_password`, `ansible_su_pass`, `ansible_su_password`, `ansible_private_key`, `ansible_ssh_private_key`,
+  `ansible_private_key_passphrase` and `ansible_ssh_private_key_passphrase`
+  are warnings only, as are `ansible_ssh_args` and `ansible_ssh_executable`,
+  which have no counterpart.
+
+When a target needs the passwords of a reference, Lemano resolves them before
+it connects, in one run for the login and the sudo password of the same
+host, configuration file and inventories: `ansible all --inventory=<source>...
+--limit=~^<host>$ --module-name=debug` (the host's name as a regular
+expression, anchored), started with the environment above and
+`ANSIBLE_CONFIG=<file>`, in the folder of that file (the current folder when
+the reference has no `config`), for one minute at most. It prints one line:
+`lemano-password:`, then the login password and the sudo password, each in
+base64, or `-` when the host sets none or the password was not asked for.
+Each password is the value of the variable Ansible prefers among those the
+host sets (null and undefined do not count): `ansible_ssh_password`,
+`ansible_ssh_pass`, `ansible_password` for the login, in that order, and
+`ansible_sudo_pass`, `ansible_become_pass`, `ansible_become_password` for
+sudo, as observed with ansible-core 2.21.5.
 
 ## The target written
 
 Each host is a document with `metadata.name`, `spec.connector.type: ssh`,
 `host`, and, only when the inventory gives them, `port`, `user`,
-`credential: file:<absolute path>`, `proxyJump`, `proxyCommand` and
+`credential: file:<absolute path>`, `password` and `sudoPassword` (references
+to the inventory, never passwords), `proxyJump`, `proxyCommand` and
 `privilege: user`, and `metadata.labels` with `ansible.lemano.<group>: "true"`
 for each group the host is in, directly or through child groups (`all` and
 `ungrouped` excluded) whose name can be a label. Every document is read back
