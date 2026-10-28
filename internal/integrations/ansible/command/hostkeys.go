@@ -13,6 +13,9 @@ import (
 	"strings"
 	"time"
 
+	gossh "golang.org/x/crypto/ssh"
+	"golang.org/x/crypto/ssh/knownhosts"
+
 	"github.com/opafra/lemano/internal/connector/ssh"
 )
 
@@ -44,7 +47,11 @@ func seedHostKeys(ctx context.Context, plan []plannedHost) {
 			}
 			var lines [][]byte
 			for _, f := range files {
-				lines = append(lines, findKnownHost(ctx, n, f)...)
+				for _, l := range findKnownHost(ctx, n, f) {
+					if e, ok := entryFor(n, l); ok {
+						lines = append(lines, e)
+					}
+				}
 			}
 			appendLines(ours, lines)
 		}
@@ -125,6 +132,22 @@ func findKnownHost(ctx context.Context, name, file string) [][]byte {
 		lines = append(lines, append([]byte(nil), l...))
 	}
 	return lines
+}
+
+// entryFor rewrites a known_hosts entry found for name as an entry for
+// name alone. A found entry can list other hosts or a wildcard pattern;
+// copied as it is, it would also add its key to hosts Lemano has already
+// pinned with another key, which would then accept either.
+func entryFor(name string, line []byte) ([]byte, bool) {
+	fields := strings.Fields(string(line))
+	if len(fields) < 3 {
+		return nil, false
+	}
+	key, _, _, _, err := gossh.ParseAuthorizedKey([]byte(strings.Join(fields[1:], " ")))
+	if err != nil {
+		return nil, false
+	}
+	return []byte(knownhosts.Line([]string{name}, key)), true
 }
 
 // appendLines appends known_hosts entries to file.

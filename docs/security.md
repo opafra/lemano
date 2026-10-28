@@ -25,8 +25,9 @@ page says what it trusts, what it keeps and what it refuses.
   seen the way your own ssh would: when your `known_hosts` files (those
   `ssh -G` names as `UserKnownHostsFile` and `GlobalKnownHostsFile`, hashed
   entries included) have the host, under its address or its `HostName`,
-  their keys are copied into Lemano's file first, and the host must present
-  one of them; otherwise its first key is pinned. This only ever adds
+  their keys are copied into Lemano's file first, each as an entry for
+  that host alone (never the shared or wildcard entry it was found under),
+  and the host must present one of them; otherwise its first key is pinned. This only ever adds
   keys for a host Lemano has none for, so it can make the check stricter
   than pinning on first sight, never weaker. `HostKeyAlias` is not
   followed. Once pinned, a different key is refused, whatever Ansible's
