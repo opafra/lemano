@@ -226,9 +226,11 @@ func Passwords(ctx context.Context, reqs []PasswordRequest) []PasswordResult {
 }
 
 // passwordError is the error of a request that could not be answered.
+// lemano names the password before it ("login password: lemano-ansible:
+// ..."), so the message starts with the host.
 func passwordError(req PasswordRequest, reason string) error {
-	return fmt.Errorf("%s password of host %s from Ansible (%s): %s",
-		req.Purpose, req.Ref.Host, strings.Join(PasswordVars(req.Purpose), ", "), reason)
+	return fmt.Errorf("host %s, from Ansible (%s): %s",
+		req.Ref.Host, strings.Join(PasswordVars(req.Purpose), ", "), reason)
 }
 
 // decodePassword turns the base64 Ansible printed into a secret.
