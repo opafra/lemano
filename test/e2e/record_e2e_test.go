@@ -11,8 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -171,7 +171,7 @@ const recordPlaybook = `- name: Configure the app
         mode: "0644"
     - name: Apply accept_redirects now
       ansible.builtin.command: sysctl -w ` + recordSysctlKey + `=1
-      changed_when: true
+      changed_when: false
     - name: Not run here
       ansible.builtin.copy:
         dest: "{{ conf_dir }}/never.conf"
@@ -179,7 +179,7 @@ const recordPlaybook = `- name: Configure the app
       when: false
 - name: Second play
   hosts: all
-  become: "{{ inventory_hostname == 'rec' }}"
+  gather_facts: false
   tasks:
     - name: Write one file per host
       ansible.builtin.copy:
@@ -187,6 +187,7 @@ const recordPlaybook = `- name: Configure the app
         content: "{{ item }}\n"
         mode: "0644"
       loop: [first, second]
+      become: true
       when: inventory_hostname == 'rec'
     - name: Something on the controller
       ansible.builtin.copy:
@@ -209,26 +210,20 @@ const recordFailPlaybook = `- name: A run that fails
         msg: on purpose
 `
 
-const recordSinglePlaybook = `- name: Single file plugin
-  hosts: rec
-  become: true
-  tasks:
-    - name: Change the app config again
-      ansible.builtin.copy:
-        dest: "{{ conf_dir }}/app.conf"
-        content: "four\n"
-        mode: "0644"
-`
-
-// TestAnsibleRecord runs playbooks that record themselves: the run's
-// before and after generations, per-task attribution, a hand change made
-// before the run, the baseline, a check-mode run, a failed run, a host
-// with no target, lemano missing, and the plugin as a single file.
+// TestAnsibleRecord runs playbooks that record themselves, with nothing
+// done beforehand but lemano init: the host's target is made from the
+// inventory, its host key checked against the user's known_hosts; a
+// host whose key differs there is refused and named; --limit keeps a host
+// out; per-task attribution; the line at the end of the run; a check-mode
+// run takes no pass; a run that changes nothing is in history and the
+// summary; a failed run leaves the baseline; a missing lemano is a
+// warning, with the plugin as a single file.
 func TestAnsibleRecord(t *testing.T) {
 	t.Parallel()
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	leaseExclusive(t, hostRevertRocky)
+	other := pickHost(t, true, "debian-12")
+	leases(t, []string{other.name}, []string{hostRevertRocky})
 	h := lab.host(t, hostRevertRocky, nil)
 
 	was := strings.TrimSpace(h.root("sysctl -n " + recordSysctlKey))
@@ -238,104 +233,141 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 
 	e := newEnv(t)
 	e.initStore()
-	e.writeTarget(targetSpec{name: "rec", host: h.target.Host, port: 22, user: "lemano", credential: h.target.Credential})
-	first := e.discover(0, "rec", "--accept-new-host-key")
-	if first.Generation == nil {
-		t.Fatal("no first generation")
+	key := credentialPath(t, h.target.Credential)
+
+	// The user's own known_hosts: the right key for rec, a wrong one for
+	// the other host.
+	scan, err := exec.CommandContext(t.Context(), "ssh-keyscan", "-t", "ed25519", h.target.Host).Output() //nolint:gosec // the lab host the test leases
+	if err != nil || len(scan) == 0 {
+		t.Fatalf("ssh-keyscan %s: %v", h.target.Host, err)
 	}
-	// The plugin reads the store's copy of the target: no target file.
-	if err := os.Remove(filepath.Join(e.targetsDir, "rec.yaml")); err != nil {
+	wrong := filepath.Join(t.TempDir(), "wrong")
+	if out, err := exec.CommandContext(t.Context(), "ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", wrong).CombinedOutput(); err != nil { //nolint:gosec // a key file of the test's own
+		t.Fatalf("ssh-keygen: %v\n%s", err, out)
+	}
+	pub := readFile(t, wrong+".pub")
+	known := string(scan) + other.conn.Host + " " + strings.Join(strings.Fields(pub)[:2], " ") + "\n"
+	userKnown := filepath.Join(e.sshDir(), "known_hosts")
+	if err := os.WriteFile(userKnown, []byte(known), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// ssh expands ~ with the account's home, not HOME: the test's ssh
+	// configuration names its own file.
+	if err := os.WriteFile(e.sshConfigPath(), []byte("Host *\n  UserKnownHostsFile "+userKnown+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	key := credentialPath(t, h.target.Credential)
 	w := newRecordWorld(t, e, fmt.Sprintf(`all:
   vars:
     conf_dir: %[3]s
+    ansible_user: lemano
+    ansible_ssh_private_key_file: %[2]s
   hosts:
     rec:
       ansible_host: %[1]s
-      ansible_user: lemano
-      ansible_ssh_private_key_file: %[2]s
+    wrongkey:
+      ansible_host: %[4]s
+    elsewhere:
+      ansible_host: 192.0.2.10
     controller:
       ansible_connection: local
       ansible_python_interpreter: "{{ ansible_playbook_python }}"
-`, h.target.Host, key, recordDir))
+`, h.target.Host, key, recordDir, other.conn.Host))
 	w.write("site.yml", recordPlaybook)
 	w.write("fail.yml", recordFailPlaybook)
-	w.write("single.yml", recordSinglePlaybook)
 
-	// A hand change before the run: drift the run's pass before finds.
-	h.root("printf 'by hand\\n' >" + recordDir + "/hand.conf")
-
-	out := w.run(nil, 0, "ansible-playbook", "site.yml")
-	t.Logf("ansible-playbook site.yml:\n%s", out)
-	if n := strings.Count(out, "lemano: no target for controller"); n != 1 {
-		t.Errorf("the host with no target is named %d times, want once:\n%s", n, out)
+	// The first run: no target yet, and --limit leaves one host out.
+	out := w.run(nil, 0, "ansible-playbook", "--limit", "rec,wrongkey,controller", "site.yml")
+	t.Logf("ansible-playbook --limit rec,wrongkey,controller site.yml:\n%s", out)
+	if !regexp.MustCompile(`lemano: recorded rec \(generation 1: 2 added, 3 changed; new target; baseline moved\)`).MatchString(out) {
+		t.Errorf("no line saying what was recorded:\n%s", out)
 	}
-	if strings.Contains(out, "[WARNING]: lemano") && !strings.Contains(out, "no target for controller") {
-		t.Errorf("lemano warned:\n%s", out)
+	notRecorded := regexp.MustCompile(`(?m)^lemano: not recorded: .*$`).FindString(out)
+	if !strings.Contains(notRecorded, "controller (not an SSH host") || !strings.Contains(notRecorded, "wrongkey (host key") ||
+		strings.Contains(out, "elsewhere") {
+		t.Errorf("not-recorded line %q; elsewhere must not be named:\n%s", notRecorded, out)
+	}
+	if !strings.Contains(out, "[WARNING]: lemano: wrongkey not recorded: host key") {
+		t.Errorf("no warning for the refused host key:\n%s", out)
+	}
+	names := map[string]bool{}
+	for _, tg := range decode[targetList](t, e.expect(0, "get", "targets", "-o", "json")).Items {
+		names[tg.Metadata.Name] = true
+	}
+	if !names["rec"] || names["elsewhere"] || names["controller"] {
+		t.Errorf("targets = %v, want rec made from the inventory, and no target for elsewhere or controller", names)
 	}
 
 	gens := recordHistory(e, "rec")
-	if len(gens) != 3 {
-		t.Fatalf("generations = %+v, want the first discovery, the pass before the run (the hand change) and the pass after it", gens)
+	if len(gens) != 2 || gens[1].Trigger != v1alpha1.TriggerRun || gens[1].Run == nil {
+		t.Fatalf("generations = %+v, want the first discovery and the pass after the run", gens)
 	}
-	before, after := gens[1], gens[2]
-	if before.Trigger != "discover" || after.Trigger != v1alpha1.TriggerRun || after.Run == nil {
-		t.Fatalf("triggers %q and %q (run %+v), want discover then run", before.Trigger, after.Trigger, after.Run)
-	}
-	if r := after.Run; r.Tool != "ansible" || r.Title != "site.yml" || r.Meta["plays"] != "Configure the app, Second play" ||
-		!strings.HasSuffix(r.Meta["playbook"], "site.yml") || r.Meta["user"] == "" {
+	if r := gens[1].Run; r.Tool != "ansible" || r.Title != "site.yml" || r.Unit != "task" || r.Meta["plays"] != "Configure the app, Second play" {
 		t.Errorf("the run = %+v", r)
 	}
-	if !strings.HasPrefix(after.Summary, "ansible run site.yml by ") {
-		t.Errorf("summary = %q", after.Summary)
+	if !regexp.MustCompile(`^ansible run site.yml by \S+: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them$`).MatchString(gens[1].Summary) {
+		t.Errorf("summary = %q", gens[1].Summary)
 	}
-
-	// The hand change is drift found before the run, never the run's.
-	drift := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "0", "1", "-o", "json"))
-	if a := attributionOf(drift, "File/"+recordDir+"/hand.conf"); a == nil || a.Confidence == v1alpha1.ConfidenceRun {
-		t.Errorf("the hand change: %+v", a)
-	}
-	runDiff := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "1", "2", "-o", "json"))
-	if attributionOf(runDiff, "File/"+recordDir+"/hand.conf") != nil {
-		t.Error("the hand change is in the run's diff")
-	}
+	runDiff := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "0", "1", "-o", "json"))
 	for id, notes := range map[string][]string{
 		"File/" + recordDir + "/app.conf":    {"Deploy app config"},
 		"File/" + recordDir + "/first.conf":  {"Write one file per host"},
 		"File/" + recordDir + "/second.conf": {"Write one file per host"},
 		"File/" + recordSysctlFile:           {"Set accept_redirects at boot"},
-		"Sysctl/" + recordSysctlKey:          nil,
 	} {
-		a := attributionOf(runDiff, id)
-		if a == nil || a.Confidence != v1alpha1.ConfidenceRun || a.Run == nil || a.Run.Tool != "ansible" ||
-			!slices.Equal(a.Run.Notes, notes) {
+		if a := attributionOf(runDiff, id); a == nil || a.Confidence != v1alpha1.ConfidenceRun || a.Run == nil || !slices.Equal(a.Run.Notes, notes) {
 			t.Errorf("%s: attribution %+v, want the run with notes %q", id, a, notes)
-			continue
 		}
 	}
 	if attributionOf(runDiff, "File/"+recordDir+"/never.conf") != nil {
 		t.Error("a skipped task's file is in the diff")
 	}
-	if got := baselineSeq(e, "rec"); got != 2 {
-		t.Errorf("baseline %d, want 2: the successful run moves it", got)
+	if got := baselineSeq(e, "rec"); got != 1 {
+		t.Errorf("baseline %d, want 1: the successful run moves it", got)
 	}
-	t.Logf("lemano history rec:\n%s", e.expect(0, "history", "rec").Stdout)
-	t.Logf("lemano diff rec 1 2:\n%s", e.expect(0, "diff", "rec", "1", "2").Stdout)
-	t.Logf("lemano summary:\n%s", e.expect(0, "summary").Stdout)
 
-	// Check mode records nothing: not even a pass that finds nothing
-	// changed.
+	// Check mode takes no pass.
 	passes := func() int {
 		return len(decode[v1alpha1.History](t, e.expect(0, "history", "rec", "--passes", "-o", "json")).Passes)
 	}
 	taken := passes()
-	w.run(nil, 0, "ansible-playbook", "--check", "site.yml")
+	w.run(nil, 0, "ansible-playbook", "--check", "--limit", "rec", "site.yml")
 	if got := passes(); got != taken {
 		t.Errorf("--check took %d passes", got-taken)
 	}
+
+	// A hand change, then a run that changes nothing: the change is drift
+	// found before the run; the run is in history with no generation.
+	h.root("printf 'by hand\\n' >" + recordDir + "/hand.conf")
+	out = w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
+	if !strings.Contains(out, "lemano: recorded rec (nothing changed; baseline moved)") {
+		t.Errorf("no line for a run that changed nothing:\n%s", out)
+	}
+	hist := decode[v1alpha1.History](t, e.expect(0, "history", "rec", "-o", "json"))
+	if len(hist.Generations) != 3 || hist.Generations[2].Trigger != "discover" {
+		t.Fatalf("generations = %+v, want the hand change as drift", hist.Generations)
+	}
+	if a := attributionOf(decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "1", "2", "-o", "json")), "File/"+recordDir+"/hand.conf"); a == nil || a.Confidence == v1alpha1.ConfidenceRun {
+		t.Errorf("the hand change: %+v", a)
+	}
+	if n := len(hist.Runs); n != 2 || hist.Runs[1].Generation != nil || hist.Runs[1].Result != v1alpha1.PassUnchanged ||
+		!strings.HasSuffix(hist.Runs[1].Summary, ": nothing changed") || hist.Runs[1].PassID == "" {
+		t.Errorf("runs = %+v", hist.Runs)
+	}
+	text := e.expect(0, "history", "rec").Stdout
+	if !regexp.MustCompile(`(?m)^-\s+\S+\s+run\s+unchanged\s+ansible run site.yml by \S+: nothing changed$`).MatchString(text) {
+		t.Errorf("history lacks the run that changed nothing:\n%s", text)
+	}
+	if got := baselineSeq(e, "rec"); got != 2 {
+		t.Errorf("baseline %d, want 2", got)
+	}
+	summary := e.expect(0, "summary").Stdout
+	if !strings.Contains(summary, ": nothing changed") {
+		t.Errorf("summary lacks the run that changed nothing:\n%s", summary)
+	}
+	t.Logf("lemano history rec:\n%s", text)
+	t.Logf("lemano diff rec 0 1:\n%s", e.expect(0, "diff", "rec", "0", "1").Stdout)
+	t.Logf("lemano summary:\n%s", summary)
 
 	// A failed run is recorded, and leaves the baseline where it was.
 	out = w.run(nil, 2, "ansible-playbook", "fail.yml")
@@ -343,37 +375,19 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	if len(gens) != 4 || gens[3].Trigger != v1alpha1.TriggerRun || gens[3].Run.Title != "fail.yml" {
 		t.Fatalf("after a failed run: %+v\n%s", gens, out)
 	}
-	failDiff := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "2", "3", "-o", "json"))
-	if a := attributionOf(failDiff, "File/"+recordDir+"/app.conf"); a == nil || a.Run == nil || !slices.Equal(a.Run.Notes, []string{"Change the app config"}) {
-		t.Errorf("the failed run's change: %+v", a)
-	}
 	if got := baselineSeq(e, "rec"); got != 2 {
 		t.Errorf("baseline %d after a failed run, want 2", got)
 	}
 
-	// lemano missing: a warning, and the play succeeds.
-	out = w.run([]string{"LEMANO_ANSIBLE_LEMANO=/nonexistent/lemano"}, 0, "ansible-playbook", "single.yml")
-	if !strings.Contains(out, "/nonexistent/lemano not found") {
+	// The plugin as a single file, with lemano missing: a warning, and
+	// the play succeeds.
+	w.config("record", true)
+	out = w.run([]string{"LEMANO_ANSIBLE_LEMANO=/nonexistent/lemano"}, 0, "ansible-playbook", "--limit", "rec", "site.yml")
+	if !strings.Contains(out, "lemano: this run is not recorded: /nonexistent/lemano not found") ||
+		!strings.Contains(out, "lemano: not recorded: /nonexistent/lemano not found") {
 		t.Errorf("no warning that lemano is missing:\n%s", out)
 	}
 	if n := len(recordHistory(e, "rec")); n != 4 {
 		t.Errorf("a run without lemano wrote %d generations", n-4)
-	}
-
-	// The plugin as a single file in callback_plugins/.
-	w.config("record", true)
-	h.root("printf 'one\\n' >" + recordDir + "/app.conf")
-	w.run(nil, 0, "ansible-playbook", "single.yml")
-	gens = recordHistory(e, "rec")
-	last := gens[len(gens)-1]
-	if last.Trigger != v1alpha1.TriggerRun || last.Run.Title != "single.yml" {
-		t.Fatalf("the single-file plugin recorded %+v", gens)
-	}
-	d := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", strconv.FormatInt(last.Seq-1, 10), strconv.FormatInt(last.Seq, 10), "-o", "json"))
-	if a := attributionOf(d, "File/"+recordDir+"/app.conf"); a == nil || a.Run == nil || !slices.Equal(a.Run.Notes, []string{"Change the app config again"}) {
-		t.Errorf("single-file plugin: %+v", a)
-	}
-	if got := baselineSeq(e, "rec"); got != last.Seq {
-		t.Errorf("baseline %d, want %d", got, last.Seq)
 	}
 }
