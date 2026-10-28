@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: GPL-3.0-or-later
+namespace: lemano
+name: lemano
+version: 0.1.0
+readme: README.md
+authors:
+  - The Lemano Authors
+description: Record each Ansible playbook run in Lemano's history of your servers.
+license:
+  - GPL-3.0-or-later
+tags:
+  - linux
+  - monitoring
+  - tools
+dependencies: {}
+repository: https://github.com/opafra/lemano
+documentation: https://github.com/opafra/lemano/blob/main/docs/guides/recording-ansible-runs.md
+issues: https://github.com/opafra/lemano/issues
+build_ignore:
+  - tests
+  - '*.tar.gz'
