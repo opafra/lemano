@@ -17,6 +17,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/opafra/lemano/client"
 	"github.com/opafra/lemano/internal/encode"
 	"github.com/opafra/lemano/internal/integrations/ansible"
 )
@@ -46,6 +47,9 @@ type Options struct {
 	Stdin io.Reader
 	// Import runs an import; nil means [RunImport].
 	Import func(ctx context.Context, req ImportRequest) (*ImportResponse, error)
+	// NewClient makes the client record uses; nil means a local client
+	// of the default store.
+	NewClient func() (client.Interface, error)
 }
 
 // Main runs the command line with the process's arguments and returns the
@@ -122,7 +126,7 @@ import in which a host could not be imported), 130 interrupted.`,
 			return usagef("ansible needs a subcommand: import")
 		},
 	}
-	ansible.AddCommand(a.importCommand(), a.credentialCommand())
+	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand())
 	root.AddCommand(ansible)
 	return root
 }
