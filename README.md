@@ -305,6 +305,15 @@ Please report security issues privately, as described in
 
 The Lemano engine and command-line tool are licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
-The JSON Schemas in `schemas/` are licensed under the
-[Apache License 2.0](schemas/LICENSE), so that other tools can use them
-freely.
+Two parts are licensed differently, each with the licence file in its
+folder:
+
+- the JSON Schemas in `schemas/` and the kind scripts in `kinds/`:
+  [Apache License 2.0](schemas/LICENSE) (`Apache-2.0`), so that other
+  tools can use them freely;
+- the Ansible collection in `integrations/ansible/collection/`:
+  [GNU General Public License v3.0 or later](integrations/ansible/collection/LICENSE)
+  (`GPL-3.0-or-later`), the licence Ansible's collection rules ask of
+  plugins.
+
+Every source file names its licence in an SPDX header.

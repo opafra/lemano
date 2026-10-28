@@ -21,6 +21,16 @@ page says what it trusts, what it keeps and what it refuses.
   tool, and an alias must not make one host's key stand for another's.
   A changed `HostName` that leads to a host with another key is refused
   like any changed key.
+- Recording Ansible runs (`lemano ansible record`) pins a host it has never
+  seen the way your own ssh would: when your `known_hosts` files (those
+  `ssh -G` names as `UserKnownHostsFile` and `GlobalKnownHostsFile`, hashed
+  entries included) have the host, under its address or its `HostName`,
+  their keys are copied into Lemano's file first, and the host must present
+  one of them; otherwise its first key is pinned. This only ever adds
+  keys for a host Lemano has none for, so it can make the check stricter
+  than pinning on first sight, never weaker. `HostKeyAlias` is not
+  followed. Once pinned, a different key is refused, whatever Ansible's
+  `host_key_checking` says.
 
 ## Commands Lemano runs on your machine
 

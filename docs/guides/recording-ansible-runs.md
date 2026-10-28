@@ -11,22 +11,17 @@ on each server, and what changed since.
 ## What you need
 
 - `lemano` and `lemano-ansible` on the controller (the machine that runs
-  `ansible-playbook`), installed side by side.
-- A Lemano target for each host, discovered once so that its host key is
-  pinned. [`lemano ansible import`](importing-an-ansible-inventory.md)
-  makes the targets from your inventory:
-
-  ```sh
-  lemano ansible import -i inventories/prod/hosts.yml --out targets/prod.yaml
-  lemano discover -f targets/ --accept-new-host-key
-  ```
-
+  `ansible-playbook`), installed side by side, and a store (`lemano init`,
+  once).
 - The Ansible collection `lemano.lemano`, from this repository:
 
   ```sh
   ansible-galaxy collection build integrations/ansible/collection
   ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
   ```
+
+Nothing else: no target files to write and no first `lemano discover`.
+If Ansible can reach a host over SSH, Lemano reaches it the same way.
 
 ## Enable it
 
@@ -49,18 +44,37 @@ environment:
 | Option | Environment | Default | Meaning |
 |---|---|---|---|
 | `lemano` | `LEMANO_ANSIBLE_LEMANO` | `lemano` on `PATH` | The lemano command. |
-| `targets` | `LEMANO_ANSIBLE_TARGETS` | the store's copies | A folder of target files. Needed for targets whose file names a password or a proxy command, which the store does not keep. |
+| `create_targets` | `LEMANO_ANSIBLE_CREATE_TARGETS` | `true` | Give a host with no Lemano target one, made from the inventory. |
+| `targets` | `LEMANO_ANSIBLE_TARGETS` | the run's inventory | A folder of target files to use instead of the inventory. |
 | `baseline` | `LEMANO_ANSIBLE_BASELINE` | `true` | Move the baseline after a successful run. |
-| `timeout` | `LEMANO_ANSIBLE_TIMEOUT` | `900` | Seconds one call of lemano may take. |
+| `timeout` | `LEMANO_ANSIBLE_TIMEOUT` | `900` | Seconds one call of lemano may take; a host another lemano command is busy with is waited for up to half of it. |
 
 Lemano itself is configured as usual, through its environment
 (`LEMANO_STORE`, `LEMANO_SSH_CONFIG`, `LEMANO_PASSPHRASE`).
 
+## How Lemano reaches the hosts
+
+Lemano reads the run's own inventory again, with `ansible-inventory`, and
+takes each host's connection settings from it exactly as
+[`lemano ansible import`](importing-an-ansible-inventory.md) does:
+address, port, user, key file, jump hosts and proxy command. A password
+the inventory sets (vaulted or not) is asked of Ansible when Lemano
+connects, and never stored. A host with no target gets one, named as the
+import names it; a host that has one keeps its name, labels and
+discovery settings.
+
+**Host keys.** A host Lemano has never seen is checked against your own
+`known_hosts` files, those your ssh uses: if they have the host, it must
+present one of their keys. Otherwise its first key is pinned. From then
+on, a different key is always refused, even when Ansible itself runs with
+`host_key_checking = False`; `lemano target rekey NAME` pins a new one
+once you have checked it. See [Security](../security.md#host-keys).
+
 ## What a run records
 
 For each play, before its first task, Lemano reads the play's hosts that
-this playbook has not read yet (with `--limit` applied). A change that pass
-finds is **drift from before the run**: a hand edit, an unattended
+this playbook has not read yet (with `--limit` applied). A change that
+pass finds is **drift from before the run**: a hand edit, an unattended
 upgrade. It is attributed as any change Lemano finds, never to the run.
 
 After the playbook, Lemano reads every host again. That generation has
@@ -70,20 +84,44 @@ whether the tree was clean. Every change it holds is attributed to the
 run, and a change to a file, package, service, sysctl setting, user or
 group that a changed task names carries the task's name.
 
+At the end of the run the plugin says, in one or two lines, what was
+recorded and what was not:
+
 ```text
-$ lemano history rec
-SEQ   CREATED                TRIGGER    STATUS     SUMMARY
-0     2026-10-28T19:45:27Z   discover   complete   first discovery
-1     2026-10-28T19:45:41Z   discover   complete   no fact changed; objects: 1 added, 0 removed, 0 changed; attributed: 0 package, 0 evidence, 1 unknown
-2     2026-10-28T19:45:56Z   run        complete   ansible run site.yml by root: no fact changed; objects: 2 added, 0 removed, 3 changed; attributed to the run: 5, 4 named by it
+lemano: recorded rec (generation 1: 2 added, 3 changed; new target; baseline moved)
+lemano: not recorded: controller (not an SSH host: ansible_connection is local, not SSH), wrongkey (host key changed: host key for 172.22.0.10:22 has changed: pinned ssh-ed25519 SHA256:C2ro... presented ssh-ed25519 SHA256:pBlK...; refusing to connect)
 ```
 
-Generation 1 is the pass before the run: someone had added a file by hand.
-Generation 2 is what `site.yml` changed:
+Each host that is not recorded is also a warning, with what to do about
+it:
 
 ```text
-$ lemano diff rec 1 2
-rec: generation 1 -> 2
+[WARNING]: lemano: wrongkey not recorded: host key changed: ...; if the new key is right, run lemano target rekey wrongkey
+```
+
+History then reads, after the first run, a hand change and a second run
+that changed nothing:
+
+```text
+$ lemano history rec
+SEQ   CREATED                TRIGGER    STATUS      SUMMARY
+0     2026-10-28T23:07:27Z   discover   complete    first discovery
+1     2026-10-28T23:07:53Z   run        complete    ansible run site.yml by root: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them
+2     2026-10-28T23:08:20Z   discover   complete    no fact changed; objects: 1 added, 0 removed, 0 changed; attributed: 0 package, 0 evidence, 1 unknown
+-     2026-10-28T23:08:31Z   run        unchanged   ansible run site.yml by root: nothing changed
+```
+
+Generation 0 is the first discovery, the pass before the first run.
+Generation 1 is what `site.yml` changed. Generation 2 is the pass before
+the second run: someone had added a file by hand. The last line is the
+second run, which changed nothing: no generation was written, so it has
+no number, but it was recorded. In `-o json` it is an entry of `runs`
+with its `passId`, `result: "unchanged"` and no `generation`; a run that
+was not recorded has no entry.
+
+```text
+$ lemano diff rec 0 1
+rec: generation 0 -> 1
 
 Facts: no change
 
@@ -92,8 +130,8 @@ Objects:
   + File//etc/lemano-e2e-record/second.conf
   ~ File//etc/lemano-e2e-record/app.conf
       ~ content changed
-        --- /etc/lemano-e2e-record/app.conf (generation 1)
-        +++ /etc/lemano-e2e-record/app.conf (generation 2)
+        --- /etc/lemano-e2e-record/app.conf (generation 0)
+        +++ /etc/lemano-e2e-record/app.conf (generation 1)
         @@ -1 +1 @@
         -one
         +two
@@ -106,39 +144,27 @@ Objects:
       ~ status.sources.0.value: "0" -> "1"
 
 Attribution:
-  File//etc/lemano-e2e-record/first.conf: run (pass-01a1840c-...)
+  File//etc/lemano-e2e-record/first.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Write one file per host"
-  File//etc/lemano-e2e-record/second.conf: run (pass-01a1840c-...)
+  File//etc/lemano-e2e-record/second.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Write one file per host"
-  File//etc/lemano-e2e-record/app.conf: run (pass-01a1840c-...)
+  File//etc/lemano-e2e-record/app.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Deploy app config"
-  File//etc/sysctl.d/90-lemano-e2e-record.conf: run (pass-01a1840c-...)
+  File//etc/sysctl.d/90-lemano-e2e-record.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Set accept_redirects at boot"
-  Sysctl/net.ipv4.conf.lo.accept_redirects: run (pass-01a1840c-...)
+  Sysctl/net.ipv4.conf.lo.accept_redirects: run (pass-01a184c4-...)
     ansible run site.yml
 ```
 
 The live sysctl value was set by a `command` task, which names nothing
 Lemano can match: it is attributed to the run without a task. The daily
-summary groups the changes by their cause:
-
-```text
-$ lemano summary
-1 server since yesterday 19:45: 1 changed.
-
-rec: first discovered, generation 0 -> 2
-  2 files added by ansible run site.yml (Write one file per host): /etc/lemano-e2e-record/first.conf, /etc/lemano-e2e-record/second.conf
-  File /etc/lemano-e2e-record/hand.conf added (unknown)
-  File /etc/lemano-e2e-record/app.conf changed by ansible run site.yml (Deploy app config)
-  File /etc/sysctl.d/90-lemano-e2e-record.conf changed by ansible run site.yml (Set accept_redirects at boot)
-  Sysctl net.ipv4.conf.lo.accept_redirects changed by ansible run site.yml
-  next: lemano diff rec 0 2
-```
+summary groups the changes by their cause, and names a run that changed
+nothing ("ansible run site.yml by root: nothing changed").
 
 ## Drift since the last run
 
 After a run in which no task failed on a host, the host's baseline moves
-to the generation read after the run (set `baseline = false` to keep it
+to what the pass after the run read (set `baseline = false` to keep it
 where it is). Every later change, a hand edit or an upgrade, then shows as
 drift since that run:
 
@@ -146,33 +172,46 @@ drift since that run:
 lemano diff rec --baseline
 ```
 
-A failed or unreachable host is recorded, but its baseline stays.
+A failed or unreachable host is recorded when Lemano can read it, but its
+baseline stays.
 
-## What is not recorded
+## Lemano never fails a playbook
 
-- Runs in check mode (`--check`): they change nothing.
-- Hosts with no target: the plugin names them once, as a warning.
-- Anything when `lemano` cannot be run: the plugin warns once and the
-  play goes on.
+Recording must never stand in the way of a deployment, and Ansible does
+not let a callback change the outcome of a play: an error in a callback
+becomes a warning. So every failure of Lemano is a warning, and the line
+at the end of the run names each host that was not recorded and why:
 
-A failure of Lemano is always a warning in the play's output and never
-fails the play: a callback cannot change the outcome of a play, and
-recording must never stand in the way of a deployment.
+- a host that is not reached over SSH (`ansible_connection` local,
+  docker, winrm, network_cli and the like);
+- a host whose key differs from the one pinned, or from your
+  `known_hosts`;
+- a host Lemano cannot reach or log in to (a password the inventory does
+  not give, for example);
+- a host added during the run (`add_host`) that has no target;
+- a host another lemano command was busy with for too long;
+- every host, when `lemano` cannot be run or its store cannot be opened
+  (set `LEMANO_PASSPHRASE`, keep the key file in place, or run
+  `lemano init`).
+
+Runs in check mode (`--check`) are not recorded: they change nothing.
 
 ## Undoing a run
 
 The generation before the run is what the host looked like before it:
 revert the run's changes to it, for the kinds `lemano revert` covers (see
-[revert](../reference/revert.md)):
+[revert](../reference/revert.md)). `lemano revert` reads the host's target
+file, which `lemano ansible import` writes from the same inventory:
 
 ```sh
-lemano revert rec --to 1 /etc/lemano-e2e-record/app.conf -f targets/
+lemano revert rec --to 0 /etc/lemano-e2e-record/app.conf -f targets/
 ```
 
 ## Cost
 
 Two passes per host per playbook, hosts read in parallel (a pass takes
-about two seconds on a small server).
+about two seconds on a small server), and one `ansible-inventory` run
+before each.
 
 ## AWX and Ansible Automation Platform
 

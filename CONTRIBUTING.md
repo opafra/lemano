@@ -233,7 +233,8 @@ approach can be agreed before you spend time on it.
 
 By contributing, you agree that your contribution is licensed under the
 licence of the files you change: `AGPL-3.0-only` for the engine and the
-command-line tool, `Apache-2.0` for `schemas/`. New files start with an
+command-line tool, `Apache-2.0` for `schemas/` and `kinds/`,
+`GPL-3.0-or-later` for `integrations/ansible/collection/`. New files start with an
 SPDX header, for example in Go:
 
 ```go

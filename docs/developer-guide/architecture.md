@@ -140,10 +140,15 @@ The rules that keep it so:
   uses the client API: `DiscoverRequest.Run` names an outside run, a pass
   before it and a pass after it with hints of what it changed. The core
   stores the tool's name, the run's ID, title and metadata as given, and
-  never interprets them; the generation after the run has trigger `run`,
-  and its changes are attributed to the run when the pass before it was
-  the run's own. There is no command-line flag for it: the integration's
-  program calls the client directly (`lemano ansible record`).
+  never interprets them, and the run names the noun of its units of work
+  (`unit`, "task" for Ansible), so the core's wording never names a tool's
+  concepts. The generation after the run has trigger `run`, and its
+  changes are attributed to the run when the pass before it was the run's
+  own; a pass after a run that changed nothing writes no generation but is
+  listed in history and the summary (`runs`). There is no command-line
+  flag for it: the integration's program calls the client directly
+  (`lemano ansible record`), with target files it builds for the length of
+  the command from the run's own inventory.
 
 ## Invariants
 
