@@ -10,7 +10,7 @@ Use the `make` targets:
 
 ```sh
 make deps        # download modules (needs network)
-make build       # static binary in bin/lemano
+make build       # static binaries in bin/ (lemano and lemano-ansible)
 make test        # unit tests with the race detector
 make lint        # golangci-lint with .golangci.yml
 make check       # every check, including fmt-check, tidy-check, verify, vuln, headers

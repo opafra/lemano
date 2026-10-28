@@ -32,7 +32,7 @@ golangci-lint.
 | Target | What it does |
 |---|---|
 | `make deps` | Downloads the Go modules |
-| `make build` | Builds a static binary into `bin/lemano` |
+| `make build` | Builds the static binaries into `bin/`: `lemano` and `lemano-ansible`, which must stay in the same folder |
 | `make test` | Runs the unit tests with the race detector |
 | `make lint` | Runs golangci-lint |
 | `make fmt-check` | Fails if a Go file is not formatted with `gofmt` |

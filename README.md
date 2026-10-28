@@ -44,7 +44,7 @@ Build from source with Go 1.27.3 or later:
 ```sh
 git clone https://github.com/opafra/lemano.git
 cd lemano
-make build          # writes bin/lemano
+make build          # writes bin/lemano and bin/lemano-ansible
 ```
 
 Describe a server in a target file. The credential names a private key
@@ -273,8 +273,11 @@ is not supported there, which does not make the pass partial.
 - [Target files](docs/reference/targets.md): every field of a target file
 - [`revert`](docs/reference/revert.md): what a revert writes, the
   staleness check, trials, and how a revert is recorded
-- [`target import ansible`](docs/reference/target-import-ansible.md): the
-  command's flags, mapping and errors
+- [`lemano ansible import`](docs/reference/ansible-import.md): the
+  command's flags, mapping and errors. It is the Ansible integration,
+  a program installed beside `lemano` and run as `lemano ansible`
+- [Credential helpers](docs/reference/credential-helpers.md): how a
+  password reference can name a program that gives the password
 - [Security](docs/security.md): what Lemano trusts, stores and never
   honours
 - [Exit codes](docs/reference/exit-codes.md): what each code of `lemano`

@@ -23,6 +23,12 @@ take `env:`, `file:`, `prompt`, `secret://` and `ansible://`.
 
 ## Passwords from an Ansible inventory
 
+An `ansible://` reference is read by `lemano-ansible`, the Ansible
+integration, which is installed in the same folder as `lemano` and
+released with it. `lemano` itself knows nothing of Ansible: it hands the
+reference to that program, which asks Ansible (see [credential
+helpers](../reference/credential-helpers.md)).
+
 `ansible://web-07?config=../ansible.cfg&inventory=../inventories/prod/hosts.yml`
 makes Lemano ask Ansible for the password of the inventory host `web-07`,
 each time it is needed: `ansible_password` (or `ansible_ssh_pass`,

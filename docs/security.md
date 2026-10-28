@@ -91,7 +91,10 @@ name one, and the password sudo asks for, by reference
 ### Asking Ansible for a password
 
 A password reference `ansible://<host>?config=<file>&inventory=<source>` has
-Lemano run `ansible` (the `debug` action, which runs on your machine and
+Lemano ask its credential helper `lemano-ansible` (a program installed
+beside `lemano`; see [credential
+helpers](reference/credential-helpers.md)), which runs `ansible` (the
+`debug` action, which runs on your machine and
 connects to no host) to print the password variables of that one host: both
 the login and the sudo password of a target in one run, before the
 connection starts. Ansible reads the configuration file the reference names

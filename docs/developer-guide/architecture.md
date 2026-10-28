@@ -80,14 +80,62 @@ Packages marked *planned* do not exist yet.
 | `internal/files` | The rules for `File` objects: the shipped exclusion list, a target's exclusions and content exclusions, parked package copies, the content size limit. |
 | `internal/linediff` | Comparing two texts line by line and writing the differences as unified hunks, with a bound on the search and on the length of the output. |
 | `kinds` | The built-in kinds, one folder each, and the shell helper library, embedded for the engine, under Apache-2.0. |
-| `internal/targets` | Loading and validating target files; derived labels and selectors; the jump host syntax and the marker of generated files. |
-| `internal/ansibleinv` | Importing an Ansible inventory: running `ansible-inventory --list`, then Ansible's `debug` action to get the final value of each host's connection variables (never parsing an inventory or a template itself), mapping each host to a target with a valid name and each group to a label, and previewing or rewriting one generated target file. It also resolves the `ansible://` password references of target files, by having Ansible print one host's password variable when a login or sudo needs it, with Ansible started so that it records nothing it evaluates. The client calls it; the import needs no store. |
+| `internal/targets` | Loading and validating target files; derived labels and selectors; the jump host syntax and the first line of generated files. |
+| `internal/sibling` | Finding and running the programs installed beside `lemano` (`lemano-NAME`, only from the folder of the running executable), and the credential helper protocol that asks them for passwords. |
+| `internal/encode` | Writing a value as JSON or YAML for `-o`, shared by `lemano` and the programs installed beside it. |
+| `internal/integrations` | One folder for each integration, a program of its own that the core never imports (a lint rule enforces it). `ansible` imports an Ansible inventory as target files and answers the credential helper protocol for `ansible://` password references; its command line is in `ansible/command`, built as `cmd/lemano-ansible`. |
 | `internal/testutil` | Helpers shared by tests: recorded identity streams and a connector that replays them. Never imported by production code. |
 | `schemas` | JSON Schemas for the file formats, embedded for validation, under Apache-2.0. |
 | `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, cloud-init data for a VM, and the script that reads the kinds that need a VM (`needsVM` in their `kind.yaml`) on it. |
 | `test/integration` | Integration tests of the engine's packages against the lab, behind the `integration` build tag. |
 | `test/e2e` | End-to-end tests of the built `lemano` binary against the lab: exit codes, `-o json` output and the files it writes. Behind the `e2e` build tag. |
 | `docs` | User and contributor documentation. |
+
+## Core and integrations
+
+The core, the `lemano` binary, knows no other tool by name. A tool that
+lemano works with is an **integration**: a program of its own, built and
+released with `lemano`, installed in the same folder and reached through
+two small protocols that any program can implement.
+
+```text
+                       lemano (core)
+   +----------------------------------------------------+
+   |  cli -> client -> engine -> connector / store      |
+   |                                                    |
+   |  internal/sibling                                  |
+   |    lemano NAME ...   runs lemano-NAME   (1)        |
+   |    ref SCHEME://...  asks lemano-SCHEME (2)        |
+   +----------------------------+-----------------------+
+                                |  only the folder of the
+                                |  running lemano, never PATH
+   +----------------------------v-----------------------+
+   |  lemano-NAME  (integrations/NAME)                  |
+   |  in the same module, it may use the loader of      |
+   |  target files; nothing in the core uses it         |
+   +----------------------------------------------------+
+
+ (1) the command line: arguments, standard streams and the exit code
+     pass through unchanged
+ (2) the credential helper protocol: JSON on standard input and output,
+     see docs/reference/credential-helpers.md
+```
+
+The rules that keep it so:
+
+- No core package imports `internal/integrations` (the `depguard` rule
+  `integrations-boundary` in `.golangci.yml`). The core has no list of
+  integration names: whether `lemano NAME` exists is looked at only when
+  it is asked for.
+- A program is found only in the folder of the running `lemano`, with
+  symbolic links resolved, and never on `PATH`: a program on `PATH` would
+  run with the user's rights whoever put it there.
+- A password reference with a scheme the core does not know
+  (`SCHEME://...`) is stored and passed on as written. The core checks that
+  it is well formed and nothing more; the helper `lemano-SCHEME` reads it.
+- A generated target file starts with `# Generated by "lemano NAME
+  COMMAND".`, and labels of the form `NAME.lemano.X` are reserved for such
+  files. The core knows the shape, not the names.
 
 ## Invariants
 

@@ -35,7 +35,7 @@ spec:
 | Field | Meaning |
 |---|---|
 | `name` | Unique across all the target files loaded: lowercase letters, digits, `-` and `.`, starting and ending with a letter or a digit, at most 253 characters. |
-| `labels` | Pairs to select targets with (`lemano discover -l env=prod`). A name is letters, digits, `-`, `_` and `.`, starting and ending with a letter or a digit, at most 63 characters; a value is empty or follows the same rule, and values YAML could read as another type (`"1.10"`) are quoted. `os`, `os.version`, `family` and `arch` are set by Lemano from what it discovers and cannot be declared. Names that start with `ansible.lemano.` are written by [`lemano target import ansible`](../guides/importing-an-ansible-inventory.md) and only the files it generates may declare them. |
+| `labels` | Pairs to select targets with (`lemano discover -l env=prod`). A name is letters, digits, `-`, `_` and `.`, starting and ending with a letter or a digit, at most 63 characters; a value is empty or follows the same rule, and values YAML could read as another type (`"1.10"`) are quoted. `os`, `os.version`, `family` and `arch` are set by Lemano from what it discovers and cannot be declared. Names that start with `ansible.lemano.` are written by [`lemano ansible import`](../guides/importing-an-ansible-inventory.md) and only the files it generates may declare them. |
 
 ## spec.connector
 
@@ -46,7 +46,7 @@ spec:
 | `port` | 22 | The SSH port. |
 | `user` | `lemano` | The login: a dedicated, non-root account that escalates with `sudo -n`. |
 | `credential` | `agent` | A reference to the key, never the key: `agent`, `file:<path>` (relative to the target file's folder), `env:<NAME>` or `secret://<name>` (a key stored with `lemano secret set`). It is offered before any key your ssh configuration names. |
-| `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder), `secret://<name>`, `ansible://<host>?config=<file>&inventory=<source>` (asked of Ansible at each use; a relative config or source is relative to the target file's folder) or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
+| `password` | | A reference to the login password, never the password: `env:<NAME>`, `file:<path>` (only its owner may read it; relative to the target file's folder), `secret://<name>`, `ansible://<host>?config=<file>&inventory=<source>` (asked of Ansible at each use, by the `lemano-ansible` program installed beside `lemano`; a relative config or source is relative to the target file's folder). Any other `<scheme>://...` is asked of the program `lemano-<scheme>`: see [credential helpers](credential-helpers.md) or `prompt`. Offered after the keys, only to a host whose key is pinned. Keys are recommended. |
 | `sudoPassword` | | A reference to the password sudo asks for: `env:<NAME>`, `file:<path>`, `secret://<name>`, `ansible://<host>?config=<file>&inventory=<source>` or `prompt`. Used only where `sudo -n` is refused, tried once. |
 | `privilege` | `root` | `root`: the pass runs as root through `sudo -n`, and falls back to the login user when sudo is refused (what it cannot read then makes the pass partial). `user`: the target is run without sudo on purpose and what needs root is recorded as skipped. |
 | `sshConfig` | `true` | Read the settings this file leaves out from your ssh configuration, through `ssh -G`. `false` uses this file's settings only. |
