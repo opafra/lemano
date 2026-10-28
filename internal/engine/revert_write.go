@@ -199,7 +199,7 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 			return nil
 		}
 	}
-	after := e.passLocked(ctx, before.rec.Run, conn, t, own)
+	after := e.passLocked(ctx, before.rec.Run, conn, t, own, nil)
 	resp.After = &after.result
 	return nil
 }

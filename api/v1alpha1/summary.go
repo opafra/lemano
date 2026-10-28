@@ -176,6 +176,8 @@ type SummaryGeneration struct {
 	Source   *int64    `json:"source,omitempty"`
 	Trial    *TrialRef `json:"trial,omitempty"`
 	Approval string    `json:"approval,omitempty"`
+	// Run is the outside run a generation of trigger run records.
+	Run *RunRef `json:"run,omitempty"`
 }
 
 // The changes of a [ChangeGroup].
@@ -223,6 +225,12 @@ type GroupAttribution struct {
 	Program string `json:"program,omitempty"`
 	// Action is what a package operation did: install, upgrade, remove.
 	Action string `json:"action,omitempty"`
-	// Generation is the revert's or the trial's generation.
+	// Generation is the revert's or the trial's generation, or the one
+	// read after an outside run.
 	Generation *int64 `json:"generation,omitempty"`
+	// Run and Note name, for confidence run, the outside run (its title,
+	// else its ID) and what in the run changed the objects, when the
+	// run said.
+	Run  string `json:"run,omitempty"`
+	Note string `json:"note,omitempty"`
 }

@@ -274,7 +274,7 @@ func (e *Engine) summaryChanges(ctx context.Context, ts *v1alpha1.TargetSummary,
 		}
 		ts.Generations = append(ts.Generations, v1alpha1.SummaryGeneration{
 			Seq: gs.Seq, Trigger: gs.Trigger, CreatedAt: gs.CreatedAt, Summary: gs.Summary,
-			Source: gs.Source, Trial: gs.Trial, Approval: gs.Approval,
+			Source: gs.Source, Trial: gs.Trial, Approval: gs.Approval, Run: gs.Run,
 		})
 		if err := recordCauses(cause, g); err != nil {
 			return err
@@ -316,7 +316,13 @@ func recordCauses(cause map[string]v1alpha1.GroupAttribution, g store.Generation
 		return err
 	}
 	for _, a := range list {
-		cause[a.ID] = groupAttribution(a)
+		ga := groupAttribution(a)
+		if a.Confidence == v1alpha1.ConfidenceRun && a.Run != nil {
+			seq := g.Seq
+			ga.Source, ga.Run, ga.Generation = a.Run.Tool, cmp.Or(a.Run.Title, a.Run.ID), &seq
+			ga.Note = strings.Join(a.Run.Notes, ", ")
+		}
+		cause[a.ID] = ga
 	}
 	if g.Trigger.Type != store.TriggerRevert && g.Trigger.Type != store.TriggerTrial {
 		return nil
@@ -369,8 +375,8 @@ func groupAttribution(a v1alpha1.Attribution) v1alpha1.GroupAttribution {
 // unknown.
 func changeGroups(d v1alpha1.ObjectDiff, cause map[string]v1alpha1.GroupAttribution) []v1alpha1.ChangeGroup {
 	type key struct {
-		kind, change, confidence, source, user, program, action string
-		generation                                              int64
+		kind, change, confidence, source, user, program, action, run, note string
+		generation                                                         int64
 	}
 	byKey := map[key]*v1alpha1.ChangeGroup{}
 	var order []key
@@ -385,7 +391,7 @@ func changeGroups(d v1alpha1.ObjectDiff, cause map[string]v1alpha1.GroupAttribut
 				a = v1alpha1.GroupAttribution{Confidence: v1alpha1.ConfidenceUnknown}
 			}
 			k := key{kind: kind, change: c.change, confidence: string(a.Confidence), source: a.Source,
-				user: a.User, program: a.Program, action: a.Action, generation: -1}
+				user: a.User, program: a.Program, action: a.Action, run: a.Run, note: a.Note, generation: -1}
 			if a.Generation != nil {
 				k.generation = *a.Generation
 			}

@@ -130,6 +130,10 @@ func (e *Engine) generationSummary(ctx context.Context, prev *store.Generation, 
 		return gs, err
 	}
 	gs.Summary += attributionNote(gs.Attribution)
+	if g.Trigger.Type == store.TriggerRun {
+		gs.Run = runRef(g.Trigger.Outside)
+		gs.Summary = runSummary(g) + ": " + gs.Summary
+	}
 	if g.Trigger.Type == store.TriggerRevert || g.Trigger.Type == store.TriggerTrial {
 		// What a revert or a trial did is the point of its generation;
 		// its objects are those it was planned against.

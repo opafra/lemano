@@ -65,6 +65,8 @@ type GenerationSummary struct {
 	// Approval says how a revert was approved, or a trial kept: one of
 	// the Approval values.
 	Approval string `json:"approval,omitempty"`
+	// Run is the outside run a generation of trigger run records.
+	Run *RunRef `json:"run,omitempty"`
 }
 
 // ChangeCounts counts changes by result.

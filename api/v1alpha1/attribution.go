@@ -34,6 +34,9 @@ type Attribution struct {
 	// Evidence lists what the host recorded about the object in the
 	// period, oldest first; empty when the change is unknown.
 	Evidence []Evidence `json:"evidence,omitempty"`
+	// Run is the outside run a change of confidence run is attributed
+	// to.
+	Run *RunAttribution `json:"run,omitempty"`
 }
 
 // Evidence is one record of a host's log about a change. Command lines
@@ -85,4 +88,8 @@ type AttributionCounts struct {
 	Package  int `json:"package"`
 	Evidence int `json:"evidence"`
 	Unknown  int `json:"unknown"`
+	// Run counts the changes attributed to an outside run, and Named
+	// those of them a hint of the run named.
+	Run   int `json:"run,omitempty"`
+	Named int `json:"named,omitempty"`
 }

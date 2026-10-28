@@ -337,6 +337,12 @@ func causeText(a v1alpha1.GroupAttribution) string {
 		return " by " + who + " (" + detail + ")"
 	case v1alpha1.ConfidenceEvidence:
 		return " by " + cmp.Or(a.User, "an unknown user") + " (" + a.Source + ")"
+	case v1alpha1.ConfidenceRun:
+		s := " by " + a.Source + " run " + a.Run
+		if a.Note != "" {
+			s += " (" + a.Note + ")"
+		}
+		return s
 	case v1alpha1.ConfidenceLemano:
 		what := "a revert"
 		if a.Source == "trial" {

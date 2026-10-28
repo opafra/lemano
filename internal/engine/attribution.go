@@ -233,6 +233,11 @@ func attributionCounts(g store.Generation) (*v1alpha1.AttributionCounts, error) 
 			c.Package++
 		case v1alpha1.ConfidenceEvidence:
 			c.Evidence++
+		case v1alpha1.ConfidenceRun:
+			c.Run++
+			if a.Run != nil && len(a.Run.Notes) > 0 {
+				c.Named++
+			}
 		default:
 			c.Unknown++
 		}
@@ -246,6 +251,9 @@ func attributionCounts(g store.Generation) (*v1alpha1.AttributionCounts, error) 
 func attributionNote(c *v1alpha1.AttributionCounts) string {
 	if c == nil {
 		return ""
+	}
+	if c.Run > 0 && c.Package+c.Evidence+c.Unknown == 0 {
+		return fmt.Sprintf("; attributed to the run: %d, %d named by it", c.Run, c.Named)
 	}
 	return fmt.Sprintf("; attributed: %d package, %d evidence, %d unknown", c.Package, c.Evidence, c.Unknown)
 }

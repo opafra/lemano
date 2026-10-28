@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"sync"
@@ -35,6 +36,9 @@ type DiscoverInput struct {
 	// Parallel is how many targets are read at once; 0 means
 	// v1alpha1.DefaultParallel.
 	Parallel int
+	// Run, if set, is the run of another tool the passes are taken
+	// around (v1alpha1.DiscoverRequest.Run).
+	Run *v1alpha1.OutsideRun
 }
 
 // Discover runs the identity pass on each selected target, at most
@@ -51,6 +55,11 @@ func (e *Engine) Discover(ctx context.Context, in DiscoverInput) (*v1alpha1.Disc
 	}
 	if len(in.Names) > 0 && !in.Selector.Empty() {
 		return nil, invalidf("give target names or a selector, not both")
+	}
+	if in.Run != nil {
+		if err := in.Run.Validate(); err != nil {
+			return nil, invalidf("%s", err.Error())
+		}
 	}
 	selected, err := e.selectTargets(ctx, in)
 	if err != nil {
@@ -71,7 +80,7 @@ func (e *Engine) Discover(ctx context.Context, in DiscoverInput) (*v1alpha1.Disc
 	for range min(in.Parallel, len(selected)) {
 		wg.Go(func() {
 			for i := range jobs {
-				resp.Results[i] = e.discoverOne(ctx, run, conn, selected[i])
+				resp.Results[i] = e.discoverOne(ctx, run, conn, selected[i], in.Run)
 			}
 		})
 	}
@@ -170,6 +179,9 @@ type pass struct {
 	// since the latest generation: a revert, or a trial the host undid.
 	// Their changes are not attributed.
 	own map[string]bool
+	// outside is the run of another tool the pass is taken around, if
+	// any (outside.go).
+	outside *v1alpha1.OutsideRun
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -214,7 +226,7 @@ func (p *pass) sudo() connector.SudoMode {
 
 // discoverOne runs one pass on one target and records it. It never
 // panics on a target's behaviour and always returns a result.
-func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Connector, t targets.Target) v1alpha1.DiscoverResult {
+func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Connector, t targets.Target, outside *v1alpha1.OutsideRun) v1alpha1.DiscoverResult {
 	name := t.Name
 	lk, err := e.locker.Acquire(ctx, name, "discover")
 	if err != nil {
@@ -222,14 +234,14 @@ func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Con
 		return v1alpha1.DiscoverResult{Target: name, Error: targetError(name, err)}
 	}
 	defer e.release(ctx, name, lk)
-	return e.passLocked(ctx, run, conn, t, nil).result
+	return e.passLocked(ctx, run, conn, t, nil, outside).result
 }
 
 // passLocked runs one pass on a target whose lock the caller holds,
 // records it, and returns it. own names the objects Lemano changed since
 // the latest generation, whose changes are not attributed. A trial that
 // ended without being confirmed is settled from what the pass read.
-func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Connector, t targets.Target, own map[string]bool) *pass {
+func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Connector, t targets.Target, own map[string]bool, outside *v1alpha1.OutsideRun) *pass {
 	name := t.Name
 	p := &pass{
 		e:      e,
@@ -237,6 +249,10 @@ func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Conn
 		start:  e.now(),
 		rec:    store.Pass{ID: newID("pass"), Target: name, Run: run},
 		own:    own,
+	}
+	if outside != nil {
+		p.outside = outside
+		p.rec.OutsideRun, p.rec.OutsidePhase = outside.ID, store.OutsidePhase(outside.Phase)
 	}
 	p.rec.StartedAt = p.start
 	p.result = v1alpha1.DiscoverResult{Target: name, PassID: p.rec.ID}
@@ -663,8 +679,17 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
 	}
+	if p.outside != nil && p.outside.Phase == v1alpha1.RunAfter {
+		g.Trigger.Type = store.TriggerRun
+		g.Trigger.Outside = &store.OutsideRun{
+			Tool: p.outside.Tool, ID: p.outside.ID, Title: p.outside.Title, Meta: maps.Clone(p.outside.Meta),
+		}
+	}
 	if hasGen && !newLife {
 		if g.Attribution, err = p.attribute(ctx, latest, withoutOwn(objDiff, p.own), obs.objects); err != nil {
+			return err
+		}
+		if g.Attribution, err = p.attributeToRun(ctx, g.Attribution, withoutOwn(objDiff, p.own)); err != nil {
 			return err
 		}
 	}

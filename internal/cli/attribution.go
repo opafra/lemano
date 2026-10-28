@@ -4,6 +4,7 @@
 package cli
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"slices"
@@ -28,10 +29,27 @@ func printAttribution(out io.Writer, list []v1alpha1.Attribution) {
 	_, _ = fmt.Fprintln(out, "\nAttribution:")
 	for _, a := range list {
 		_, _ = fmt.Fprintf(out, "  %s: %s (%s)\n", a.ID, a.Confidence, a.DetectedBy)
+		if r := a.Run; r != nil {
+			s := r.Tool + " run " + cmp.Or(r.Title, r.ID)
+			if len(r.Notes) > 0 {
+				s += ": " + strings.Join(quoted(r.Notes), ", ")
+			}
+			_, _ = fmt.Fprintf(out, "    %s\n", s)
+		}
 		for _, e := range a.Evidence {
 			_, _ = fmt.Fprintf(out, "    %s  %s  %s\n", e.At.UTC().Format(time.RFC3339), e.Source, evidenceText(e))
 		}
 	}
+}
+
+// quoted returns each note in double quotes, with what could break the
+// line escaped.
+func quoted(notes []string) []string {
+	out := make([]string, len(notes))
+	for i, n := range notes {
+		out[i] = strconv.Quote(n)
+	}
+	return out
 }
 
 // evidenceText says what one record shows, in a few words.

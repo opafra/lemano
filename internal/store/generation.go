@@ -91,6 +91,18 @@ type Trigger struct {
 	Run   string      `json:"run,omitempty"`
 	Actor *Actor      `json:"actor,omitempty"`
 	Via   string      `json:"via,omitempty"`
+	// Outside describes the run of another tool a generation of trigger
+	// run records; left out for other triggers.
+	Outside *OutsideRun `json:"outside,omitempty"`
+}
+
+// OutsideRun is a run of another tool, as the tool described it. Lemano
+// keeps its fields as given and never interprets them.
+type OutsideRun struct {
+	Tool  string            `json:"tool"`
+	ID    string            `json:"id"`
+	Title string            `json:"title,omitempty"`
+	Meta  map[string]string `json:"meta,omitempty"`
 }
 
 // Actor is who caused a generation to be written.
@@ -109,11 +121,14 @@ const (
 	TriggerApply    TriggerType = "apply"
 	TriggerRevert   TriggerType = "revert"
 	TriggerTrial    TriggerType = "trial"
+	// TriggerRun: a pass read right after a run of another tool, which
+	// the generation describes in Trigger.Outside.
+	TriggerRun TriggerType = "run"
 )
 
 func (t TriggerType) valid() bool {
 	switch t {
-	case TriggerDiscover, TriggerImport, TriggerApply, TriggerRevert, TriggerTrial:
+	case TriggerDiscover, TriggerImport, TriggerApply, TriggerRevert, TriggerTrial, TriggerRun:
 		return true
 	}
 	return false
@@ -417,6 +432,10 @@ func (g *Generation) prepare() error {
 		return fmt.Errorf("%w: unknown approval %q", ErrInvalid, g.Approval)
 	case g.Approval != "" && g.Trigger.Type != TriggerRevert && g.Trigger.Type != TriggerTrial:
 		return fmt.Errorf("%w: only a revert or a trial records an approval", ErrInvalid)
+	case (g.Trigger.Type == TriggerRun) != (g.Trigger.Outside != nil):
+		return fmt.Errorf("%w: a generation of trigger run, and only one, describes the outside run", ErrInvalid)
+	case g.Trigger.Outside != nil && (g.Trigger.Outside.Tool == "" || g.Trigger.Outside.ID == ""):
+		return fmt.Errorf("%w: an outside run needs a tool and an ID", ErrInvalid)
 	case g.Trigger.Type == TriggerTrial && g.Trial == nil:
 		return fmt.Errorf("%w: a trial generation needs its trial", ErrInvalid)
 	case g.Trial != nil && (g.Trial.ID == "" || g.Trial.Window <= 0 || g.Trial.ExpiresAt.IsZero() || !validTrialOutcome(g.Trial.Outcome)):

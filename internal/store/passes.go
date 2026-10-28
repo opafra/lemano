@@ -47,7 +47,21 @@ type Pass struct {
 	// Errors lists what went wrong. Messages never hold secrets: they name
 	// kinds, paths and failures.
 	Errors []PassError
+	// OutsideRun is the ID of the run of another tool the pass was taken
+	// around, and OutsidePhase whether it was taken before or after that
+	// run; both are empty for an ordinary pass.
+	OutsideRun   string
+	OutsidePhase OutsidePhase
 }
+
+// OutsidePhase says when a pass was taken around a run of another tool.
+type OutsidePhase string
+
+// Outside phases.
+const (
+	OutsideBefore OutsidePhase = "before"
+	OutsideAfter  OutsidePhase = "after"
+)
 
 // PassError is one thing a pass could not read or do.
 type PassError struct {
@@ -112,6 +126,9 @@ func (p *Pass) prepare() error {
 		return fmt.Errorf("%w: pass %s has unknown privilege %q", ErrInvalid, p.ID, p.Privilege)
 	case p.UptimeSeconds != nil && *p.UptimeSeconds < 0:
 		return fmt.Errorf("%w: pass %s has a negative uptime", ErrInvalid, p.ID)
+	case (p.OutsideRun == "") != (p.OutsidePhase == ""),
+		p.OutsidePhase != "" && p.OutsidePhase != OutsideBefore && p.OutsidePhase != OutsideAfter:
+		return fmt.Errorf("%w: pass %s needs both an outside run and a known phase, or neither", ErrInvalid, p.ID)
 	}
 	p.StartedAt = time.UnixMilli(p.StartedAt.UnixMilli()).UTC()
 	p.Duration = p.Duration.Truncate(time.Millisecond)
@@ -154,12 +171,12 @@ func insertPass(ctx context.Context, db execer, p Pass) error {
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO passes
 		(id, target, run, started_at, duration_ms, result, rebooted, privilege, generation,
-		 boot_app_id, uptime_seconds, kinds_failed, errors)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.Target, nullString(p.Run), p.StartedAt.UnixMilli(), p.Duration.Milliseconds(),
 		string(p.Result), p.Rebooted, nullString(string(p.Privilege)), p.Generation,
 		nullString(p.BootAppID), p.UptimeSeconds,
-		string(kinds), string(errs)); err != nil {
+		string(kinds), string(errs), nullString(p.OutsideRun), nullString(string(p.OutsidePhase))); err != nil {
 		return fmt.Errorf("insert pass %s: %w", p.ID, err)
 	}
 	return nil
@@ -169,7 +186,7 @@ func insertPass(ctx context.Context, db execer, p Pass) error {
 //
 //nolint:gosec // G101: the name is about discovery passes, not passwords
 const passColumns = `id, target, run, started_at, duration_ms, result, rebooted, privilege,
-	generation, boot_app_id, uptime_seconds, kinds_failed, errors`
+	generation, boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase`
 
 // Passes returns the passes of target that started at or after since, in
 // the order they started. The zero time returns them all.
@@ -232,12 +249,15 @@ func scanPass(sc scanner) (Pass, error) {
 		uptime   sql.NullInt64
 		kinds    string
 		errs     string
+		oRun     sql.NullString
+		oPhase   sql.NullString
 	)
 	if err := sc.Scan(&p.ID, &p.Target, &run, &started, &duration, &result, &p.Rebooted,
-		&priv, &gen, &boot, &uptime, &kinds, &errs); err != nil {
+		&priv, &gen, &boot, &uptime, &kinds, &errs, &oRun, &oPhase); err != nil {
 		return Pass{}, err
 	}
 	p.Run = run.String
+	p.OutsideRun, p.OutsidePhase = oRun.String, OutsidePhase(oPhase.String)
 	p.StartedAt = time.UnixMilli(started).UTC()
 	p.Duration = time.Duration(duration) * time.Millisecond
 	p.Result = PassResult(result)

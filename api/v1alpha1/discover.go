@@ -29,6 +29,12 @@ type DiscoverRequest struct {
 	// Parallel is how many targets are read at once; 0 means
 	// DefaultParallel.
 	Parallel int `json:"parallel,omitempty"`
+	// Run, if set, says that the passes are taken around a run of
+	// another tool: just before it, or just after it with hints of what
+	// it changed. A pass after the run writes its generation with
+	// trigger run, and the changes it finds since the run's pass before
+	// are attributed to the run.
+	Run *OutsideRun `json:"run,omitempty"`
 }
 
 // DiscoverResponse reports one pass per selected target, in the order the

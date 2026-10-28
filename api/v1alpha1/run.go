@@ -1,0 +1,153 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package v1alpha1
+
+import (
+	"fmt"
+	"regexp"
+	"unicode"
+	"unicode/utf8"
+)
+
+// The phases of an outside run.
+const (
+	RunBefore = "before"
+	RunAfter  = "after"
+)
+
+// The bounds of an outside run's description. What another tool sends is
+// kept in the generation, so it stays small.
+const (
+	MaxRunIDLength    = 128
+	MaxRunTitleLength = 256
+	MaxRunMeta        = 32
+	MaxRunMetaKey     = 64
+	MaxRunMetaValue   = 512
+	MaxRunHints       = 4096
+	MaxRunHintLength  = 4096
+	MaxRunNoteLength  = 256
+)
+
+// TriggerRun is the trigger of a generation read right after a run of
+// another tool.
+const TriggerRun = "run"
+
+// ConfidenceRun is the confidence of a change found right after a run of
+// another tool, by the pass that followed the pass taken just before it:
+// the run made it, or something else did in the same short window.
+const ConfidenceRun Confidence = "run"
+
+// OutsideRun describes a run of another tool around which a discovery
+// pass is taken: a configuration management run, a deployment. A pass
+// before the run and a pass after it bound what the run changed. Lemano
+// keeps Tool, ID, Title and Meta as given and never interprets them;
+// Hints serve attribution only, never the diff.
+//
+// Nothing secret belongs here: the fields are stored in the generation
+// as they are and shown by history.
+type OutsideRun struct {
+	// Tool names the tool: lowercase letters, digits and dashes.
+	Tool string `json:"tool"`
+	// ID identifies the run; the passes before and after it carry the
+	// same ID.
+	ID string `json:"id"`
+	// Phase is RunBefore or RunAfter.
+	Phase string `json:"phase"`
+	// Title says what ran, in a few words, as history shows it.
+	Title string `json:"title,omitempty"`
+	// Meta holds what the tool records about the run, as text.
+	Meta map[string]string `json:"meta,omitempty"`
+	// Hints name, after the run, what the run itself changed.
+	Hints []RunHint `json:"hints,omitempty"`
+}
+
+// RunHint names an object the run changed, by its identity
+// ("Kind/identity") or by a path: a path stands for every object whose
+// identity is that path or lies under it. Note says what in the run
+// changed it.
+type RunHint struct {
+	Object string `json:"object,omitempty"`
+	Path   string `json:"path,omitempty"`
+	Note   string `json:"note"`
+}
+
+// RunAttribution is what an attribution of confidence run says about
+// the run: the tool, the run's ID and title, and the notes of the hints
+// that named the object, if any.
+type RunAttribution struct {
+	Tool  string   `json:"tool"`
+	ID    string   `json:"id"`
+	Title string   `json:"title,omitempty"`
+	Notes []string `json:"notes,omitempty"`
+}
+
+// RunRef is the outside run a generation of trigger run records.
+type RunRef struct {
+	Tool  string            `json:"tool"`
+	ID    string            `json:"id"`
+	Title string            `json:"title,omitempty"`
+	Meta  map[string]string `json:"meta,omitempty"`
+}
+
+var toolName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+
+// Validate checks that r is well formed and within its bounds.
+func (r *OutsideRun) Validate() error {
+	switch {
+	case !toolName.MatchString(r.Tool):
+		return fmt.Errorf("run tool %q: use 1 to 32 lowercase letters, digits and dashes", r.Tool)
+	case r.Phase != RunBefore && r.Phase != RunAfter:
+		return fmt.Errorf("run phase %q: use %s or %s", r.Phase, RunBefore, RunAfter)
+	case r.Phase == RunBefore && len(r.Hints) > 0:
+		return fmt.Errorf("run hints are given after the run, not before it")
+	case len(r.Meta) > MaxRunMeta:
+		return fmt.Errorf("run meta: %d entries, at most %d", len(r.Meta), MaxRunMeta)
+	case len(r.Hints) > MaxRunHints:
+		return fmt.Errorf("run hints: %d, at most %d", len(r.Hints), MaxRunHints)
+	}
+	if err := checkText("run ID", r.ID, 1, MaxRunIDLength); err != nil {
+		return err
+	}
+	if err := checkText("run title", r.Title, 0, MaxRunTitleLength); err != nil {
+		return err
+	}
+	for k, v := range r.Meta {
+		if err := checkText("run meta key", k, 1, MaxRunMetaKey); err != nil {
+			return err
+		}
+		if err := checkText("run meta value of "+k, v, 0, MaxRunMetaValue); err != nil {
+			return err
+		}
+	}
+	for i, h := range r.Hints {
+		if (h.Object == "") == (h.Path == "") {
+			return fmt.Errorf("run hint %d: give an object or a path, not both", i)
+		}
+		if err := checkText(fmt.Sprintf("run hint %d", i), h.Object+h.Path, 1, MaxRunHintLength); err != nil {
+			return err
+		}
+		if err := checkText(fmt.Sprintf("run hint %d note", i), h.Note, 0, MaxRunNoteLength); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkText checks that s is valid UTF-8 without control characters and
+// that its length in bytes is within [lo, hi]. The value itself is never
+// echoed: what a tool sends could hold anything.
+func checkText(what, s string, lo, hi int) error {
+	if len(s) < lo || len(s) > hi {
+		return fmt.Errorf("%s: %d bytes, want %d to %d", what, len(s), lo, hi)
+	}
+	if !utf8.ValidString(s) {
+		return fmt.Errorf("%s: not valid UTF-8", what)
+	}
+	for _, c := range s {
+		if unicode.IsControl(c) {
+			return fmt.Errorf("%s: holds a control character", what)
+		}
+	}
+	return nil
+}
