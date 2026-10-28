@@ -13,6 +13,69 @@ import (
 	"github.com/opafra/lemano/internal/targets"
 )
 
+// RunInventory reads the inventory a playbook run used, with the same
+// mapping as the import: each host's connection settings, and ansible://
+// references for its passwords that name the inventory sources and the
+// configuration file by absolute path, since the result is never written
+// beside them. inventories are the run's -i values; cwd is the folder the
+// run was started in.
+func RunInventory(ctx context.Context, inventories []string, cwd, home string) (*Result, error) {
+	inv, err := Run(ctx, Query{Inventories: inventories})
+	if err != nil {
+		return nil, err
+	}
+	o := Options{Home: home, Cwd: cwd, References: true, Inventories: referenceSources(inventories, cwd, "")}
+	if setsPasswords(inv) {
+		if cfg, err := ConfigFile(ctx); err == nil && cfg != "" {
+			o.Config = referenceSource(cfg, cwd, "")
+		}
+	}
+	return Convert(inv, o)
+}
+
+// HostSettings returns the connection settings of a host of the
+// inventory as the connector of a target file holds them.
+func HostSettings(h *Host) map[string]any {
+	c := map[string]any{"type": targets.ConnectorSSH, "host": h.Address}
+	if h.Port != 0 {
+		c["port"] = h.Port
+	}
+	if h.User != "" {
+		c["user"] = h.User
+	}
+	if h.KeyFile != "" {
+		c["credential"] = "file:" + h.KeyFile
+	}
+	if h.Password != "" {
+		c["password"] = h.Password
+	}
+	if h.SudoPassword != "" {
+		c["sudoPassword"] = h.SudoPassword
+	}
+	if h.ProxyJump != "" {
+		c["proxyJump"] = h.ProxyJump
+	}
+	if h.ProxyCommand != "" {
+		c["proxyCommand"] = h.ProxyCommand
+	}
+	if h.PrivilegeUser {
+		c["privilege"] = targets.PrivilegeUser
+	}
+	return c
+}
+
+// HostLabels returns the labels the import gives a host.
+func HostLabels(h *Host) map[string]string {
+	l := map[string]string{}
+	for _, g := range h.Groups {
+		l[ImportedLabelPrefix+g] = "true"
+	}
+	if h.HostLabel {
+		l[ImportedHostLabel] = h.Inventory
+	}
+	return l
+}
+
 // LoadTargets loads the target files of folder and returns each target's
 // name and labels, which is what hosts are matched by.
 func LoadTargets(ctx context.Context, folder string) ([]v1alpha1.Target, error) {

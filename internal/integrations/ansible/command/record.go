@@ -12,6 +12,9 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
+	"sync"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -26,6 +29,16 @@ const maxRecordInput = 16 << 20
 // recordParallel is how many hosts a record pass reads at once.
 const recordParallel = 10
 
+// defaultLockWait is how long a pass waits for a target that another
+// command is reading or writing, when the request does not say.
+const defaultLockWait = 5 * time.Minute
+
+// lockPoll is how often a busy target is tried again.
+const lockPoll = 2 * time.Second
+
+// recordUnit is what a run of Ansible calls one unit of its work.
+const recordUnit = "task"
+
 // RecordRun describes the playbook run, as the callback plugin sends it.
 type RecordRun struct {
 	// ID identifies the run; begin and end carry the same.
@@ -37,14 +50,30 @@ type RecordRun struct {
 	Meta map[string]string `json:"meta,omitempty"`
 }
 
+// RecordSource says where the hosts' connection settings come from.
+type RecordSource struct {
+	// Inventories are the run's inventory sources (its -i values), and
+	// Cwd the folder it was started in, which relative sources are read
+	// against. The inventory is read again with ansible-inventory.
+	Inventories []string `json:"inventories,omitempty"`
+	Cwd         string   `json:"cwd,omitempty"`
+	// Targets is a folder of target files to use instead of the
+	// inventory.
+	Targets string `json:"targets,omitempty"`
+	// CreateTargets gives a host with no target one, named as the import
+	// names it; nil means true.
+	CreateTargets *bool `json:"createTargets,omitempty"`
+	// LockWait is how many seconds a pass waits for a target another
+	// command holds; 0 means five minutes.
+	LockWait int `json:"lockWait,omitempty"`
+}
+
 // RecordBeginRequest is what record begin reads on standard input.
 type RecordBeginRequest struct {
 	Run RecordRun `json:"run"`
+	RecordSource
 	// Hosts are the inventory names of the play's hosts.
 	Hosts []string `json:"hosts"`
-	// Targets is a folder of target files; empty means the copies of the
-	// targets the store keeps.
-	Targets string `json:"targets,omitempty"`
 }
 
 // RecordHost is one host's results, as record end reads them.
@@ -59,9 +88,9 @@ type RecordHost struct {
 
 // RecordEndRequest is what record end reads on standard input.
 type RecordEndRequest struct {
-	Run     RecordRun    `json:"run"`
-	Hosts   []RecordHost `json:"hosts"`
-	Targets string       `json:"targets,omitempty"`
+	Run RecordRun `json:"run"`
+	RecordSource
+	Hosts []RecordHost `json:"hosts"`
 	// Baseline moves the baseline of each host the run touched without a
 	// failure to the generation read after it.
 	Baseline bool `json:"baseline,omitempty"`
@@ -70,20 +99,34 @@ type RecordEndRequest struct {
 // RecordResponse is what record begin and end print on standard output.
 type RecordResponse struct {
 	Hosts []RecordHostResult `json:"hosts"`
-	// Missing lists the hosts that have no target.
-	Missing []string `json:"missing,omitempty"`
 }
 
 // RecordHostResult is the outcome of the pass on one host.
 type RecordHostResult struct {
-	Host       string              `json:"host"`
-	Target     string              `json:"target"`
-	Result     v1alpha1.PassResult `json:"result,omitempty"`
-	Generation *int64              `json:"generation,omitempty"`
+	Host string `json:"host"`
+	// Target is the host's target; empty when it has none.
+	Target string `json:"target,omitempty"`
+	// Recorded is set when the pass read the host whole or in part:
+	// Result says which.
+	Recorded bool                `json:"recorded"`
+	Result   v1alpha1.PassResult `json:"result,omitempty"`
+	// Created is set when the target was made for this run.
+	Created bool `json:"created,omitempty"`
+	// Generation is the generation the pass wrote, with what it holds;
+	// NothingChanged is set when the pass found nothing changed and wrote
+	// none.
+	Generation     *int64 `json:"generation,omitempty"`
+	Added          int    `json:"added,omitempty"`
+	Removed        int    `json:"removed,omitempty"`
+	Changed        int    `json:"changed,omitempty"`
+	NothingChanged bool   `json:"nothingChanged,omitempty"`
 	// Baseline is set when the baseline moved to the generation read
 	// after the run.
-	Baseline bool   `json:"baseline,omitempty"`
-	Error    string `json:"error,omitempty"`
+	Baseline bool `json:"baseline,omitempty"`
+	// Reason says why the host was not recorded, or what went wrong;
+	// Fix what to do about it, when there is something to do.
+	Reason string `json:"reason,omitempty"`
+	Fix    string `json:"fix,omitempty"`
 }
 
 func (a *app) recordCommand() *cobra.Command {
@@ -153,7 +196,7 @@ func readRequest(r io.Reader, v any) error {
 	return nil
 }
 
-// recordClient returns the client of the store, made on first use.
+// recordClient returns the client of the store.
 func (a *app) recordClient() (client.Interface, error) {
 	if a.opts.NewClient != nil {
 		return a.opts.NewClient()
@@ -165,7 +208,7 @@ func (a *app) recordClient() (client.Interface, error) {
 }
 
 func (a *app) recordBegin(ctx context.Context, req RecordBeginRequest) (*RecordResponse, error) {
-	return a.recordPass(ctx, req.Run, v1alpha1.RunBefore, req.Hosts, req.Targets, nil, false)
+	return a.recordPass(ctx, req.Run, req.RecordSource, v1alpha1.RunBefore, req.Hosts, nil, false)
 }
 
 func (a *app) recordEnd(ctx context.Context, req RecordEndRequest) (*RecordResponse, error) {
@@ -175,112 +218,137 @@ func (a *app) recordEnd(ctx context.Context, req RecordEndRequest) (*RecordRespo
 		hosts[i] = h.Host
 		byHost[h.Host] = h
 	}
-	return a.recordPass(ctx, req.Run, v1alpha1.RunAfter, hosts, req.Targets, byHost, req.Baseline)
+	return a.recordPass(ctx, req.Run, req.RecordSource, v1alpha1.RunAfter, hosts, byHost, req.Baseline)
 }
 
-// recordPass takes the pass of a run's phase on the targets of hosts:
-// one discover request per host for the pass after the run, since each
-// host has hints of its own, and one for all of them before it.
-func (a *app) recordPass(ctx context.Context, run RecordRun, phase string, hosts []string, folder string,
+// plannedHost is a host the pass will read, with its target file.
+type plannedHost struct {
+	host, target string
+	doc          map[string]any
+	created      bool
+	// address and port are where the host is reached, for its host key.
+	address string
+	port    int
+}
+
+// recordPass takes the pass of a run's phase on the targets of hosts: one
+// discover request for all of them before the run, one per host after it,
+// since each host has hints of its own.
+func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, phase string, hosts []string,
 	results map[string]RecordHost, baseline bool,
 ) (*RecordResponse, error) {
 	c, err := a.recordClient()
 	if err != nil {
-		return nil, err
+		return nil, storeError(err)
 	}
 	defer func() { _ = c.Close() }()
-	known, err := knownTargets(ctx, c, folder)
+	list, err := c.GetTargets(ctx, v1alpha1.GetTargetsRequest{})
+	if err != nil {
+		return nil, storeError(err)
+	}
+	stored := list.Items
+	dir, err := os.MkdirTemp("", "lemano-ansible-record-")
+	if err != nil {
+		return nil, fmt.Errorf("make a folder for the targets: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	resp := &RecordResponse{Hosts: []RecordHostResult{}}
+	var plan []plannedHost
+	if src.Targets != "" {
+		plan, resp.Hosts, err = planFromFolder(ctx, src.Targets, hosts)
+	} else {
+		plan, resp.Hosts, err = a.planFromInventory(ctx, src, hosts, stored)
+	}
 	if err != nil {
 		return nil, err
 	}
-	mapped, missing := ansible.HostTargets(hosts, known)
-	resp := &RecordResponse{Hosts: []RecordHostResult{}, Missing: missing}
-	if len(mapped) == 0 {
-		return resp, nil
-	}
-	byName := map[string]v1alpha1.Target{}
-	for _, t := range known {
-		byName[t.Metadata.Name] = t
-	}
-	files := folder
+	folder := src.Targets
 	if folder == "" {
-		dir, err := os.MkdirTemp("", "lemano-ansible-record-")
-		if err != nil {
-			return nil, fmt.Errorf("make a folder for the targets: %w", err)
-		}
-		defer func() { _ = os.RemoveAll(dir) }()
-		files = dir
-	}
-	var names []string
-	hostOf := map[string]string{}
-	for _, m := range mapped {
-		host, name := m[0], m[1]
-		if folder == "" {
-			if err := writeStoredTarget(files, byName[name]); err != nil {
-				resp.Hosts = append(resp.Hosts, RecordHostResult{Host: host, Target: name, Error: err.Error()})
+		folder = dir
+		var kept []plannedHost
+		for _, p := range plan {
+			if err := writeTarget(dir, p.target, p.doc); err != nil {
+				resp.Hosts = append(resp.Hosts, RecordHostResult{Host: p.host, Target: p.target, Reason: err.Error()})
 				continue
 			}
+			kept = append(kept, p)
 		}
-		names = append(names, name)
-		hostOf[name] = host
+		plan = kept
 	}
-	out := v1alpha1.OutsideRun{Tool: ansible.RecordTool, ID: run.ID, Phase: phase, Title: run.Title, Meta: run.Meta}
-	if phase == v1alpha1.RunBefore {
-		if len(names) == 0 {
-			return resp, nil
-		}
-		r, err := c.Discover(ctx, v1alpha1.DiscoverRequest{Filename: files, Names: names, Run: &out, Parallel: recordParallel})
-		if err != nil {
-			return nil, err
-		}
-		for _, res := range r.Results {
-			resp.Hosts = append(resp.Hosts, hostResult(hostOf[res.Target], res))
-		}
+	if len(plan) == 0 {
 		return resp, nil
 	}
-	// After the run, each host has its own hints: the requests run side
-	// by side, at most recordParallel at once.
-	type job struct {
-		i    int
-		name string
+	seedHostKeys(ctx, plan)
+
+	out := v1alpha1.OutsideRun{Tool: ansible.RecordTool, ID: run.ID, Phase: phase, Title: run.Title, Unit: recordUnit, Meta: run.Meta}
+	wait := defaultLockWait
+	if src.LockWait > 0 {
+		wait = time.Duration(src.LockWait) * time.Second
 	}
-	got := make([]RecordHostResult, len(names))
+	got := make([]RecordHostResult, len(plan))
+	var wg sync.WaitGroup
 	sem := make(chan struct{}, recordParallel)
-	done := make(chan job)
-	for i, name := range names {
-		go func() {
+	for i, p := range plan {
+		wg.Go(func() {
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			h := results[hostOf[name]]
 			o := out
-			o.Hints = ansible.Hints(h.Tasks)
-			res := RecordHostResult{Host: hostOf[name], Target: name}
-			r, err := c.Discover(ctx, v1alpha1.DiscoverRequest{Filename: files, Names: []string{name}, Run: &o})
-			switch {
-			case err != nil:
-				res.Error = err.Error()
-			case len(r.Results) == 1:
-				res = hostResult(hostOf[name], r.Results[0])
+			h := results[p.host]
+			if phase == v1alpha1.RunAfter {
+				o.Hints = ansible.Hints(h.Tasks)
 			}
-			if baseline && res.Error == "" && !h.Failed && !h.Unreachable && touched(h.Tasks) &&
-				(res.Result == v1alpha1.PassChanged || res.Result == v1alpha1.PassUnchanged) {
-				b, err := c.Baseline(ctx, v1alpha1.BaselineRequest{Name: name, Seq: res.Generation})
-				switch {
-				case err != nil:
-					res.Error = "baseline: " + err.Error()
-				default:
+			res := discoverWaiting(ctx, c, folder, p, &o, wait)
+			res.Created = p.created && res.Recorded
+			if phase == v1alpha1.RunAfter && baseline && res.Reason == "" && movesBaseline(h, res.Result) {
+				b, err := c.Baseline(ctx, v1alpha1.BaselineRequest{Name: p.target, Seq: res.Generation})
+				if err != nil {
+					res.Reason = "baseline not moved: " + errorText(err)
+				} else {
 					res.Baseline = b.Baseline != nil
 				}
 			}
 			got[i] = res
-			done <- job{i: i, name: name}
-		}()
+		})
 	}
-	for range names {
-		<-done
-	}
+	wg.Wait()
 	resp.Hosts = append(resp.Hosts, got...)
 	return resp, nil
+}
+
+// movesBaseline reports whether a host's baseline moves after the run:
+// the run ran at least one task on it that was not skipped, none failed,
+// Ansible reached it, and the pass after read it whole.
+func movesBaseline(h RecordHost, result v1alpha1.PassResult) bool {
+	return !h.Failed && !h.Unreachable && touched(h.Tasks) &&
+		(result == v1alpha1.PassChanged || result == v1alpha1.PassUnchanged)
+}
+
+// discoverWaiting takes the pass on one host, waiting while another
+// command holds the target's lock, up to wait.
+func discoverWaiting(ctx context.Context, c client.Interface, folder string, p plannedHost, run *v1alpha1.OutsideRun, wait time.Duration) RecordHostResult {
+	deadline := time.Now().Add(wait)
+	for {
+		r, err := c.Discover(ctx, v1alpha1.DiscoverRequest{
+			Filename: folder, Names: []string{p.target}, Run: run, AcceptNewHostKey: true,
+		})
+		if err != nil {
+			return RecordHostResult{Host: p.host, Target: p.target, Reason: errorText(err)}
+		}
+		if len(r.Results) != 1 {
+			return RecordHostResult{Host: p.host, Target: p.target, Reason: "no pass was taken"}
+		}
+		res := r.Results[0]
+		if res.Error != nil && res.Error.Reason == v1alpha1.ReasonLockHeld && time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				return RecordHostResult{Host: p.host, Target: p.target, Reason: "interrupted"}
+			case <-time.After(lockPoll):
+			}
+			continue
+		}
+		return hostResult(p.host, res)
+	}
 }
 
 // touched reports whether the run ran any task on the host that was not
@@ -296,38 +364,158 @@ func touched(tasks []ansible.TaskResult) bool {
 
 func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 	out := RecordHostResult{Host: host, Target: r.Target, Result: r.Result, Generation: r.Generation}
+	switch r.Result {
+	case v1alpha1.PassChanged, v1alpha1.PassUnchanged, v1alpha1.PassPartial:
+		out.Recorded = true
+	}
+	if r.Objects != nil && r.Generation != nil {
+		out.Added, out.Removed, out.Changed = len(r.Objects.Added), len(r.Objects.Removed), len(r.Objects.Changed)
+	}
+	out.NothingChanged = r.Result == v1alpha1.PassUnchanged
 	if r.Error != nil {
-		out.Error = r.Error.Message
+		out.Reason, out.Fix = passFailure(r.Target, r.Error)
 	}
 	return out
 }
 
-// knownTargets returns the targets a run's hosts are matched against: the
-// targets of the folder when one is given, else those the store knows.
-func knownTargets(ctx context.Context, c client.Interface, folder string) ([]v1alpha1.Target, error) {
-	if folder != "" {
-		return ansible.LoadTargets(ctx, folder)
+// passFailure says why a pass failed and what to do about it.
+func passFailure(target string, e *v1alpha1.Error) (reason, fix string) {
+	reason = e.Message
+	switch {
+	case e.Reason == v1alpha1.ReasonLockHeld:
+		return "busy: another command still holds the target's lock", "run the playbook again, or see lemano unlock " + target
+	case strings.Contains(strings.ToLower(e.Message), "host key") && strings.Contains(strings.ToLower(e.Message), "changed"),
+		strings.Contains(strings.ToLower(e.Message), "does not match"):
+		return "host key changed: " + e.Message, "if the new key is right, run lemano target rekey " + target
+	case strings.Contains(strings.ToLower(e.Message), "unreachable"), strings.Contains(strings.ToLower(e.Message), "connect"):
+		return "unreachable: " + e.Message, ""
 	}
-	list, err := c.GetTargets(ctx, v1alpha1.GetTargetsRequest{})
-	if err != nil {
-		return nil, err
-	}
-	return list.Items, nil
+	return reason, ""
 }
 
-// recordMarker starts the temporary copy of a stored target.
-const recordMarker = `# Generated by "lemano ansible record". A temporary copy of the target the store keeps.`
+// storeError explains a store that cannot be opened.
+func storeError(err error) error {
+	return fmt.Errorf("the store cannot be opened (%s): set LEMANO_PASSPHRASE or keep the key file in place, "+
+		"run lemano init once, or set LEMANO_STORE for another store", errorText(err))
+}
+
+func errorText(err error) string {
+	var ae *v1alpha1.Error
+	if errors.As(err, &ae) {
+		return ae.Message
+	}
+	return err.Error()
+}
+
+// planFromFolder maps hosts to the targets of a folder of target files.
+func planFromFolder(ctx context.Context, folder string, hosts []string) ([]plannedHost, []RecordHostResult, error) {
+	known, err := ansible.LoadTargets(ctx, folder)
+	if err != nil {
+		return nil, nil, err
+	}
+	mapped, missing := ansible.HostTargets(hosts, known)
+	var plan []plannedHost
+	for _, m := range mapped {
+		plan = append(plan, plannedHost{host: m[0], target: m[1]})
+	}
+	var skipped []RecordHostResult
+	for _, h := range missing {
+		skipped = append(skipped, RecordHostResult{Host: h, Reason: "no target in the targets folder", Fix: "add one, or leave the targets option unset"})
+	}
+	return plan, skipped, nil
+}
+
+// planFromInventory reads the run's inventory and gives each host its
+// connection settings from it, with the same mapping as the import, and
+// its discovery settings and name from its target when it has one. A
+// host the inventory does not have (one added during the run) keeps its
+// stored target, when it has one.
+func (a *app) planFromInventory(ctx context.Context, src RecordSource, hosts []string, stored []v1alpha1.Target) ([]plannedHost, []RecordHostResult, error) {
+	cwd := src.Cwd
+	if cwd == "" {
+		cwd, _ = os.Getwd()
+	}
+	home, _ := os.UserHomeDir()
+	inv, err := ansible.RunInventory(ctx, src.Inventories, cwd, home)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read the run's inventory: %w", err)
+	}
+	byInv := map[string]*ansible.Host{}
+	for i := range inv.Hosts {
+		byInv[inv.Hosts[i].Inventory] = &inv.Hosts[i]
+	}
+	skips := map[string]ansible.Skip{}
+	for _, s := range inv.Skipped {
+		skips[s.Host] = s
+	}
+	byName := map[string]v1alpha1.Target{}
+	for _, t := range stored {
+		byName[t.Metadata.Name] = t
+	}
+	create := src.CreateTargets == nil || *src.CreateTargets
+	var plan []plannedHost
+	var skipped []RecordHostResult
+	for _, host := range hosts {
+		var st *v1alpha1.Target
+		if mapped, _ := ansible.HostTargets([]string{host}, stored); len(mapped) == 1 {
+			t := byName[mapped[0][1]]
+			st = &t
+		}
+		if s, ok := skips[host]; ok {
+			r := RecordHostResult{Host: host, Reason: s.Reason}
+			if s.Kind == ansible.SkipNotSSH {
+				r.Reason = "not an SSH host: " + s.Reason
+			}
+			skipped = append(skipped, r)
+			continue
+		}
+		h, ok := byInv[host]
+		switch {
+		case !ok && st == nil:
+			skipped = append(skipped, RecordHostResult{Host: host,
+				Reason: "not in the inventory (added during the run) and no target", Fix: "add it to the inventory"})
+			continue
+		case !ok:
+			doc, err := storedTargetDoc(*st)
+			if err != nil {
+				skipped = append(skipped, RecordHostResult{Host: host, Target: st.Metadata.Name, Reason: err.Error(),
+					Fix: "add it to the inventory, or set the targets option to the folder of its target file"})
+				continue
+			}
+			plan = append(plan, plannedHost{host: host, target: st.Metadata.Name, doc: doc,
+				address: st.Spec.Connector.Host, port: st.Spec.Connector.Port})
+			continue
+		case st == nil && !create:
+			skipped = append(skipped, RecordHostResult{Host: host, Reason: "no target",
+				Fix: "set create_targets, or run lemano ansible import"})
+			continue
+		}
+		p := plannedHost{host: host, target: h.Name, address: h.Address, port: h.Port, created: st == nil}
+		labels := ansible.HostLabels(h)
+		var disc *v1alpha1.DiscoverySpec
+		if st != nil {
+			p.target, labels, disc = st.Metadata.Name, st.Metadata.Labels, st.Spec.Discovery
+		}
+		p.doc = targetDoc(p.target, labels, ansible.HostSettings(h), disc)
+		plan = append(plan, p)
+	}
+	return plan, skipped, nil
+}
+
+// recordMarker starts the temporary target files.
+const recordMarker = `# Generated by "lemano ansible record". A temporary target file, removed after the pass.`
 
 // errNotStored says why a target cannot be read from the store's copy.
-var errNotStored = errors.New("the store does not keep its password references or proxy command: set the plugin's targets option to the folder of its target file")
+var errNotStored = errors.New("the store does not keep its password references or proxy command, and the inventory does not have the host")
 
-// writeStoredTarget writes the store's copy of t as a target file in dir,
+// storedTargetDoc builds a target file from the store's copy of t,
 // leaving out the settings its own file left out, so that the user's ssh
-// configuration fills them as it did.
-func writeStoredTarget(dir string, t v1alpha1.Target) error {
+// configuration fills them as it did. A target that needs a password or
+// a proxy command cannot be read from it.
+func storedTargetDoc(t v1alpha1.Target) (map[string]any, error) {
 	c := t.Spec.Connector
 	if c.Password != "" || c.SudoPassword != "" || c.ProxyCommand {
-		return fmt.Errorf("target %s: %w", t.Metadata.Name, errNotStored)
+		return nil, fmt.Errorf("target %s: %w", t.Metadata.Name, errNotStored)
 	}
 	conn := map[string]any{"type": c.Type, "host": c.Host, "timeouts": c.Timeouts}
 	defaulted := map[string]bool{}
@@ -352,8 +540,13 @@ func writeStoredTarget(dir string, t v1alpha1.Target) error {
 	if c.ProxyJump != "" {
 		conn["proxyJump"] = c.ProxyJump
 	}
+	return targetDoc(t.Metadata.Name, t.Metadata.Labels, conn, t.Spec.Discovery), nil
+}
+
+// targetDoc builds a target file's document.
+func targetDoc(name string, labels map[string]string, conn map[string]any, d *v1alpha1.DiscoverySpec) map[string]any {
 	spec := map[string]any{"connector": conn}
-	if d := t.Spec.Discovery; d != nil {
+	if d != nil {
 		disc := map[string]any{}
 		if d.Interval != "" {
 			disc["interval"] = d.Interval
@@ -372,19 +565,21 @@ func writeStoredTarget(dir string, t v1alpha1.Target) error {
 		}
 		spec["discovery"] = disc
 	}
-	meta := map[string]any{"name": t.Metadata.Name}
-	if len(t.Metadata.Labels) > 0 {
-		meta["labels"] = t.Metadata.Labels
+	meta := map[string]any{"name": name}
+	if len(labels) > 0 {
+		meta["labels"] = labels
 	}
-	doc := map[string]any{
-		"apiVersion": v1alpha1.APIVersion, "kind": v1alpha1.KindTarget, "metadata": meta, "spec": spec,
-	}
+	return map[string]any{"apiVersion": v1alpha1.APIVersion, "kind": v1alpha1.KindTarget, "metadata": meta, "spec": spec}
+}
+
+// writeTarget writes a target file into dir. JSON is YAML: the loader
+// reads it as any target file. The first line marks a generated file,
+// which may carry the import's labels.
+func writeTarget(dir, name string, doc map[string]any) error {
 	b, err := json.Marshal(doc)
 	if err != nil {
-		return fmt.Errorf("target %s: %w", t.Metadata.Name, err)
+		return fmt.Errorf("target %s: %w", name, err)
 	}
-	// JSON is YAML: the loader reads it as any target file. The first line
-	// marks a generated file, which may carry the import's labels.
 	b = append([]byte(recordMarker+"\n"), b...)
-	return os.WriteFile(filepath.Join(dir, t.Metadata.Name+".yaml"), b, 0o600)
+	return os.WriteFile(filepath.Join(dir, name+".yaml"), b, 0o600)
 }
