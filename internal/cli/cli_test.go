@@ -36,9 +36,8 @@ type fakeClient struct {
 
 	closed bool
 
-	importAnsible func(v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error)
-	revert        func(context.Context, v1alpha1.RevertRequest, client.RevertPrompter) (*v1alpha1.RevertResponse, error)
-	endTrial      func(v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error)
+	revert   func(context.Context, v1alpha1.RevertRequest, client.RevertPrompter) (*v1alpha1.RevertResponse, error)
+	endTrial func(v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error)
 }
 
 func (f *fakeClient) EndTrial(_ context.Context, r v1alpha1.EndTrialRequest) (*v1alpha1.EndTrialResponse, error) {
@@ -163,13 +162,6 @@ func (f *fakeClient) DeleteSecret(_ context.Context, r v1alpha1.DeleteSecretRequ
 		return nil, f.unexpected("DeleteSecret")
 	}
 	return f.deleteSecret(r)
-}
-
-func (f *fakeClient) ImportAnsible(_ context.Context, r v1alpha1.ImportAnsibleRequest) (*v1alpha1.ImportAnsibleResponse, error) {
-	if f.importAnsible == nil {
-		return nil, f.unexpected("ImportAnsible")
-	}
-	return f.importAnsible(r)
 }
 
 func (f *fakeClient) Close() error {

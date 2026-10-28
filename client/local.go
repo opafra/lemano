@@ -15,7 +15,6 @@ import (
 	"sync"
 
 	"github.com/opafra/lemano/api/v1alpha1"
-	"github.com/opafra/lemano/internal/ansibleinv"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/connector/ssh"
 	"github.com/opafra/lemano/internal/connector/sshconfig"
@@ -48,6 +47,10 @@ type Options struct {
 	// Prompt asks for a password without echo; nil means the
 	// controlling terminal.
 	Prompt connector.Prompter
+	// HelperDir is the folder the credential helpers (the programs
+	// lemano-SCHEME) are run from; empty means the folder of the running
+	// executable. Helpers are never searched for on PATH.
+	HelperDir string
 	// EngineVersion is the release version recorded in generations.
 	EngineVersion string
 	// Logger receives the engine's logs; nil discards them.
@@ -115,10 +118,11 @@ func newLocal(opts Options) (*local, error) {
 	passwords := connector.NewPasswords(serialPrompt(opts.Prompt), nil)
 	secrets := &lazySecrets{}
 	passwords.Register(connector.SecretStored, connector.StoredPasswords(secrets))
-	passwords.Register(connector.SecretAnsible, ansibleinv.Password)
-	// Ansible is slow to start: both of a target's passwords come from one
-	// run, before the connection's time limits start.
-	passwords.RegisterBatch(connector.SecretAnsible, ansibleinv.Passwords)
+	// A helper can be slow to start: both of a target's passwords come
+	// from one run, before the connection's time limits start.
+	helpers := credentialHelpers{folder: opts.HelperDir}
+	passwords.Register(connector.SecretExternal, helpers.one)
+	passwords.RegisterBatch(connector.SecretExternal, helpers.batch)
 	l := &local{
 		opts:       opts,
 		resolver:   resolver,

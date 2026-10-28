@@ -84,7 +84,7 @@ func refKind(ref string) string {
 	if err != nil {
 		return ""
 	}
-	return string(r.Kind)
+	return r.Label()
 }
 
 // notePasswords records in the result, and in the copy of the target the

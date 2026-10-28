@@ -135,7 +135,7 @@ func batchPasswords(t *testing.T, answer func(connector.PasswordRequest) connect
 	t.Helper()
 	p := connector.NewPasswords(nil, nil)
 	var calls [][]connector.PasswordRequest
-	p.RegisterBatch(connector.SecretAnsible, func(_ context.Context, reqs []connector.PasswordRequest) []connector.PasswordResult {
+	p.RegisterBatch(connector.SecretExternal, func(_ context.Context, reqs []connector.PasswordRequest) []connector.PasswordResult {
 		calls = append(calls, reqs)
 		out := make([]connector.PasswordResult, len(reqs))
 		for i, r := range reqs {

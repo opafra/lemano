@@ -10,12 +10,12 @@ import (
 func (a *app) targetCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "target",
-		Short: "Import targets, re-pin a target's host key or confirm its new identity",
+		Short: "Re-pin a target's host key, confirm its new identity or end a trial",
 		Args:  exactArgs(),
 		RunE: func(*cobra.Command, []string) error {
-			return usagef("target needs a subcommand: import, rekey or confirm-identity")
+			return usagef("target needs a subcommand: rekey, confirm-identity or end-trial")
 		},
 	}
-	cmd.AddCommand(a.targetImportCommand(), a.targetRekeyCommand(), a.targetConfirmIdentityCommand(), a.targetEndTrialCommand())
+	cmd.AddCommand(a.targetRekeyCommand(), a.targetConfirmIdentityCommand(), a.targetEndTrialCommand())
 	return cmd
 }

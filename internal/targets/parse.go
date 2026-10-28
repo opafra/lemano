@@ -121,7 +121,7 @@ func syntaxError(file string, err error) *Error {
 
 // readDocument reads one YAML document, from a file that a command
 // generated when generated is set (only those may use the labels of
-// [ImportedLabelPrefix]). It returns nil and no errors for a
+// reserved names, see [ReservedLabel]). It returns nil and no errors for a
 // document that is not Lemano's.
 func readDocument(file, dir string, generated bool, sch *jsonschema.Schema, doc *yaml.Node) (*Target, []*Error) {
 	root := doc
@@ -183,7 +183,7 @@ func readDocument(file, dir string, generated bool, sch *jsonschema.Schema, doc 
 			for _, name := range names {
 				issues = append(issues, issue{
 					pos: c.keyOrValue("/metadata/labels/" + escapePointer(name)),
-					msg: "the label prefix " + ImportedLabelPrefix + " is reserved for the files lemano target import ansible writes",
+					msg: "label names of the form SCHEME.lemano.NAME are reserved for the files that programs installed beside lemano generate",
 				})
 			}
 		}
@@ -298,14 +298,11 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 		if parsed.Kind == connector.SecretFile && !filepath.IsAbs(parsed.Value) {
 			parsed.Value = filepath.Join(dir, filepath.FromSlash(parsed.Value))
 		}
-		if parsed.Kind == connector.SecretAnsible {
-			parsed.Inventories = inventoriesFrom(dir, parsed.Inventories)
-			if parsed.Config != "" && !filepath.IsAbs(parsed.Config) {
-				parsed.Config = filepath.Join(dir, filepath.FromSlash(parsed.Config))
-			}
-		}
 		*f.dst = parsed.String()
 	}
+	// A credential helper reads the relative paths of its references
+	// against the target file's folder, as a file: path is.
+	t.Connector.ReferenceDir = dir
 
 	for _, d := range []struct {
 		name string
@@ -401,22 +398,6 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 		return nil, issues
 	}
 	return t, nil
-}
-
-// inventoriesFrom makes the relative paths among the inventories of an
-// ansible: reference relative to dir, the target file's directory, as a
-// file: path is. A source that is not a plain relative path is left as it
-// is: an absolute path, a ~ path (Ansible expands it), or a host list
-// (it has a comma).
-func inventoriesFrom(dir string, inventories []string) []string {
-	out := make([]string, len(inventories))
-	for i, inv := range inventories {
-		out[i] = inv
-		if !filepath.IsAbs(inv) && !strings.HasPrefix(inv, "~") && !strings.Contains(inv, ",") {
-			out[i] = filepath.Join(dir, filepath.FromSlash(inv))
-		}
-	}
-	return out
 }
 
 func mapField(m map[string]any, name string) map[string]any {

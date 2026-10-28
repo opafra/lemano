@@ -56,7 +56,7 @@ func (c *Connector) newSudoPassword(ctx context.Context, t connector.Target, pre
 	n := hex.EncodeToString(nonce)
 	sp := &sudoPassword{
 		source: c.passwords,
-		req: connector.PasswordRequest{Ref: ref, Purpose: connector.PurposeSudo,
+		req: connector.PasswordRequest{Ref: ref, Purpose: connector.PurposeSudo, Dir: t.ReferenceDir,
 			Target: t.Name, User: t.Login(), Address: t.Address()},
 		prompt: "lemano-sudo-" + n + ":",
 		marker: "lemano-sudo-ok-" + n,

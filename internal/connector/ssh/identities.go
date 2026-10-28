@@ -168,7 +168,7 @@ func (p *authPlan) authError(address string, err error) error {
 	ae := &connector.AuthError{Address: address, User: p.user, Credential: p.cred, Skipped: p.skipped, Err: err}
 	offered := p.offered
 	if p.password != nil && p.password.wasUsed() {
-		offered = append(offered, "the password ("+string(p.password.req.Ref.Kind)+")")
+		offered = append(offered, "the password ("+p.password.req.Ref.Label()+")")
 	}
 	if len(offered) > 1 || (len(offered) == 1 && offered[0] != p.cred.String()) {
 		ae.Offered = offered

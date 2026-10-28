@@ -73,7 +73,7 @@ func (c *Connector) prefetch(ctx context.Context, t connector.Target) (login, su
 		if err != nil {
 			continue
 		}
-		reqs = append(reqs, connector.PasswordRequest{Ref: ref, Purpose: p.purpose, Target: t.Name, User: t.Login(), Address: t.Address()})
+		reqs = append(reqs, connector.PasswordRequest{Ref: ref, Purpose: p.purpose, Dir: t.ReferenceDir, Target: t.Name, User: t.Login(), Address: t.Address()})
 		purposes = append(purposes, p.purpose)
 	}
 	if len(reqs) == 0 {

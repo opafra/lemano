@@ -241,7 +241,7 @@ func TestParseValid(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse: unexpected error:\n%v", err)
 			}
-			if diff := cmp.Diff(withDefaultDiscovery(tc.want), got, cmpopts.EquateEmpty()); diff != "" {
+			if diff := cmp.Diff(withDefaultDiscovery(tc.want), got, cmpopts.EquateEmpty(), ignoreDir); diff != "" {
 				t.Errorf("Parse mismatch (-want +got):\n%s", diff)
 			}
 		})

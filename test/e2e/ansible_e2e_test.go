@@ -234,7 +234,7 @@ func TestAnsibleCallbackTrapFires(t *testing.T) {
 	}
 }
 
-// importReport is what target import ansible -o json prints.
+// importReport is what lemano ansible import -o json prints.
 type importReport struct {
 	Out       string   `json:"out"`
 	Written   bool     `json:"written"`
@@ -353,7 +353,7 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 
 	// Import. The file names the inventory relative to its own folder, and
 	// no password is in it: references only.
-	rep := decode[importReport](t, e.expect(0, "target", "import", "ansible", "-i", w.inv, "--out", out, "-o", "json"))
+	rep := decode[importReport](t, e.expect(0, "ansible", "import", "-i", w.inv, "--out", out, "-o", "json"))
 	if !rep.Written || len(rep.Added) != 5 || len(rep.Skipped) != 1 || rep.Skipped[0].Host != "win-01" || rep.Skipped[0].Kind != "notSSH" {
 		t.Fatalf("report = %+v", rep)
 	}
@@ -429,14 +429,14 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	// Change the inventory: a host is gone, one is new. A second import
 	// reports them; without --prune the gone host stays in the file.
 	w.write("hosts.yml", inventory(false, hostEntry("new-01", "ansible_host: "+third.conn.Host)))
-	again := decode[importReport](t, e.expect(0, "target", "import", "ansible", "-i", w.inv, "--out", out, "-o", "json"))
+	again := decode[importReport](t, e.expect(0, "ansible", "import", "-i", w.inv, "--out", out, "-o", "json"))
 	if len(again.Added) != 1 || again.Added[0] != "new-01" || len(again.Removed) != 1 || again.Removed[0] != "vault-user" {
 		t.Errorf("re-import: added %v, removed %v", again.Added, again.Removed)
 	}
 	if !strings.Contains(readFile(t, out), "name: vault-user") {
 		t.Error("the gone host was dropped without --prune")
 	}
-	pruned := decode[importReport](t, e.expect(0, "target", "import", "ansible", "-i", w.inv, "--out", out, "--prune", "-o", "json"))
+	pruned := decode[importReport](t, e.expect(0, "ansible", "import", "-i", w.inv, "--out", out, "--prune", "-o", "json"))
 	if !pruned.Pruned || strings.Contains(readFile(t, out), "name: vault-user") {
 		t.Errorf("--prune: %+v", pruned)
 	}
@@ -449,7 +449,7 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	if err := os.WriteFile(hand, []byte(mine), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := e.run("target", "import", "ansible", "-i", w.inv, "--out", hand); r.Code == 0 {
+	if r := e.run("ansible", "import", "-i", w.inv, "--out", hand); r.Code == 0 {
 		t.Error("an import overwrote a file it did not generate")
 	}
 	if readFile(t, hand) != mine {
@@ -493,7 +493,7 @@ func TestAnsiblePasswordIsAskedAtEachRun(t *testing.T) {
 	// configuration's relative paths mean nothing.
 	w.write("hosts.yml", inventory(pwlab.password, pwlab.password))
 	out := filepath.Join(e.targetsDir, "ansible-hosts.yaml")
-	if r := e.runIn(w.dir, "target", "import", "ansible", "--out", out); r.Code != 0 {
+	if r := e.runIn(w.dir, "ansible", "import", "--out", out); r.Code != 0 {
 		t.Fatalf("import: exit %d\n%s", r.Code, r.output())
 	}
 	if generated := readFile(t, out); !strings.Contains(generated, "password: ansible://lab-pw?config=../ansible/ansible.cfg\n") ||
@@ -755,7 +755,7 @@ func TestAnsiblePasswordPrecedenceIsAnsibles(t *testing.T) {
 	// between runs: the references are asked again each time.
 	out := filepath.Join(e.targetsDir, "ansible-hosts.yaml")
 	write("hosts.yml", "ansible_password: "+pwlab.password, "ansible_become_password: "+pwlab.password)
-	e.expect(0, "target", "import", "ansible", "-i", filepath.Join(w.dir, "hosts.yml"), "--out", out)
+	e.expect(0, "ansible", "import", "-i", filepath.Join(w.dir, "hosts.yml"), "--out", out)
 
 	for _, v := range loginVars {
 		write("hosts.yml", append(hostVars(v, loginVars...), "ansible_become_password: "+pwlab.password)...)

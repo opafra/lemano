@@ -42,11 +42,6 @@ const (
 	ReasonNotLocked Reason = "NotLocked"
 	// ReasonIntegrity: stored history does not verify or is corrupt.
 	ReasonIntegrity Reason = "Integrity"
-	// ReasonImportFailed: an import could not read its source or could not
-	// write the target file: ansible-inventory is missing or fails, the
-	// inventory is empty, a name is already declared by another file, or
-	// the output file is not one the import generated.
-	ReasonImportFailed Reason = "ImportFailed"
 	// ReasonCanceled: the request was interrupted.
 	ReasonCanceled Reason = "Canceled"
 	// ReasonInternal: anything else.

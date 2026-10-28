@@ -15,8 +15,9 @@ help: ## Show the available targets
 deps: ## Download Go modules into the module cache
 	go mod download
 
-build: ## Build a static binary into bin/
+build: ## Build the static binaries into bin/ (lemano and the programs installed beside it)
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o $(BIN) ./cmd/lemano
+	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/lemano-ansible ./cmd/lemano-ansible
 
 test: ## Run unit tests with the race detector (needs cgo and a C compiler)
 	CGO_ENABLED=1 go test -race ./...

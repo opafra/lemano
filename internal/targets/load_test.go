@@ -14,9 +14,14 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/opafra/lemano/internal/connector"
 )
+
+// ignoreDir ignores the folder a target remembers of its file: the tests
+// load files from places of their own.
+var ignoreDir = cmpopts.IgnoreFields(Connector{}, "ReferenceDir")
 
 func abs(t *testing.T, path ...string) string {
 	t.Helper()
@@ -61,7 +66,7 @@ func TestLoadFile(t *testing.T) {
 		},
 		File: filepath.Join("testdata", "valid", "web-07.yaml"), Line: 4,
 	}}
-	if diff := cmp.Diff(withDefaultDiscovery(want), got); diff != "" {
+	if diff := cmp.Diff(withDefaultDiscovery(want), got, ignoreDir); diff != "" {
 		t.Errorf("Load mismatch (-want +got):\n%s", diff)
 	}
 }
@@ -117,7 +122,7 @@ func TestLoadToConnector(t *testing.T) {
 		SSHConfig:  true,
 	}
 	ct := got[0].ToConnector()
-	if diff := cmp.Diff(want, ct); diff != "" {
+	if diff := cmp.Diff(want, ct, cmpopts.IgnoreFields(connector.Target{}, "ReferenceDir")); diff != "" {
 		t.Errorf("ToConnector (-want +got):\n%s", diff)
 	}
 	if err := ct.Validate(); err != nil {

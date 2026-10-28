@@ -95,7 +95,7 @@ func (c *Connector) Open(ctx context.Context, t connector.Target) (connector.Ses
 	if t.Password != "" {
 		ref, _ := connector.ParseSecretRef(t.Password) // checked by Validate
 		last.password = &passwordAuth{source: c.passwords, ctx: ctx, req: connector.PasswordRequest{
-			Ref: ref, Purpose: connector.PurposeLogin, Target: t.Name, User: t.Login(), Address: t.Address()}}
+			Ref: ref, Purpose: connector.PurposeLogin, Dir: t.ReferenceDir, Target: t.Name, User: t.Login(), Address: t.Address()}}
 		defer last.password.wipe()
 		if loginPre != nil {
 			last.password.preload(*loginPre)

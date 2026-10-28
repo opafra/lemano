@@ -11,7 +11,6 @@ import (
 	"io"
 	"os"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 )
@@ -76,9 +75,11 @@ const (
 	// SecretStored reads the password from a secret store, as
 	// secret://<name>.
 	SecretStored SecretKind = "secret"
-	// SecretAnsible asks Ansible for the password of an inventory host,
-	// each time it is needed, as ansible://<host>.
-	SecretAnsible SecretKind = "ansible"
+	// SecretExternal asks a program of its own for the password, as
+	// <scheme>://<anything>: the reference is opaque to Lemano, which
+	// only checks that it is well formed and passes it to the helper
+	// program of its scheme (see the credential helper protocol).
+	SecretExternal SecretKind = "external"
 )
 
 // SecretRef is a parsed password reference: where the password is, never
@@ -86,17 +87,22 @@ const (
 type SecretRef struct {
 	Kind SecretKind
 	// Value is the variable name for SecretEnv, the path for SecretFile,
-	// the secret's name for SecretStored and the inventory host name for
-	// SecretAnsible; empty for SecretPrompt.
+	// the secret's name for SecretStored and the whole reference for
+	// SecretExternal; empty for SecretPrompt.
 	Value string
-	// Inventories are the sources Ansible is asked about the host, as
-	// ansible-inventory -i takes them; only for SecretAnsible. Empty means
-	// Ansible's own default.
-	Inventories []string
-	// Config is the Ansible configuration file that was in effect when the
-	// reference was made, passed to Ansible as ANSIBLE_CONFIG; only for
-	// SecretAnsible. Empty means none was.
-	Config string
+	// Scheme is the scheme of a SecretExternal reference, the part before
+	// "://": letters and digits, lowercase. It names the helper program.
+	Scheme string
+}
+
+// Label names the kind of the reference for people and records: the kind,
+// or the scheme of an external reference. It never holds the part of the
+// reference that says where the password is.
+func (r SecretRef) Label() string {
+	if r.Kind == SecretExternal {
+		return r.Scheme
+	}
+	return string(r.Kind)
 }
 
 // String returns the reference in the form ParseSecretRef accepts.
@@ -106,31 +112,80 @@ func (r SecretRef) String() string {
 		return string(SecretPrompt)
 	case SecretStored:
 		return secretScheme + r.Value
-	case SecretAnsible:
-		return formatAnsibleRef(r.Value, r.Config, r.Inventories)
+	case SecretExternal:
+		return r.Value
 	}
 	return string(r.Kind) + ":" + r.Value
 }
 
 // errSecretSyntax never repeats what it rejects: it may be a password
 // written where a reference belongs.
-var errSecretSyntax = errors.New("a password is given as a reference, env:<NAME>, file:<path>, secret://<name>, ansible://<host> or prompt, never as the password itself")
+var errSecretSyntax = errors.New("a password is given as a reference, env:<NAME>, file:<path>, secret://<name>, <scheme>://<reference> for a credential helper, or prompt, never as the password itself")
+
+// Limits of an external reference.
+const (
+	maxExternalRef    = 4096
+	maxExternalScheme = 32
+)
+
+// ValidScheme reports whether s can be the scheme of an external
+// reference: one to 32 lowercase letters and digits, which is also what
+// names a sibling program.
+func ValidScheme(s string) bool {
+	if s == "" || len(s) > maxExternalScheme {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+// parseExternalRef parses <scheme>://<rest> of a scheme Lemano does not
+// know. Only its form is checked; what follows the scheme belongs to the
+// helper. Errors never repeat the input.
+func parseExternalRef(ref string) (SecretRef, bool, error) {
+	scheme, rest, found := strings.Cut(ref, "://")
+	if !found || !ValidScheme(scheme) {
+		return SecretRef{}, false, nil
+	}
+	switch scheme {
+	case "env", "file", string(SecretPrompt), "secret":
+		return SecretRef{}, true, fmt.Errorf("password %s:// is not a reference: write it as %s (see the password references in the target file reference)", scheme, builtinForm(scheme))
+	}
+	if rest == "" || len(ref) > maxExternalRef || strings.ContainsFunc(ref, isControl) {
+		return SecretRef{}, true, fmt.Errorf("password %s://: the reference is empty after the scheme, longer than %d characters, or has a control character", scheme, maxExternalRef)
+	}
+	return SecretRef{Kind: SecretExternal, Scheme: scheme, Value: ref}, true, nil
+}
+
+func builtinForm(scheme string) string {
+	switch scheme {
+	case "env":
+		return "env:<NAME>"
+	case "file":
+		return "file:<path>"
+	case "secret":
+		return "secret://<name>"
+	}
+	return "prompt"
+}
 
 // ParseSecretRef parses a password reference:
 //
-//	env:<NAME>    the environment variable NAME
-//	file:<path>   a file that only its owner can read
+//	env:<NAME>      the environment variable NAME
+//	file:<path>     a file that only its owner can read
 //	secret://<name> a secret stored in a secret store (see SecretProvider)
-//	ansible://<host>[?inventory=<source>]...  asked of Ansible
-//	prompt        asked on the terminal, once per target and command
+//	<scheme>://...  asked of the credential helper lemano-<scheme>
+//	prompt          asked on the terminal, once per target and command
 //
 // Errors never repeat the input.
 func ParseSecretRef(ref string) (SecretRef, error) {
 	switch {
 	case ref == string(SecretPrompt):
 		return SecretRef{Kind: SecretPrompt}, nil
-	case strings.HasPrefix(ref, ansibleScheme):
-		return parseAnsibleRef(strings.TrimPrefix(ref, ansibleScheme))
 	case strings.HasPrefix(ref, "env:"):
 		name := strings.TrimPrefix(ref, "env:")
 		if !validEnvName(name) {
@@ -150,6 +205,9 @@ func ParseSecretRef(ref string) (SecretRef, error) {
 		}
 		return SecretRef{Kind: SecretFile, Value: path}, nil
 	default:
+		if r, isExternal, err := parseExternalRef(ref); isExternal {
+			return r, err
+		}
 		return SecretRef{}, errSecretSyntax
 	}
 }
@@ -168,6 +226,10 @@ const (
 type PasswordRequest struct {
 	Ref     SecretRef
 	Purpose PasswordPurpose
+	// Dir is the folder of the target file the reference was read from,
+	// for a helper to read the relative paths in its references against;
+	// empty when the target did not come from a file.
+	Dir string
 	// Target, User and Address say whose password it is, for a prompt.
 	Target, User, Address string
 }
@@ -326,7 +388,7 @@ func (p *Passwords) Prefetch(ctx context.Context, reqs []PasswordRequest) []Pass
 		// Every request that names the same source goes in one batch.
 		group := []int{i}
 		for j := i + 1; j < len(reqs); j++ {
-			if !done[j] && sameSource(req.Ref, reqs[j].Ref) {
+			if !done[j] && sameSource(req.Ref, reqs[j].Ref) && req.Dir == reqs[j].Dir {
 				group = append(group, j)
 			}
 		}
@@ -350,7 +412,7 @@ func (p *Passwords) Prefetch(ctx context.Context, reqs []PasswordRequest) []Pass
 
 // sameSource reports whether two references name the same place to read.
 func sameSource(a, b SecretRef) bool {
-	return a.Kind == b.Kind && a.Value == b.Value && a.Config == b.Config && slices.Equal(a.Inventories, b.Inventories)
+	return a.Kind == b.Kind && a.Scheme == b.Scheme && a.Value == b.Value
 }
 
 // Password returns the password req names.

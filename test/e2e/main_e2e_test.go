@@ -52,8 +52,11 @@ func fail(format string, args ...any) int {
 	return 1
 }
 
-// prepareBinary returns the binary to test: the one LEMANO_BINARY names, or
-// one built from this checkout as a static binary, as a release is.
+// prepareBinary returns the binary to test: the one LEMANO_BINARY names (the
+// programs installed beside it, such as lemano-ansible, are run from its
+// folder), or
+// one built from this checkout as a static binary, as a release is, with the
+// programs that go with it in the same folder.
 func prepareBinary(dir string) (string, error) {
 	if given := os.Getenv(binaryEnv); given != "" {
 		abs, err := filepath.Abs(given)
@@ -72,13 +75,23 @@ func prepareBinary(dir string) (string, error) {
 		return "", fmt.Errorf("locate the repository root: %w", err)
 	}
 	out := filepath.Join(dir, "lemano")
-	cmd := exec.Command("go", "build", "-trimpath", "-o", out, "./cmd/lemano") //nolint:gosec // fixed arguments; the output path is in our own scratch folder
+	for _, program := range []struct{ out, pkg string }{{out, "./cmd/lemano"}, {filepath.Join(dir, "lemano-ansible"), "./cmd/lemano-ansible"}} {
+		if err := buildProgram(root, program.out, program.pkg); err != nil {
+			return "", err
+		}
+	}
+	return out, nil
+}
+
+// buildProgram builds one package of this checkout as a static binary.
+func buildProgram(root, out, pkg string) error {
+	cmd := exec.Command("go", "build", "-trimpath", "-o", out, pkg) //nolint:gosec // fixed arguments; the output path is in our own scratch folder
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	var output bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &output
 	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("build lemano in %s: %w\n%s", root, err, output.String())
+		return fmt.Errorf("build %s in %s: %w\n%s", pkg, root, err, output.String())
 	}
-	return out, nil
+	return nil
 }

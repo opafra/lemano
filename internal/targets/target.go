@@ -78,13 +78,15 @@ type Connector struct {
 	// file does not say.
 	SSHConfig bool
 	// Password and SudoPassword are references to the login password and
-	// to the password sudo asks for (see [connector.ParseSecretRef]; the
-	// inventories of an ansible: reference are relative to the file),
+	// to the password sudo asks for (see [connector.ParseSecretRef]),
 	// never passwords; empty when the file does not say. A relative
 	// file: path has been made absolute against the declaring file's
 	// directory.
 	Password     string
 	SudoPassword string
+	// ReferenceDir is the declaring file's directory, for a credential
+	// helper to read the relative paths of its references against.
+	ReferenceDir string
 	// ProxyJump is spec.connector.proxyJump as written (OpenSSH's
 	// [user@]host[:port] list, or "none"); empty when the file does not
 	// say. [ParseProxyJump] splits it.
@@ -160,6 +162,7 @@ func (t Target) ToConnector() connector.Target {
 
 		Password:     t.Connector.Password,
 		SudoPassword: t.Connector.SudoPassword,
+		ReferenceDir: t.Connector.ReferenceDir,
 
 		ProxyJump:    t.Connector.ProxyJump,
 		ProxyCommand: t.Connector.ProxyCommand,

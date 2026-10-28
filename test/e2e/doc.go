@@ -21,7 +21,8 @@
 //
 // Other environment variables:
 //
-//   - LEMANO_BINARY: a binary to test instead of building one.
+//   - LEMANO_BINARY: a binary to test instead of building one; the programs
+//     installed beside lemano (lemano-ansible) must be in its folder.
 //   - LEMANO_E2E_REBOOT=1: also run the test that reboots the virtual
 //     machine. Containers share the host kernel's boot ID and cannot
 //     reboot, so only the virtual machine tier can run it.

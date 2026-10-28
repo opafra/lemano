@@ -120,6 +120,10 @@ type Target struct {
 	// SudoPassword is a reference to the password sudo asks for; empty
 	// means sudo -n only.
 	SudoPassword string
+	// ReferenceDir is the folder of the target file the password
+	// references were read from; a credential helper reads the relative
+	// paths of a reference against it. Empty when there is no file.
+	ReferenceDir string
 }
 
 // AuthReporter is implemented by sessions that can say which passwords

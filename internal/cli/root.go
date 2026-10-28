@@ -154,9 +154,9 @@ Exit codes:
   7    partial: a pass completed but could not read everything (on a
        target with privilege: user, what it cannot read for lack of
        privilege is skipped (needs root) and does not count); also
-       target import ansible, when a host could not be imported, and
        revert, when a change was not applied (a file changed since the
-       preview, a failed validation)
+       preview, a failed validation); programs that extend lemano use it
+       for their own partial results
   8    changed: only with --detailed-exitcode: discover, when at least one
        generation was written and nothing failed; summary, when at least
        one target needs attention
@@ -236,6 +236,7 @@ func (a *app) getClient() (client.Interface, error) {
 
 		PasswordPrompt:     a.passwordPrompt,
 		SudoPasswordPrompt: a.sudoPasswordPrompt,
+		HelperDir:          a.opts.SiblingDir,
 		EngineVersion:      a.opts.Version,
 		Logger:             logger,
 		Getenv:             a.opts.Getenv,

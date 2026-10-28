@@ -89,8 +89,9 @@ type ConnectorSpec struct {
 	// user's ssh configuration; nil means true.
 	SSHConfig *bool `json:"sshConfig,omitempty"`
 	// Password and SudoPassword are the kinds of the target file's
-	// password references (env, file, secret, ansible, prompt): never the reference's
-	// variable or path, never a password.
+	// password references (env, file, secret, prompt, or the scheme of a
+	// credential helper): never the reference's variable or path, never a
+	// password.
 	Password     string `json:"password,omitempty"`
 	SudoPassword string `json:"sudoPassword,omitempty"`
 	// Defaulted names the settings the target file leaves out (port,
@@ -157,9 +158,10 @@ type Connection struct {
 	ProxyCommand bool `json:"proxyCommand,omitempty"`
 	// ConnectTimeout is the connect timeout in effect, as a Go duration.
 	ConnectTimeout string `json:"connectTimeout,omitempty"`
-	// Password is the kind of the password reference (env, file,
-	// secret, ansible, prompt) when the login used the password; SudoPassword the same
-	// when a script ran under sudo with the sudo password.
+	// Password is the kind of the password reference (env, file, secret,
+	// prompt, or the scheme of a credential helper) when the login used
+	// the password; SudoPassword the same when a script ran under sudo with
+	// the sudo password.
 	Password     string `json:"password,omitempty"`
 	SudoPassword string `json:"sudoPassword,omitempty"`
 	// Sources says where each setting came from: target (the target
