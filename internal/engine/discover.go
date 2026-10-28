@@ -253,6 +253,7 @@ func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Conn
 	if outside != nil {
 		p.outside = outside
 		p.rec.OutsideRun, p.rec.OutsidePhase = outside.ID, store.OutsidePhase(outside.Phase)
+		p.rec.OutsideTool, p.rec.OutsideTitle, p.rec.OutsideUnit, p.rec.OutsideBy = outside.Tool, outside.Title, outside.Unit, e.actor
 	}
 	p.rec.StartedAt = p.start
 	p.result = v1alpha1.DiscoverResult{Target: name, PassID: p.rec.ID}
@@ -682,7 +683,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if p.outside != nil && p.outside.Phase == v1alpha1.RunAfter {
 		g.Trigger.Type = store.TriggerRun
 		g.Trigger.Outside = &store.OutsideRun{
-			Tool: p.outside.Tool, ID: p.outside.ID, Title: p.outside.Title, Meta: maps.Clone(p.outside.Meta),
+			Tool: p.outside.Tool, ID: p.outside.ID, Title: p.outside.Title, Unit: p.outside.Unit, Meta: maps.Clone(p.outside.Meta),
 		}
 	}
 	if hasGen && !newLife {

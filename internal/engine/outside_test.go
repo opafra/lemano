@@ -4,12 +4,14 @@
 package engine
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/connector/fake"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
 	"github.com/opafra/lemano/internal/testutil"
@@ -46,7 +48,7 @@ func TestOutsideRun(t *testing.T) {
 	)
 	tg := target("web-07", nil)
 	runPass(t, h, tg, nil)
-	run := v1alpha1.OutsideRun{Tool: "ansible", ID: "r-1", Title: "site.yml", Meta: map[string]string{"playbook": "site.yml"}}
+	run := v1alpha1.OutsideRun{Tool: "ansible", ID: "r-1", Title: "site.yml", Unit: "task", Meta: map[string]string{"playbook": "site.yml"}}
 	before := run
 	before.Phase = v1alpha1.RunBefore
 	clock.t = clock.t.Add(time.Minute)
@@ -82,7 +84,7 @@ func TestOutsideRun(t *testing.T) {
 	}
 	gs := hist.Generations[1]
 	if gs.Trigger != v1alpha1.TriggerRun || gs.Run == nil || gs.Run.Title != "site.yml" ||
-		!strings.HasPrefix(gs.Summary, "ansible run site.yml") || !strings.HasSuffix(gs.Summary, "attributed to the run: 2, 1 named by it") {
+		gs.Summary != "ansible run site.yml by tester: 2 changed; all 2 by the run, 1 matched to the task that made them" {
 		t.Errorf("history = %+v", gs)
 	}
 }
@@ -116,6 +118,82 @@ func TestOutsideRunWithoutItsPassBefore(t *testing.T) {
 	}
 	if a := attributions(t, h, 1)["File//etc/app.conf"]; a.Confidence == v1alpha1.ConfidenceRun || a.Run != nil {
 		t.Errorf("app.conf = %+v, want it attributed as any change", a)
+	}
+}
+
+// TestOutsideRunWhosePassBeforeFailed: the run's own pass before did not
+// see the target whole, so the period since the last good pass holds more
+// than the run: no change is attributed to it.
+func TestOutsideRunWhosePassBeforeFailed(t *testing.T) {
+	h := newBuiltinHarness(t)
+	clock := &fakeClock{t: time.Date(2026, 10, 28, 10, 0, 0, 0, time.UTC)}
+	h.eng.now = clock.now
+	v1, v2 := []byte("level=1\n"), []byte("level=2\n")
+	h.host("web-07",
+		inventory(builtinFile("/etc/app.conf", v1)),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v1}),
+		fake.Response{Err: errors.New("the script was cut")},
+		inventory(builtinFile("/etc/app.conf", v2)),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v2}),
+		evidenceResponse(clock.t.Add(2*time.Minute), ""),
+	)
+	tg := target("web-07", nil)
+	runPass(t, h, tg, nil)
+	clock.t = clock.t.Add(time.Minute)
+	if r := runPass(t, h, tg, &v1alpha1.OutsideRun{Tool: "ansible", ID: "r-3", Phase: v1alpha1.RunBefore}); r.Generation != nil ||
+		r.Result == v1alpha1.PassUnchanged || r.Result == v1alpha1.PassChanged {
+		t.Fatalf("the pass before should have failed: %+v", r)
+	}
+	clock.t = clock.t.Add(time.Minute)
+	r := runPass(t, h, tg, &v1alpha1.OutsideRun{Tool: "ansible", ID: "r-3", Phase: v1alpha1.RunAfter,
+		Hints: []v1alpha1.RunHint{{Path: "/etc/app.conf", Note: "Deploy"}}})
+	if r.Generation == nil {
+		t.Fatalf("pass after = %+v", r)
+	}
+	if a := attributions(t, h, 1)["File//etc/app.conf"]; a.Confidence == v1alpha1.ConfidenceRun {
+		t.Errorf("app.conf = %+v: attributed to a run whose pass before failed", a)
+	}
+}
+
+// TestOutsideRunThatChangedNothing: no generation, but history lists the
+// run with its pass and no seq, and the summary names it.
+func TestOutsideRunThatChangedNothing(t *testing.T) {
+	h := newBuiltinHarness(t)
+	clock := &fakeClock{t: time.Date(2026, 10, 28, 10, 0, 0, 0, time.UTC)}
+	h.eng.now = clock.now
+	v1 := []byte("level=1\n")
+	h.host("web-07",
+		inventory(builtinFile("/etc/app.conf", v1)),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v1}),
+		inventory(builtinFile("/etc/app.conf", v1)),
+		inventory(builtinFile("/etc/app.conf", v1)),
+	)
+	tg := target("web-07", nil)
+	runPass(t, h, tg, nil)
+	run := v1alpha1.OutsideRun{Tool: "ansible", ID: "r-4", Title: "site.yml", Unit: "task", Phase: v1alpha1.RunBefore}
+	clock.t = clock.t.Add(time.Minute)
+	runPass(t, h, tg, &run)
+	run.Phase = v1alpha1.RunAfter
+	clock.t = clock.t.Add(time.Minute)
+	r := runPass(t, h, tg, &run)
+	hist, err := h.eng.History(t.Context(), "web-07", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(hist.Generations) != 1 || len(hist.Runs) != 1 {
+		t.Fatalf("generations %d, runs %+v", len(hist.Generations), hist.Runs)
+	}
+	got := hist.Runs[0]
+	if got.PassID != r.PassID || got.Generation != nil || got.Result != v1alpha1.PassUnchanged ||
+		got.Summary != "ansible run site.yml by tester: nothing changed" || got.Unit != "task" {
+		t.Errorf("run = %+v", got)
+	}
+	sum, err := h.eng.Summary(t.Context(), SummaryInput{Since: "1h"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sum.Targets) != 1 || len(sum.Targets[0].Runs) != 1 || sum.Targets[0].Runs[0].Summary != got.Summary {
+		t.Errorf("summary = %+v", sum.Targets)
 	}
 }
 

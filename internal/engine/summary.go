@@ -165,7 +165,7 @@ func (e *Engine) targetSummary(ctx context.Context, t v1alpha1.Target, now, sinc
 	if c := status.Coverage; c != nil {
 		ts.KindsNotRead = len(c.KindsFailed) + len(c.KindsSkipped) + len(c.KindsUnsupported)
 	}
-	if err := e.summaryPasses(ctx, &ts, t, now); err != nil {
+	if err := e.summaryPasses(ctx, &ts, t, now, since); err != nil {
 		return ts, err
 	}
 	sums, err := e.store.History(ctx, name)
@@ -424,10 +424,17 @@ func changeGroups(d v1alpha1.ObjectDiff, cause map[string]v1alpha1.GroupAttribut
 
 // summaryPasses fills what the target's passes say: the latest complete
 // one, and why the target was not seen as expected.
-func (e *Engine) summaryPasses(ctx context.Context, ts *v1alpha1.TargetSummary, t v1alpha1.Target, now time.Time) error {
+func (e *Engine) summaryPasses(ctx context.Context, ts *v1alpha1.TargetSummary, t v1alpha1.Target, now, since time.Time) error {
 	passes, err := e.store.Passes(ctx, t.Metadata.Name, time.Time{})
 	if err != nil {
 		return err
+	}
+	// The runs of other tools in the period that wrote no generation:
+	// one that changed nothing is worth a line, as is one not read after.
+	for _, r := range runPasses(passes, nil) {
+		if r.Generation == nil && !r.StartedAt.Before(since) {
+			ts.Runs = append(ts.Runs, r)
+		}
 	}
 	for i := len(passes) - 1; i >= 0; i-- {
 		if r := passes[i].Result; r == store.PassChanged || r == store.PassUnchanged {

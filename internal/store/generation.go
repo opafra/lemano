@@ -102,6 +102,7 @@ type OutsideRun struct {
 	Tool  string            `json:"tool"`
 	ID    string            `json:"id"`
 	Title string            `json:"title,omitempty"`
+	Unit  string            `json:"unit,omitempty"`
 	Meta  map[string]string `json:"meta,omitempty"`
 }
 

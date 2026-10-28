@@ -52,6 +52,10 @@ type Pass struct {
 	// run; both are empty for an ordinary pass.
 	OutsideRun   string
 	OutsidePhase OutsidePhase
+	// OutsideTool, OutsideTitle, OutsideUnit and OutsideBy describe the
+	// run, as history shows it: the tool, the run's title, the noun of
+	// its units of work, and who ran it. Empty for an ordinary pass.
+	OutsideTool, OutsideTitle, OutsideUnit, OutsideBy string
 }
 
 // OutsidePhase says when a pass was taken around a run of another tool.
@@ -171,12 +175,14 @@ func insertPass(ctx context.Context, db execer, p Pass) error {
 	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO passes
 		(id, target, run, started_at, duration_ms, result, rebooted, privilege, generation,
-		 boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase,
+		 outside_tool, outside_title, outside_unit, outside_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.Target, nullString(p.Run), p.StartedAt.UnixMilli(), p.Duration.Milliseconds(),
 		string(p.Result), p.Rebooted, nullString(string(p.Privilege)), p.Generation,
 		nullString(p.BootAppID), p.UptimeSeconds,
-		string(kinds), string(errs), nullString(p.OutsideRun), nullString(string(p.OutsidePhase))); err != nil {
+		string(kinds), string(errs), nullString(p.OutsideRun), nullString(string(p.OutsidePhase)),
+		nullString(p.OutsideTool), nullString(p.OutsideTitle), nullString(p.OutsideUnit), nullString(p.OutsideBy)); err != nil {
 		return fmt.Errorf("insert pass %s: %w", p.ID, err)
 	}
 	return nil
@@ -186,7 +192,8 @@ func insertPass(ctx context.Context, db execer, p Pass) error {
 //
 //nolint:gosec // G101: the name is about discovery passes, not passwords
 const passColumns = `id, target, run, started_at, duration_ms, result, rebooted, privilege,
-	generation, boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase`
+	generation, boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase,
+	outside_tool, outside_title, outside_unit, outside_by`
 
 // Passes returns the passes of target that started at or after since, in
 // the order they started. The zero time returns them all.
@@ -251,13 +258,18 @@ func scanPass(sc scanner) (Pass, error) {
 		errs     string
 		oRun     sql.NullString
 		oPhase   sql.NullString
+		oTool    sql.NullString
+		oTitle   sql.NullString
+		oUnit    sql.NullString
+		oBy      sql.NullString
 	)
 	if err := sc.Scan(&p.ID, &p.Target, &run, &started, &duration, &result, &p.Rebooted,
-		&priv, &gen, &boot, &uptime, &kinds, &errs, &oRun, &oPhase); err != nil {
+		&priv, &gen, &boot, &uptime, &kinds, &errs, &oRun, &oPhase, &oTool, &oTitle, &oUnit, &oBy); err != nil {
 		return Pass{}, err
 	}
 	p.Run = run.String
 	p.OutsideRun, p.OutsidePhase = oRun.String, OutsidePhase(oPhase.String)
+	p.OutsideTool, p.OutsideTitle, p.OutsideUnit, p.OutsideBy = oTool.String, oTitle.String, oUnit.String, oBy.String
 	p.StartedAt = time.UnixMilli(started).UTC()
 	p.Duration = time.Duration(duration) * time.Millisecond
 	p.Result = PassResult(result)

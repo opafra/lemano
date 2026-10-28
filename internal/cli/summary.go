@@ -209,6 +209,9 @@ func printTargetSummary(w io.Writer, s *v1alpha1.Summary, t v1alpha1.TargetSumma
 			changes = append(changes, fmt.Sprintf("generation %d: %s", g.Seq, g.Summary))
 		}
 	}
+	for _, r := range t.Runs {
+		changes = append(changes, r.Summary)
+	}
 	if len(t.Facts) > 0 {
 		changes = append(changes, "facts changed: "+strings.Join(t.Facts, ", "))
 	}

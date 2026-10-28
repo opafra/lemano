@@ -60,9 +60,22 @@ func printHistory(cmd *cobra.Command, h *v1alpha1.History, passes bool) error {
 		_, _ = fmt.Fprintf(out, "%s has no generations yet\n", h.Target)
 	} else {
 		t := newTable(out, "SEQ", "CREATED", "TRIGGER", "STATUS", "SUMMARY")
+		// A run that wrote no generation is a line of its own, with no
+		// seq, in time order among the generations.
+		runs := h.Runs
+		emitRuns := func(before *time.Time) {
+			for len(runs) > 0 && (before == nil || runs[0].StartedAt.Before(*before)) {
+				if r := runs[0]; r.Generation == nil {
+					t.row("-", timestamp(r.StartedAt), v1alpha1.TriggerRun, string(r.Result), r.Summary)
+				}
+				runs = runs[1:]
+			}
+		}
 		for _, g := range h.Generations {
+			emitRuns(&g.CreatedAt)
 			t.row(strconv.FormatInt(g.Seq, 10), timestamp(g.CreatedAt), g.Trigger, g.Status, g.Summary)
 		}
+		emitRuns(nil)
 		if err := t.flush(); err != nil {
 			return err
 		}

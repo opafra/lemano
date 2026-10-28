@@ -107,6 +107,10 @@ type TargetSummary struct {
 	// Generations are the generations written in the period, oldest
 	// first.
 	Generations []SummaryGeneration `json:"generations,omitempty"`
+	// Runs are the runs of other tools in the period whose pass after
+	// wrote no generation: a run that changed nothing (result unchanged),
+	// or one the pass after could not read. They have no seq.
+	Runs []RunPass `json:"runs,omitempty"`
 	// Facts are the facts that differ between From and To, by their
 	// dotted name; their values are left out.
 	Facts []string `json:"facts,omitempty"`

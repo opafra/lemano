@@ -117,19 +117,104 @@ func runRef(o *store.OutsideRun) *v1alpha1.RunRef {
 	if o == nil {
 		return nil
 	}
-	return &v1alpha1.RunRef{Tool: o.Tool, ID: o.ID, Title: o.Title, Meta: maps.Clone(o.Meta)}
+	return &v1alpha1.RunRef{Tool: o.Tool, ID: o.ID, Title: o.Title, Unit: o.Unit, Meta: maps.Clone(o.Meta)}
 }
 
-// runSummary says what a generation of trigger run records, before the
-// rest of its summary: "ansible run site.yml by alice".
+// runName says which run it was and who ran it: "ansible run site.yml by
+// alice".
+func runName(tool, id, title, by string) string {
+	s := tool + " run " + cmp.Or(title, id)
+	if by != "" {
+		s += " by " + by
+	}
+	return s
+}
+
+// runSummary names the run a generation of trigger run records.
 func runSummary(g store.Generation) string {
 	o := g.Trigger.Outside
 	if o == nil {
 		return ""
 	}
-	s := o.Tool + " run " + cmp.Or(o.Title, o.ID)
-	if g.Trigger.Actor != nil && g.Trigger.Actor.ID != "" {
-		s += " by " + g.Trigger.Actor.ID
+	var by string
+	if g.Trigger.Actor != nil {
+		by = g.Trigger.Actor.ID
 	}
-	return s
+	return runName(o.Tool, o.ID, o.Title, by)
+}
+
+// runChanges says what a generation read after a run holds, plainly: "2
+// added, 3 changed", with the facts that changed.
+func runChanges(facts []string, objs v1alpha1.ObjectDiff) string {
+	var parts []string
+	for _, c := range []struct {
+		n    int
+		verb string
+	}{{len(objs.Added), "added"}, {len(objs.Removed), "removed"}, {len(objs.Changed), "changed"}} {
+		if c.n > 0 {
+			parts = append(parts, fmt.Sprintf("%d %s", c.n, c.verb))
+		}
+	}
+	if len(facts) > 0 {
+		parts = append(parts, "facts changed: "+strings.Join(facts, ", "))
+	}
+	if len(parts) == 0 {
+		return "nothing changed"
+	}
+	return strings.Join(parts, ", ")
+}
+
+// runAttributionNote says how the changes of a generation read after a
+// run are attributed: "; all 5 by the run, 4 matched to the task that
+// made them". The noun is the run's own unit, "step" when it gave none.
+func runAttributionNote(c *v1alpha1.AttributionCounts, o *store.OutsideRun) string {
+	if c == nil {
+		return ""
+	}
+	total := c.Run + c.Package + c.Evidence + c.Unknown
+	if c.Run == 0 {
+		return fmt.Sprintf("; not attributed to the run (no pass was taken just before it): %d package, %d evidence, %d unknown",
+			c.Package, c.Evidence, c.Unknown)
+	}
+	unit := "step"
+	if o != nil && o.Unit != "" {
+		unit = o.Unit
+	}
+	all := fmt.Sprintf("all %d", c.Run)
+	if c.Run != total {
+		all = fmt.Sprintf("%d of %d", c.Run, total)
+	}
+	return fmt.Sprintf("; %s by the run, %d matched to the %s that made them", all, c.Named, unit)
+}
+
+// runPasses lists the passes taken right after a run of another tool,
+// with a summary for each that wrote no generation; one that wrote a
+// generation takes that generation's summary.
+func runPasses(passes []store.Pass, gens []v1alpha1.GenerationSummary) []v1alpha1.RunPass {
+	bySeq := map[int64]string{}
+	for _, g := range gens {
+		bySeq[g.Seq] = g.Summary
+	}
+	var out []v1alpha1.RunPass
+	for _, p := range passes {
+		if p.OutsidePhase != store.OutsideAfter {
+			continue
+		}
+		rp := v1alpha1.RunPass{
+			PassID: p.ID, StartedAt: p.StartedAt, Tool: p.OutsideTool, ID: p.OutsideRun,
+			Title: p.OutsideTitle, Unit: p.OutsideUnit, By: p.OutsideBy,
+			Result: v1alpha1.PassResult(p.Result), Generation: p.Generation,
+		}
+		name := runName(p.OutsideTool, p.OutsideRun, p.OutsideTitle, p.OutsideBy)
+		switch {
+		case p.Generation != nil:
+			rp.Summary = bySeq[*p.Generation]
+		case p.Result == store.PassUnchanged:
+			rp.Summary = name + ": nothing changed"
+		default:
+			rp.Summary = name + ": not read after the run (" + string(p.Result) + ")"
+		}
+		out = append(out, rp)
+	}
+	return out
 }

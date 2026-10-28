@@ -29,6 +29,11 @@ type History struct {
 	// BlindWindows are the periods in which the target was not seen; set
 	// only when passes were asked for.
 	BlindWindows []BlindWindow `json:"blindWindows,omitempty"`
+	// Runs lists every pass taken right after a run of another tool,
+	// oldest first, whether it wrote a generation or not: an entry with
+	// no generation and result unchanged is a run that changed nothing.
+	// It has no seq, since no generation was written.
+	Runs []RunPass `json:"runs,omitempty"`
 }
 
 // GenerationSummary is one line of a history.

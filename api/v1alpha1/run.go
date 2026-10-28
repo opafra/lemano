@@ -6,6 +6,7 @@ package v1alpha1
 import (
 	"fmt"
 	"regexp"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -56,6 +57,10 @@ type OutsideRun struct {
 	Phase string `json:"phase"`
 	// Title says what ran, in a few words, as history shows it.
 	Title string `json:"title,omitempty"`
+	// Unit is the tool's noun for one unit of its work, the thing a hint's
+	// note names ("task"); history says "step" when it is empty. Lowercase
+	// letters and spaces, at most 32 bytes.
+	Unit string `json:"unit,omitempty"`
 	// Meta holds what the tool records about the run, as text.
 	Meta map[string]string `json:"meta,omitempty"`
 	// Hints name, after the run, what the run itself changed.
@@ -87,16 +92,46 @@ type RunRef struct {
 	Tool  string            `json:"tool"`
 	ID    string            `json:"id"`
 	Title string            `json:"title,omitempty"`
+	Unit  string            `json:"unit,omitempty"`
 	Meta  map[string]string `json:"meta,omitempty"`
 }
 
-var toolName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+// RunPass is a pass taken right after a run of another tool, whether or
+// not it wrote a generation: history lists them so that a run that
+// changed nothing (Result unchanged, no Generation) can be told from a
+// run that was not recorded (no entry at all), and a run whose pass
+// failed (Result unreachable or partial, with Error) is seen too.
+type RunPass struct {
+	// PassID is the pass; StartedAt when it started.
+	PassID    string    `json:"passId"`
+	StartedAt time.Time `json:"startedAt"`
+	// Tool, ID, Title and Unit describe the run as the tool did.
+	Tool  string `json:"tool"`
+	ID    string `json:"id"`
+	Title string `json:"title,omitempty"`
+	Unit  string `json:"unit,omitempty"`
+	// By is who ran it, when known.
+	By string `json:"by,omitempty"`
+	// Result is the pass's result; Generation the generation it wrote,
+	// nil when it wrote none.
+	Result     PassResult `json:"result"`
+	Generation *int64     `json:"generation,omitempty"`
+	// Summary says the same in a few words, as history prints it.
+	Summary string `json:"summary"`
+}
+
+var (
+	toolName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
+	unitName = regexp.MustCompile(`^[a-z][a-z ]{0,31}$`)
+)
 
 // Validate checks that r is well formed and within its bounds.
 func (r *OutsideRun) Validate() error {
 	switch {
 	case !toolName.MatchString(r.Tool):
 		return fmt.Errorf("run tool %q: use 1 to 32 lowercase letters, digits and dashes", r.Tool)
+	case r.Unit != "" && !unitName.MatchString(r.Unit):
+		return fmt.Errorf("run unit %q: use 1 to 32 lowercase letters and spaces", r.Unit)
 	case r.Phase != RunBefore && r.Phase != RunAfter:
 		return fmt.Errorf("run phase %q: use %s or %s", r.Phase, RunBefore, RunAfter)
 	case r.Phase == RunBefore && len(r.Hints) > 0:

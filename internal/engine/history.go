@@ -58,12 +58,13 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		h.Generations = append(h.Generations, gs)
 		prev = &g
 	}
-	if !withPasses {
-		return h, nil
-	}
 	passes, err := e.store.Passes(ctx, name, time.Time{})
 	if err != nil {
 		return nil, err
+	}
+	h.Runs = runPasses(passes, h.Generations)
+	if !withPasses {
+		return h, nil
 	}
 	h.Passes = []v1alpha1.Pass{}
 	for _, p := range passes {
@@ -118,6 +119,9 @@ func (e *Engine) generationSummary(ctx context.Context, prev *store.Generation, 
 			return gs, err
 		}
 		gs.Summary = summarise(gs.Changed, objs, prev.TargetUID != g.TargetUID, g.TargetUID)
+		if g.Trigger.Type == store.TriggerRun {
+			gs.Summary = runChanges(gs.Changed, objs)
+		}
 		if note := kindsNote(kinds); note != "" {
 			gs.Summary += "; " + note
 		}
@@ -129,10 +133,11 @@ func (e *Engine) generationSummary(ctx context.Context, prev *store.Generation, 
 	if gs.Attribution, err = attributionCounts(g); err != nil {
 		return gs, err
 	}
-	gs.Summary += attributionNote(gs.Attribution)
 	if g.Trigger.Type == store.TriggerRun {
 		gs.Run = runRef(g.Trigger.Outside)
-		gs.Summary = runSummary(g) + ": " + gs.Summary
+		gs.Summary = runSummary(g) + ": " + gs.Summary + runAttributionNote(gs.Attribution, g.Trigger.Outside)
+	} else {
+		gs.Summary += attributionNote(gs.Attribution)
 	}
 	if g.Trigger.Type == store.TriggerRevert || g.Trigger.Type == store.TriggerTrial {
 		// What a revert or a trial did is the point of its generation;
