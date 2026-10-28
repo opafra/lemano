@@ -21,14 +21,18 @@ description:
   - Runs in check mode are not recorded.
   - The plugin only runs the lemano command, C(lemano ansible record), with
     a JSON request on its standard input. A failure of Lemano is a warning
-    and never fails the play.
-  - Hosts are matched to Lemano targets by the label C(ansible.lemano.host)
-    that C(lemano ansible import) writes, else by their inventory name.
-    Hosts with no target are named once and not recorded.
+    and never fails the play. At the end of the run, one or two lines say
+    which hosts were recorded and which were not, and why.
+  - Lemano reaches each host with the connection settings of the run's own
+    inventory, read again with ansible-inventory, so passwords and proxy
+    commands work as they do for Ansible. A host with no Lemano target gets
+    one, named as C(lemano ansible import) names it. Its host key is checked
+    against the user's own known_hosts files, else pinned on first sight; a
+    key that differs from the pinned one is always refused.
 version_added: 0.1.0
 requirements:
   - lemano and lemano-ansible installed on the controller, side by side
-  - a target for each host to record, discovered once with lemano discover
+  - a Lemano store (C(lemano init))
 options:
   lemano:
     description: The lemano command to run, a path or a name found on PATH.
@@ -41,16 +45,24 @@ options:
         key: lemano
   targets:
     description:
-      - A folder of target files to read the hosts' targets from.
-      - Without it, the copies of the targets the store keeps are used; a
-        target whose file names a password or a proxy command needs its
-        folder, since the store does not keep them.
+      - A folder of target files to read the hosts' targets from, instead
+        of the run's inventory.
     type: path
     env:
       - name: LEMANO_ANSIBLE_TARGETS
     ini:
       - section: callback_lemano
         key: targets
+  create_targets:
+    description:
+      - Give a host that has no Lemano target one, made from the inventory.
+    type: bool
+    default: true
+    env:
+      - name: LEMANO_ANSIBLE_CREATE_TARGETS
+    ini:
+      - section: callback_lemano
+        key: create_targets
   baseline:
     description:
       - Move the baseline of each host the run touched without a failure to
@@ -63,7 +75,10 @@ options:
       - section: callback_lemano
         key: baseline
   timeout:
-    description: How long, in seconds, one call of lemano may take.
+    description:
+      - How long, in seconds, one call of lemano may take. A host that
+        another lemano command is reading or changing is waited for up to
+        half of it, then reported as busy.
     type: int
     default: 900
     env:
@@ -173,6 +188,27 @@ class LemanoError(Exception):
     """Lemano could not record."""
 
 
+def recorded_text(h):
+    """Say in a few words what the pass after the run recorded on a host:
+    "web1 (generation 12: 2 added, 3 changed; baseline moved)"."""
+    if h.get("generation") is not None:
+        parts = ["%d %s" % (h[k], k) for k in ("added", "removed", "changed") if h.get(k)]
+        what = "generation %d: %s" % (h["generation"], ", ".join(parts) or "changes")
+    elif h.get("nothingChanged"):
+        what = "nothing changed"
+    else:
+        what = "read in part (%s)" % (h.get("result") or "partial")
+    if h.get("created"):
+        what += "; new target"
+    if h.get("baseline"):
+        what += "; baseline moved"
+    return "%s (%s)" % (h.get("host"), what)
+
+
+def not_recorded_text(host, reason):
+    return "%s (%s)" % (host, reason)
+
+
 class CallbackModule(CallbackBase):
     CALLBACK_VERSION = 2.0
     CALLBACK_TYPE = "notification"
@@ -186,9 +222,14 @@ class CallbackModule(CallbackBase):
         self.playbook = ""
         self.plays = []
         self.begun = []
-        self.named = set()
+        self.not_recorded = {}
+        self.created = set()
         self.check = False
-        self.disabled = False
+        # Not named "disabled": Ansible stops calling a callback whose
+        # disabled attribute is set, and the end-of-run line must still be
+        # printed.
+        self.stopped = False
+        self.failure = ""
         self.meta = {}
 
     # The run.
@@ -199,34 +240,48 @@ class CallbackModule(CallbackBase):
 
     def v2_playbook_on_play_start(self, play):
         self.plays.append(play.get_name())
-        if self.check or self.disabled:
+        if self.check or self.stopped:
             return
         try:
             hosts = self.play_hosts(play)
-            new = [h for h in hosts if h not in self.begun and h not in self.named]
+            new = [h for h in hosts if h not in self.begun and h not in self.not_recorded]
             if not new:
                 return
-            resp = self.call("begin", {"run": self.run(), "hosts": new, "targets": self.option("targets")})
-            self.note_response(resp)
-            for h in resp.get("hosts") or []:
-                if not h.get("error") and h.get("host") not in self.begun:
-                    self.begun.append(h["host"])
+            req = dict(self.source(), run=self.run(), hosts=new)
+            for h in self.call("begin", req).get("hosts") or []:
+                if h.get("recorded"):
+                    if h.get("created"):
+                        self.created.add(h["host"])
+                    if h["host"] not in self.begun:
+                        self.begun.append(h["host"])
+                else:
+                    self.skip(h)
         except Exception as e:  # never stop the play
-            self.warn(e)
+            self.fail(e)
 
     def v2_playbook_on_stats(self, stats):
-        if self.check or self.disabled or not self.begun:
+        if self.check:
             return
+        recorded = []
         try:
-            req = {
-                "run": self.run(),
-                "hosts": self.collector.host_results(self.begun),
-                "targets": self.option("targets"),
-                "baseline": bool(self.option("baseline")),
-            }
-            self.note_response(self.call("end", req))
+            if self.begun and not self.stopped:
+                req = dict(self.source(), run=self.run(), hosts=self.collector.host_results(self.begun),
+                           baseline=bool(self.option("baseline")))
+                for h in self.call("end", req).get("hosts") or []:
+                    if h.get("recorded"):
+                        recorded.append(recorded_text(dict(h, created=h.get("created") or h["host"] in self.created)))
+                        if h.get("reason"):
+                            self._display.warning("lemano: %s: %s" % (h["host"], h["reason"]))
+                    else:
+                        self.skip(h)
         except Exception as e:  # never stop the play
-            self.warn(e)
+            self.fail(e)
+        # A host the run reached that had no pass before it: added during
+        # the run, after its play started.
+        for host in self.collector.hosts:
+            if host not in self.begun and host not in self.not_recorded and not self.failure:
+                self.skip({"host": host, "reason": "no pass before the run (added during the run)"})
+        self.report(recorded)
 
     # The tasks.
 
@@ -269,6 +324,23 @@ class CallbackModule(CallbackBase):
         inventory = play.get_variable_manager()._inventory
         return [h.get_name() for h in inventory.get_hosts(play.hosts)]
 
+    def source(self):
+        """Return where lemano finds the hosts' connection settings: the
+        run's inventory sources, absolute when they are paths, or the
+        targets folder the options name."""
+        inventories = []
+        for i in (context.CLIARGS or {}).get("inventory") or ():
+            path = os.path.expanduser(i)
+            inventories.append(os.path.abspath(path) if os.path.exists(path) else i)
+        create = self.option("create_targets")
+        return {
+            "inventories": inventories,
+            "cwd": os.getcwd(),
+            "targets": self.option("targets") or "",
+            "createTargets": True if create is None else bool(create),
+            "lockWait": int(self.option("timeout") or 900) // 2,
+        }
+
     def run(self):
         if not self.meta:
             commit, clean = git_state(self.playbook)
@@ -287,23 +359,41 @@ class CallbackModule(CallbackBase):
             proc = subprocess.run(cmd, input=json.dumps(request), capture_output=True, text=True,
                                   timeout=int(self.option("timeout") or 900), check=False)
         except FileNotFoundError:
-            self.disabled = True
-            raise LemanoError("%s not found: this run is not recorded" % cmd[0])
+            self.stopped = True
+            raise LemanoError("%s not found: install lemano and lemano-ansible side by side, "
+                              "or set the lemano option" % cmd[0])
         except subprocess.TimeoutExpired:
-            raise LemanoError("lemano ansible record %s took too long" % phase)
+            raise LemanoError("lemano ansible record %s took longer than the timeout option" % phase)
         if proc.returncode != 0:
             msg = proc.stderr.strip().splitlines()
-            raise LemanoError("lemano ansible record %s: %s" % (phase, msg[-1] if msg else "exit %d" % proc.returncode))
+            self.stopped = True
+            raise LemanoError(msg[-1].removeprefix("error: ") if msg else "lemano exited %d" % proc.returncode)
         return json.loads(proc.stdout or "{}")
 
-    def note_response(self, resp):
-        missing = [h for h in resp.get("missing") or [] if h not in self.named]
-        if missing:
-            self.named.update(missing)
-            self._display.warning("lemano: no target for %s: not recorded" % ", ".join(missing))
-        for h in resp.get("hosts") or []:
-            if h.get("error"):
-                self._display.warning("lemano: %s: %s" % (h.get("host"), h["error"]))
+    def skip(self, h):
+        """Note a host that is not recorded, and warn about it once, with
+        what to do about it."""
+        host = h.get("host")
+        if host in self.not_recorded:
+            return
+        reason = h.get("reason") or "not recorded"
+        self.not_recorded[host] = reason
+        msg = "lemano: %s not recorded: %s" % (host, reason)
+        if h.get("fix"):
+            msg += "; %s" % h["fix"]
+        self._display.warning(msg)
 
-    def warn(self, e):
-        self._display.warning("lemano: %s" % e)
+    def fail(self, e):
+        if not self.failure:
+            self.failure = str(e)
+            self._display.warning("lemano: this run is not recorded: %s" % e)
+
+    def report(self, recorded):
+        """Print what was recorded, and what was not, in one or two lines."""
+        if recorded:
+            self._display.display("lemano: recorded %s" % ", ".join(recorded))
+        missed = [not_recorded_text(h, r) for h, r in self.not_recorded.items()]
+        if self.failure:
+            missed.append(self.failure)
+        if missed:
+            self._display.display("lemano: not recorded: %s" % ", ".join(missed))

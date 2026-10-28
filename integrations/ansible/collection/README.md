@@ -18,9 +18,9 @@ ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
 ```
 
 `lemano` and `lemano-ansible` must be installed on the controller, side by
-side, and each host must have a Lemano target that was discovered once
-(`lemano discover`). `lemano ansible import` makes the targets from your
-inventory.
+side, with a store (`lemano init`). Nothing else is needed: Lemano reaches
+each host with the settings of the run's own inventory, and a host with
+no Lemano target gets one.
 
 ## Enable
 
@@ -42,7 +42,8 @@ Without the collection, copy `plugins/callback/record.py` alone into a
 | Option | `ansible.cfg` (`[callback_lemano]`) | Environment | Default |
 |---|---|---|---|
 | The lemano command | `lemano` | `LEMANO_ANSIBLE_LEMANO` | `lemano` on `PATH` |
-| A folder of target files | `targets` | `LEMANO_ANSIBLE_TARGETS` | the copies the store keeps |
+| Give a host with no target one | `create_targets` | `LEMANO_ANSIBLE_CREATE_TARGETS` | `true` |
+| A folder of target files, instead of the inventory | `targets` | `LEMANO_ANSIBLE_TARGETS` | the run's inventory |
 | Move the baseline after a successful run | `baseline` | `LEMANO_ANSIBLE_BASELINE` | `true` |
 | Time limit of one call of lemano, in seconds | `timeout` | `LEMANO_ANSIBLE_TIMEOUT` | `900` |
 
@@ -50,8 +51,11 @@ Without the collection, copy `plugins/callback/record.py` alone into a
 
 - Runs in check mode (`--check`) are not recorded.
 - A failure of Lemano is a warning in the play's output; it never fails
-  the play.
-- A host with no target is named once and not recorded.
+  the play. At the end of the run, one or two lines say which hosts were
+  recorded and which were not, and why.
+- A host's key is checked against your own `known_hosts` files when they
+  have it, else pinned on first sight; a key that differs from the pinned
+  one is always refused.
 - The plugin talks to Lemano only by running `lemano ansible record`
   with a JSON request on its standard input; no task argument is sent
   except those that name what the task manages (`path`, `dest`, `file`,

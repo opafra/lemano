@@ -7,7 +7,7 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test test-integration test-e2e test-e2e-full test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
+.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -73,6 +73,10 @@ shellcheck: ## Check every shell script with ShellCheck, as POSIX sh (needs shel
 
 headers: ## Check that source files carry the licence header
 	sh scripts/validate-license.sh
+
+test-collection: ## Run the unit tests of the Ansible collection's plugin (needs python3 and ansible-core)
+	python3 -m py_compile integrations/ansible/collection/plugins/callback/record.py
+	python3 integrations/ansible/collection/tests/unit/plugins/callback/test_record.py
 
 check: build test lint fmt-check tidy-check verify vuln headers ## Run every check
 

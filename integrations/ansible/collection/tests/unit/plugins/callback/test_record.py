@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 """Unit tests of the record callback's pure parts, with the standard
-library's unittest: python3 -m unittest discover -s tests/unit -t ."""
+library's unittest: python3 tests/unit/plugins/callback/test_record.py (or make
+test-collection at the repository root)."""
 
 from __future__ import annotations
 
@@ -74,6 +75,41 @@ class CollectorTest(unittest.TestCase):
         c.add_result(FakeResult("web1", t, res), "ok")
         self.assertIn("lb1", c.hosts)
         self.assertNotIn("web1", c.hosts)
+
+
+class FakeDisplay:
+    def __init__(self):
+        self.lines, self.warnings = [], []
+
+    def display(self, msg, *args, **kwargs):
+        self.lines.append(msg)
+
+    def warning(self, msg, *args, **kwargs):
+        self.warnings.append(msg)
+
+
+class ReportTest(unittest.TestCase):
+    def test_recorded_text(self):
+        self.assertEqual(record.recorded_text({"host": "web1", "generation": 12, "added": 2, "changed": 3,
+                                               "baseline": True}),
+                         "web1 (generation 12: 2 added, 3 changed; baseline moved)")
+        self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True, "baseline": True}),
+                         "web2 (nothing changed; baseline moved)")
+
+    def test_report_names_each_host_once(self):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.not_recorded, cb.failure = {}, ""
+        cb.skip({"host": "db1", "reason": "not an SSH host: local", "fix": ""})
+        cb.skip({"host": "db1", "reason": "again"})
+        cb.skip({"host": "app3", "reason": "host key changed", "fix": "run lemano target rekey app3"})
+        cb.report(["web1 (nothing changed)"])
+        self.assertEqual(cb._display.lines, [
+            "lemano: recorded web1 (nothing changed)",
+            "lemano: not recorded: db1 (not an SSH host: local), app3 (host key changed)",
+        ])
+        self.assertEqual(len(cb._display.warnings), 2)
+        self.assertIn("run lemano target rekey app3", cb._display.warnings[1])
 
 
 if __name__ == "__main__":
