@@ -37,6 +37,9 @@ type Options struct {
 	ReadPassword func(prompt string) ([]byte, error)
 	// Getenv reads environment variables; nil means os.Getenv.
 	Getenv func(string) string
+	// SiblingDir is the folder programs that extend lemano (lemano-NAME)
+	// are run from; empty means the folder of the running executable.
+	SiblingDir string
 	// NewClient makes the client commands use; nil means
 	// client.NewLocal.
 	NewClient func(client.Options) (client.Interface, error)
@@ -69,6 +72,12 @@ func Run(ctx context.Context, args []string, opts Options) int {
 	}
 	a := &app{opts: opts}
 	root := a.rootCommand()
+	if name, rest, ok := siblingCall(root, args); ok {
+		return a.runSibling(name, rest)
+	}
+	if wantsHelp(args) {
+		root.Long += a.siblingsHelp()
+	}
 	root.SetArgs(args)
 	root.SetOut(opts.Stdout)
 	root.SetErr(opts.Stderr)
@@ -95,6 +104,14 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano --help' for usage.")
 	}
 	return code
+}
+
+// wantsHelp reports whether args may print the root command's help.
+func wantsHelp(args []string) bool {
+	if len(args) == 0 || args[0] == "help" {
+		return true
+	}
+	return len(args) == 1 && (args[0] == "--help" || args[0] == "-h")
 }
 
 // app holds what the commands share during one run.
