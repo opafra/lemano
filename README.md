@@ -270,6 +270,9 @@ is not supported there, which does not make the pass partial.
   reference to use, and the encrypted secret store
 - [Importing an Ansible inventory](docs/guides/importing-an-ansible-inventory.md):
   write the hosts of an inventory as targets, with their groups as labels
+- [Recording Ansible runs](docs/guides/recording-ansible-runs.md): the
+  `lemano.lemano` collection's callback records what each playbook run
+  changed on each host, task by task
 - [Target files](docs/reference/targets.md): every field of a target file
 - [`revert`](docs/reference/revert.md): what a revert writes, the
   staleness check, trials, and how a revert is recorded

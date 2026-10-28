@@ -23,6 +23,11 @@ examples; this page is the reference.
 | `--prune` | off | Drop from the file the hosts that are gone from the inventory. Needs `--out`. |
 | `-o`, `--output` | a table | `json` or `yaml`: the report as an object (with the generated file in `content` for a preview). |
 
+Flags go after `ansible`: `lemano` passes on to `lemano-ansible` what
+follows the name and nothing before it, so a flag of `lemano` written
+before the name (`lemano --store FILE ansible ...`) does not reach it. Use
+the environment instead (`LEMANO_STORE`, `LEMANO_SSH_CONFIG`).
+
 In a preview the targets are on standard output and the report on standard
 error (a table), so the output can be piped or redirected. With `-o json` or
 `-o yaml` everything is on standard output.

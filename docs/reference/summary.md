@@ -87,7 +87,7 @@ Each target:
 | `baseline` | The baseline's generation, with `--since baseline`. Omitted. |
 | `from`, `to` | The generations changes are counted between. Omitted when the target has no generation. |
 | `firstDiscovery` | `true` when its first generation was written in the period. Omitted. |
-| `generations` | The generations written in the period, oldest first: `seq`, `trigger` (`discover`, `revert`, `trial`), `createdAt`, `summary` (as `lemano history` says it), and for a revert or a trial `source`, `trial` (`id`, `outcome`, `expiresAt`) and `approval`. Omitted. |
+| `generations` | The generations written in the period, oldest first: `seq`, `trigger` (`discover`, `revert`, `trial`, `run`), `createdAt`, `summary` (as `lemano history` says it), and for a revert or a trial `source`, `trial` (`id`, `outcome`, `expiresAt`) and `approval`, and for a run `run` (`tool`, `id`, `title`, `meta`). Omitted. |
 | `facts` | Names of the facts that differ between `from` and `to`; their values are left out. Omitted. |
 | `groups` | The objects added, removed or changed between `from` and `to`, grouped, the largest group first. Omitted. |
 | `kinds` | Kinds read in one of the two generations and skipped or not supported in the other (`kind`, `from`, `to`); their objects are not in `groups`. Omitted. |
@@ -115,7 +115,7 @@ Each group:
 | `kind` | The objects' kind. |
 | `change` | `added`, `removed` or `changed`. |
 | `count` | Objects in the group. |
-| `attribution` | The cause the objects share, from the latest record that attributes each: `confidence` (`package`, `evidence`, `unknown`, or `lemano` for a change a revert or a trial made), `source` (`apt`, `dpkg`, `dnf`, `dnf-rpm`, `sudo`, `auditd`, `revert`, `trial`), `user`, `program` (the program alone, never its arguments), `action` (of a package operation: `install`, `upgrade`, `remove` and the like), `generation` (of the revert or trial). |
+| `attribution` | The cause the objects share, from the latest record that attributes each: `confidence` (`package`, `evidence`, `unknown`, `lemano` for a change a revert or a trial made, or `run` for a change found right after a run of another tool), `source` (`apt`, `dpkg`, `dnf`, `dnf-rpm`, `sudo`, `auditd`, `revert`, `trial`, or the tool of a run, such as `ansible`), `user`, `program` (the program alone, never its arguments), `action` (of a package operation: `install`, `upgrade`, `remove` and the like), `generation` (of the revert or trial, or the one read after the run), and for a run `run` (its title, else its ID) and `note` (what in the run changed the objects, such as the names of the tasks). |
 | `objects` | The first ten identities (`Kind/identity`), sorted. |
 | `more` | How many others. Omitted when none. |
 

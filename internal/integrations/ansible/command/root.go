@@ -119,6 +119,10 @@ func (a *app) rootCommand() *cobra.Command {
 beside lemano and run as "lemano ansible": lemano itself knows nothing
 of Ansible.
 
+Write this program's flags after "ansible": lemano passes on what follows
+the name and nothing before it, so "lemano --store FILE ansible ..." does
+not reach it. Use the environment instead (LEMANO_STORE).
+
 Exit codes are lemano's: 0 success, 1 other error, 2 usage, 7 partial (an
 import in which a host could not be imported), 130 interrupted.`,
 		Args: exactArgs(),
