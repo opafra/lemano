@@ -175,6 +175,7 @@ func TestUnreachableTarget(t *testing.T) {
 func TestBlindWindow(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
 	e := firstPass(t, h).env(t)
 	// A blind window needs two intervals (an hour each) without a pass: the
 	// first pass is made to have run three hours ago.

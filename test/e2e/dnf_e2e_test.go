@@ -61,6 +61,7 @@ func (e *env) records(keys ...string) map[string]map[string]any {
 // The packages the lab added after the image's build (procps-ng,
 // nftables, cronie) are in the last transaction.
 func TestDnfManual(t *testing.T) {
+	t.Parallel()
 	var h labHost
 	for _, c := range rootHosts(t) {
 		if platforms[c.name].family == "rhel" {
@@ -70,6 +71,7 @@ func TestDnfManual(t *testing.T) {
 	if h.name == "" {
 		t.Skip("the lab has no host of the RHEL family with sudo")
 	}
+	lease(t, h.name)
 	e := firstPass(t, h).env(t)
 	want := map[string]bool{
 		"Package/procps-ng": true, "Package/nftables": true, "Package/cronie": true,
@@ -107,6 +109,7 @@ const dnfWrites = `stat -c '%n %Y' /var/log/dnf.log /var/log/dnf.rpm.log /var/lo
 // NeedsDnf; and nothing dnf writes as root is touched: the only trace is the
 // small folder the account's own dnf keeps in /var/tmp.
 func TestDnfPendingUpdates(t *testing.T) {
+	t.Parallel()
 	var h labHost
 	for _, c := range rootHosts(t) {
 		if platforms[c.name].family == "rhel" {
@@ -116,6 +119,9 @@ func TestDnfPendingUpdates(t *testing.T) {
 	if h.name == "" {
 		t.Skip("the lab has no host of the RHEL family with sudo")
 	}
+	// The test compares what dnf wrote on the host before and after its
+	// passes, so no other test may use the host meanwhile.
+	leaseExclusive(t, h.name)
 	// The remote reads the host's files through sudo: the login user may
 	// not read all of them.
 	r := newRemote(t, h)

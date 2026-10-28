@@ -15,6 +15,7 @@ import (
 // there, with usage, and the kernel's own filesystems and a container's
 // bind mounts of files are not.
 func TestMountRead(t *testing.T) {
+	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		res := runReadStep(t, h, "Mount", h.hasSudo())
 		if len(res.errors) != 0 {
@@ -47,9 +48,11 @@ func TestMountRead(t *testing.T) {
 // fstab and the mount point back.
 func TestMountHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
 			t.Parallel()
+			leaseExclusive(t, h.name)
 			r := newRemote(t, h)
 			const dir = "/mnt/lemano-e2e"
 			const saved = "/root/.fstab-lemano-e2e"

@@ -39,10 +39,12 @@ func rootOn(t *testing.T, h labHost) labHost {
 // and it restores the modes.
 func TestNoSudoHostHardenedPermissions(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	h := noSudoHost(t)
 	if h.privilege != "user" {
 		t.Skipf("the lab's target file for %s declares privilege %q, not user", h.name, h.privilege)
 	}
+	leaseExclusive(t, h.name)
 	r := newRemote(t, rootOn(t, h))
 	modes := strings.Fields(r.must(t, "stat -c %a /etc/crontab /etc/cron.d", false))
 	if len(modes) != 2 {
@@ -163,14 +165,27 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 // FirewallRule kind, on a host where ufw is installed and off: with a rule
 // and ufw enabled, the rule is an object of the ufw view, loaded and
 // enabled, besides the rules ufw put into the kernel; disabling ufw takes
-// the view away. The test changes the host, so it runs on its own, and it
-// puts /etc/ufw back and takes ufw's chains out of the kernel.
+// the view away. The test changes the host, and it puts /etc/ufw back and
+// takes ufw's chains out of the kernel.
+//
+// It is the one test that is not parallel. Turning ufw on makes the kernel
+// load the modules of its log target, which every container shares, and
+// the first time they are loaded they set net.netfilter.nf_log.* in the
+// network namespace of every host. A pass on any host would see that, so
+// the test runs before any parallel test starts, and the baselines made
+// before it are dropped when it ends.
 func TestUfwEnabled(t *testing.T) {
 	slowScenario(t)
 	h := pickHost(t, true, "ubuntu-24-04")
 	if h.name != "ubuntu-24-04" {
 		t.Skip("ufw is installed on ubuntu-24-04 only")
 	}
+	var all []string
+	for _, l := range labHosts(t) {
+		all = append(all, l.name)
+	}
+	leaseExclusive(t, all...)
+	t.Cleanup(forgetBaselines)
 	r := newRemote(t, h)
 	const saved, tables, sysctls = "/var/tmp/lemano-e2e-ufw.tar", "/var/tmp/lemano-e2e-tables", "/var/tmp/lemano-e2e-sysctl"
 	// ufw's files are put back from a copy. Enabling ufw also makes the

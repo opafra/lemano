@@ -49,6 +49,7 @@ func minutesIn(out, prefix string) (int, bool) {
 func TestDetailedExitcode(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
 	e := newEnv(t)
 	e.initStore()
 	e.addHost(h)
@@ -85,6 +86,7 @@ func TestDetailedExitcode(t *testing.T) {
 func TestSchedule(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
 	e := newEnv(t)
 	e.initStore()
 	e.writeTarget(specWithInterval(h, "30m"))

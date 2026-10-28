@@ -160,7 +160,9 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 // the host writes generation 1, and diff shows exactly that fact. The test
 // changes a host, so it runs on its own, and it puts the name back.
 func TestHostnameChange(t *testing.T) {
+	t.Parallel()
 	h := pickHost(t, true, "debian-13")
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	original := r.read(t, "/proc/sys/kernel/hostname")
 	newName := "e2e-" + randomHex(t, 3)
@@ -242,6 +244,7 @@ func noSudoHost(t *testing.T) labHost {
 func TestNoSudoHost(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
+	lease(t, h.name)
 	if h.privilege != "user" {
 		t.Fatalf("the lab's target file for %s declares privilege %q, want user", h.name, h.privilege)
 	}
@@ -299,6 +302,7 @@ func TestNoSudoHost(t *testing.T) {
 func TestNoSudoHostUndeclared(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
+	lease(t, h.name)
 	e := newEnv(t)
 	e.initStore()
 	s := specOf(h)

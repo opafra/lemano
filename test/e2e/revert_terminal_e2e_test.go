@@ -136,9 +136,11 @@ func (r *revertCLI) drift(before, after string) int64 {
 
 func TestRevertTerminal(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	// The questions do not depend on the host's family or its sudo: the
 	// other revert tests cover those.
-	r := newRevertCLI(t, "revert-debian", "", nil)
+	leaseExclusive(t, hostRevertDebian)
+	r := newRevertCLI(t, hostRevertDebian, "", nil)
 	typedYes(t, r)
 	notApproved(t, r)
 	typedTrialKept(t, r)

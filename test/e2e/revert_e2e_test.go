@@ -55,6 +55,7 @@ func newRevertLab(t *testing.T) revertLab {
 	for sc.Scan() {
 		name, addr, _ := strings.Cut(sc.Text(), "=")
 		l.addr[name] = addr
+		hostAddrs.Store(addr, name)
 	}
 	return l
 }
@@ -73,8 +74,9 @@ type revertHost struct {
 // the target (a jump host, a sudo password).
 func (l revertLab) host(t *testing.T, name string, change func(*connector.Target)) *revertHost {
 	t.Helper()
+	needLease(t, name, true)
 	addr, ok := l.addr[name]
-	if !ok && name == "revert-ubuntu-26-04" {
+	if !ok && name == hostRevertUbuntu {
 		t.Skip("the lab has no revert-ubuntu-26-04: its systemd needs a Docker daemon on cgroup v2")
 	}
 	if !ok {
@@ -96,7 +98,7 @@ func (l revertLab) host(t *testing.T, name string, change func(*connector.Target
 		t.Fatal(err)
 	}
 	h := &revertHost{t: t, name: name, target: target, conn: c, unit: "ssh.service"}
-	if name == "revert-rocky" {
+	if name == hostRevertRocky {
 		h.unit = "sshd.service"
 	}
 	return h
@@ -155,6 +157,7 @@ func (h *revertHost) root(script string) string {
 // put right is a failure: the tests after this one would run against it.
 func (h *revertHost) cleanup(script string) {
 	h.t.Helper()
+	needLease(h.t, h.name, true)
 	h.t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
@@ -236,17 +239,20 @@ systemctl list-units --all --plain --no-legend 'lemano-trial-*' | cat`))
 // sudo-rs.
 func TestRevertDebian(t *testing.T) {
 	t.Parallel()
-	runRevertScenarios(t, newRevertLab(t).host(t, "revert-debian", nil))
+	leaseExclusive(t, hostRevertDebian)
+	runRevertScenarios(t, newRevertLab(t).host(t, hostRevertDebian, nil))
 }
 
 func TestRevertUbuntu(t *testing.T) {
 	t.Parallel()
-	runRevertScenarios(t, newRevertLab(t).host(t, "revert-ubuntu-26-04", nil))
+	leaseExclusive(t, hostRevertUbuntu)
+	runRevertScenarios(t, newRevertLab(t).host(t, hostRevertUbuntu, nil))
 }
 
 func TestRevertRocky(t *testing.T) {
 	t.Parallel()
-	runRevertScenarios(t, newRevertLab(t).host(t, "revert-rocky", nil))
+	leaseExclusive(t, hostRevertRocky)
+	runRevertScenarios(t, newRevertLab(t).host(t, hostRevertRocky, nil))
 }
 
 func runRevertScenarios(t *testing.T, h *revertHost) {
@@ -562,9 +568,10 @@ func revertTrialUndone(t *testing.T, h *revertHost) {
 // reaches, with the bastion's key pinned like the host's.
 func TestRevertThroughTheBastion(t *testing.T) {
 	t.Parallel()
+	leaseExclusive(t, hostRevertInner)
 	l := newRevertLab(t)
 	bastion := newJumpLab(t).bastion
-	h := l.host(t, "revert-inner", func(tg *connector.Target) { tg.ProxyJump = "lemano@" + bastion })
+	h := l.host(t, hostRevertInner, func(tg *connector.Target) { tg.ProxyJump = "lemano@" + bastion })
 	h.root("rm -rf " + revertDir + " && mkdir -p " + revertDir)
 	h.cleanup("rm -rf " + revertDir)
 	p := revertDir + "/through.conf"
@@ -581,6 +588,7 @@ func TestRevertThroughTheBastion(t *testing.T) {
 // whose only sudo rule asks for one.
 func TestRevertWithSudoPassword(t *testing.T) {
 	t.Parallel()
+	leaseExclusive(t, hostRevertPassword)
 	l := newRevertLab(t)
 	pw, err := os.ReadFile(filepath.Join(l.state, "revert", "password"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -593,7 +601,7 @@ func TestRevertWithSudoPassword(t *testing.T) {
 	if err := os.WriteFile(file, []byte(strings.TrimSpace(string(pw))+"\n"), 0o600); err != nil { //nolint:gosec // a file in the test's own folder
 		t.Fatal(err)
 	}
-	h := l.host(t, "revert-password", func(tg *connector.Target) { tg.SudoPassword = "file:" + file })
+	h := l.host(t, hostRevertPassword, func(tg *connector.Target) { tg.SudoPassword = "file:" + file })
 	h.root("rm -rf " + revertDir + " && mkdir -p " + revertDir)
 	h.cleanup("rm -rf " + revertDir)
 	p := revertDir + "/pw.conf"
@@ -656,7 +664,8 @@ func TestRevertWithSudoPassword(t *testing.T) {
 // no other test uses, since a failed undo would leave it unreachable.
 func TestRevertTrialLockout(t *testing.T) {
 	t.Parallel()
-	h := newRevertLab(t).host(t, "revert-lockout", nil)
+	leaseExclusive(t, hostRevertLockout)
+	h := newRevertLab(t).host(t, hostRevertLockout, nil)
 	const lock = "/etc/ssh/sshd_config.d/00-lemano-revert-lock.conf"
 	// Make sure the host is reachable before the test starts.
 	h.root("true")

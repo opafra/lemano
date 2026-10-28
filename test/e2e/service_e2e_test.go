@@ -16,6 +16,7 @@ import (
 // files, an on-demand service that does not look broken, and none of the
 // units that come and go with logins.
 func TestServiceRead(t *testing.T) {
+	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		res := runReadStep(t, h, "Service", h.hasSudo())
 		if len(res.errors) != 0 {
@@ -70,9 +71,11 @@ func TestServiceRead(t *testing.T) {
 // runs hosts one after the other, and it removes the unit.
 func TestServiceHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
 			t.Parallel()
+			leaseExclusive(t, h.name)
 			r := newRemote(t, h)
 			const unit = "lemano-e2e"
 			r.restore(t, "systemctl stop "+unit+".service 2>/dev/null || true\n"+

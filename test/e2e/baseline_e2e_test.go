@@ -26,10 +26,10 @@ import (
 // keeps making its own world with newEnv.
 //
 // The baseline is built by the first test that asks for the host, while
-// no test is changing that host: tests that change a host run one after
-// the other before the parallel tests start, and put the host back before
-// they end, so the host is always as the lab left it when a baseline is
-// built.
+// no test is changing that host: a test that changes a host holds it
+// exclusively, builds the baseline before it changes anything, and puts
+// the host back before it ends, so the host is always as the lab left it
+// when a baseline is built.
 
 // baseline is the world of the shared first discovery of one lab host.
 type baseline struct {
@@ -56,6 +56,7 @@ var (
 // for it yet.
 func firstPass(t *testing.T, h labHost) *baseline {
 	t.Helper()
+	needLease(t, h.name, false)
 	baselinesMu.Lock()
 	b, ok := baselines[h.name]
 	if !ok {
@@ -69,6 +70,17 @@ func firstPass(t *testing.T, h labHost) *baseline {
 		t.Fatalf("the shared first discovery of %s failed in another test", h.name)
 	}
 	return b
+}
+
+// forgetBaselines drops every baseline, so that the next test to ask for a
+// host reads it again. A test that changes something every host shares
+// (the kernel's modules, say) calls it when it has put its changes back,
+// while it holds every host: what stays behind is not in the baselines
+// made before it.
+func forgetBaselines() {
+	baselinesMu.Lock()
+	defer baselinesMu.Unlock()
+	clear(baselines)
 }
 
 // build runs the first discovery of h in a world of its own.

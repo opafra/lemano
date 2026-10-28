@@ -39,6 +39,7 @@ type stepError struct{ scope, message string }
 // identities in a diff.
 func runReadStep(t *testing.T, h labHost, kind string, sudo bool) stepResult {
 	t.Helper()
+	needLease(t, h.name, false)
 	set, err := kinds.Builtin()
 	if err != nil {
 		t.Fatal(err)

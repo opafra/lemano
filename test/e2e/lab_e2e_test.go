@@ -126,6 +126,7 @@ func labHosts(t *testing.T) []labHost {
 			conn.Credential = privateKeyCopy(t, conn.Credential)
 			conn.Timeouts = connector.Timeouts{Connect: 20 * time.Second, Command: time.Minute, Pass: 3 * time.Minute}
 			hosts = append(hosts, labHost{name: tgt.Name, conn: conn, privilege: tgt.Connector.Privilege})
+			hostAddrs.Store(conn.Host, tgt.Name)
 		}
 	}
 	if len(hosts) == 0 {
@@ -156,13 +157,30 @@ func pickHost(t *testing.T, needSudo bool, preferred ...string) labHost {
 	return labHost{}
 }
 
-// forEachHost runs fn as a parallel subtest for every lab host. Only tests
-// that leave the hosts as they are use it.
+// hostAddrs maps the address of a lab host to its name, for the checks
+// that a target file which names an address belongs to a host the test
+// holds a lease on.
+var hostAddrs sync.Map
+
+// needLeaseOnAddr fails the test if addr is the address of a lab host the
+// test holds no lease on. An address that is no lab host's is nobody's to
+// lease.
+func needLeaseOnAddr(t *testing.T, addr string) {
+	t.Helper()
+	if name, ok := hostAddrs.Load(addr); ok {
+		needLease(t, name.(string), false)
+	}
+}
+
+// forEachHost runs fn as a parallel subtest for every lab host, under a
+// shared lease on the subtest's host. Only tests that leave the hosts as
+// they are use it.
 func forEachHost(t *testing.T, fn func(t *testing.T, h labHost)) {
 	t.Helper()
 	for _, h := range labHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
 			t.Parallel()
+			lease(t, h.name)
 			fn(t, h)
 		})
 	}
@@ -264,6 +282,7 @@ func specWithInterval(h labHost, interval string) targetSpec {
 // replacing the file of an earlier target with the same name.
 func (e *env) writeTarget(s targetSpec) {
 	e.t.Helper()
+	needLeaseOnAddr(e.t, s.host)
 	if s.user == "" {
 		s.user = connector.DefaultUser
 	}
@@ -302,6 +321,7 @@ type remote struct {
 // newRemote returns a remote with a known_hosts file of its own.
 func newRemote(t *testing.T, h labHost) remote {
 	t.Helper()
+	needLease(t, h.name, false)
 	return remote{host: h, knownHosts: filepath.Join(t.TempDir(), "known_hosts")}
 }
 
@@ -348,6 +368,7 @@ func (r remote) must(t *testing.T, script string, sudo bool) string {
 // the tests after this one would run against a changed host.
 func (r remote) restore(t *testing.T, script string) {
 	t.Helper()
+	needLease(t, r.host.name, true)
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()

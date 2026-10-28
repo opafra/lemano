@@ -304,11 +304,12 @@ func hostEntry(name string, vars ...string) string {
 func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	t.Parallel()
 	requireAnsible(t)
-	pwlab := newPasswordLab(t)
 	jump := newJumpLab(t)
 	debian := pickHost(t, true, "debian-12")
 	other := pickHost(t, true, "debian-13", "ubuntu-24-04")
 	third := pickHost(t, true, "ubuntu-24-04", "rocky-9")
+	leases(t, []string{debian.name, other.name, third.name}, []string{hostPwOne})
+	pwlab := newPasswordLab(t)
 
 	e := newEnv(t)
 	e.initStore()
@@ -466,7 +467,7 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 func TestAnsiblePasswordIsAskedAtEachRun(t *testing.T) {
 	t.Parallel()
 	requireAnsible(t)
-	pwlab := newPasswordLab(t)
+	pwlab := newPasswordLab2(t)
 	e := newEnv(t)
 	e.initStore()
 	w := newAnsibleProjectWorld(t, e)
@@ -579,7 +580,7 @@ func TestAnsiblePasswordIsAskedAtEachRun(t *testing.T) {
 func TestAnsibleReferenceWithoutAnsible(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
-	l := newPasswordLab(t)
+	l := newPasswordLab2(t)
 	e := newEnv(t)
 	e.initStore()
 
@@ -691,7 +692,7 @@ func TestAnsiblePasswordsCostOneRunOfAnsible(t *testing.T) {
 func TestAnsiblePasswordPrecedenceIsAnsibles(t *testing.T) {
 	t.Parallel()
 	requireAnsible(t)
-	pwlab := newPasswordLab(t)
+	pwlab := newPasswordLab2(t)
 	e := newEnv(t)
 	e.initStore()
 	w := newAnsibleWorld(t, e)

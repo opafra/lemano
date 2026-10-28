@@ -128,8 +128,11 @@ func (r *revertCLI) noSecret(marker string) {
 
 func TestRevertCLI(t *testing.T) {
 	slowScenario(t)
-	for _, name := range []string{"revert-debian", "revert-rocky", "revert-ubuntu-26-04"} {
+	t.Parallel()
+	for _, name := range []string{hostRevertDebian, hostRevertRocky, hostRevertUbuntu} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			leaseExclusive(t, name)
 			r := newRevertCLI(t, name, "", nil)
 			revertFilesAndSysctl(t, r)
 			revertStaleFile(t, r)
@@ -236,7 +239,7 @@ printf '%[3]s = 1\n' >%[4]s && sysctl -w %[3]s=1 >/dev/null`, d, marker, key, sy
 // Debian family where sudo's path finds /usr/local/sbin first, edits the
 // live file while the new one is checked.
 func revertStaleFile(t *testing.T, r *revertCLI) {
-	if r.name == "revert-rocky" {
+	if r.name == hostRevertRocky {
 		t.Log("the stand-in sshd needs /usr/local/sbin first in sudo's path: Debian family only")
 		return
 	}
@@ -333,8 +336,10 @@ func unfinishedTrial(t *testing.T, r *revertCLI) {
 // write, the last pass) goes through the jump host.
 func TestRevertCLIThroughTheBastion(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
+	leaseExclusive(t, hostRevertInner)
 	bastion := newJumpLab(t).bastion
-	r := newRevertCLI(t, "revert-inner", "    proxyJump: \"lemano@"+bastion+"\"\n",
+	r := newRevertCLI(t, hostRevertInner, "    proxyJump: \"lemano@"+bastion+"\"\n",
 		func(tg *connector.Target) { tg.ProxyJump = "lemano@" + bastion })
 	h := r.h.with(t)
 	h.cleanup("rm -rf " + cliRevertDir)
@@ -351,6 +356,8 @@ func TestRevertCLIThroughTheBastion(t *testing.T) {
 // A revert on a host whose only sudo rule asks for a password.
 func TestRevertCLIWithSudoPassword(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
+	leaseExclusive(t, hostRevertPassword)
 	l := newRevertLab(t)
 	pw, err := os.ReadFile(filepath.Join(l.state, "revert", "password"))
 	if errors.Is(err, fs.ErrNotExist) {
@@ -363,7 +370,7 @@ func TestRevertCLIWithSudoPassword(t *testing.T) {
 	if err := os.WriteFile(file, []byte(strings.TrimSpace(string(pw))+"\n"), 0o600); err != nil { //nolint:gosec // a file in the test's own folder
 		t.Fatal(err)
 	}
-	r := newRevertCLI(t, "revert-password", "    sudoPassword: \"file:"+file+"\"\n",
+	r := newRevertCLI(t, hostRevertPassword, "    sudoPassword: \"file:"+file+"\"\n",
 		func(tg *connector.Target) { tg.SudoPassword = "file:" + file })
 	h := r.h.with(t)
 	h.cleanup("rm -rf " + cliRevertDir)
@@ -384,7 +391,9 @@ func TestRevertCLIWithSudoPassword(t *testing.T) {
 // sessions it has), and the trial's outcome is recorded.
 func TestRevertCLILockout(t *testing.T) {
 	slowScenario(t)
-	r := newRevertCLI(t, "revert-lockout", "", nil)
+	t.Parallel()
+	leaseExclusive(t, hostRevertLockout)
+	r := newRevertCLI(t, hostRevertLockout, "", nil)
 	h := r.h.with(t)
 	const lock = "/etc/ssh/sshd_config.d/00-lemano-revert-cli-lock.conf"
 	h.cleanup("rm -f " + lock + " && systemctl reload ssh.service")

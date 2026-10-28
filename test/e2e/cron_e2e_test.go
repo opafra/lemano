@@ -30,6 +30,7 @@ var keyedCronName = regexp.MustCompile(`^[0-9a-f]{12}$`)
 // system crontabs and the periodic scripts, and on the host without sudo
 // one privilege gap for the users' spool.
 func TestCronRead(t *testing.T) {
+	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		res := runReadStep(t, h, "Cron", h.hasSudo())
 		if h.hasSudo() {
@@ -75,6 +76,7 @@ func TestCronRead(t *testing.T) {
 func TestCronNoSudoHost(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
+	lease(t, h.name)
 	res := firstPass(t, h).first
 	var gap *passError
 	for i, pe := range res.Errors {
@@ -98,9 +100,11 @@ func TestCronNoSudoHost(t *testing.T) {
 // host back.
 func TestCronHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
 			t.Parallel()
+			leaseExclusive(t, h.name)
 			r := newRemote(t, h)
 			const file = "/etc/cron.d/lemano-e2e"
 			r.restore(t, "rm -f "+file+"\ncrontab -u root -r 2>/dev/null || true")

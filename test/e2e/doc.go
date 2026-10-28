@@ -38,11 +38,16 @@
 // user) restore it when they end. The hand-change scenarios, which change
 // a host through several passes, are the slow ones: "go test -short" leaves
 // them out, as "make test-e2e" does, and "make test-e2e-full" runs them.
-// A scenario that runs on every host changes each host on its own, so the
-// hosts run side by side. The scenarios are not parallel tests, so they run
-// one after the other, and the parallel tests that only read start once
-// they are all done: no test reads a host while another changes it. The
-// tests never control Docker: a target that cannot be reached, or whose
-// connection hangs, is a target file that points at an address chosen for
-// that, see unreachable_e2e_test.go.
+//
+// Every test is parallel. A test takes a lease on each lab host it uses
+// before it touches the host (see lease_e2e_test.go): a shared lease if it
+// only reads the host, an exclusive one if it changes the host or needs to
+// see it unchanged for a while. Tests on different hosts overlap, tests that
+// read a host together overlap, and a test that changes a host runs alone on
+// it: no test reads a host while another changes it. A scenario that runs on
+// every host takes one host at a time, so the hosts of a scenario run side
+// by side. The helpers that reach a host fail a test that holds no lease on
+// it. The tests never control Docker: a target that cannot be reached, or
+// whose connection hangs, is a target file that points at an address chosen
+// for that, see unreachable_e2e_test.go.
 package e2e

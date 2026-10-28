@@ -32,8 +32,9 @@ func (e *env) runInput(stdin string, args ...string) result {
 // logs in and runs sudo with secret:// references only.
 func TestStoredSecrets(t *testing.T) {
 	t.Parallel()
-	l := newPasswordLab(t)
 	h := pickHost(t, true, "debian-12")
+	leases(t, []string{h.name}, []string{hostPwTwo})
+	l := newPasswordLab2(t)
 	key, err := os.ReadFile(credentialPath(t, h.conn.Credential))
 	if err != nil {
 		t.Fatal(err)

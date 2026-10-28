@@ -105,8 +105,11 @@ says how to boot the VM; run the tests against it with
 its exit codes, on its `-o json` output and on the files it writes. Human
 output is matched loosely. Each test runs the binary with a home and XDG
 folders of its own, so with its own store, key and `known_hosts`; the only
-thing tests share is the lab's hosts. A test that changes a host (its host
-name, its machine ID) runs alone and puts the host back when it ends.
+thing tests share is the lab's hosts. Tests run in parallel; each one takes a
+lease on the hosts it uses (`test/e2e/lease_e2e_test.go`), shared when it only
+reads them. A test that changes a host (its host name, its machine ID) holds
+the host alone, puts it back when it ends, and a test that forgets its lease
+fails.
 
 ```sh
 make lab-up

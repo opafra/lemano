@@ -32,7 +32,9 @@ type contentDiffOutput struct {
 // it runs on its own, and it puts the host back.
 func TestContentDiff(t *testing.T) {
 	slowScenario(t)
-	h := pickHost(t, true, "debian-12")
+	t.Parallel()
+	h := pickHost(t, true, "debian-13")
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	marker := "hunter2-" + randomHex(t, 6)
 	const (

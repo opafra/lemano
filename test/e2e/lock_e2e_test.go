@@ -69,6 +69,7 @@ func TestSecondWriterRefused(t *testing.T) {
 func TestOtherTargetNotHeldUp(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
 	e := newEnv(t)
 	e.initStore()
 	holder := holdTarget(t, e, "busy")

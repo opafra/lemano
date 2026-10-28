@@ -57,6 +57,7 @@ var declaredConditions = map[string][]string{
 // real data: only declared conditions show, none could not be judged, no
 // note failed. It changes nothing on the hosts.
 func TestObjectConditionsOnRealHosts(t *testing.T) {
+	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		e := firstPass(t, h).env(t)
 		list := decode[objectsOutput](t, e.expect(0, "get", "objects", h.name, "-o", "json"))
@@ -135,7 +136,9 @@ func coverageHas(t *testing.T, e *env, h labHost, kind string) bool {
 // puts the host back.
 func TestSysctlConditions(t *testing.T) {
 	slowScenario(t)
-	h := pickHost(t, true, "debian-12")
+	t.Parallel()
+	h := pickHost(t, true, "debian-13")
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	const key = "net.ipv4.tcp_keepalive_time"
 	original := strings.TrimSpace(r.must(t, "sysctl -n "+key, true))

@@ -31,7 +31,9 @@ func TestReboot(t *testing.T) {
 	if os.Getenv(rebootEnv) != "1" {
 		t.Skipf("set %s=1 to reboot the lab host: only a virtual machine can reboot", rebootEnv)
 	}
+	t.Parallel()
 	h := pickHost(t, true)
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	bootBefore := r.read(t, "/proc/sys/kernel/random/boot_id")
 

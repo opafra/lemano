@@ -22,6 +22,7 @@ import (
 func TestUnknownHostKeyRefused(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
 	e := newEnv(t)
 	e.initStore()
 	e.addHost(h)
@@ -61,6 +62,7 @@ func TestUnknownHostKeyRefused(t *testing.T) {
 func TestChangedHostKeyRefused(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-13")
+	lease(t, h.name)
 	b := firstPass(t, h)
 	e := b.env(t)
 	hostFP := b.first.HostKey.Fingerprint

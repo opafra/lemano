@@ -98,6 +98,7 @@ func (e *env) writeSSHConfig(content string) {
 // extra connector lines: everything else is left to the ssh configuration.
 func (e *env) writeRawTarget(name, host string, extra ...string) {
 	e.t.Helper()
+	needLeaseOnAddr(e.t, host)
 	doc := fmt.Sprintf("apiVersion: lemano.dev/v1alpha1\nkind: Target\nmetadata:\n  name: %s\nspec:\n  connector:\n    type: ssh\n    host: %s\n", name, host)
 	for _, l := range extra {
 		doc += "    " + l + "\n"
@@ -158,6 +159,7 @@ func TestSSHConfigAlias(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
 	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
 	key := credentialPath(t, h.conn.Credential)
 	e := newEnv(t)
 	e.initStore()
@@ -206,6 +208,7 @@ func TestSSHConfigMatchAndInclude(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
 	h := pickHost(t, false, "debian-13")
+	lease(t, h.name)
 	key := credentialPath(t, h.conn.Credential)
 	e := newEnv(t)
 	e.initStore()
@@ -353,6 +356,7 @@ func TestSSHConfigCannotWeakenHostKeys(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
 	h := pickHost(t, false, "ubuntu-24-04", "debian-12")
+	lease(t, h.name)
 	key := credentialPath(t, h.conn.Credential)
 	e := newEnv(t)
 	e.initStore()
@@ -398,6 +402,11 @@ func TestWithoutSSHConfig(t *testing.T) {
 	if len(hosts) == 0 {
 		t.Skip("no lab host with sudo")
 	}
+	var used []string
+	for _, h := range hosts[:min(2, len(hosts))] {
+		used = append(used, h.name)
+	}
+	lease(t, used...)
 	e := newEnv(t)
 	e.initStore()
 	trace := filepath.Join(e.home, "match-exec-ran")

@@ -49,7 +49,9 @@ func packetsOf(t *testing.T, r remote, comment string) int {
 // The test changes a host, so it runs on its own, and it removes the table.
 func TestFirewallRuleHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	h := pickHost(t, true, "debian-12")
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	r.restore(t, "nft delete table inet lemano_e2e 2>/dev/null || true")
 
@@ -119,6 +121,7 @@ func TestFirewallRuleHandChange(t *testing.T) {
 func TestFirewallRuleNeedsRoot(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
+	lease(t, h.name)
 	if h.privilege != "user" {
 		t.Skipf("the lab's target file for %s declares privilege %q, not user", h.name, h.privilege)
 	}
@@ -150,6 +153,7 @@ func TestFirewallRuleNeedsRoot(t *testing.T) {
 // object, no rule's identity is a handle, and ufw or firewalld, where they
 // run, add their own objects.
 func TestFirewallRuleViews(t *testing.T) {
+	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		if !h.hasSudo() {
 			t.Skip("needs root")

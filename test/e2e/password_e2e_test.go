@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 )
 
@@ -24,15 +23,27 @@ type passwordLab struct {
 	file string
 }
 
-// passwordHostMu makes the tests that use the password host take turns. A
-// pass under sudo with a password ends with "sudo -K", which removes the
-// timestamps of every session of the account: two passes at once, from two
-// tests, break each other.
-var passwordHostMu sync.Mutex
-
+// newPasswordLab returns the first password host, and newPasswordLab2 the
+// second. A test uses its host exclusively (see hostPwOne): the helper
+// takes the lease, unless the test took it already, together with the
+// leases of other hosts, at its start.
 func newPasswordLab(t *testing.T) passwordLab {
 	t.Helper()
-	dir := filepath.Join(stateDir(t), "password")
+	return passwordLabOf(t, hostPwOne, "password")
+}
+
+func newPasswordLab2(t *testing.T) passwordLab {
+	t.Helper()
+	return passwordLabOf(t, hostPwTwo, "password-2")
+}
+
+func passwordLabOf(t *testing.T, host, folder string) passwordLab {
+	t.Helper()
+	if _, ok := heldBy(t, host); !ok {
+		leaseExclusive(t, host)
+	}
+	needLease(t, host, true)
+	dir := filepath.Join(stateDir(t), folder)
 	addr, err := os.ReadFile(filepath.Join(dir, "address")) //nolint:gosec // the lab state the person running the tests names
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skip("the lab has no password host: restart it with `make lab-up`")
@@ -49,8 +60,7 @@ func newPasswordLab(t *testing.T) passwordLab {
 	if err := os.WriteFile(l.file, []byte(l.password+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	passwordHostMu.Lock()
-	t.Cleanup(passwordHostMu.Unlock)
+	hostAddrs.Store(l.address, host)
 	return l
 }
 

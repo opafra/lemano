@@ -18,7 +18,9 @@ import (
 // and boot ID appear nowhere lemano writes or prints. The test rewrites the
 // machine ID of a host, so it runs on its own, and it puts the old one back.
 func TestIdentityChanged(t *testing.T) {
+	t.Parallel()
 	h := pickHost(t, true, "debian-12")
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	machineID := r.read(t, "/etc/machine-id")
 	bootID := r.read(t, "/proc/sys/kernel/random/boot_id")

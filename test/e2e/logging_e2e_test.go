@@ -80,6 +80,7 @@ func TestDebugLogsKeepSecrets(t *testing.T) {
 
 	t.Run("key file", func(t *testing.T) {
 		t.Parallel()
+		lease(t, h.name)
 		e := newEnv(t)
 		debugSession(t, e, h)
 
@@ -93,6 +94,7 @@ func TestDebugLogsKeepSecrets(t *testing.T) {
 
 	t.Run("passphrase and key in the environment", func(t *testing.T) {
 		t.Parallel()
+		lease(t, h.name)
 		e := newEnv(t)
 		passphrase := randomHex(t, 16)
 		e.setenv("LEMANO_PASSPHRASE", passphrase)

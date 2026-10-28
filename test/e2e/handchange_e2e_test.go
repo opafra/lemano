@@ -27,17 +27,20 @@ import (
 // is also a line in /etc/passwd), so each scenario judges its own kind.
 //
 // The scenarios change hosts, so they are slow: they skip under -short.
-// They change each host on its own and put it back, so the hosts of one
-// scenario run side by side; the scenarios themselves run one after the
-// other.
+// They change each host on its own and put it back, and a scenario has
+// the host to itself while it runs (see lease_e2e_test.go): the hosts of
+// one scenario run side by side, and a host runs the scenarios one after
+// the other.
 
 // eachRootHost runs fn on every host where lemano has sudo, as parallel
 // subtests: a scenario changes only its own host, so the hosts do not meet.
+// Each subtest has its host to itself while it runs.
 func eachRootHost(t *testing.T, fn func(t *testing.T, h labHost)) {
 	t.Helper()
 	for _, h := range rootHosts(t) {
 		t.Run(h.name, func(t *testing.T) {
 			t.Parallel()
+			leaseExclusive(t, h.name)
 			fn(t, h)
 		})
 	}
@@ -103,6 +106,7 @@ rm -rf "$d"`
 // a package without a build host.
 func TestPackageHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	eachRootHost(t, func(t *testing.T, h labHost) {
 		if platforms[h.name].family != "debian" {
 			t.Skip("builds a .deb: the Debian family only")
@@ -157,6 +161,7 @@ func TestPackageHandChange(t *testing.T) {
 // one removed File.
 func TestFileHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	eachRootHost(t, func(t *testing.T, h labHost) {
 		const path = "/etc/lemano-e2e-file.conf"
 		const key = "File/" + path
@@ -228,6 +233,7 @@ fi`
 // objects.
 func TestUserAndGroupHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	eachRootHost(t, func(t *testing.T, h labHost) {
 		const user, group, other = "lemano-e2e-u", "lemano-e2e-g", "lemano-e2e-g2"
 		r := newRemote(t, h)
@@ -289,6 +295,7 @@ func authorizedKey(t *testing.T) (line, fingerprint string) {
 // removes it. The user is made for the scenario and removed with it.
 func TestSshAuthorizedKeyHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	eachRootHost(t, func(t *testing.T, h labHost) {
 		const user = "lemano-e2e-k"
 		line, fingerprint := authorizedKey(t)
@@ -336,6 +343,7 @@ func TestSshAuthorizedKeyHandChange(t *testing.T) {
 // file removes it.
 func TestSudoRuleHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	eachRootHost(t, func(t *testing.T, h labHost) {
 		const path = "/etc/sudoers.d/lemano-e2e-rule"
 		const key = "SudoRule/" + path

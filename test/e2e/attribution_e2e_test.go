@@ -27,6 +27,7 @@ type attributionDiff struct {
 // must appear nowhere lemano writes.
 func TestAttribution(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	eachRootHost(t, func(t *testing.T, h labHost) {
 		debian := platforms[h.name].family == "debian"
 		const path = "/etc/lemano-e2e-attribution.conf"

@@ -84,6 +84,7 @@ func TestPackageAndFileKinds(t *testing.T) {
 func TestContentExcludePaths(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, true, "debian-13")
+	lease(t, h.name)
 	e := newEnv(t)
 	e.initStore()
 	e.addHost(h)

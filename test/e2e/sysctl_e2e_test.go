@@ -19,7 +19,9 @@ import (
 // test changes a host, so it runs on its own, and it puts the value back.
 func TestSysctlHandChange(t *testing.T) {
 	slowScenario(t)
+	t.Parallel()
 	h := pickHost(t, true, "debian-12")
+	leaseExclusive(t, h.name)
 	r := newRemote(t, h)
 	const key = "net.ipv4.tcp_keepalive_time"
 	original := strings.TrimSpace(r.must(t, "sysctl -n "+key, true))

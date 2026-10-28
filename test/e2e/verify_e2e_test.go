@@ -23,6 +23,7 @@ import (
 func TestVerify(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-13")
+	lease(t, h.name)
 	e := firstPass(t, h).env(t)
 	e.discover(0, h.name)
 
