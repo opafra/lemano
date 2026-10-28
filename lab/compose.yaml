@@ -116,6 +116,15 @@ services:
     hostname: debian-12-password
     image: lemano-lab/debian-12-nosudo:dev
 
+  # A second one, so that the tests that use a password host can run side
+  # by side: a pass under a sudo password ends with "sudo -K", which
+  # removes the cached password of every session of the account, so two
+  # such tests cannot share a host.
+  debian-12-password-2:
+    <<: *lab-host
+    hostname: debian-12-password-2
+    image: lemano-lab/debian-12-nosudo:dev
+
   # The hosts that the revert tests write on, and no other test: a revert
   # changes files, sysctl values and, in a trial, the sshd configuration,
   # and the tests that read the lab must never see that. They are made from

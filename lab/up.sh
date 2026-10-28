@@ -12,7 +12,7 @@
 #   6. writes one Lemano target file per host into lab/.state/, and the
 #      addresses of the bastion and of the host behind it, which only the
 #      bastion reaches, into lab/.state/jump/addresses, and the address and
-#      the throwaway password of the password host into lab/.state/password/,
+#      the throwaway password of each of the two password hosts into\n#      lab/.state/password/ and lab/.state/password-2/,
 #      and the addresses of the hosts only the revert tests write on, and
 #      the password of one of them, into lab/.state/revert/.
 #
@@ -213,11 +213,15 @@ for service in $started; do
 	# asks for it, and may log in with it. The password travels on standard
 	# input only, never on a command line.
 	case "$service" in
-	debian-12-password)
-		give_password "$container" "$service" "$state/password"
+	debian-12-password | debian-12-password-2)
+		case "$service" in
+		debian-12-password) password_dir=password ;;
+		*) password_dir='password-2' ;;
+		esac
+		give_password "$container" "$service" "$state/$password_dir"
 		address=$(docker inspect --format "{{(index .NetworkSettings.Networks \"$network\").IPAddress}}" "$container")
 		[ -n "$address" ] || fail "no address for $service on network $network"
-		printf '%s\n' "$address" >"$state/password/address"
+		printf '%s\n' "$address" >"$state/$password_dir/address"
 		printf '    %-19s %-9s %s (password tests)\n' "$service" "$systemd_state" "$address"
 		continue
 		;;
