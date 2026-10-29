@@ -443,7 +443,7 @@ func (e *Engine) summaryPasses(ctx context.Context, ts *v1alpha1.TargetSummary, 
 			break
 		}
 	}
-	if err := e.packageCheckNote(ctx, ts, t, now); err != nil {
+	if err := e.packageCheckNote(ctx, ts, t, now, since); err != nil {
 		return err
 	}
 	if s := t.Status.Schedule; s != nil && s.Overdue && s.NextPassDue != nil {

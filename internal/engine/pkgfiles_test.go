@@ -233,7 +233,7 @@ func TestPackageCheckNote(t *testing.T) {
 	note := func() v1alpha1.TargetSummary {
 		t.Helper()
 		var ts v1alpha1.TargetSummary
-		if err := h.eng.packageCheckNote(ctx, &ts, tgt, now); err != nil {
+		if err := h.eng.packageCheckNote(ctx, &ts, tgt, now, time.Time{}); err != nil {
 			t.Fatal(err)
 		}
 		return ts

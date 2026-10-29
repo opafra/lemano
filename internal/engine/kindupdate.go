@@ -63,8 +63,23 @@ func (e *Engine) splitKindUpdates(ctx context.Context, d *v1alpha1.ObjectDiff, a
 // diffGenerations compares the objects of two stored generations: what
 // diffObjectsByKind says, with the objects that only a new version of
 // their kind rewrote counted apart (splitKindUpdates).
+//
+// What the target's first full package check found, when it falls between
+// the two and the objects are still as it found them, is listed apart
+// (firstCheckBetween).
 func (e *Engine) diffGenerations(ctx context.Context, a, b store.Generation) (v1alpha1.ObjectDiff, []v1alpha1.KindChange, error) {
-	return e.diffObjectMaps(ctx, a.Objects, b.Objects, generationKindStates(a), generationKindStates(b))
+	d, kinds, err := e.diffObjectMaps(ctx, a.Objects, b.Objects, generationKindStates(a), generationKindStates(b))
+	if err != nil {
+		return d, kinds, err
+	}
+	first, err := e.firstCheckBetween(ctx, a, b)
+	if err != nil {
+		return d, kinds, err
+	}
+	if first != nil {
+		applyFirstCheck(&d, first, b.Objects)
+	}
+	return d, kinds, nil
 }
 
 // diffObjectMaps is diffObjectsByKind with the kind updates taken out of

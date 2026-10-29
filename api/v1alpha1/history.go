@@ -223,6 +223,12 @@ type ObjectDiff struct {
 	// version alone. Nothing changed on the host for them. Left out when
 	// there are none.
 	KindUpdated []KindUpdate `json:"kindUpdated,omitempty"`
+	// FirstPackageCheck lists the File objects that the target's first
+	// full package check, between the two generations, found as they
+	// still are: package files that differ from their package, or are
+	// gone. They are the starting point, not changes, and are not in
+	// Added or Changed. Left out when there are none.
+	FirstPackageCheck []string `json:"firstPackageCheck,omitempty"`
 	// Fields lists, for each changed object, the fields of its record
 	// that differ, in the order of their paths. Set by diff; a pass's
 	// result leaves it out.

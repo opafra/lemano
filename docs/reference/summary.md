@@ -102,6 +102,7 @@ Each target:
 | `overdue` | `true` when its next pass is due and has not run. Omitted. |
 | `kindsNotRead` | Kinds the latest generation did not read: failed, skipped because they need root, or not supported. |
 | `lastFullPackageCheck` | When the package manager's full check last ran whole. Omitted when it never did. |
+| `firstPackageCheck` | What the first full package check found, when it ran in the period: `differ` and `missing`, paths. The starting point, not changes: not in `groups`, never attention. Omitted. |
 | `notes` | What is worth knowing without acting now, such as an old full package check. Omitted. |
 | `actions` | The commands to look closer or act, each once. Omitted. |
 

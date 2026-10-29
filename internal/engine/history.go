@@ -126,6 +126,9 @@ func (e *Engine) generationSummary(ctx context.Context, prev *store.Generation, 
 		if err != nil {
 			return gs, err
 		}
+		if g.Observation != nil && g.Observation.FirstPackageCheck != nil {
+			applyFirstCheck(&objs, g.Observation.FirstPackageCheck, g.Objects)
+		}
 		gs.Summary = summarise(gs.Changed, objs, prev.TargetUID != g.TargetUID, g.TargetUID)
 		if g.Trigger.Type == store.TriggerRun {
 			gs.Summary = runChanges(gs.Changed, objs)

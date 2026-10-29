@@ -172,9 +172,33 @@ type Observation struct {
 	// keeps from an earlier one for each. Left out when there are none,
 	// so a generation that read everything is unchanged.
 	NotRead []NotRead `json:"notRead,omitempty"`
+	// FirstPackageCheck lists what the target's first full check of its
+	// package files found: the starting point, not changes. Set only on
+	// the generation that check wrote, and left out otherwise, so other
+	// generations are unchanged.
+	FirstPackageCheck *FirstPackageCheck `json:"firstPackageCheck,omitempty"`
 	// Facts are the target's facts as the engine records them. The store
 	// keeps them as given, in canonical form.
 	Facts json.RawMessage `json:"facts"`
+}
+
+// FirstPackageCheck is what a target's first full package check found:
+// File objects only that check could see as they are, each with the
+// record the generation holds for it. While an object keeps that record,
+// comparisons do not count it as added or changed.
+type FirstPackageCheck struct {
+	// Differ are the package files that differ from their package's copy;
+	// Missing those a package installed that are gone.
+	Differ  []PackageFinding `json:"differ,omitempty"`
+	Missing []PackageFinding `json:"missing,omitempty"`
+}
+
+// PackageFinding is one object a first package check found.
+type PackageFinding struct {
+	// Object is the object's key, "File/<path>".
+	Object string `json:"object"`
+	// Record is the hash of its record in the generation.
+	Record canonical.Digest `json:"record"`
 }
 
 // NotRead is a file or a directory that a kind could not read in a pass,

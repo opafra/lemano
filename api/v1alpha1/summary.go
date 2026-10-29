@@ -72,6 +72,14 @@ type Summary struct {
 	Targets []TargetSummary `json:"targets"`
 }
 
+// FirstPackageCheck is what a target's first full package check found.
+type FirstPackageCheck struct {
+	// Differ are the package files that differ from their package's copy.
+	Differ []string `json:"differ"`
+	// Missing are the files a package installed that are gone.
+	Missing []string `json:"missing"`
+}
+
 // SummaryCounts counts a summary's targets by state.
 type SummaryCounts struct {
 	Targets    int `json:"targets"`
@@ -138,6 +146,11 @@ type TargetSummary struct {
 	// ran whole on the target; nil when it never did, or when the target
 	// has no package manager Lemano knows.
 	LastFullPackageCheck *time.Time `json:"lastFullPackageCheck,omitempty"`
+	// FirstPackageCheck is what the target's first full package check
+	// found, when it ran in the period: the starting point, not changes.
+	// Those files are not in Groups and never make the target need
+	// attention.
+	FirstPackageCheck *FirstPackageCheck `json:"firstPackageCheck,omitempty"`
 	// Notes say what is worth knowing but needs no action now, such as a
 	// full package check older than twice its interval. They do not
 	// change State.

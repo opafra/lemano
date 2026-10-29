@@ -140,6 +140,20 @@ pass taken around another tool's run, before any full check, only the
 package files under the places walked are checked; `lemano discover`
 shows when the full check last ran (`packageCheck` in `-o json`).
 
+What a target's first full check finds is its starting point, not a
+change: package files that already differed from their package, or were
+already gone, before Lemano could check them. The generation it writes
+lists them (`firstPackageCheck`); diffs, history and drift against a
+baseline list them apart instead of as added or changed, while they stay
+as found, and `lemano summary` says what it found in one line. A later
+change to one of them is a change like any other.
+
+On the RHEL family the fast check makes only the checks `rpm -V` makes of
+each file: a package can turn some off (the account files of the setup
+package are `%verify(not md5 size mtime)`), and a file marked ghost or
+missingok may be absent. On the Debian family it compares content only,
+as `dpkg --verify` does.
+
 ## Limits
 
 - `packageOwner` comes from the package database; a file a package's

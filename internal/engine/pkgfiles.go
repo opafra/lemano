@@ -407,7 +407,11 @@ func (p *pass) keepPackageFiles(ctx context.Context, pc *packageCheck, doc *disc
 	if pc.mode == store.PackageCheckFull {
 		full = p.start
 	}
-	if err := p.e.store.PutPackageFiles(ctx, store.PackageFiles{Target: p.target.Name, Table: table, FullCheckAt: full}); err != nil {
+	pf := store.PackageFiles{Target: p.target.Name, Table: table, FullCheckAt: full}
+	if p.firstCheck != nil && p.rec.Generation != nil {
+		pf.FirstCheckSeq = p.rec.Generation
+	}
+	if err := p.e.store.PutPackageFiles(ctx, pf); err != nil {
 		return err
 	}
 	pc.prevFull = full
@@ -419,7 +423,7 @@ func (p *pass) keepPackageFiles(ctx context.Context, pc *packageCheck, doc *disc
 // around another tool's run never run it, so a target only recorded that
 // way keeps the fast check alone. It is a note, not a reason for
 // attention.
-func (e *Engine) packageCheckNote(ctx context.Context, ts *v1alpha1.TargetSummary, t v1alpha1.Target, now time.Time) error {
+func (e *Engine) packageCheckNote(ctx context.Context, ts *v1alpha1.TargetSummary, t v1alpha1.Target, now, since time.Time) error {
 	pf, err := e.store.PackageFiles(ctx, t.Metadata.Name)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil
@@ -431,6 +435,15 @@ func (e *Engine) packageCheckNote(ctx context.Context, ts *v1alpha1.TargetSummar
 	if d := t.Spec.Discovery; d != nil && d.PackageCheckInterval != "" {
 		if v, err := time.ParseDuration(d.PackageCheckInterval); err == nil && v > 0 {
 			interval = v
+		}
+	}
+	if seq := pf.FirstCheckSeq; seq != nil {
+		g, err := e.store.Generation(ctx, t.Metadata.Name, *seq)
+		if err != nil {
+			return err
+		}
+		if !g.CreatedAt.Before(since) && g.Observation != nil && g.Observation.FirstPackageCheck != nil {
+			ts.FirstPackageCheck = firstCheckSummary(g.Observation.FirstPackageCheck)
 		}
 	}
 	if pf.FullCheckAt.IsZero() {

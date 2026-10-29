@@ -190,6 +190,9 @@ type pass struct {
 	// (pkgfiles.go).
 	fullPackageCheck, fastOnly bool
 	pkg                        *packageCheck
+	// firstCheck is what the target's first full package check found in
+	// this pass (firstcheck.go).
+	firstCheck *store.FirstPackageCheck
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -668,7 +671,16 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 			return err
 		}
 	}
-	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(objDiff.KindUpdated)+len(kinds) > 0
+	// What the target's first full package check found is its starting
+	// point, not changes: kept apart, never attributed.
+	first, err := p.firstPackageFindings(ctx, doc, latest, obs.objects)
+	if err != nil {
+		return err
+	}
+	if first != nil {
+		applyFirstCheck(&objDiff, first, obs.objects)
+	}
+	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(objDiff.KindUpdated)+len(kinds)+len(objDiff.FirstPackageCheck) > 0
 	// A source that could not be read, or can be read again, counts as a
 	// change too: the generation records which objects were not read.
 	if hasGen && !sameNotRead(latestNotRead(latest), obs.notRead) {
@@ -722,6 +734,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		g.Observation.KindsUnsupported = obs.coverage.KindsUnsupported
 	}
 	g.Observation.NotRead = obs.notRead
+	g.Observation.FirstPackageCheck = first
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
 	}
