@@ -468,6 +468,11 @@ func TestAnsibleRecordPasswordHost(t *testing.T) {
 			time.Sleep(2 * time.Second)
 		}
 	}
+	diff := e.expect(0, "diff", "pw", "0", "1").Stdout
+	t.Logf("lemano diff pw 0 1 after the background full check:\n%s", diff)
+	if !strings.Contains(diff, "First package check (the starting point, not changes):") {
+		t.Errorf("diff does not name what the first full package check found:\n%s", diff)
+	}
 	summary := e.expect(0, "summary", "pw").Stdout
 	t.Logf("lemano summary pw after the background full check:\n%s", summary)
 	// What the first full check found is its own line, never a change.
