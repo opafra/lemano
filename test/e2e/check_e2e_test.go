@@ -215,4 +215,27 @@ printf 'lemano ALL=(root) NOPASSWD: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s`
 	if !regexp.MustCompile(`(?m)^lemano: rec: \d+ in sync, 1 drifted, 1 missing, \d+ forgotten, 1 not tracked`).MatchString(native) {
 		t.Errorf("no comparison in the native run")
 	}
+	if !strings.Contains(native, "lemano: forgotten: managed by none of site.yml\n") ||
+		strings.Count(native, "lemano: to see what no playbook manages, run lemano ansible check with all your playbooks") != 1 {
+		t.Errorf("the native run does not name its scope, or does not give the hint once")
+	}
+
+	// A run that selects tasks by tag lists nothing as forgotten.
+	tagged := w.run(nil, 0, "ansible-playbook", "--check", "--limit", "rec", "--tags", "all,app", "site.yml")
+	t.Logf("ansible-playbook --check --limit rec --tags all,app site.yml:\n%s", tagged)
+	if !strings.Contains(tagged, "lemano: forgotten: not listed, this run selected tasks by tag; coverage not computed\n") ||
+		!regexp.MustCompile(`(?m)^lemano: rec: \d+ in sync, 1 drifted, 1 missing, 0 forgotten, 1 not tracked \(coverage n/a\)$`).MatchString(tagged) ||
+		strings.Contains(tagged, "lemano:   forgotten ") || strings.Contains(tagged, "to see what no playbook manages") {
+		t.Errorf("the tagged run lists forgotten objects or computes coverage")
+	}
+
+	// Two playbooks in one check: what the second manages is not
+	// forgotten, and the scope names both.
+	both := e.expect(command.ExitChanged, "ansible", "check", site, filepath.Join(w.dir, "users.yml"), "-i", inv, "--limit", "rec", "--detailed-exitcode")
+	t.Logf("lemano ansible check site.yml users.yml:\n%s", both.Stdout)
+	if !strings.HasPrefix(both.Stdout, "forgotten: managed by none of site.yml, users.yml\n") ||
+		strings.Contains(both.Stdout, "forgotten SudoRule/"+checkSudoersFile) ||
+		!regexp.MustCompile(`(?m)^role \(plays' own tasks\): 1 of 1 tasks map to objects`).MatchString(both.Stdout) {
+		t.Errorf("the second playbook's sudo rule is forgotten, or the scope is not named")
+	}
 }

@@ -1,0 +1,9 @@
+- name: Sudo rules
+  hosts: all
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Keep the e2e sudo rule
+      ansible.builtin.file:
+        path: /etc/sudoers.d/lemano-e2e-check
+        mode: "0440"
