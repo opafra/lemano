@@ -48,6 +48,22 @@
       }
     },
     {
+      "id": "/etc/app/passwd",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": false,
+        "packageOwner": "app",
+        "sha256": "c167029fb0ac9053368814ff82b886bbae5e07fd84c27e8968596297d6d92152",
+        "size": 12,
+        "type": "file"
+      }
+    },
+    {
       "id": "/usr/bin/link",
       "status": {
         "atime": "*",

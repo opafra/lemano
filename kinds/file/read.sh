@@ -122,22 +122,33 @@ fast_verify() {
 	rhel)
 		# The packages that own the paths, then their files: the digest
 		# algorithm (rpm's numbers), the digest or the link target, the
-		# file flags and the file state.
+		# file flags, the file state, and the checks rpm -V makes of the
+		# file (a package may turn some off: %verify(not md5 size mtime)).
 		fv_pkgs=$(printf '%s\n' "$check_paths" | awk 'NF' | tr '\n' '\0' |
 			xargs -0 -r rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' -- 2>/dev/null | awk '!/ / && NF' | sort -u) || fv_pkgs=
 		fv_want=$(
 			{
 				printf '%s\n' "$check_paths" | awk 'NF { print "P\t" $0 }'
 				if [ -n "$fv_pkgs" ]; then
-					printf '%s\n' "$fv_pkgs" | xargs -r rpm -q --qf '[R\t%{FILENAMES}\t%{=FILEDIGESTALGO}\t%{FILEDIGESTS}\t%{FILELINKTOS}\t%{FILEFLAGS}\t%{FILESTATES}\n]' -- 2>/dev/null || :
+					printf '%s\n' "$fv_pkgs" | xargs -r rpm -q --qf '[R\t%{FILENAMES}\t%{=FILEDIGESTALGO}\t%{FILEDIGESTS}\t%{FILELINKTOS}\t%{FILEFLAGS}\t%{FILESTATES}\t%{FILEVERIFYFLAGS}\n]' -- 2>/dev/null || :
 				fi
 			} | awk -F '\t' '
+				# bit reports whether bit b (a power of two) is set in v.
+				function bit(v, b) { return int(v / b) % 2 }
 				$1 == "P" { want[substr($0, 3)] = 1; next }
 				$1 == "R" && ($2 in want) && !($2 in seen) && ($7 == 0 || $7 == "normal") {
 					seen[$2] = 1
 					algo = ($3 == "" || $3 == "(none)") ? 1 : $3
-					# A ghost file (flag 64) may be absent.
-					print "W\t" algo "\t" $4 "\t" $5 "\t" (int($6 / 64) % 2) "\t" $2
+					# The checks to make: the digest (bit 1) and the link
+					# target (bit 4), unless the package turned them off.
+					# The flags are a 32-bit number, printed signed.
+					v = ($8 == "") ? 4294967295 : $8 + 0
+					if (v < 0) v += 4294967296
+					digest = bit(v, 1) ? $4 : ""
+					link = bit(v, 4) ? $5 : ""
+					# A file with the flag ghost (64) or missingok (8)
+					# may be absent.
+					print "W\t" algo "\t" digest "\t" link "\t" (bit($6, 64) || bit($6, 8)) "\t" $2
 				}'
 		) || fv_want=
 		;;

@@ -3,3 +3,5 @@
 /usr/bin/tool	app
 /usr/bin/link	app
 /usr/lib/app/data	app
+/etc/app/passwd	app
+/etc/app/optional	app
