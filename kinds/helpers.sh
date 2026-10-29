@@ -147,10 +147,13 @@ lemano_with_timeout() {
 	fi
 }
 
-# lemano_low_priority: prints the words that run a command at the lowest
-# priority the host offers, for a step that reads much of the disk: nice
-# -n 19 for the processor, and ionice's idle class for the disk when the
-# kernel's scheduler takes it. It prints nothing when neither is found:
+# lemano_low_priority: prints the words that run a command at a low
+# priority, for a step that reads much of the disk: nice -n 19 for the
+# processor, and the lowest level of the best-effort class for the disk
+# (ionice -c2 -n7) when the kernel's scheduler takes it. The idle class
+# gets the disk only when no other program asks for it, so on a busy host
+# it could wait without end; the best-effort class always takes its turn.
+# It prints nothing when neither is found:
 #
 #   lemano_with_timeout 60 $(lemano_low_priority) dpkg --verify
 lemano_low_priority() {
@@ -158,8 +161,8 @@ lemano_low_priority() {
 	if command -v nice >/dev/null 2>&1; then
 		lemano_lp="nice -n 19"
 	fi
-	if command -v ionice >/dev/null 2>&1 && ionice -c3 true >/dev/null 2>&1; then
-		lemano_lp="${lemano_lp:+$lemano_lp }ionice -c3"
+	if command -v ionice >/dev/null 2>&1 && ionice -c2 -n7 true >/dev/null 2>&1; then
+		lemano_lp="${lemano_lp:+$lemano_lp }ionice -c2 -n7"
 	fi
 	printf '%s\n' "$lemano_lp"
 }
