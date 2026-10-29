@@ -111,6 +111,82 @@ func TestRecordEndBaseline(t *testing.T) {
 	}
 }
 
+// TestCreateTargetsOff: with create_targets off, a host with no target
+// is named with its fix, and no pass is asked for it, so no target is
+// made.
+func TestCreateTargetsOff(t *testing.T) {
+	f := &recordFake{}
+	off := false
+	a := &app{opts: Options{
+		NewClient: func() (client.Interface, error) { return f, nil },
+		ReadInventory: func(context.Context, []string, string, string) (*ansible.Result, error) {
+			return &ansible.Result{Hosts: []ansible.Host{{Name: "web", Inventory: "web"}}}, nil
+		},
+	}}
+	resp, err := a.recordBegin(t.Context(), RecordBeginRequest{Run: RecordRun{ID: "r"},
+		RecordSource: RecordSource{CreateTargets: &off}, Hosts: []string{"web"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(resp.Hosts) != 1 || resp.Hosts[0].Recorded || resp.Hosts[0].Cause != "no target" || resp.Hosts[0].Fix == "" {
+		t.Errorf("hosts = %+v", resp.Hosts)
+	}
+	if len(f.runs) != 0 {
+		t.Errorf("%d passes were taken", len(f.runs))
+	}
+	on := true
+	if _, err := a.recordBegin(t.Context(), RecordBeginRequest{Run: RecordRun{ID: "r"},
+		RecordSource: RecordSource{CreateTargets: &on}, Hosts: []string{"web"}}); err != nil || len(f.runs) != 1 {
+		t.Errorf("with create_targets on: %v, %d passes", err, len(f.runs))
+	}
+}
+
+// noStoreFake has no store until Init makes one.
+type noStoreFake struct {
+	recordFake
+	inits int
+}
+
+func (f *noStoreFake) GetTargets(context.Context, v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
+	if f.inits == 0 {
+		return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonNotFound, Message: "no store at /d/lemano.db; create one with: lemano init"}
+	}
+	return &v1alpha1.TargetList{}, nil
+}
+
+func (f *noStoreFake) Init(context.Context, v1alpha1.InitRequest) (*v1alpha1.InitResponse, error) {
+	f.inits++
+	return &v1alpha1.InitResponse{StorePath: "/d/lemano.db", KeyPath: "/c/key", KeyCreated: true}, nil
+}
+
+// TestRecordCreatesTheStore: with no store, the first record makes one
+// and says so; a store that cannot be opened is an error, and no store is
+// made beside it.
+func TestRecordCreatesTheStore(t *testing.T) {
+	f := &noStoreFake{}
+	a := &app{opts: Options{NewClient: func() (client.Interface, error) { return f, nil }}}
+	resp, err := a.recordBegin(t.Context(), RecordBeginRequest{Run: RecordRun{ID: "r"},
+		RecordSource: RecordSource{Targets: targetsFolder(t, "web")}, Hosts: []string{"web"}})
+	if err != nil || f.inits != 1 || resp.StoreCreated == nil || resp.StoreCreated.Key != "/c/key" {
+		t.Fatalf("resp %+v, err %v, inits %d", resp, err, f.inits)
+	}
+	locked := &lockedStoreFake{}
+	a = &app{opts: Options{NewClient: func() (client.Interface, error) { return locked, nil }}}
+	_, err = a.recordBegin(t.Context(), RecordBeginRequest{Run: RecordRun{ID: "r"}, Hosts: []string{"web"}})
+	if err == nil || !strings.Contains(err.Error(), "LEMANO_PASSPHRASE") || locked.inits != 0 {
+		t.Errorf("a passphrase store: %v, inits %d", err, locked.inits)
+	}
+}
+
+// lockedStoreFake has a store that needs a passphrase nobody gave.
+type lockedStoreFake struct {
+	noStoreFake
+}
+
+func (f *lockedStoreFake) GetTargets(context.Context, v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
+	return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonInvalid, Message: "the store is sealed by a passphrase: set LEMANO_PASSPHRASE"}
+}
+
 // TestRecordWaitsForALock: a target another command holds is tried again
 // until the lock is free.
 func TestRecordWaitsForALock(t *testing.T) {

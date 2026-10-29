@@ -99,6 +99,34 @@ type RecordEndRequest struct {
 // RecordResponse is what record begin and end print on standard output.
 type RecordResponse struct {
 	Hosts []RecordHostResult `json:"hosts"`
+	// StoreCreated is set when there was no store and this command
+	// created one, as lemano init does.
+	StoreCreated *StoreCreated `json:"storeCreated,omitempty"`
+}
+
+// StoreCreated names the store a command created and its key file.
+type StoreCreated struct {
+	Store string `json:"store"`
+	Key   string `json:"key,omitempty"`
+}
+
+// targetsOrNewStore lists the targets the store knows. When there is no
+// store at all, it creates one first, as lemano init does, and says so; a
+// store that exists and cannot be opened (a passphrase that is not set)
+// is an error, and no other store is ever made beside it.
+func targetsOrNewStore(ctx context.Context, c client.Interface) (*v1alpha1.TargetList, *StoreCreated, error) {
+	list, err := c.GetTargets(ctx, v1alpha1.GetTargetsRequest{})
+	var ae *v1alpha1.Error
+	if err == nil || !errors.As(err, &ae) || ae.Reason != v1alpha1.ReasonNotFound || !strings.Contains(ae.Message, "no store") {
+		return list, nil, err
+	}
+	ir, err := c.Init(ctx, v1alpha1.InitRequest{})
+	if err != nil {
+		return nil, nil, err
+	}
+	made := &StoreCreated{Store: ir.StorePath, Key: ir.KeyPath}
+	list, err = c.GetTargets(ctx, v1alpha1.GetTargetsRequest{})
+	return list, made, err
 }
 
 // RecordHostResult is the outcome of the pass on one host.
@@ -127,6 +155,12 @@ type RecordHostResult struct {
 	// Fix what to do about it, when there is something to do.
 	Reason string `json:"reason,omitempty"`
 	Fix    string `json:"fix,omitempty"`
+	// Cause is the reason in a few words, for a one-line report:
+	// "host key changed", "unreachable", "not an SSH host".
+	Cause string `json:"cause,omitempty"`
+	// Notes say what could not be used, such as a known_hosts file that
+	// cannot be parsed, on a host that was recorded all the same.
+	Notes []string `json:"notes,omitempty"`
 }
 
 func (a *app) recordCommand() *cobra.Command {
@@ -229,6 +263,8 @@ type plannedHost struct {
 	// address and port are where the host is reached, for its host key.
 	address string
 	port    int
+	// notes say what could not be read about the host's key.
+	notes []string
 }
 
 // recordPass takes the pass of a run's phase on the targets of hosts: one
@@ -242,7 +278,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 		return nil, storeError(err)
 	}
 	defer func() { _ = c.Close() }()
-	list, err := c.GetTargets(ctx, v1alpha1.GetTargetsRequest{})
+	list, made, err := targetsOrNewStore(ctx, c)
 	if err != nil {
 		return nil, storeError(err)
 	}
@@ -253,7 +289,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 
-	resp := &RecordResponse{Hosts: []RecordHostResult{}}
+	resp := &RecordResponse{Hosts: []RecordHostResult{}, StoreCreated: made}
 	var plan []plannedHost
 	if src.Targets != "" {
 		plan, resp.Hosts, err = planFromFolder(ctx, src.Targets, hosts)
@@ -277,7 +313,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 		plan = kept
 	}
 	if len(plan) == 0 {
-		return resp, nil
+		return withCauses(resp), nil
 	}
 	seedHostKeys(ctx, plan)
 
@@ -300,6 +336,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 			}
 			res := discoverWaiting(ctx, c, folder, p, &o, wait)
 			res.Created = p.created && res.Recorded
+			res.Notes = p.notes
 			if phase == v1alpha1.RunAfter && baseline && res.Reason == "" && movesBaseline(h, res.Result) {
 				b, err := c.Baseline(ctx, v1alpha1.BaselineRequest{Name: p.target, Seq: res.Generation})
 				if err != nil {
@@ -313,7 +350,44 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 	}
 	wg.Wait()
 	resp.Hosts = append(resp.Hosts, got...)
-	return resp, nil
+	return withCauses(resp), nil
+}
+
+// withCauses gives each host's reason its short form.
+func withCauses(resp *RecordResponse) *RecordResponse {
+	for i := range resp.Hosts {
+		if r := resp.Hosts[i].Reason; r != "" {
+			resp.Hosts[i].Cause = causeOf(r)
+		}
+	}
+	return resp
+}
+
+// causeOf says a reason in a few words.
+func causeOf(reason string) string {
+	l := strings.ToLower(reason)
+	for _, c := range []struct{ match, cause string }{
+		{"host key changed", "host key changed"},
+		{"busy", "busy"},
+		{"not an ssh host", "not an SSH host"},
+		{"not in the inventory", "added during the run, no target"},
+		{"no target", "no target"},
+		{"baseline not moved", "baseline not moved"},
+		{"password", "login failed"},
+		{"authenticat", "login failed"},
+		{"unreachable", "unreachable"},
+		{"connect", "unreachable"},
+		{"interrupted", "interrupted"},
+	} {
+		if strings.Contains(l, c.match) {
+			return c.cause
+		}
+	}
+	short, _, _ := strings.Cut(reason, ":")
+	if len(short) > 40 {
+		short = short[:40]
+	}
+	return short
 }
 
 // movesBaseline reports whether a host's baseline moves after the run:
@@ -436,9 +510,22 @@ func (a *app) planFromInventory(ctx context.Context, src RecordSource, hosts []s
 		cwd, _ = os.Getwd()
 	}
 	home, _ := os.UserHomeDir()
-	inv, err := ansible.RunInventory(ctx, src.Inventories, cwd, home)
+	readInventory := a.opts.ReadInventory
+	if readInventory == nil {
+		readInventory = ansible.RunInventory
+	}
+	inv, err := readInventory(ctx, src.Inventories, cwd, home)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the run's inventory: %w", err)
+	}
+	if hosts == nil {
+		// No host named: every host of the inventory.
+		for _, h := range inv.Hosts {
+			hosts = append(hosts, h.Inventory)
+		}
+		for _, s := range inv.Skipped {
+			hosts = append(hosts, s.Host)
+		}
 	}
 	byInv := map[string]*ansible.Host{}
 	for i := range inv.Hosts {

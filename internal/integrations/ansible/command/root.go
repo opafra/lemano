@@ -50,6 +50,9 @@ type Options struct {
 	// NewClient makes the client record uses; nil means a local client
 	// of the default store.
 	NewClient func() (client.Interface, error)
+	// ReadInventory reads a run's inventory for record; nil means
+	// [ansible.RunInventory].
+	ReadInventory func(ctx context.Context, inventories []string, cwd, home string) (*ansible.Result, error)
 }
 
 // Main runs the command line with the process's arguments and returns the

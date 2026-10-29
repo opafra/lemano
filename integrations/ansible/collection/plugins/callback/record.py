@@ -205,6 +205,12 @@ def recorded_text(h):
     return "%s (%s)" % (h.get("host"), what)
 
 
+def short_cause(msg):
+    """Return the first words of an error: what went wrong, without the
+    details and the fix the warning carries."""
+    return msg.split(": ", 1)[0].split(" (", 1)[0]
+
+
 def not_recorded_text(host, reason):
     return "%s (%s)" % (host, reason)
 
@@ -224,6 +230,7 @@ class CallbackModule(CallbackBase):
         self.begun = []
         self.not_recorded = {}
         self.created = set()
+        self.store_note = ""
         self.check = False
         # Not named "disabled": Ansible stops calling a callback whose
         # disabled attribute is set, and the end-of-run line must still be
@@ -270,8 +277,8 @@ class CallbackModule(CallbackBase):
                 for h in self.call("end", req).get("hosts") or []:
                     if h.get("recorded"):
                         recorded.append(recorded_text(dict(h, created=h.get("created") or h["host"] in self.created)))
-                        if h.get("reason"):
-                            self._display.warning("lemano: %s: %s" % (h["host"], h["reason"]))
+                        for note in ([h["reason"]] if h.get("reason") else []) + (h.get("notes") or []):
+                            self._display.warning("lemano: %s: %s" % (h["host"], note))
                     else:
                         self.skip(h)
         except Exception as e:  # never stop the play
@@ -368,7 +375,9 @@ class CallbackModule(CallbackBase):
             msg = proc.stderr.strip().splitlines()
             self.stopped = True
             raise LemanoError(msg[-1].removeprefix("error: ") if msg else "lemano exited %d" % proc.returncode)
-        return json.loads(proc.stdout or "{}")
+        resp = json.loads(proc.stdout or "{}")
+        self.note_store(resp)
+        return resp
 
     def skip(self, h):
         """Note a host that is not recorded, and warn about it once, with
@@ -377,19 +386,30 @@ class CallbackModule(CallbackBase):
         if host in self.not_recorded:
             return
         reason = h.get("reason") or "not recorded"
-        self.not_recorded[host] = reason
+        self.not_recorded[host] = h.get("cause") or reason
         msg = "lemano: %s not recorded: %s" % (host, reason)
         if h.get("fix"):
             msg += "; %s" % h["fix"]
         self._display.warning(msg)
 
     def fail(self, e):
+        """Note that nothing more can be recorded: the warning carries the
+        whole message, the end line its first words."""
         if not self.failure:
-            self.failure = str(e)
+            self.failure = short_cause(str(e))
             self._display.warning("lemano: this run is not recorded: %s" % e)
+
+    def note_store(self, resp):
+        """Say once that a store was created, and where its key is."""
+        made = resp.get("storeCreated") or {}
+        if made and not self.store_note:
+            self.store_note = ("lemano: created your Lemano store (%s) and its key (%s). Back up the key: "
+                               "without it this history cannot be read." % (made.get("store"), made.get("key")))
 
     def report(self, recorded):
         """Print what was recorded, and what was not, in one or two lines."""
+        if self.store_note:
+            self._display.display(self.store_note)
         if recorded:
             self._display.display("lemano: recorded %s" % ", ".join(recorded))
         missed = [not_recorded_text(h, r) for h, r in self.not_recorded.items()]

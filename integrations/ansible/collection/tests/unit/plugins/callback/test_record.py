@@ -99,17 +99,26 @@ class ReportTest(unittest.TestCase):
     def test_report_names_each_host_once(self):
         cb = record.CallbackModule.__new__(record.CallbackModule)
         cb._display = FakeDisplay()
-        cb.not_recorded, cb.failure = {}, ""
-        cb.skip({"host": "db1", "reason": "not an SSH host: local", "fix": ""})
+        cb.not_recorded, cb.failure, cb.store_note = {}, "", ""
+        cb.note_store({"storeCreated": {"store": "/d/lemano.db", "key": "/c/key"}})
+        cb.skip({"host": "db1", "reason": "not an SSH host: ansible_connection is local", "cause": "not an SSH host"})
         cb.skip({"host": "db1", "reason": "again"})
-        cb.skip({"host": "app3", "reason": "host key changed", "fix": "run lemano target rekey app3"})
+        cb.skip({"host": "app3", "reason": "host key changed: pinned SHA256:a, presented SHA256:b",
+                 "cause": "host key changed", "fix": "run lemano target rekey app3"})
         cb.report(["web1 (nothing changed)"])
         self.assertEqual(cb._display.lines, [
+            "lemano: created your Lemano store (/d/lemano.db) and its key (/c/key). Back up the key: "
+            "without it this history cannot be read.",
             "lemano: recorded web1 (nothing changed)",
-            "lemano: not recorded: db1 (not an SSH host: local), app3 (host key changed)",
+            "lemano: not recorded: db1 (not an SSH host), app3 (host key changed)",
         ])
         self.assertEqual(len(cb._display.warnings), 2)
-        self.assertIn("run lemano target rekey app3", cb._display.warnings[1])
+        self.assertIn("presented SHA256:b; run lemano target rekey app3", cb._display.warnings[1])
+
+    def test_short_cause(self):
+        self.assertEqual(record.short_cause("the store cannot be opened (no passphrase): set LEMANO_PASSPHRASE"),
+                         "the store cannot be opened")
+        self.assertEqual(record.short_cause("/x/lemano not found: install lemano"), "/x/lemano not found")
 
 
 if __name__ == "__main__":
