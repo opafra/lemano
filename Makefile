@@ -75,7 +75,7 @@ headers: ## Check that source files carry the licence header
 	sh scripts/validate-license.sh
 
 test-collection: ## Run the unit tests of the Ansible collection's plugin (needs python3 and ansible-core)
-	python3 -m py_compile integrations/ansible/collection/plugins/callback/record.py
+	python3 -m py_compile integrations/ansible/collection/plugins/callback/record.py internal/integrations/ansible/scan.py
 	python3 integrations/ansible/collection/tests/unit/plugins/callback/test_record.py
 
 check: build test lint fmt-check tidy-check verify vuln headers ## Run every check
