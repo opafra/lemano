@@ -273,6 +273,9 @@ is not supported there, which does not make the pass partial.
 - [Recording Ansible runs](docs/guides/recording-ansible-runs.md): the
   `lemano.lemano` collection's callback records what each playbook run
   changed on each host, task by task
+- [Checking servers against your roles](docs/guides/checking-servers-against-your-roles.md):
+  `lemano ansible check` shows what your playbook would change and what
+  is on each host that no role manages ([reference](docs/reference/ansible-check.md))
 - [`lemano ansible discover`](docs/reference/ansible-discover.md) and
   [`lemano ansible revert`](docs/reference/ansible-revert.md) (and
   [`end-trial`](docs/reference/ansible-end-trial.md)): discover and
@@ -319,5 +322,9 @@ folder:
   [GNU General Public License v3.0 or later](integrations/ansible/collection/COPYING)
   (`GPL-3.0-or-later`), the licence Ansible's collection rules ask of
   plugins.
+
+`lemano-ansible` includes one script under `GPL-3.0-or-later`,
+`internal/integrations/ansible/scan.py`, because it uses Ansible's own
+playbook loader.
 
 Every source file names its licence in an SPDX header.

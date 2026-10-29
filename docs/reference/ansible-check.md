@@ -1,0 +1,180 @@
+# lemano ansible check
+
+```text
+lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
+                     [--allow-unsafe-tasks] [--no-refresh] [-o json|yaml]
+                     [--detailed-exitcode] [ansible-playbook flags]
+```
+
+Compares each host with what a playbook would do to it. Ansible evaluates
+the playbook (variables, templates, conditions, includes, vault) in check
+mode; Lemano compares what each task would do with what it read on the
+host just before. The [guide](../guides/checking-servers-against-your-roles.md)
+walks through a first check.
+
+The same comparison is printed by a plain `ansible-playbook --check` run
+when the `lemano.lemano.record` callback plugin is enabled (see
+[Running check mode yourself](#running-check-mode-yourself)).
+
+## What it does
+
+1. Loads the playbooks with Ansible's own loader, without running
+   anything, and looks for tasks that would run for real in check mode:
+   tasks with `check_mode: false`, and `include_tasks`/`include_role`
+   whose file name is templated (what they run cannot be known before the
+   run). Includes with a literal name are followed. When there are any,
+   it names each one with its file and line, runs nothing and exits 2,
+   unless `--allow-unsafe-tasks` is given.
+2. Takes one pass on each host of the plays, after `--limit`, reached with
+   the inventory's own settings, as
+   [`lemano ansible discover`](ansible-discover.md) does. `--no-refresh`
+   compares with each host's latest generation instead.
+3. Runs `ansible-playbook --check --diff` with the inventories, the limit
+   and every flag it does not know itself (`-e`, `--vault-password-file`,
+   `-u` and the like), with the `lemano.lemano.record` callback plugin
+   enabled through `ANSIBLE_CALLBACKS_ENABLED`. That variable replaces
+   the setting of `ansible.cfg`, so the list it carries starts with the
+   callbacks your environment or `ansible.cfg` already enable, as
+   `ansible-config dump` reports them: they still run. Ansible's output goes to standard
+   error, so standard output carries the report alone.
+4. Compares and prints the report.
+
+The `lemano.lemano` collection must be installed
+(`ansible-galaxy collection install lemano.lemano`). Results are printed,
+never stored.
+
+## States
+
+Each object is in one of these states:
+
+| State | Meaning |
+|---|---|
+| in sync | A task manages the object and would not change it. |
+| drifted | A task would change the object. The fields that changed since the host's baseline are shown, with who changed them when the host's logs say. |
+| missing | A task wants the object and the host does not have it. |
+| forgotten | The object is on the host and meaningful (see below), and no task manages it. |
+
+A file that `lineinfile`, `blockinfile`, `ini_file` or `replace` manages
+is **managed in part**: the managed lines are in sync, drifted or missing,
+and the rest of the file is neither drifted nor forgotten. Edits elsewhere
+in it still show in `lemano diff`.
+
+Tasks the comparison cannot use are listed as **not tracked**, with the
+reason: `shell`, `command`, `raw`, `script` and `expect` tasks; modules
+with no mapping; tasks skipped in check mode (a module without check mode
+support); tasks that failed in check mode; tasks that run for real
+(`check_mode: false`); tasks that name no object Lemano can find.
+
+Tasks that change nothing on the host are left out of the comparison and
+of coverage: `debug`, `set_fact`, `assert`, `fail`, `meta`,
+`include_tasks`, `import_tasks`, `include_role`, `import_role`,
+`include_vars`, `setup`, `gather_facts`, `stat`, `ping`, `pause`,
+`wait_for`, `wait_for_connection`, `add_host`, `group_by`, `set_stats`,
+`fetch`, `slurp`, `find`, `getent`, `package_facts`, `service_facts`,
+`command_info`, `validate_argument_spec`, `uri`, `async_status`. So are
+tasks skipped by their `when` condition. The list is fixed for now.
+
+## Which tasks map to which objects
+
+Modules of `ansible.builtin`, `ansible.legacy`, `ansible.posix` and
+`community.general` are mapped by their short name:
+
+| Modules | Objects |
+|---|---|
+| `apt`, `dnf`, `dnf5`, `yum`, `package`, `apk`, `pacman`, `zypper` | Package, by each name (a version suffix is dropped; package files, URLs and groups name no object) |
+| `copy`, `template` | File `dest`; also the SudoRule of a file of `/etc/sudoers.d` |
+| `file` | File `path` |
+| `lineinfile`, `blockinfile`, `ini_file`, `replace` | File `path`, managed in part |
+| `service`, `systemd`, `systemd_service` | Service `name` |
+| `user`, `group` | User, Group `name` |
+| `authorized_key` | SshAuthorizedKey of `user`, by the key's SHA-256 fingerprint |
+| `cron` | the Cron entries of `/etc/cron.d/<cron_file>`, else of the user's crontab, managed in part |
+| `ufw`, `firewalld`, `iptables` | the FirewallRule whose comment is the task's `comment`; a rule without one names no object |
+| `sysctl` | Sysctl `name`, and its `sysctl_file`, managed in part |
+| `mount` | Mount `path` |
+
+`state: absent` means the task wants the object gone: in sync when it is,
+drifted when it is still there.
+
+## What counts as forgotten
+
+Only meaningful objects are listed as forgotten, so that the list stays
+short enough to read. Everything else is counted, by kind and reason, on
+the `not listed` line.
+
+| Kind | Listed when |
+|---|---|
+| Package | installed by hand, not as a dependency |
+| File | in `/etc`, not a folder, and changed from its package's copy or owned by no package; files the system writes for itself (account databases, `hostname`, `resolv.conf`, links of `alternatives`, units enabled under `/etc/systemd`, certificates, host keys) and files other kinds hold (sudoers, cron and sysctl files) are left out |
+| Service | its unit file, or a drop-in that overrides it, is under `/etc/systemd/system` (written on the host); enabling a unit does not count |
+| User | a person's account, or a system account with a login shell; never root |
+| Group | it has members |
+| SshAuthorizedKey | always |
+| SudoRule | a file of `/etc/sudoers.d` with rules that its package does not ship as is, or `/etc/sudoers` changed from its package's copy |
+| Cron | an entry of a user's crontab, or of a file owned by no package or changed from its package's copy |
+| FirewallRule | a ufw rule, or a rule of a firewalld zone changed on the host (its file in `/etc/firewalld/zones`); the kernel's live rules are counted, and the configuration files that load them are compared as files |
+| Sysctl | set in `/etc/sysctl.conf` or `/etc/sysctl.d` |
+| Mount | in `/etc/fstab` |
+
+## Coverage
+
+- **Per host:** the share of the host's meaningful objects that a task
+  manages (a file managed in part counts as managed).
+- **Per role:** the share of the role's tasks that map to objects, with
+  the list of those that do not (file, line and why). A task is counted
+  once, whatever the hosts and loop items.
+
+## Output
+
+```text
+rec: 3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)
+  drifted   File//etc/app/app.conf  role base, task "Deploy the app config" (roles/base/tasks/main.yml:9)  changed by alice 2 hours ago (sudo)
+      ~ content changed
+      ~ /status/size: 4 -> 8
+  missing   File//etc/app/extra.conf  role base, task "Deploy the extra config" (roles/base/tasks/main.yml:14)
+  forgotten Package/htop  installed by hand (not as a dependency)
+  forgotten SudoRule//etc/sudoers.d/ops  a sudo rule outside the distribution's
+  not tracked:
+    role base, task "Reload the app" (roles/base/tasks/main.yml:25): shell or command
+  not listed: 164 File (files as their package ships them), 132 File (folders), ...
+role base: 5 of 6 tasks map to objects (83%)
+  not tracked: role base, task "Reload the app" (roles/base/tasks/main.yml:25): shell or command
+```
+
+`-o json` and `-o yaml` carry every object with its state, task, role,
+place, changed fields and attribution, the counts by reason, the tasks not
+tracked and each role's coverage. The comparison never shows file
+content, and sensitive fields are shown as changed without their values.
+Of a task's arguments, only those that name what it manages and the state
+it wants are kept (`path`, `dest`, `file`, `sysctl_file`, `name`, `state`,
+`user`, `cron_file`, `comment`, and a key's fingerprint, never the key):
+other arguments never leave Ansible.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The check ran. |
+| 8 | With `--detailed-exitcode`: something is drifted, missing or forgotten. |
+| 2 | Unsafe tasks were refused (add `--allow-unsafe-tasks`), or a usage error. |
+| 7 | A host could not be read or compared (named on the report). |
+| 3, 4, 5 | As for every command: connection, host identity, lock held. |
+| 1 | Any other failure. |
+
+## Running check mode yourself
+
+With `callbacks_enabled = lemano.lemano.record` in `ansible.cfg`, a plain
+
+```sh
+ansible-playbook site.yml --check --diff
+```
+
+takes one pass of each play's hosts before their first task and prints
+the same report after Ansible's recap, each line starting with `lemano:`.
+Set the plugin's `refresh` option to false (`LEMANO_ANSIBLE_REFRESH=false`)
+to compare with what Lemano read last.
+
+Here you started the run, and Ansible runs `check_mode: false` tasks for
+real: the plugin cannot stop them. It warns about each one as it starts,
+and lists it as not tracked. Use `lemano ansible check` where such tasks
+must be refused before anything runs: on a timer, in CI, from a script.

@@ -211,6 +211,9 @@ The end line gives each cause in a few words; the warning above it gives
 the details (fingerprints, files) and what to do.
 
 Runs in check mode (`--check`) are not recorded: they change nothing.
+Instead, the plugin compares each host with the playbook and prints the
+comparison after the recap: see
+[Checking servers against your roles](checking-servers-against-your-roles.md).
 
 ## Between runs
 
