@@ -231,6 +231,8 @@ type historyOutput struct {
 		Privilege  string      `json:"privilege"`
 		Generation *int64      `json:"generation"`
 		Errors     []passError `json:"errors"`
+		// PackageCheck is full, fast or off.
+		PackageCheck string `json:"packageCheck"`
 	} `json:"passes"`
 	BlindWindows []struct {
 		From              string  `json:"from"`

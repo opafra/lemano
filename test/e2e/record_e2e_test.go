@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
 )
@@ -442,6 +443,38 @@ func TestAnsibleRecordPasswordHost(t *testing.T) {
 	}
 	if strings.Contains(out, pw.password) || strings.Contains(e.allOutput(), pw.password) {
 		t.Error("the password host's password is in the output")
+	}
+
+	// The run's passes only compared the package files' metadata; the
+	// host never had a full check, so one starts in the background.
+	const announce = "lemano: first full package check of pw running in the background (about a minute); see lemano summary\n"
+	if !strings.Contains(out, announce) {
+		t.Errorf("no line announcing the background full check:\n%s", out)
+	}
+	for _, p := range e.history("pw", true).Passes {
+		if p.PackageCheck == "full" {
+			t.Errorf("a pass of the run ran the full check: %+v", p)
+		}
+	}
+	deadline := time.Now().Add(3 * time.Minute)
+	for full := false; !full; {
+		for _, p := range e.history("pw", true).Passes {
+			full = full || (p.PackageCheck == "full" && p.Result != "partial")
+		}
+		if !full && time.Now().After(deadline) {
+			t.Fatal("the background full check left no pass in history within 3 minutes")
+		}
+		if !full {
+			time.Sleep(2 * time.Second)
+		}
+	}
+	t.Logf("lemano summary pw after the background full check:\n%s", e.expect(0, "summary", "pw").Stdout)
+
+	start := time.Now()
+	out = w.run(nil, 0, "ansible-playbook", "pw.yml")
+	t.Logf("a second recorded run, two fast passes: %s", time.Since(start).Round(10*time.Millisecond))
+	if strings.Contains(out, "first full package check") {
+		t.Errorf("a second run started a background full check:\n%s", out)
 	}
 }
 
