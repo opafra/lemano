@@ -63,10 +63,10 @@ type CheckReport struct {
 	// Playbooks are the playbooks compared: forgotten means managed by
 	// none of them. Selection is set when the run ran only some of their
 	// tasks (tags, start): nothing is then listed as forgotten.
-	Playbooks []string            `json:"playbooks"`
-	Selection string              `json:"selection,omitempty"`
-	Hosts     []ansible.HostCheck `json:"hosts"`
-	Roles []ansible.RoleCoverage `json:"roles"`
+	Playbooks []string               `json:"playbooks"`
+	Selection string                 `json:"selection,omitempty"`
+	Hosts     []ansible.HostCheck    `json:"hosts"`
+	Roles     []ansible.RoleCoverage `json:"roles"`
 	// NotRead lists the hosts that could not be compared, and why.
 	NotRead []RecordHostResult `json:"notRead,omitempty"`
 	// Unsafe lists the tasks that run for real in check mode, or could
