@@ -1,0 +1,3 @@
+- name: Say where the config is
+  ansible.builtin.debug:
+    msg: "{{ check_dir }}"

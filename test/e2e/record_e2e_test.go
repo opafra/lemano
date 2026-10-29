@@ -371,17 +371,18 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 		t.Errorf("baseline %d, want 1: the successful run moves it", got)
 	}
 
-	// Check mode takes no pass. The first run started the host's first
-	// full package check in the background: it holds the target's lock
-	// and writes a pass of its own, so it must end first.
+	// Check mode takes one plain pass, to compare, and records no run.
+	// The first run started the host's first full package check in the
+	// background: it holds the target's lock and writes a pass of its
+	// own, so it must end first.
 	waitBackgroundFullCheck(t, e, "rec")
 	passes := func() int {
 		return len(decode[v1alpha1.History](t, e.expect(0, "history", "rec", "--passes", "-o", "json")).Passes)
 	}
 	taken := passes()
 	w.run(nil, 0, "ansible-playbook", "--check", "--limit", "rec", "site.yml")
-	if got := passes(); got != taken {
-		t.Errorf("--check took %d passes", got-taken)
+	if got := passes(); got != taken+1 {
+		t.Errorf("--check took %d passes, want 1", got-taken)
 	}
 
 	// A hand change, then a run that changes nothing: the change is drift

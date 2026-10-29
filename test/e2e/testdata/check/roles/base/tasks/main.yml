@@ -1,0 +1,29 @@
+- name: Keep the deploy account
+  ansible.builtin.user:
+    name: lemano
+- name: Make the app folder
+  ansible.builtin.file:
+    path: "{{ check_dir }}"
+    state: directory
+    mode: "0755"
+- name: Deploy the app config
+  ansible.builtin.copy:
+    dest: "{{ check_dir }}/app.conf"
+    content: "one\n"
+    mode: "0644"
+- name: Deploy the extra config
+  ansible.builtin.copy:
+    dest: "{{ check_dir }}/extra.conf"
+    content: "extra\n"
+    mode: "0644"
+- name: Manage one line
+  ansible.builtin.lineinfile:
+    path: "{{ check_dir }}/part.conf"
+    line: "managed=1"
+    create: true
+    mode: "0644"
+- name: Reload the app
+  ansible.builtin.shell: "true"
+  changed_when: false
+- name: More tasks
+  ansible.builtin.include_tasks: more.yml

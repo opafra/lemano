@@ -1,0 +1,6 @@
+- name: Configure the host
+  hosts: all
+  become: true
+  gather_facts: false
+  roles:
+    - base

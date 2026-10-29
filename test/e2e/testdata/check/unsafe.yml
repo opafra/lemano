@@ -1,0 +1,15 @@
+- name: Tasks that run for real in check mode
+  hosts: all
+  become: true
+  gather_facts: false
+  vars:
+    include_name: inc
+  tasks:
+    - name: Write even in check mode
+      ansible.builtin.copy:
+        dest: "{{ check_dir }}/real.conf"
+        content: "real\n"
+        mode: "0644"
+      check_mode: false
+    - name: Include by name
+      ansible.builtin.include_tasks: "{{ include_name }}.yml"
