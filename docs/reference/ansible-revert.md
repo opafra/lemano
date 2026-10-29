@@ -1,0 +1,25 @@
+# lemano ansible revert
+
+```text
+lemano ansible revert [-i INVENTORY]... HOST --to SEQ [PATH]... [lemano revert flags]
+```
+
+Runs [`lemano revert`](revert.md) on one host of an Ansible inventory,
+reached with the inventory's own settings, with no target file to keep:
+the way to undo a change on a host whose target was made by
+[recording a playbook run](../guides/recording-ansible-runs.md).
+
+It builds the host's target file as
+[`lemano ansible discover`](ansible-discover.md) does, in a private
+temporary folder removed afterwards, then runs `lemano revert -f FOLDER`
+from the folder of this program, with your standard input and output.
+Every flag but `-i` goes to `lemano revert`: the preview, the question,
+the trial, `--dry-run`, `--auto-approve`, `-o json` and the exit codes are
+exactly `lemano revert`'s. `HOST` is the host's inventory name. `-f` is
+refused.
+
+## Example
+
+```text
+$ lemano ansible revert -i inventories/prod/hosts.yml web1 --to 12 /etc/nginx/nginx.conf
+```

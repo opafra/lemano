@@ -163,7 +163,14 @@ no task failed on it, Ansible reached it, and the pass read it whole.
 | `generation`, `added`, `removed`, `changed` | The generation the pass wrote and how many objects it added, removed and changed. |
 | `nothingChanged` | The pass found nothing changed and wrote no generation. |
 | `baseline` | The baseline moved to what the pass read. |
-| `reason`, `fix` | Why the host was not recorded, or what went wrong, and what to do about it when there is something to do. |
+| `reason`, `fix` | Why the host was not recorded, or what went wrong, in full (fingerprints, files), and what to do about it when there is something to do. |
+| `cause` | The reason in a few words, for a one-line report: `host key changed`, `unreachable`, `login failed`, `not an SSH host`, `no target`, `busy`. |
+| `notes` | What could not be used on a host that was recorded all the same, such as a `known_hosts` file that cannot be parsed. |
+
+The answer also has `storeCreated` (`store`, `key`) when there was no
+store and the command created one, as `lemano init` does. A store that
+exists and cannot be opened (sealed by a passphrase that is not set) is an
+error naming its fix, and no other store is made beside it.
 
 The reasons a host is not recorded: not an SSH host (`ansible_connection`
 local, docker, winrm, network_cli and the like); a value of the inventory

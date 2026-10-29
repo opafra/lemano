@@ -186,6 +186,29 @@ Most cron implementations run the line with `/bin/sh`, in which `$?` is the
 exit code of the command before the `;`. A failure leaves `$?` other than
 8, so nothing is sent for it, and its message still reaches the mail.
 
+## With Ansible
+
+When your targets come from an Ansible inventory, for example made by
+[recording playbook runs](recording-ansible-runs.md), the timer runs
+[`lemano ansible discover`](../reference/ansible-discover.md) instead: it
+reaches each host with the inventory's own settings and needs no target
+file. In the service unit:
+
+```ini
+ExecStart=/usr/local/bin/lemano ansible discover -i /etc/ansible/hosts.yml
+```
+
+or in cron:
+
+```cron
+7 * * * *  lemano  /usr/local/bin/lemano ansible discover -i /etc/ansible/hosts.yml >/dev/null; /usr/local/bin/lemano summary --out /var/lib/lemano/summary.txt
+```
+
+The account needs to read the inventory, and Ansible on its `PATH` to
+read it. Without `-i`, Ansible's configured inventory is used, from the
+account's `ansible.cfg` or `ANSIBLE_INVENTORY`. Its exit codes are those
+of `lemano discover`.
+
 ## Exit codes
 
 See [exit codes](../reference/exit-codes.md).

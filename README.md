@@ -273,6 +273,9 @@ is not supported there, which does not make the pass partial.
 - [Recording Ansible runs](docs/guides/recording-ansible-runs.md): the
   `lemano.lemano` collection's callback records what each playbook run
   changed on each host, task by task
+- [`lemano ansible discover`](docs/reference/ansible-discover.md) and
+  [`lemano ansible revert`](docs/reference/ansible-revert.md): discover
+  and revert the hosts of an Ansible inventory, with no target file
 - [Target files](docs/reference/targets.md): every field of a target file
 - [`revert`](docs/reference/revert.md): what a revert writes, the
   staleness check, trials, and how a revert is recorded
@@ -312,7 +315,7 @@ folder:
   [Apache License 2.0](schemas/LICENSE) (`Apache-2.0`), so that other
   tools can use them freely;
 - the Ansible collection in `integrations/ansible/collection/`:
-  [GNU General Public License v3.0 or later](integrations/ansible/collection/LICENSE)
+  [GNU General Public License v3.0 or later](integrations/ansible/collection/COPYING)
   (`GPL-3.0-or-later`), the licence Ansible's collection rules ask of
   plugins.
 

@@ -1,0 +1,54 @@
+# lemano ansible discover
+
+```text
+lemano ansible discover [-i INVENTORY]... [HOST]... [lemano discover flags]
+```
+
+Runs [`lemano discover`](../../README.md) on the hosts of an Ansible
+inventory, reached with the inventory's own settings, with no target file
+to keep. It is what a timer runs between playbook runs when the targets
+were made by [recording the runs](../guides/recording-ansible-runs.md).
+
+## What it does
+
+1. Reads the inventory with `ansible-inventory --list`: the `-i` values
+   (repeatable, as Ansible takes them), or, without `-i`, Ansible's own
+   configured inventory (`inventory` in `ansible.cfg`, or
+   `ANSIBLE_INVENTORY`), exactly as `ansible-playbook` would find it.
+2. Builds a target file for each host in a private temporary folder
+   (mode 700, files 600, removed afterwards), with the same mapping as
+   [`lemano ansible import`](ansible-import.md): connection settings and
+   password references from the inventory; name, labels and discovery
+   settings from the host's Lemano target when it has one. A host with no
+   target gets one.
+3. Checks host keys as recording does: a host Lemano has never pinned is
+   checked against your `known_hosts` files when they have it, else
+   pinned on first sight. A changed key is always refused.
+4. Runs `lemano discover -f FOLDER` from the folder of this program, with
+   the target names and every other flag you gave. Its output, `-o json`
+   and exit codes are this command's.
+
+With `HOST` names (inventory names), only those hosts are read; without,
+every host of the inventory. Hosts that cannot be read (not reached over
+SSH, a value a target cannot hold) are named on standard error. `--limit`
+is not supported: name the hosts.
+
+If there is no store yet, one is created, as `lemano init` does, and the
+command says where its key is.
+
+## Flags
+
+| Flag | Meaning |
+|---|---|
+| `-i`, `--inventory` | An inventory source, as Ansible takes it. Repeatable. |
+| `-f` | Refused: the target files are built from the inventory. Run `lemano discover -f` for your own files. |
+| any other | Passed to `lemano discover`, for example `-o json`, `--detailed-exitcode`, `--parallel`. |
+
+## Example
+
+```text
+$ lemano ansible discover -i inventories/prod/hosts.yml
+```
+
+A systemd timer or a cron line can run it every hour; see
+[Scheduling](../guides/scheduling.md#with-ansible).

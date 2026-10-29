@@ -11,8 +11,7 @@ on each server, and what changed since.
 ## What you need
 
 - `lemano` and `lemano-ansible` on the controller (the machine that runs
-  `ansible-playbook`), installed side by side, and a store (`lemano init`,
-  once).
+  `ansible-playbook`), installed side by side.
 - The Ansible collection `lemano.lemano`, from this repository:
 
   ```sh
@@ -20,8 +19,20 @@ on each server, and what changed since.
   ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
   ```
 
-Nothing else: no target files to write and no first `lemano discover`.
-If Ansible can reach a host over SSH, Lemano reaches it the same way.
+Nothing else: no store to create, no target files to write and no first
+`lemano discover`. If Ansible can reach a host over SSH, Lemano reaches it
+the same way. The first recorded run creates the store, as `lemano init`
+does, and says where its key is: back the key up, since without it the
+history cannot be read. A store sealed by a passphrase needs
+`LEMANO_PASSPHRASE` set for the runs; it is never replaced by another.
+
+The loop, once enabled:
+
+1. every playbook run records itself;
+2. between runs, a timer runs `lemano ansible discover`, which reads the
+   hosts of the same inventory (see
+   [Scheduling](scheduling.md#with-ansible));
+3. to undo a change, `lemano ansible revert`.
 
 ## Enable it
 
@@ -85,18 +96,20 @@ run, and a change to a file, package, service, sysctl setting, user or
 group that a changed task names carries the task's name.
 
 At the end of the run the plugin says, in one or two lines, what was
-recorded and what was not:
+recorded and what was not (here the first run ever, with no store yet;
+`pw` logs in with the password its inventory gives):
 
 ```text
-lemano: recorded rec (generation 1: 2 added, 3 changed; new target; baseline moved)
-lemano: not recorded: controller (not an SSH host: ansible_connection is local, not SSH), wrongkey (host key changed: host key for 172.22.0.10:22 has changed: pinned ssh-ed25519 SHA256:C2ro... presented ssh-ed25519 SHA256:pBlK...; refusing to connect)
+lemano: created your Lemano store (/home/alice/.local/share/lemano/lemano.db) and its key (/home/alice/.config/lemano/key). Back up the key: without it this history cannot be read.
+lemano: recorded rec (generation 1: 2 added, 3 changed; new target; baseline moved), pw (nothing changed; new target; baseline moved)
+lemano: not recorded: controller (not an SSH host), wrongkey (host key changed)
 ```
 
-Each host that is not recorded is also a warning, with what to do about
-it:
+Each host that is not recorded is also a warning, with the details and
+what to do about it:
 
 ```text
-[WARNING]: lemano: wrongkey not recorded: host key changed: ...; if the new key is right, run lemano target rekey wrongkey
+[WARNING]: lemano: wrongkey not recorded: host key changed: host key for 192.168.128.13:22 has changed: pinned ssh-ed25519 SHA256:qaeR... in /home/alice/.config/lemano/known_hosts, presented ssh-ed25519 SHA256:g4SH...; refusing to connect; if the new key is right, run lemano target rekey wrongkey
 ```
 
 History then reads, after the first run, a hand change and a second run
@@ -191,20 +204,33 @@ at the end of the run names each host that was not recorded and why:
 - a host added during the run (`add_host`) that has no target;
 - a host another lemano command was busy with for too long;
 - every host, when `lemano` cannot be run or its store cannot be opened
-  (set `LEMANO_PASSPHRASE`, keep the key file in place, or run
-  `lemano init`).
+  (a store sealed by a passphrase: set `LEMANO_PASSPHRASE`).
+
+The end line gives each cause in a few words; the warning above it gives
+the details (fingerprints, files) and what to do.
 
 Runs in check mode (`--check`) are not recorded: they change nothing.
+
+## Between runs
+
+A target made by a run lives in the store only, so `lemano discover` with
+target files does not read it. `lemano ansible discover` does, with the
+same inventory, and is what the hourly timer runs:
+
+```sh
+lemano ansible discover -i inventories/prod/hosts.yml
+```
 
 ## Undoing a run
 
 The generation before the run is what the host looked like before it:
 revert the run's changes to it, for the kinds `lemano revert` covers (see
-[revert](../reference/revert.md)). `lemano revert` reads the host's target
-file, which `lemano ansible import` writes from the same inventory:
+[revert](../reference/revert.md)), with `lemano ansible revert`, which
+reaches the host through the same inventory and is otherwise exactly
+`lemano revert`:
 
 ```sh
-lemano revert rec --to 0 /etc/lemano-e2e-record/app.conf -f targets/
+lemano ansible revert -i inventories/prod/hosts.yml rec --to 0 /etc/lemano-e2e-record/app.conf
 ```
 
 ## Cost
