@@ -143,6 +143,34 @@ class ReportTest(unittest.TestCase):
             "lemano: first full package check of web1, web2 running in the background (about a minute); "
             "see lemano summary"])
 
+    def end_of_run(self, hosts):
+        """Run v2_playbook_on_stats with an end answer naming hosts and
+        return the hosts start_full_check was given, or None."""
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.check, cb.stopped, cb.failure, cb.store_note = False, False, "", ""
+        cb.begun = [h["host"] for h in hosts]
+        cb.created, cb.not_recorded = set(), {}
+        cb.collector = record.TaskCollector()
+        cb.option = {"baseline": True}.get
+        cb.source = lambda: {}
+        cb.run = lambda: {}
+        cb.call = lambda phase, req: {"hosts": hosts}
+        started = []
+        cb.start_full_check = started.append
+        cb.v2_playbook_on_stats(None)
+        return started[0] if started else None
+
+    def test_full_check_only_for_hosts_that_need_one(self):
+        got = self.end_of_run([{"host": "web1", "recorded": True, "fullCheckNeeded": True},
+                               {"host": "web2", "recorded": True},
+                               {"host": "web3", "recorded": True, "fullCheckNeeded": False}])
+        self.assertEqual([h["host"] for h in got], ["web1"])
+
+    def test_no_full_check_when_no_host_needs_one(self):
+        self.assertIsNone(self.end_of_run([{"host": "web1", "recorded": True},
+                                           {"host": "web2", "recorded": True, "nothingChanged": True}]))
+
     def test_first_full_check_with_a_targets_folder(self):
         cb = record.CallbackModule.__new__(record.CallbackModule)
         cb.option = {"lemano": None, "targets": "/srv/targets"}.get
