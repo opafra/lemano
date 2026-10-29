@@ -33,6 +33,9 @@ const (
 	// ExitPartial: the command completed but could not do everything,
 	// as an import in which a host could not be imported.
 	ExitPartial = 7
+	// ExitChanged: with check --detailed-exitcode, something is drifted,
+	// missing or forgotten.
+	ExitChanged = 8
 	// ExitInterrupted: the command was interrupted, as 128 plus SIGINT.
 	ExitInterrupted = 130
 )
@@ -56,6 +59,15 @@ type Options struct {
 	// RunCore runs lemano with args; nil means the lemano installed
 	// beside this program, with this program's standard streams.
 	RunCore func(ctx context.Context, args []string) error
+	// Scan scans a playbook before a check; nil means [ansible.Scan].
+	Scan func(ctx context.Context, req ansible.ScanRequest, dir string) (*ansible.ScanResult, error)
+	// RunPlaybook runs ansible-playbook with args and env added to the
+	// environment, and returns its exit status; nil runs the one on
+	// PATH.
+	RunPlaybook func(ctx context.Context, args, env []string) (int, error)
+	// ConfiguredCallbacks returns the callbacks ansible.cfg enables;
+	// nil means [ansible.ConfiguredCallbacks].
+	ConfiguredCallbacks func(ctx context.Context, dir string) []string
 }
 
 // Main runs the command line with the process's arguments and returns the
@@ -129,14 +141,17 @@ Write this program's flags after "ansible": lemano passes on what follows
 the name and nothing before it, so "lemano --store FILE ansible ..." does
 not reach it. Use the environment instead (LEMANO_STORE).
 
-Exit codes are lemano's: 0 success, 1 other error, 2 usage, 7 partial (an
-import in which a host could not be imported), 130 interrupted.`,
+Exit codes are lemano's: 0 success, 1 other error, 2 usage (also unsafe
+tasks a check refused), 7 partial (an import in which a host could not
+be imported, a check in which a host could not be compared), 8 with
+check --detailed-exitcode, something drifted, missing or forgotten, 130
+interrupted.`,
 		Args: exactArgs(),
 		RunE: func(*cobra.Command, []string) error {
 			return usagef("ansible needs a subcommand: import")
 		},
 	}
-	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand())
+	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand(), a.checkCommand(), a.checkResultsCommand())
 	ansible.AddCommand(a.wrapCommands()...)
 	root.AddCommand(ansible)
 	return root

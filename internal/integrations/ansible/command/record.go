@@ -277,7 +277,8 @@ type plannedHost struct {
 
 // recordPass takes the pass of a run's phase on the targets of hosts: one
 // discover request for all of them before the run, one per host after it,
-// since each host has hints of its own.
+// since each host has hints of its own. An empty phase takes plain passes,
+// which record no run.
 func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, phase string, hosts []string,
 	results map[string]RecordHost, baseline bool,
 ) (*RecordResponse, error) {
@@ -342,7 +343,12 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 			if phase == v1alpha1.RunAfter {
 				o.Hints = ansible.Hints(h.Tasks)
 			}
-			res := discoverWaiting(ctx, c, folder, p, &o, wait)
+			run := &o
+			if phase == "" {
+				// A plain pass, which no run is recorded with.
+				run = nil
+			}
+			res := discoverWaiting(ctx, c, folder, p, run, wait)
 			res.Created = p.created && res.Recorded
 			res.Notes = p.notes
 			if phase == v1alpha1.RunAfter && baseline && res.Reason == "" && movesBaseline(h, res.Result) {

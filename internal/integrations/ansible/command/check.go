@@ -1,0 +1,482 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package command
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/integrations/ansible"
+)
+
+// EnvCheckResults names the file the callback plugin writes a check-mode
+// run's results to, instead of comparing them itself: lemano ansible
+// check sets it.
+const EnvCheckResults = "LEMANO_ANSIBLE_CHECK_RESULTS"
+
+// CheckRequest is what check-results begin and end read on standard
+// input, as the callback plugin sends it.
+type CheckRequest struct {
+	RecordSource
+	// Hosts are the hosts of the run, with their tasks for end.
+	Hosts []RecordHost `json:"hosts"`
+	// Refresh is set when begin took a fresh pass of the hosts; Read is
+	// what begin answered for each, so that end leaves out a host that
+	// could not be read.
+	Refresh bool               `json:"refresh,omitempty"`
+	Read    []RecordHostResult `json:"read,omitempty"`
+	// Warnings are the plugin's own notes about the run, such as the
+	// tasks that ran for real.
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// readByHost indexes the hosts begin read, by host.
+func readByHost(hs []RecordHostResult) map[string]RecordHostResult {
+	if len(hs) == 0 {
+		return nil
+	}
+	m := map[string]RecordHostResult{}
+	for _, h := range hs {
+		m[h.Host] = h
+	}
+	return m
+}
+
+// CheckReport is the result of a check against a playbook.
+type CheckReport struct {
+	Hosts []ansible.HostCheck    `json:"hosts"`
+	Roles []ansible.RoleCoverage `json:"roles"`
+	// NotRead lists the hosts that could not be compared, and why.
+	NotRead []RecordHostResult `json:"notRead,omitempty"`
+	// Unsafe lists the tasks that run for real in check mode, or could
+	// not be inspected, when the check was allowed to run them.
+	Unsafe []ansible.ScanFinding `json:"unsafe,omitempty"`
+	// Warnings are notes about the run.
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+// findings reports whether anything is drifted, missing or forgotten.
+func (r *CheckReport) findings() bool {
+	for _, h := range r.Hosts {
+		if h.Counts.Drifted+h.Counts.Missing+h.Counts.Forgotten > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *app) checkResultsCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:    "check-results",
+		Short:  "Compare a check-mode run: called by the lemano.lemano.record callback plugin",
+		Hidden: true,
+		Args:   exactArgs(),
+		RunE: func(*cobra.Command, []string) error {
+			return usagef("check-results needs a subcommand: begin or end")
+		},
+	}
+	cmd.AddCommand(&cobra.Command{
+		Use:   "begin",
+		Short: "Read the play's hosts before a check-mode run",
+		Long: `Read a JSON request on standard input and take a pass on the target of
+each host, so that the comparison after the run is made with what the
+hosts hold now; print the result as JSON. The lemano.lemano.record
+callback plugin runs this in check mode; it is not meant to be run by
+hand.`,
+		Args: exactArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			var req CheckRequest
+			if err := readRequest(a.opts.Stdin, &req); err != nil {
+				return err
+			}
+			names := make([]string, len(req.Hosts))
+			for i, h := range req.Hosts {
+				names[i] = h.Host
+			}
+			resp, err := a.recordPass(cmd.Context(), RecordRun{}, req.RecordSource, "", names, nil, false)
+			if err != nil {
+				return err
+			}
+			return printObject(cmd.OutOrStdout(), outputJSON, resp)
+		},
+	})
+	var output string
+	end := &cobra.Command{
+		Use:   "end",
+		Short: "Compare the hosts with the results of a check-mode run",
+		Long: `Read a JSON request on standard input with the results of each task of a
+check-mode run, compare them with the latest generation of each host and
+print the comparison. The lemano.lemano.record callback plugin runs this
+in check mode; it is not meant to be run by hand.`,
+		Args: exactArgs(),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			if err := checkOutput(output); err != nil {
+				return err
+			}
+			var req CheckRequest
+			if err := readRequest(a.opts.Stdin, &req); err != nil {
+				return err
+			}
+			report, err := a.compareRun(cmd.Context(), req.Hosts, readByHost(req.Read))
+			if err != nil {
+				return err
+			}
+			report.Warnings = append(report.Warnings, req.Warnings...)
+			return a.printReport(cmd.OutOrStdout(), output, report)
+		},
+	}
+	addOutputFlag(end, &output)
+	cmd.AddCommand(end)
+	return cmd
+}
+
+// compareRun compares each host with its tasks' results. read holds the
+// fresh pass of each host, by host, when one was taken; a host with none
+// is compared with its target's latest generation.
+func (a *app) compareRun(ctx context.Context, hosts []RecordHost, read map[string]RecordHostResult) (*CheckReport, error) {
+	c, err := a.recordClient()
+	if err != nil {
+		return nil, storeError(err)
+	}
+	defer func() { _ = c.Close() }()
+	list, err := c.GetTargets(ctx, v1alpha1.GetTargetsRequest{})
+	if err != nil {
+		return nil, storeError(err)
+	}
+	report := &CheckReport{Hosts: []ansible.HostCheck{}}
+	byHost := map[string][]ansible.TaskResult{}
+	for _, h := range hosts {
+		if r, ok := read[h.Host]; ok && !r.Recorded {
+			report.NotRead = append(report.NotRead, r)
+			continue
+		}
+		if h.Unreachable {
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Reason: "unreachable: Ansible could not reach it", Cause: "unreachable"})
+			continue
+		}
+		target := ""
+		if r, ok := read[h.Host]; ok {
+			target = r.Target
+		} else if m, _ := ansible.HostTargets([]string{h.Host}, list.Items); len(m) == 1 {
+			target = m[0][1]
+		}
+		if target == "" {
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Reason: "no target", Cause: "no target",
+				Fix: "run lemano ansible discover first, or run the check without --no-refresh"})
+			continue
+		}
+		objs, err := c.GetObjects(ctx, v1alpha1.ObjectsRequest{Name: target, IncludeStatus: true})
+		if err != nil {
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Target: target, Reason: errorText(err), Cause: causeOf(errorText(err))})
+			continue
+		}
+		var diff *v1alpha1.Diff
+		if d, err := c.Diff(ctx, v1alpha1.DiffRequest{Name: target, Baseline: true, To: -1}); err == nil {
+			diff = d
+		}
+		byHost[h.Host] = h.Tasks
+		report.Hosts = append(report.Hosts, ansible.Compare(h.Host, objs, h.Tasks, diff))
+	}
+	report.Roles = ansible.RolesCoverage(byHost)
+	return report, nil
+}
+
+func (a *app) checkCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:   "check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN] [flags] [ansible-playbook flags]",
+		Short: "Compare servers with what a playbook would do, in check mode",
+		Long: `Run ansible-playbook --check --diff on PLAYBOOK with the lemano.lemano.record
+callback plugin, and compare what each task would do with what Lemano
+read on each host just before. Each object is in sync (a task manages it
+and would not change it), drifted (a task would change it), missing (a
+task wants it and the host does not have it) or forgotten (on the host,
+meaningful, and in no task). Tasks the comparison cannot use are listed
+as not tracked, with the reason. Coverage is the share of the host's
+meaningful objects that a task manages, and for each role the share of
+its tasks that map to objects.
+
+A task with check_mode: false runs for real in check mode, and an
+include whose file name is templated cannot be inspected before the run.
+Before anything runs, the playbook is loaded with Ansible's own loader:
+when it has such tasks, the check names each one and refuses, unless
+--allow-unsafe-tasks is given.
+
+Flags:
+  -i, --inventory INVENTORY  an inventory, as ansible-playbook takes it (repeatable)
+      --limit PATTERN        the hosts to check, as ansible-playbook --limit takes it
+      --allow-unsafe-tasks   run the playbook even when tasks run for real in check mode
+      --no-refresh           compare with each host's latest generation, without a new pass
+  -o, --output FORMAT        json or yaml (default: text for people)
+      --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
+
+Every other flag goes to ansible-playbook (-e, --vault-password-file,
+-u and the like). The lemano.lemano collection must be installed.
+
+Exit codes: 0 the check ran; 8 with --detailed-exitcode, something is
+drifted, missing or forgotten; 2 unsafe tasks refused, or a usage error;
+7 a host could not be read or compared; 1 other errors.`,
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runCheck(cmd, args)
+		},
+	}
+}
+
+// checkArgs is a command line of lemano ansible check.
+type checkArgs struct {
+	playbooks, inventories, extra []string
+	limit, output                 string
+	allowUnsafe, noRefresh        bool
+	detailed                      bool
+}
+
+// playbookValueFlags are the flags of ansible-playbook that take their
+// value as the next argument.
+var playbookValueFlags = map[string]bool{
+	"-e": true, "--extra-vars": true, "-u": true, "--user": true, "--vault-id": true,
+	"--vault-password-file": true, "--vault-pass-file": true, "-t": true, "--tags": true,
+	"--skip-tags": true, "-f": true, "--forks": true, "-c": true, "--connection": true,
+	"-T": true, "--timeout": true, "--private-key": true, "--key-file": true, "-M": true,
+	"--module-path": true, "--become-user": true, "--become-method": true, "--start-at-task": true,
+	"--ssh-common-args": true, "--ssh-extra-args": true, "--scp-extra-args": true, "--sftp-extra-args": true,
+}
+
+func splitCheckArgs(args []string) (checkArgs, error) {
+	var c checkArgs
+	value := func(i *int, name, v string, has bool) (string, error) {
+		if has {
+			return v, nil
+		}
+		if *i+1 >= len(args) {
+			return "", usagef("%s needs a value", name)
+		}
+		*i++
+		return args[*i], nil
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		name, v, has := strings.Cut(a, "=")
+		var err error
+		switch {
+		case name == "-i" || name == "--inventory":
+			v, err = value(&i, name, v, has)
+			c.inventories = append(c.inventories, v)
+		case strings.HasPrefix(a, "-i") && !strings.HasPrefix(a, "--"):
+			c.inventories = append(c.inventories, a[2:])
+		case name == "--limit" || name == "-l":
+			c.limit, err = value(&i, name, v, has)
+		case name == "-o" || name == "--output":
+			c.output, err = value(&i, name, v, has)
+		case a == "--allow-unsafe-tasks":
+			c.allowUnsafe = true
+		case a == "--no-refresh":
+			c.noRefresh = true
+		case a == "--detailed-exitcode":
+			c.detailed = true
+		case a == "--check" || a == "-C" || a == "--diff" || a == "-D":
+			// Always given.
+		case strings.HasPrefix(a, "-"):
+			c.extra = append(c.extra, a)
+			if playbookValueFlags[a] && i+1 < len(args) {
+				i++
+				c.extra = append(c.extra, args[i])
+			}
+		default:
+			c.playbooks = append(c.playbooks, a)
+		}
+		if err != nil {
+			return c, err
+		}
+	}
+	if len(c.playbooks) == 0 {
+		return c, usagef("check needs a playbook")
+	}
+	return c, checkOutput(c.output)
+}
+
+func (a *app) runCheck(cmd *cobra.Command, args []string) error {
+	ctx := cmd.Context()
+	for _, h := range args {
+		if h == "-h" || h == "--help" {
+			return cmd.Help()
+		}
+	}
+	ca, err := splitCheckArgs(args)
+	if err != nil {
+		return err
+	}
+	cwd, _ := os.Getwd()
+	scan := a.opts.Scan
+	if scan == nil {
+		scan = ansible.Scan
+	}
+	found, err := scan(ctx, ansible.ScanRequest{Playbooks: ca.playbooks, Inventories: ca.inventories, Limit: ca.limit}, cwd)
+	if err != nil {
+		return err
+	}
+	if len(found.Findings) > 0 && !ca.allowUnsafe {
+		for _, f := range found.Findings {
+			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: %s: task %q (%s) %s\n", f.Path, f.Name, f.Action, unsafeText(f.Why))
+		}
+		return usagef("the playbook has %d task(s) that run for real in check mode or cannot be inspected before the run; "+
+			"nothing was run: add --allow-unsafe-tasks to run it all the same", len(found.Findings))
+	}
+
+	src := RecordSource{Inventories: ca.inventories, Cwd: cwd, Limit: ca.limit, LockWait: 450}
+	var read map[string]RecordHostResult
+	if !ca.noRefresh && len(found.Hosts) > 0 {
+		resp, err := a.recordPass(ctx, RecordRun{}, src, "", found.Hosts, nil, false)
+		if err != nil {
+			return err
+		}
+		if resp.StoreCreated != nil {
+			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: created your Lemano store (%s) and its key (%s). Back up the key: without it this history cannot be read.\n",
+				resp.StoreCreated.Store, resp.StoreCreated.Key)
+		}
+		read = map[string]RecordHostResult{}
+		for _, h := range resp.Hosts {
+			read[h.Host] = h
+		}
+	}
+
+	dir, err := os.MkdirTemp("", "lemano-ansible-check-")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	results := filepath.Join(dir, "results.json")
+	pargs := []string{"--check", "--diff"}
+	for _, i := range ca.inventories {
+		pargs = append(pargs, "-i", i)
+	}
+	if ca.limit != "" {
+		pargs = append(pargs, "--limit", ca.limit)
+	}
+	pargs = append(append(pargs, ca.extra...), ca.playbooks...)
+	configured := a.opts.ConfiguredCallbacks
+	if configured == nil {
+		configured = ansible.ConfiguredCallbacks
+	}
+	env := []string{EnvCheckResults + "=" + results,
+		"ANSIBLE_CALLBACKS_ENABLED=" + callbacksEnabled(os.Getenv("ANSIBLE_CALLBACKS_ENABLED"), configured(ctx, cwd))}
+	runPlaybook := a.opts.RunPlaybook
+	if runPlaybook == nil {
+		runPlaybook = a.runPlaybook
+	}
+	status, err := runPlaybook(ctx, pargs, env)
+	if err != nil {
+		return err
+	}
+	var req CheckRequest
+	b, err := os.ReadFile(results) //nolint:gosec // the file of this command's own folder
+	if err != nil {
+		return fmt.Errorf("%s exited with status %d and the lemano.lemano.record callback plugin left no results: "+
+			"is the lemano.lemano collection installed? (ansible-galaxy collection install lemano.lemano)", ansible.PlaybookCommand, status)
+	}
+	if err := json.Unmarshal(b, &req); err != nil {
+		return fmt.Errorf("read the results of the run: %w", err)
+	}
+	report, err := a.compareRun(ctx, req.Hosts, read)
+	if err != nil {
+		return err
+	}
+	report.Warnings = append(report.Warnings, req.Warnings...)
+	if ca.allowUnsafe {
+		report.Unsafe = found.Findings
+	}
+	if err := a.printReport(a.opts.Stdout, ca.output, report); err != nil {
+		return err
+	}
+	switch {
+	case len(report.NotRead) > 0:
+		return &exitError{code: ExitPartial}
+	case ca.detailed && report.findings():
+		return &exitError{code: ExitChanged}
+	}
+	return nil
+}
+
+// callbacksEnabled returns the callbacks the run enables: the effective
+// list Ansible reports (from the environment, else ansible.cfg), else the
+// environment's when it could not be read, and the plugin. The variable
+// set for the run replaces ansible.cfg's setting, so the user's own
+// callbacks are kept in it.
+func callbacksEnabled(env string, effective []string) string {
+	const plugin = "lemano.lemano.record"
+	list := effective
+	if list == nil && strings.TrimSpace(env) != "" {
+		list = strings.Split(env, ",")
+	}
+	var out []string
+	for _, c := range list {
+		if c = strings.TrimSpace(c); c != "" && !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	if !slices.Contains(out, plugin) {
+		out = append(out, plugin)
+	}
+	return strings.Join(out, ",")
+}
+
+func unsafeText(why string) string {
+	switch why {
+	case ansible.UnsafeCheckMode:
+		return "sets check_mode: false: it runs for real in check mode"
+	case ansible.UnsafeTemplated:
+		return "includes a file whose name is templated: what it runs cannot be inspected before the run"
+	}
+	return "includes a file that could not be read before the run"
+}
+
+// runPlaybook runs ansible-playbook with args, its output on this
+// program's standard error so that standard output carries the report
+// alone, and returns its exit status.
+func (a *app) runPlaybook(ctx context.Context, args, env []string) (int, error) {
+	path, err := exec.LookPath(ansible.PlaybookCommand)
+	if err != nil {
+		return 0, fmt.Errorf("%s was not found on PATH: install ansible-core", ansible.PlaybookCommand)
+	}
+	cmd := exec.CommandContext(ctx, path, args...) //nolint:gosec // ansible-playbook with the operator's own arguments
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, a.opts.Stderr, a.opts.Stderr
+	cmd.Env = append(os.Environ(), env...)
+	err = cmd.Run()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return ee.ExitCode(), nil
+	}
+	return 0, err
+}
+
+// printReport prints a check's report as text, JSON or YAML.
+func (a *app) printReport(w io.Writer, format string, r *CheckReport) error {
+	if format != outputTable {
+		return printObject(w, format, r)
+	}
+	_, err := io.WriteString(w, ansible.CheckText(r.Hosts, r.Roles, notReadText(r.NotRead), r.Unsafe, r.Warnings))
+	return err
+}
+
+func notReadText(hs []RecordHostResult) []string {
+	var out []string
+	for _, h := range hs {
+		s := h.Host + ": not compared: " + h.Reason
+		if h.Fix != "" {
+			s += "; " + h.Fix
+		}
+		out = append(out, s)
+	}
+	return out
+}
