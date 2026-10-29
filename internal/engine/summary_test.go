@@ -80,6 +80,9 @@ type genOpts struct {
 	approval    string
 	result      store.PassResult
 	kindsFailed []string
+	// firstCheck names the objects ("Kind/identity") this generation's
+	// first full package check found as differing from their package.
+	firstCheck []string
 }
 
 // gen writes the next generation at time at: the objects so far with
@@ -128,6 +131,13 @@ func (s *sumTarget) gen(at time.Time, set map[string]string, o genOpts) int64 {
 	}
 	if g.Trigger.Type == "" {
 		g.Trigger.Type = store.TriggerDiscover
+	}
+	if len(o.firstCheck) > 0 {
+		f := &store.FirstPackageCheck{}
+		for _, id := range o.firstCheck {
+			f.Differ = append(f.Differ, store.PackageFinding{Object: id, Record: s.digests[id]})
+		}
+		g.Observation.FirstPackageCheck = f
 	}
 	if o.source != nil {
 		src, err := s.h.store.Generation(ctx, s.name, *o.source)
