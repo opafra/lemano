@@ -64,3 +64,22 @@ func TestSummaryFirstPackageCheckOnly(t *testing.T) {
 		})
 	}
 }
+
+// TestSummaryFirstDiscoveryWithFirstCheck: a target whose first pass, in
+// the period, also ran the first full check is first discovered, a
+// change, not a starting point to keep quiet.
+func TestSummaryFirstDiscoveryWithFirstCheck(t *testing.T) {
+	h := newSumHarness(t)
+	web := sumTargetOf(t, h, "web-01", time.Hour)
+	seq := web.gen(ago(time.Hour), map[string]string{"File//usr/sbin/foo": "differs"},
+		genOpts{firstCheck: []string{"File//usr/sbin/foo"}})
+	if err := h.store.PutPackageFiles(t.Context(), store.PackageFiles{
+		Target: "web-01", Table: []byte("x"), FullCheckAt: ago(time.Hour), FirstCheckSeq: &seq,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := targetOf(t, h.summary(t, SummaryInput{}), "web-01")
+	if !got.FirstDiscovery || got.State != v1alpha1.SummaryChanged {
+		t.Errorf("first discovery %v, state %s; want a first discovery, changed", got.FirstDiscovery, got.State)
+	}
+}

@@ -167,7 +167,9 @@ func (e *Engine) firstCheckBetween(ctx context.Context, a, b store.Generation) (
 // are only the one the target's first full package check wrote, and it
 // changed nothing but what that check found.
 func (e *Engine) onlyFirstCheck(ctx context.Context, name string, ts v1alpha1.TargetSummary) (bool, error) {
-	if ts.FirstPackageCheck == nil || ts.ObjectsChanged+len(ts.Facts)+len(ts.Kinds) > 0 || len(ts.Generations) == 0 {
+	// A first discovery in the period is news of its own, even when its
+	// pass ran the first full check.
+	if ts.FirstPackageCheck == nil || ts.FirstDiscovery || ts.ObjectsChanged+len(ts.Facts)+len(ts.Kinds) > 0 || len(ts.Generations) == 0 {
 		return false, nil
 	}
 	pf, err := e.store.PackageFiles(ctx, name)
