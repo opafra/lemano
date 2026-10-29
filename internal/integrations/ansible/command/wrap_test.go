@@ -34,6 +34,65 @@ func TestSplitWrapArgs(t *testing.T) {
 	}
 }
 
+// wrapApp is an app whose inventory has web1 and web2, recording the
+// limit it was read with and the core command it ran.
+func wrapApp(t *testing.T, limit *string, core *[]string) *app {
+	t.Helper()
+	return &app{opts: Options{
+		Stderr:    &bytes.Buffer{},
+		NewClient: func() (client.Interface, error) { return &recordFake{}, nil },
+		ReadInventory: func(_ context.Context, _ []string, l, _, _ string) (*ansible.Result, error) {
+			*limit = l
+			return &ansible.Result{Hosts: []ansible.Host{{Name: "web1", Inventory: "web1"}, {Name: "web2", Inventory: "web2"}}}, nil
+		},
+		RunCore: func(_ context.Context, args []string) error {
+			*core = append([]string(nil), args...)
+			return nil
+		},
+	}}
+}
+
+// TestWrappedLimit: --limit goes to Ansible's own host selection; -l
+// keeps lemano's meaning; revert and end-trial take one host and refuse
+// it.
+func TestWrappedLimit(t *testing.T) {
+	var limit string
+	var core []string
+	a := wrapApp(t, &limit, &core)
+	if err := a.runWrapped(a.rootCommand(), "discover", []string{"--limit", "web:!db*", "-l", "env=prod"}); err != nil {
+		t.Fatal(err)
+	}
+	if limit != "web:!db*" || !slices.Equal(core[5:], []string{"-l", "env=prod", "--accept-new-host-key"}) {
+		t.Errorf("limit %q, core %v", limit, core)
+	}
+	if err := a.runWrapped(a.rootCommand(), "discover", []string{"--limit=web:&eu"}); err != nil || limit != "web:&eu" {
+		t.Errorf("--limit=: %v, limit %q", err, limit)
+	}
+	for _, verb := range []string{"revert", "end-trial"} {
+		if code := exitCode(a.runWrapped(a.rootCommand(), verb, []string{"web1", "--limit", "x"})); code != ExitUsage {
+			t.Errorf("%s with --limit: exit %d", verb, code)
+		}
+	}
+}
+
+// TestWrappedEndTrial: end-trial runs the core's target end-trial on the
+// one host named, with its --trial value kept beside its flag.
+func TestWrappedEndTrial(t *testing.T) {
+	var limit string
+	var core []string
+	a := wrapApp(t, &limit, &core)
+	if err := a.runWrapped(a.rootCommand(), "end-trial", []string{"-i", "h.yml", "web2", "--undo", "--trial", "trial-1"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(core) < 4 {
+		t.Fatalf("core %v", core)
+	}
+	want := []string{"target", "end-trial", "-f", core[3], "web2", "--undo", "--trial", "trial-1"}
+	if !slices.Equal(core, want) {
+		t.Errorf("core %v, want %v", core, want)
+	}
+}
+
 // TestWrappedDiscoverRunsTheCore: the hosts' target files are built in a
 // private folder and lemano discover runs on them with the user's flags,
 // its exit code given back; the folder is gone afterwards.
@@ -44,7 +103,7 @@ func TestWrappedDiscoverRunsTheCore(t *testing.T) {
 	a := &app{opts: Options{
 		Stderr:    &stderr,
 		NewClient: func() (client.Interface, error) { return &recordFake{}, nil },
-		ReadInventory: func(_ context.Context, invs []string, _, _ string) (*ansible.Result, error) {
+		ReadInventory: func(_ context.Context, invs []string, _, _, _ string) (*ansible.Result, error) {
 			if !slices.Equal(invs, []string{"hosts.yml"}) {
 				t.Errorf("inventories %v", invs)
 			}

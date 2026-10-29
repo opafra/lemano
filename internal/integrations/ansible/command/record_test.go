@@ -119,7 +119,7 @@ func TestCreateTargetsOff(t *testing.T) {
 	off := false
 	a := &app{opts: Options{
 		NewClient: func() (client.Interface, error) { return f, nil },
-		ReadInventory: func(context.Context, []string, string, string) (*ansible.Result, error) {
+		ReadInventory: func(context.Context, []string, string, string, string) (*ansible.Result, error) {
 			return &ansible.Result{Hosts: []ansible.Host{{Name: "web", Inventory: "web"}}}, nil
 		},
 	}}

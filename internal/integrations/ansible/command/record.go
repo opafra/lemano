@@ -57,6 +57,9 @@ type RecordSource struct {
 	// against. The inventory is read again with ansible-inventory.
 	Inventories []string `json:"inventories,omitempty"`
 	Cwd         string   `json:"cwd,omitempty"`
+	// Limit is an Ansible host pattern that limits the inventory's hosts,
+	// as ansible-inventory --limit takes it; empty means every host.
+	Limit string `json:"limit,omitempty"`
 	// Targets is a folder of target files to use instead of the
 	// inventory.
 	Targets string `json:"targets,omitempty"`
@@ -514,7 +517,7 @@ func (a *app) planFromInventory(ctx context.Context, src RecordSource, hosts []s
 	if readInventory == nil {
 		readInventory = ansible.RunInventory
 	}
-	inv, err := readInventory(ctx, src.Inventories, cwd, home)
+	inv, err := readInventory(ctx, src.Inventories, src.Limit, cwd, home)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the run's inventory: %w", err)
 	}

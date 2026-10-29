@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -28,8 +29,10 @@ var valueFlags = map[string]bool{
 // wrapArgs is a command line of lemano ansible discover or revert, split
 // into what this program reads and what goes on to lemano.
 type wrapArgs struct {
-	// inventories are the -i values, as Ansible takes them.
+	// inventories are the -i values, as Ansible takes them; limit is the
+	// --limit pattern.
 	inventories []string
+	limit       string
 	// names are the positional arguments, and flags everything else, in
 	// their order.
 	names, flags []string
@@ -38,7 +41,7 @@ type wrapArgs struct {
 // splitWrapArgs takes the -i values out of args and separates the
 // positional arguments from the flags to pass on. -f is refused: target
 // files are built from the inventory here.
-func splitWrapArgs(args []string) (wrapArgs, error) {
+func splitWrapArgs(args []string, extra ...string) (wrapArgs, error) {
 	var w wrapArgs
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -56,6 +59,17 @@ func splitWrapArgs(args []string) (wrapArgs, error) {
 				value = args[i] //nolint:gosec // G602: i+1 < len(args) is checked above
 			}
 			w.inventories = append(w.inventories, value)
+		case name == "--limit":
+			// Only the long form: -l keeps lemano's meaning, a label
+			// selector.
+			if !hasValue {
+				if i+1 >= len(args) {
+					return w, usagef("--limit needs a value")
+				}
+				i++
+				value = args[i] //nolint:gosec // G602: i+1 < len(args) is checked above
+			}
+			w.limit = value
 		case strings.HasPrefix(a, "-i") && !strings.HasPrefix(a, "--"):
 			w.inventories = append(w.inventories, a[2:])
 		case name == "-f" || name == "--filename" || strings.HasPrefix(a, "-f") && !strings.HasPrefix(a, "--"):
@@ -63,7 +77,7 @@ func splitWrapArgs(args []string) (wrapArgs, error) {
 				"or run lemano itself with -f")
 		case strings.HasPrefix(a, "-"):
 			w.flags = append(w.flags, a)
-			if valueFlags[a] && i+1 < len(args) {
+			if (valueFlags[a] || slices.Contains(extra, a)) && i+1 < len(args) {
 				i++
 				w.flags = append(w.flags, args[i])
 			}
@@ -106,7 +120,20 @@ and its exit code are this command's.`,
 			return a.runWrapped(cmd, "revert", args)
 		},
 	}
-	return []*cobra.Command{discover, revert}
+	endTrial := &cobra.Command{
+		Use:   "end-trial [-i INVENTORY]... HOST --undo|--keep [lemano target end-trial flags]",
+		Short: "Run lemano target end-trial on a host of an Ansible inventory",
+		Long: `Run lemano target end-trial on a host of an Ansible inventory, reached
+with the inventory's own settings, with no target file to keep: it ends a
+revert's trial that was left unfinished, undoing it (--undo) or keeping
+it (--keep). Every flag but -i goes to lemano target end-trial, whose
+output and exit code are this command's.`,
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runWrapped(cmd, "end-trial", args)
+		},
+	}
+	return []*cobra.Command{discover, revert, endTrial}
 }
 
 // runWrapped builds the target files of the hosts named in a private
@@ -118,15 +145,23 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 			return cmd.Help()
 		}
 	}
-	w, err := splitWrapArgs(args)
+	var extra []string
+	if verb == "end-trial" {
+		// Unlike revert's, end-trial's --trial takes a value.
+		extra = []string{"--trial"}
+	}
+	w, err := splitWrapArgs(args, extra...)
 	if err != nil {
 		return err
 	}
 	var hosts []string // nil: every host of the inventory
 	rest := w.names
-	if verb == "revert" {
+	if verb != "discover" {
+		if w.limit != "" {
+			return usagef("--limit selects hosts for discover; %s takes one host", verb)
+		}
 		if len(w.names) == 0 {
-			return usagef("revert needs a host")
+			return usagef("%s needs a host", verb)
 		}
 		hosts, rest = w.names[:1], w.names[1:]
 	} else if len(w.names) > 0 {
@@ -146,7 +181,7 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 		_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: created your Lemano store (%s) and its key (%s). Back up the key: without it this history cannot be read.\n", made.Store, made.Key)
 	}
 	cwd, _ := os.Getwd()
-	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd}, hosts, list.Items)
+	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd, Limit: w.limit}, hosts, list.Items)
 	_ = c.Close()
 	if err != nil {
 		return err
@@ -181,6 +216,9 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 	}
 
 	core := []string{verb, "-f", dir}
+	if verb == "end-trial" {
+		core = []string{"target", "end-trial", "-f", dir}
+	}
 	core = append(core, names...)
 	core = append(core, rest...)
 	core = append(core, w.flags...)

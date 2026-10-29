@@ -19,8 +19,8 @@ import (
 // configuration file by absolute path, since the result is never written
 // beside them. inventories are the run's -i values; cwd is the folder the
 // run was started in.
-func RunInventory(ctx context.Context, inventories []string, cwd, home string) (*Result, error) {
-	inv, err := Run(ctx, Query{Inventories: inventories})
+func RunInventory(ctx context.Context, inventories []string, limit, cwd, home string) (*Result, error) {
+	inv, err := Run(ctx, Query{Inventories: inventories, Limit: limit})
 	if err != nil {
 		return nil, err
 	}

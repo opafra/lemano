@@ -52,7 +52,7 @@ type Options struct {
 	NewClient func() (client.Interface, error)
 	// ReadInventory reads a run's inventory for record; nil means
 	// [ansible.RunInventory].
-	ReadInventory func(ctx context.Context, inventories []string, cwd, home string) (*ansible.Result, error)
+	ReadInventory func(ctx context.Context, inventories []string, limit, cwd, home string) (*ansible.Result, error)
 	// RunCore runs lemano with args; nil means the lemano installed
 	// beside this program, with this program's standard streams.
 	RunCore func(ctx context.Context, args []string) error
