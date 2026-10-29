@@ -49,7 +49,9 @@ Without the collection, copy `plugins/callback/record.py` alone into a
 
 ## Behaviour
 
-- Runs in check mode (`--check`) are not recorded.
+- Runs in check mode (`--check`) are not recorded: the plugin compares
+  each host with the playbook instead and prints the comparison after the
+  recap (see [Checking servers against your roles](https://github.com/opafra/lemano/blob/main/docs/guides/checking-servers-against-your-roles.md)).
 - A failure of Lemano is a warning in the play's output; it never fails
   the play. At the end of the run, one or two lines say which hosts were
   recorded and which were not, and why.

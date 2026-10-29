@@ -183,5 +183,95 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(record.short_cause("/x/lemano not found: install lemano"), "/x/lemano not found")
 
 
+class FakeRole:
+    def get_name(self):
+        return "nginx"
+
+
+class CheckTask(FakeTask):
+    def __init__(self, name, action, args, check_mode=None, role=None, path="roles/nginx/tasks/main.yml:3"):
+        super().__init__(name, action, args)
+        self.check_mode, self._role, self.path = check_mode, role, path
+
+    def get_path(self):
+        return self.path
+
+
+# A public key made for this test.
+PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKwJGlSxCBRkQvOX6v9JmM7oWJ8yHvDGGzOnKKfZDf3O test"
+
+
+class DocumentationTest(unittest.TestCase):
+    def test_documentation_is_yaml(self):
+        import yaml
+        doc = yaml.safe_load(record.DOCUMENTATION)
+        self.assertIn("refresh", doc["options"])
+
+
+class CheckModeTest(unittest.TestCase):
+    def test_check_keeps_state_and_a_fingerprint_not_the_key(self):
+        got = record.kept_args({"user": "deploy", "key": PUBLIC_KEY, "state": "present", "comment": "web",
+                                "password": "hunter2", "cron_file": "backup"}, check=True)
+        self.assertEqual(set(got), {"user", "state", "comment", "cron_file", "fingerprint"})
+        self.assertTrue(got["fingerprint"].startswith("SHA256:"))
+        self.assertNotIn("AAAA", json.dumps(got))
+        self.assertNotIn("hunter2", json.dumps(got))
+        # Outside check mode, nothing more than before.
+        self.assertEqual(record.kept_args({"user": "deploy", "state": "present"}), {})
+
+    def test_fingerprint_matches_ssh_keygen(self):
+        import base64
+        import hashlib
+        blob = base64.b64decode(PUBLIC_KEY.split()[1])
+        want = "SHA256:" + base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
+        self.assertEqual(record.key_fingerprints('command="x" ' + PUBLIC_KEY + "\n" + PUBLIC_KEY), want + "," + want)
+        self.assertEqual(record.key_fingerprints("not a key"), "")
+
+    def test_collects_place_role_and_unsafe_tasks(self):
+        c = record.TaskCollector(check=True)
+        c.add_result(FakeResult("web1", CheckTask("nginx : Deploy", "ansible.builtin.copy", {"dest": "/etc/a"},
+                                                  check_mode=False, role=FakeRole()), {"changed": True}), "ok")
+        c.add_result(FakeResult("web1", CheckTask("Skip", "ansible.builtin.copy", {"dest": "/etc/b"}),
+                                {"skip_reason": "Conditional result was False"}), "skipped")
+        a, b = c.hosts["web1"]
+        self.assertEqual((a["name"], a["role"], a["path"], a["runsForReal"], a["changed"]),
+                         ("Deploy", "nginx", "roles/nginx/tasks/main.yml:3", True, True))
+        self.assertEqual(b["skipReason"], "Conditional result was False")
+
+    def test_check_end_writes_the_results_for_the_wrapper(self):
+        import tempfile
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
+        cb.begun, cb.read, cb.real_tasks = ["web1"], [], {"site.yml:4": "Write"}
+        cb.collector = record.TaskCollector(check=True)
+        cb.source = lambda: {"inventories": []}
+        called = []
+        cb.call = lambda *a, **k: called.append(a)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "results.json")
+            os.environ[record.RESULTS_ENV] = path
+            try:
+                cb.v2_playbook_on_stats(None)
+            finally:
+                del os.environ[record.RESULTS_ENV]
+            with open(path, encoding="utf-8") as f:
+                got = json.load(f)
+        self.assertEqual(called, [])
+        self.assertEqual(got["hosts"][0]["host"], "web1")
+        self.assertIn("site.yml:4", got["warnings"][0])
+
+    def test_check_end_prints_the_comparison(self):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
+        cb.begun, cb.read, cb.real_tasks = ["web1"], [{"host": "web1", "recorded": True}], {}
+        cb.collector = record.TaskCollector(check=True)
+        cb.source = lambda: {}
+        cb.call = lambda phase, req, command="record", raw=False: "web1: 1 in sync\n  forgotten Package/htop\n"
+        cb.v2_playbook_on_stats(None)
+        self.assertEqual(cb._display.lines, ["lemano: web1: 1 in sync", "lemano:   forgotten Package/htop"])
+
+
 if __name__ == "__main__":
     unittest.main()

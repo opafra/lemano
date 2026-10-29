@@ -18,7 +18,14 @@ description:
     group, to that task.
   - A successful run moves the baseline of each host it touched without a
     failure, so later changes show as drift since the run.
-  - Runs in check mode are not recorded.
+  - Runs in check mode are not recorded. In check mode the plugin compares
+    instead. Before the first task of each play, Lemano reads the play's
+    hosts; after the recap, it prints, per host, the objects the tasks
+    manage that are in sync, drifted or missing, the objects on the host
+    that no task manages (forgotten), the tasks it cannot compare, and the
+    coverage. A task with C(check_mode=false) runs for real in check mode;
+    the plugin cannot stop it, and warns about it. C(lemano ansible check)
+    refuses such tasks before anything runs.
   - The plugin only runs the lemano command, C(lemano ansible record), with
     a JSON request on its standard input. A failure of Lemano is a warning
     and never fails the play. At the end of the run, one or two lines say
@@ -74,6 +81,17 @@ options:
     ini:
       - section: callback_lemano
         key: baseline
+  refresh:
+    description:
+      - In check mode, read the hosts before comparing them. Without it,
+        they are compared with what Lemano read last.
+    type: bool
+    default: true
+    env:
+      - name: LEMANO_ANSIBLE_REFRESH
+    ini:
+      - section: callback_lemano
+        key: refresh
   timeout:
     description:
       - How long, in seconds, one call of lemano may take. A host that
@@ -88,7 +106,10 @@ options:
         key: timeout
 """
 
+import base64
+import binascii
 import getpass
+import hashlib
 import json
 import os
 import subprocess
@@ -102,13 +123,49 @@ from ansible.plugins.callback import CallbackBase
 KEPT_ARGS = ("path", "dest", "file", "sysctl_file", "name")
 
 
-def kept_args(args):
-    """Return the arguments of KEPT_ARGS whose values are text or a list of
-    text, as text (a list joined with commas)."""
+# The arguments a check also keeps: they say what state a task wants and
+# where, and hold no secret. A public key's own value is never kept, only
+# its fingerprint.
+CHECK_ARGS = ("state", "user", "cron_file", "comment")
+
+# The environment variable naming the file lemano ansible check reads the
+# results from.
+RESULTS_ENV = "LEMANO_ANSIBLE_CHECK_RESULTS"
+
+
+def key_fingerprints(key):
+    """Return the SHA-256 fingerprints of the public keys in key, in the
+    form ssh-keygen prints them, joined with commas."""
+    out = []
+    if not isinstance(key, str):
+        return ""
+    for line in key.splitlines():
+        fields = line.split()
+        for i, f in enumerate(fields[:-1]):
+            if f.startswith(("ssh-", "ecdsa-", "sk-")):
+                try:
+                    blob = base64.b64decode(fields[i + 1], validate=True)
+                except (binascii.Error, ValueError):
+                    break
+                digest = base64.b64encode(hashlib.sha256(blob).digest()).decode().rstrip("=")
+                out.append("SHA256:" + digest)
+                break
+    return ",".join(out)
+
+
+def kept_args(args, check=False):
+    """Return the arguments of KEPT_ARGS (and, with check, of CHECK_ARGS)
+    whose values are text or a list of text, as text (a list joined with
+    commas); with check, the fingerprints of a key argument."""
     out = {}
     if not isinstance(args, dict):
         return out
-    for key in KEPT_ARGS:
+    keys = KEPT_ARGS + (CHECK_ARGS if check else ())
+    if check and args.get("key"):
+        fp = key_fingerprints(args.get("key"))
+        if fp:
+            out["fingerprint"] = fp
+    for key in keys:
         value = args.get(key)
         if isinstance(value, str) and value:
             out[key] = value
@@ -122,21 +179,34 @@ class TaskCollector:
     the arguments that name what it manages and how it ended. It knows
     nothing of what the results are for."""
 
-    def __init__(self):
+    def __init__(self, check=False):
         self.hosts = {}
         self.failed = set()
         self.unreachable = set()
+        self.check = check
 
-    def add(self, host, task, args, status):
+    def add(self, host, task, args, status, skip_reason=""):
         """Add one result. status is ok, changed, failed or skipped."""
-        self.hosts.setdefault(host, []).append({
+        entry = {
             "name": task.get_name() if hasattr(task, "get_name") else str(task),
             "action": getattr(task, "action", "") or "",
-            "args": kept_args(args),
+            "args": kept_args(args, self.check),
             "changed": status == "changed",
             "failed": status == "failed",
             "skipped": status == "skipped",
-        })
+        }
+        if self.check:
+            entry.update(task_place(task))
+            # The role is a field of its own: the name drops the
+            # "role : " that Ansible puts before it.
+            prefix = entry.get("role", "") + " : "
+            if entry.get("role") and entry["name"].startswith(prefix):
+                entry["name"] = entry["name"][len(prefix):]
+            if getattr(task, "check_mode", None) is False:
+                entry["runsForReal"] = True
+            if skip_reason:
+                entry["skipReason"] = skip_reason
+        self.hosts.setdefault(host, []).append(entry)
 
     def add_result(self, result, status):
         """Add an Ansible task result. A delegated task counts for the host
@@ -144,7 +214,11 @@ class TaskCollector:
         res = getattr(result, "_result", {}) or {}
         if status == "ok" and res.get("changed"):
             status = "changed"
-        self.add(result_host(result), result._task, getattr(result._task, "args", {}), status)
+        reason = ""
+        if status == "skipped":
+            reason = res.get("skip_reason") or res.get("msg") or ""
+            reason = reason if isinstance(reason, str) else ""
+        self.add(result_host(result), result._task, getattr(result._task, "args", {}), status, reason)
 
     def host_results(self, hosts):
         """Return the request entries of hosts, with their tasks."""
@@ -157,6 +231,20 @@ class TaskCollector:
                 "tasks": self.hosts.get(host, []),
             })
         return out
+
+
+def task_place(task):
+    """Return the role and the place (file:line) of a task, as far as
+    Ansible knows them."""
+    out = {}
+    role = getattr(task, "_role", None)
+    if role is not None and hasattr(role, "get_name"):
+        out["role"] = role.get_name()
+    if hasattr(task, "get_path"):
+        path = task.get_path()
+        if path:
+            out["path"] = path
+    return out
 
 
 def result_host(result):
@@ -182,6 +270,11 @@ def git_state(path):
     except (OSError, subprocess.SubprocessError):
         return "", ""
     return commit, "true" if status.strip() == "" else "false"
+
+
+def check_lines(text):
+    """Return the lines of a comparison, each marked as lemano's."""
+    return ["lemano: " + line for line in text.rstrip("\n").split("\n") if line.strip()]
 
 
 class LemanoError(Exception):
@@ -238,16 +331,24 @@ class CallbackModule(CallbackBase):
         self.stopped = False
         self.failure = ""
         self.meta = {}
+        # Check mode: the hosts read before the run, and the tasks that
+        # run for real, by place.
+        self.read = []
+        self.real_tasks = {}
 
     # The run.
 
     def v2_playbook_on_start(self, playbook):
         self.playbook = getattr(playbook, "_file_name", "") or ""
         self.check = bool((context.CLIARGS or {}).get("check"))
+        self.collector.check = self.check
 
     def v2_playbook_on_play_start(self, play):
         self.plays.append(play.get_name())
-        if self.check or self.stopped:
+        if self.check:
+            self.check_play_start(play)
+            return
+        if self.stopped:
             return
         try:
             hosts = self.play_hosts(play)
@@ -268,6 +369,7 @@ class CallbackModule(CallbackBase):
 
     def v2_playbook_on_stats(self, stats):
         if self.check:
+            self.check_end()
             return
         recorded = []
         unchecked = []
@@ -325,6 +427,76 @@ class CallbackModule(CallbackBase):
         self._display.display("lemano: first full package check of %s running in the background "
                               "(about a minute); see lemano summary" % names)
 
+    # Check mode.
+
+    def wrapped(self):
+        """Return the file lemano ansible check reads the results from,
+        when it started this run."""
+        return os.environ.get(RESULTS_ENV, "")
+
+    def check_play_start(self, play):
+        """Read the play's hosts before their first task, so they are
+        compared with what they hold now."""
+        if self.wrapped() or self.stopped or self.option("refresh") is False:
+            return
+        try:
+            hosts = [h for h in self.play_hosts(play) if h not in self.begun]
+            if not hosts:
+                return
+            self.begun.extend(hosts)
+            req = dict(self.source(), hosts=[{"host": h} for h in hosts])
+            self.read.extend(self.call("begin", req, command="check-results").get("hosts") or [])
+        except Exception as e:  # never stop the play
+            self.fail(e)
+
+    def v2_playbook_on_task_start(self, task, is_conditional):
+        if not self.check or getattr(task, "check_mode", None) is not False:
+            return
+        place = task.get_path() if hasattr(task, "get_path") else ""
+        if place in self.real_tasks:
+            return
+        self.real_tasks[place] = task.get_name()
+        self._display.warning("lemano: task %r (%s) runs for real in check mode (check_mode: false); "
+                              "its objects are not tracked" % (task.get_name(), place or task.action))
+
+    def check_request(self):
+        """Return what lemano compares: each host's results, the hosts
+        read before the run and the plugin's warnings."""
+        hosts = list(self.collector.hosts)
+        for h in self.begun:
+            if h not in hosts:
+                hosts.append(h)
+        warnings = ["task %r (%s) ran for real in check mode (check_mode: false)" % (name, place)
+                    for place, name in self.real_tasks.items()]
+        return dict(self.source(), hosts=self.collector.host_results(hosts), read=self.read,
+                    refresh=bool(self.read), warnings=warnings)
+
+    def check_end(self):
+        """Hand the results to lemano: to the file lemano ansible check
+        names, else to lemano ansible check-results end, whose comparison
+        is printed after the recap."""
+        req = self.check_request()
+        out = self.wrapped()
+        if out:
+            try:
+                with open(out, "w", encoding="utf-8") as f:
+                    json.dump(req, f)
+            except OSError as e:
+                self._display.warning("lemano: the results of the check were not written: %s" % e)
+            return
+        if self.failure:
+            self._display.display("lemano: not compared: %s" % self.failure)
+            return
+        try:
+            text = self.call("end", req, command="check-results", raw=True)
+        except Exception as e:  # never stop the play
+            self._display.warning("lemano: the check was not compared: %s" % e)
+            return
+        if self.store_note:
+            self._display.display(self.store_note)
+        for line in check_lines(text):
+            self._display.display(line)
+
     # The tasks.
 
     def v2_runner_on_ok(self, result):
@@ -344,6 +516,10 @@ class CallbackModule(CallbackBase):
 
     def v2_runner_item_on_failed(self, result):
         self.collector.add_result(result, "failed")
+
+    def v2_runner_item_on_skipped(self, result):
+        if self.check:
+            self.collector.add_result(result, "skipped")
 
     def v2_runner_on_skipped(self, result):
         if "results" in (result._result or {}):
@@ -393,10 +569,11 @@ class CallbackModule(CallbackBase):
         meta["plays"] = ", ".join(self.plays)[:512]
         return {"id": self.run_id, "title": os.path.basename(self.playbook), "meta": meta}
 
-    def call(self, phase, request):
-        """Run lemano ansible record PHASE with request on its standard
-        input and return its answer."""
-        cmd = [self.option("lemano") or "lemano", "ansible", "record", phase]
+    def call(self, phase, request, command="record", raw=False):
+        """Run lemano ansible COMMAND PHASE with request on its standard
+        input and return its answer: parsed as JSON, or, with raw, as
+        text."""
+        cmd = [self.option("lemano") or "lemano", "ansible", command, phase]
         try:
             proc = subprocess.run(cmd, input=json.dumps(request), capture_output=True, text=True,
                                   timeout=int(self.option("timeout") or 900), check=False)
@@ -405,11 +582,13 @@ class CallbackModule(CallbackBase):
             raise LemanoError("%s not found: install lemano and lemano-ansible side by side, "
                               "or set the lemano option" % cmd[0])
         except subprocess.TimeoutExpired:
-            raise LemanoError("lemano ansible record %s took longer than the timeout option" % phase)
+            raise LemanoError("lemano ansible %s %s took longer than the timeout option" % (command, phase))
         if proc.returncode != 0:
             msg = proc.stderr.strip().splitlines()
             self.stopped = True
             raise LemanoError(msg[-1].removeprefix("error: ") if msg else "lemano exited %d" % proc.returncode)
+        if raw:
+            return proc.stdout
         resp = json.loads(proc.stdout or "{}")
         self.note_store(resp)
         return resp
