@@ -68,8 +68,8 @@ type InventoryOptions struct {
 	ExcludePaths []string
 	// PackageCheck is how the File kind checks the package files: full,
 	// fast or off, passed as LEMANO_PACKAGE_CHECK; empty means full.
-	// PackageCheckPaths are the files the fast check checks, passed as
-	// LEMANO_PACKAGE_CHECK_PATHS, one per line.
+	// PackageCheckPaths are the files the fast check checks, sent to the
+	// File step on its standard input, one per line.
 	PackageCheck      string
 	PackageCheckPaths []string
 }
@@ -89,7 +89,7 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 	for _, v := range []struct {
 		name  string
 		paths []string
-	}{{"LEMANO_INCLUDE_PATHS", o.IncludePaths}, {"LEMANO_EXCLUDE_PATHS", o.ExcludePaths}, {"LEMANO_PACKAGE_CHECK_PATHS", o.PackageCheckPaths}} {
+	}{{"LEMANO_INCLUDE_PATHS", o.IncludePaths}, {"LEMANO_EXCLUDE_PATHS", o.ExcludePaths}} {
 		for _, p := range v.paths {
 			if !ValidPath(p) {
 				return nil, fmt.Errorf("%s: %q is not an absolute path without control characters", v.name, p)
@@ -101,6 +101,11 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 	case "", "full", "fast", "off":
 	default:
 		return nil, fmt.Errorf("package check %q is not full, fast or off", o.PackageCheck)
+	}
+	for _, p := range o.PackageCheckPaths {
+		if !ValidPath(p) {
+			return nil, fmt.Errorf("package check path %q is not an absolute path without control characters", p)
+		}
 	}
 	b.WriteString("LEMANO_PACKAGE_CHECK=" + cmp.Or(o.PackageCheck, "full") + "\nexport LEMANO_PACKAGE_CHECK\n")
 	b.WriteString(frame)
@@ -114,6 +119,22 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 		seen[s.Kind] = true
 		if strings.Contains(s.Script, "\r") {
 			return nil, fmt.Errorf("step %s has carriage returns", s.Kind)
+		}
+		if s.Kind == ContentKind && o.PackageCheck == "fast" {
+			// The list can be long (after an upgrade, every file of the
+			// upgraded packages): it reaches the step on its standard
+			// input, which has no size limit, never in its environment
+			// or its arguments, which the kernel bounds at each exec.
+			// printf is a shell builtin: its arguments are not an exec's.
+			// A here-document would do the same, but some shells keep a
+			// long one in a temporary file, and nothing is written on
+			// the host.
+			b.WriteString("printf '%s\\n'")
+			for _, p := range o.PackageCheckPaths {
+				b.WriteString(" " + shellQuote(p))
+			}
+			b.WriteString(" | lemano_run_input " + s.Kind + " " + shellQuote(s.Script) + "\n")
+			continue
 		}
 		b.WriteString("lemano_run " + s.Kind + " " + shellQuote(s.Script) + "\n")
 	}

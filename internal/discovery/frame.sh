@@ -44,14 +44,22 @@ lemano_header() {
 # set -eu, the helper library, LEMANO_KIND and LEMANO_OP=discover, under
 # the time limit per step. A step that runs out of time or fails gets an
 # E record for its whole kind (an empty scope), and the next step runs.
+#
+# lemano_run_input KIND STEP: the same, with the step's standard input
+# taken from the caller's (printf piped into it) instead of /dev/null. Data of any size reaches a step this way: a variable in the
+# environment or an argument is bounded by the kernel at each exec.
 lemano_run() {
+	lemano_run_input "$@" </dev/null
+}
+
+lemano_run_input() {
 	LEMANO_KIND=$1
 	LEMANO_OP=discover
 	export LEMANO_KIND LEMANO_OP
 	lemano_rc=0
 	lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" sh -c "set -eu
 $lemano_lib
-$2" "lemano-$1" </dev/null || lemano_rc=$?
+$2" "lemano-$1" || lemano_rc=$?
 	case $lemano_rc in
 	0) ;;
 	124 | 137) lemano_emit_error "$1" "" "stopped after ${LEMANO_COMMAND_TIMEOUT}s, the time limit per step" ;;

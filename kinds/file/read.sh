@@ -16,8 +16,9 @@
 #   full  the package manager's own check (dpkg --verify, rpm -Va), which
 #         reads every file of every package, at the lowest priority the
 #         host offers (the default);
-#   fast  only the files in LEMANO_PACKAGE_CHECK_PATHS (one path per
-#         line), whose digest is compared with the package database's:
+#   fast  only the files listed on the step's standard input (one path
+#         per line; the list may be long, and so is never passed in the
+#         environment or as an argument), whose digest is compared with the package database's:
 #         dpkg's md5sums files and the conffiles of its status file, or
 #         rpm's file digests and link targets. The engine lists the
 #         files whose metadata changed since the previous pass; the
@@ -75,15 +76,19 @@ case $check in
 full | fast | off) ;;
 *) check=full ;;
 esac
+check_paths=
+if [ "$check" = fast ]; then
+	check_paths=$(cat)
+fi
 
-# fast_verify: checks the files in LEMANO_PACKAGE_CHECK_PATHS against the
+# fast_verify: checks the files in check_paths against the
 # package database and prints, for each that differs, a line in the form
 # the package manager's own check prints (rpm's verify format): "..5"
 # for a digest that differs, "....L" for a link target that differs,
 # "..?" for a file that could not be read, "missing" for a file that is
 # gone. A path the database has no digest for is not reported.
 fast_verify() {
-	[ -n "${LEMANO_PACKAGE_CHECK_PATHS:-}" ] || return 0
+	[ -n "$check_paths" ] || return 0
 	case $adapter in
 	debian)
 		# The expected MD5 of each path: dpkg's md5sums files (paths
@@ -91,7 +96,7 @@ fast_verify() {
 		# file, which md5sums files leave out.
 		fv_want=$(
 			{
-				printf '%s\n' "$LEMANO_PACKAGE_CHECK_PATHS" | awk 'NF { print "P\t" $0 }'
+				printf '%s\n' "$check_paths" | awk 'NF { print "P\t" $0 }'
 				find "$root/var/lib/dpkg/info" -maxdepth 1 -name '*.md5sums' -exec awk '{ print "M\t" $0 }' {} + 2>/dev/null || :
 				awk '/^Conffiles:/ { c = 1; next } /^[^ ]/ { c = 0 } c && /^ \// { print "C\t" substr($0, 2) }' \
 					"$root/var/lib/dpkg/status" 2>/dev/null || :
@@ -118,11 +123,11 @@ fast_verify() {
 		# The packages that own the paths, then their files: the digest
 		# algorithm (rpm's numbers), the digest or the link target, the
 		# file flags and the file state.
-		fv_pkgs=$(printf '%s\n' "$LEMANO_PACKAGE_CHECK_PATHS" | awk 'NF' | tr '\n' '\0' |
+		fv_pkgs=$(printf '%s\n' "$check_paths" | awk 'NF' | tr '\n' '\0' |
 			xargs -0 -r rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' -- 2>/dev/null | awk '!/ / && NF' | sort -u) || fv_pkgs=
 		fv_want=$(
 			{
-				printf '%s\n' "$LEMANO_PACKAGE_CHECK_PATHS" | awk 'NF { print "P\t" $0 }'
+				printf '%s\n' "$check_paths" | awk 'NF { print "P\t" $0 }'
 				if [ -n "$fv_pkgs" ]; then
 					printf '%s\n' "$fv_pkgs" | xargs -r rpm -q --qf '[R\t%{FILENAMES}\t%{=FILEDIGESTALGO}\t%{FILEDIGESTS}\t%{FILELINKTOS}\t%{FILEFLAGS}\t%{FILESTATES}\n]' -- 2>/dev/null || :
 				fi

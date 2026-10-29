@@ -58,6 +58,9 @@ type stepCase struct {
 	// Env sets variables of the step's environment, such as the engine's
 	// settings for the package check.
 	Env map[string]string `json:"env"`
+	// Stdin is what the step reads on its standard input: the files the
+	// fast package check checks, one per line.
+	Stdin string `json:"stdin"`
 }
 
 type fakeTool struct {
@@ -303,7 +306,7 @@ func execStepCase(t *testing.T, set *Set, k *Kind, dir string) (stepCase, []byte
 	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
 		cmd.Env = append(cmd.Env, name+"="+c.Env[name])
 	}
-	cmd.Stdin = nil
+	cmd.Stdin = strings.NewReader(c.Stdin)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	stdout, err := cmd.Output()
