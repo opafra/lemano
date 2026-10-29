@@ -10,6 +10,7 @@
         "installedWithSystem": true,
         "manual": false,
         "origin": "http://deb.debian.org/debian bookworm/main",
+        "section": "admin",
         "state": "installed",
         "version": "3.134"
       }
@@ -22,6 +23,7 @@
         "installedWithSystem": false,
         "manual": true,
         "origin": "local",
+        "section": "web",
         "state": "installed",
         "version": "7.88.1-10+deb12u5"
       }
@@ -35,6 +37,7 @@
         "installedWithSystem": true,
         "manual": false,
         "origin": "http://deb.debian.org/debian bookworm/main",
+        "section": "libs",
         "state": "installed",
         "version": "2.36-9+deb12u7"
       }
@@ -48,6 +51,7 @@
         "installedWithSystem": true,
         "manual": true,
         "origin": "local",
+        "section": "libs",
         "state": "installed",
         "version": "2.36-9+deb12u7"
       }
@@ -61,6 +65,7 @@
         "installedWithSystem": false,
         "manual": true,
         "origin": "http://deb.debian.org/debian bookworm/main",
+        "section": "httpd",
         "state": "installed",
         "version": "1.22.1-9"
       }
@@ -72,6 +77,7 @@
         "held": false,
         "installedWithSystem": false,
         "manual": false,
+        "section": "oldlibs",
         "state": "config-files",
         "version": "1.0-1"
       }

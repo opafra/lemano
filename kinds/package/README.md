@@ -20,6 +20,7 @@ their plain name, so adding an architecture to a host renames nothing.
 | `state` | dpkg's state: `installed`, `config-files` (removed, configuration kept), or a state in between | `installed` |
 | `held` | selection state `hold` (`apt-mark hold`) | an entry of the versionlock plugin's list, when the plugin is set up |
 | `manual` | `apt-mark showmanual` | dnf's history database, read by the engine (below) |
+| `section` | the archive section (`dpkg-query -W`), such as `libs` or `universe/libs` | - |
 | `installedWithSystem` | the package's priority is `required`, `important` or `standard` (`dpkg-query -W`), or the installer's list `/var/log/installer/initial-status.gz` names it | the first transaction of dnf's history database, the one that installed the system, installed it (read by the engine, below) |
 | `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | the repository dnf installed the version from, as its history database records it (below); `local` when no transaction names the version |
 | `candidate` | the version apt would install (`apt-cache policy`); volatile | the version dnf would upgrade to (`dnf check-update`, from its cache), left out when none is newer; volatile; unavailable (`NoDnfCache`, `NeedsDnf`) when dnf cannot be run (below) |

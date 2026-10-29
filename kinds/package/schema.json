@@ -72,6 +72,11 @@
           "description": "Whether the package was asked for rather than installed as a dependency: not marked automatically installed (apt); with dnf, the reason of its latest transaction is user, or no transaction records it (installed with rpm directly).",
           "type": "boolean"
         },
+        "section": {
+          "description": "The archive section the package belongs to, as dpkg records it (libs, admin, net, or with a component in front, universe/libs). Not set on the RHEL family.",
+          "type": "string",
+          "minLength": 1
+        },
         "installedWithSystem": {
           "description": "Whether the package came with the system rather than being added later. dpkg: its priority is required, important or standard, or the installer's list of what it installed (/var/log/installer/initial-status.gz) names it. dnf: the first transaction in dnf's history, the one that installed the system, installed it.",
           "type": "boolean"

@@ -159,7 +159,7 @@ that the two runs of the facts step take.
 system's package manager.
 
 - **Reads:** on the Debian family, `dpkg-query -W` (version,
-  architecture, state, hold, priority), the installer's
+  architecture, state, hold, priority, section), the installer's
   `initial-status.gz`, `apt-mark showmanual` and `apt-cache policy`
   (installed with the system, installed by hand, origin, candidate
   version); on the RHEL family,

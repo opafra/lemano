@@ -1,7 +1,7 @@
-adduser	all	3.134	install ok installed	important
-nginx	amd64	1.22.1-9	hold ok installed	optional
-libc6	i386	2.36-9+deb12u7	install ok installed	required
-libc6	amd64	2.36-9+deb12u7	install ok installed	required
-oldpkg	amd64	1.0-1	deinstall ok config-files	extra
-gone	amd64		purge ok not-installed	
-curl	amd64	7.88.1-10+deb12u5	install ok installed	optional
+adduser	all	3.134	install ok installed	important	admin
+nginx	amd64	1.22.1-9	hold ok installed	optional	httpd
+libc6	i386	2.36-9+deb12u7	install ok installed	required	libs
+libc6	amd64	2.36-9+deb12u7	install ok installed	required	libs
+oldpkg	amd64	1.0-1	deinstall ok config-files	extra	oldlibs
+gone	amd64		purge ok not-installed		
+curl	amd64	7.88.1-10+deb12u5	install ok installed	optional	web

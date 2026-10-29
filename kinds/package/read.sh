@@ -6,7 +6,8 @@
 # database:
 #
 #   Debian family: dpkg-query -W (version, architecture, state, hold,
-#   priority), the installer's initial-status.gz (installedWithSystem),
+#   priority, section), the installer's initial-status.gz
+#   (installedWithSystem),
 #   apt-mark showmanual (manual), apt-cache policy (origin, candidate);
 #   RHEL family: rpm -qa, the versionlock plugin's list for held, and
 #   dnf check-update, from dnf's cache, for candidate.
@@ -48,7 +49,7 @@ fi
 read_debian() {
 	native=$(dpkg --print-architecture 2>/dev/null) || native=
 	rc=0
-	list=$(lemano_with_timeout "$tool_time" dpkg-query -W -f '${Package}\t${Architecture}\t${Version}\t${Status}\t${Priority}\n' 2>/dev/null) || rc=$?
+	list=$(lemano_with_timeout "$tool_time" dpkg-query -W -f '${Package}\t${Architecture}\t${Version}\t${Status}\t${Priority}\t${Section}\n' 2>/dev/null) || rc=$?
 	if [ "$rc" -ne 0 ]; then
 		lemano_emit_error Package "dpkg-query" "dpkg-query -W failed"
 		return 0
@@ -142,6 +143,7 @@ read_debian() {
 			lemano_o("Package", id, "held", (want == "hold") ? "true" : "false")
 			if (manual_ok) lemano_o("Package", id, "manual", (id in manual) ? "true" : "false")
 			lemano_o("Package", id, "installedWithSystem", (f[5] == "required" || f[5] == "important" || f[5] == "standard" || f[1] in initial) ? "true" : "false")
+			if (f[6] != "") lemano_o("Package", id, "section", f[6])
 			if (policy_ok) {
 				if (id in candidate) lemano_o("Package", id, "candidate", candidate[id])
 				if (id in origin) lemano_o("Package", id, "origin", origin[id])
