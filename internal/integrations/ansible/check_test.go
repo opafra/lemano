@@ -214,7 +214,7 @@ func TestMeaningfulRules(t *testing.T) {
 	}{
 		{item("Package", "bash", map[string]any{"manual": true, "installedWithSystem": true}), false},
 		{item("Package", "htop", map[string]any{"manual": true, "installedWithSystem": false}), true},
-		{item("Service", "app",map[string]any{"fragmentPath": "/etc/systemd/system/app.service"}), true},
+		{item("Service", "app", map[string]any{"fragmentPath": "/etc/systemd/system/app.service"}), true},
 		{item("Service", "ssh", map[string]any{"fragmentPath": "/lib/systemd/system/ssh.service", "unitFileState": "enabled"}), false},
 		{item("Service", "nginx", map[string]any{"fragmentPath": "/lib/systemd/system/nginx.service",
 			"dropIns": []any{"/etc/systemd/system/nginx.service.d/override.conf"}}), true},
