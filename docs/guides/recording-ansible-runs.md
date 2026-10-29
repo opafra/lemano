@@ -32,7 +32,8 @@ The loop, once enabled:
 2. between runs, a timer runs `lemano ansible discover`, which reads the
    hosts of the same inventory (see
    [Scheduling](scheduling.md#with-ansible));
-3. to undo a change, `lemano ansible revert`.
+3. to undo a change, `lemano ansible revert`, and `lemano ansible
+   end-trial` to end a trial left unfinished.
 
 ## Enable it
 

@@ -274,8 +274,9 @@ is not supported there, which does not make the pass partial.
   `lemano.lemano` collection's callback records what each playbook run
   changed on each host, task by task
 - [`lemano ansible discover`](docs/reference/ansible-discover.md) and
-  [`lemano ansible revert`](docs/reference/ansible-revert.md): discover
-  and revert the hosts of an Ansible inventory, with no target file
+  [`lemano ansible revert`](docs/reference/ansible-revert.md) (and
+  [`end-trial`](docs/reference/ansible-end-trial.md)): discover and
+  revert the hosts of an Ansible inventory, with no target file
 - [Target files](docs/reference/targets.md): every field of a target file
 - [`revert`](docs/reference/revert.md): what a revert writes, the
   staleness check, trials, and how a revert is recorded

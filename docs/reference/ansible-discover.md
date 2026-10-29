@@ -28,10 +28,12 @@ were made by [recording the runs](../guides/recording-ansible-runs.md).
    the target names and every other flag you gave. Its output, `-o json`
    and exit codes are this command's.
 
-With `HOST` names (inventory names), only those hosts are read; without,
-every host of the inventory. Hosts that cannot be read (not reached over
-SSH, a value a target cannot hold) are named on standard error. `--limit`
-is not supported: name the hosts.
+With `HOST` names (inventory names), only those hosts are read; with
+`--limit PATTERN`, the hosts the pattern selects, as Ansible selects them
+(groups, `!`, `&`, wildcards): the pattern is given to
+`ansible-inventory --limit`. Without either, every host of the inventory.
+Hosts that cannot be read (not reached over SSH, a value a target cannot
+hold) are named on standard error.
 
 If there is no store yet, one is created, as `lemano init` does, and the
 command says where its key is.
@@ -41,6 +43,7 @@ command says where its key is.
 | Flag | Meaning |
 |---|---|
 | `-i`, `--inventory` | An inventory source, as Ansible takes it. Repeatable. |
+| `--limit` | An Ansible host pattern that selects the hosts. Only the long form: `-l` is lemano's label selector. |
 | `-f` | Refused: the target files are built from the inventory. Run `lemano discover -f` for your own files. |
 | any other | Passed to `lemano discover`, for example `-o json`, `--detailed-exitcode`, `--parallel`. |
 
