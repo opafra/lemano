@@ -18,7 +18,7 @@ it read on the host.
 ## A first check
 
 ```sh
-lemano ansible check site.yml -i inventory/production --limit web1
+lemano ansible check site.yml users.yml -i inventory/production --limit web1
 ```
 
 1. The playbook is loaded with Ansible's own loader, without running
@@ -30,9 +30,12 @@ lemano ansible check site.yml -i inventory/production --limit web1
    host holds now.
 3. `ansible-playbook --check --diff` runs; its output goes to standard
    error.
-4. The report follows:
+4. The report follows. Give every playbook that manages the hosts (or
+   your site playbook): an object is forgotten only when none of them
+   manages it, and the first line names them.
 
 ```text
+forgotten: managed by none of site.yml, users.yml
 web1: 212 in sync, 3 drifted, 1 missing, 7 forgotten, 14 not tracked (coverage 87%)
   drifted   File//etc/nginx/nginx.conf  role nginx, task "Deploy nginx.conf" (roles/nginx/tasks/main.yml:12)  changed by alice 2 days ago (sudo)
       ~ content changed
@@ -54,14 +57,16 @@ web1: 212 in sync, 3 drifted, 1 missing, 7 forgotten, 14 not tracked (coverage 8
   shell (`sudo -i`, or `sudo sh` with a script) is shown as made by an
   unknown hand.
 - **forgotten** is what your roles do not cover. The list keeps to what
-  matters (packages installed by hand after the system, configuration
-  files changed from their package's copy or owned by no package, local
-  unit files, people's
-  accounts, authorized keys, sudo rules, cron entries, firewall rules,
+  matters (packages installed by hand after the system, libraries aside;
+  configuration files changed from their package's copy or owned by no
+  package, local unit files, people's accounts, authorized keys, sudo rules, cron entries, firewall rules,
   kernel settings and mounts set in `/etc`). Everything else is counted on
   the `not listed` line, with the reason it was left out. The
   [reference](../reference/ansible-check.md#what-counts-as-forgotten) has
   the rules per kind.
+- **runs that select tasks** (`--tags`, `--skip-tags`, `--start-at-task`)
+  list nothing as forgotten: the tasks left out are never shown, so what
+  they manage is unknown. The rest of the report is as usual.
 - **managed in part:** a file that only `lineinfile` or `blockinfile`
   tasks touch is compared on its managed lines; the rest of it is never
   reported as forgotten.
@@ -94,4 +99,5 @@ ansible-playbook site.yml --check --diff
 prints the same report after Ansible's recap, with nothing new to type.
 There, you started the run: Ansible runs `check_mode: false` tasks for
 real and the plugin cannot stop them. It warns about each one and lists it
-as not tracked.
+as not tracked. Such a run compares with its own playbooks only, so its
+forgotten list is only as complete as they are; the report says so.

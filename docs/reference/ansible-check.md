@@ -35,9 +35,30 @@ when the `lemano.lemano.record` callback plugin is enabled (see
    enabled through `ANSIBLE_CALLBACKS_ENABLED`. That variable replaces
    the setting of `ansible.cfg`, so the list it carries starts with the
    callbacks your environment or `ansible.cfg` already enable, as
-   `ansible-config dump` reports them: they still run. Ansible's output goes to standard
-   error, so standard output carries the report alone.
+   `ansible-config dump` reports them: they still run. Ansible's output
+   goes to standard error, so standard output carries the report alone.
 4. Compares and prints the report.
+
+## Several playbooks, and the scope
+
+Give every playbook that manages the hosts, or your site playbook:
+`lemano ansible check site.yml users.yml -i inventory`. They run in one
+`ansible-playbook --check --diff`, the safety scan covers each of them,
+and an object is forgotten only when **none** of them manages it.
+
+The report always names its scope: the text starts with
+`forgotten: managed by none of site.yml, users.yml`, and the JSON carries
+`playbooks`. An object one playbook leaves alone may well be managed by
+another one you did not give.
+
+## Runs that select tasks
+
+A run with `--tags`, `--skip-tags` or `--start-at-task` never shows the
+tasks it did not select, so it cannot tell what they manage. In sync,
+drifted and missing are shown as usual; objects no selected task names are
+only counted, with the reason "this run selected tasks by tag" (or
+"started at a task"), and coverage is not computed. The text starts with
+`forgotten: not listed, ...` and the JSON carries `selection`.
 
 The `lemano.lemano` collection must be installed
 (`ansible-galaxy collection install lemano.lemano`). Results are printed,
@@ -104,7 +125,7 @@ the `not listed` line.
 
 | Kind | Listed when |
 |---|---|
-| Package | installed by hand, not as a dependency, and not with the system: a package of priority `required`, `important` or `standard`, one the Debian installer's list names, or one that dnf's first transaction installed came with the system |
+| Package | installed by hand, not as a dependency, not with the system, and not a library: a package of priority `required`, `important` or `standard`, one the Debian installer's list names, or one that dnf's first transaction installed came with the system; a package of the `libs` or `oldlibs` section (Debian family) is a library |
 | File | in `/etc`, not a folder, and changed from its package's copy or owned by no package; files the system writes for itself (account databases, `hostname`, `resolv.conf`, links of `alternatives`, units enabled under `/etc/systemd`, certificates, host keys) and files other kinds hold (sudoers, cron and sysctl files) are left out |
 | Service | its unit file, or a drop-in that overrides it, is under `/etc/systemd/system` (written on the host); enabling a unit does not count |
 | User | a person's account, or a system account with a login shell; never root |
@@ -172,7 +193,10 @@ ansible-playbook site.yml --check --diff
 takes one pass of each play's hosts before their first task and prints
 the same report after Ansible's recap, each line starting with `lemano:`.
 Set the plugin's `refresh` option to false (`LEMANO_ANSIBLE_REFRESH=false`)
-to compare with what Lemano read last.
+to compare with what Lemano read last. The report names the run's own
+playbooks as its scope; when it lists forgotten objects, a last line
+suggests running `lemano ansible check` with all your playbooks (or your
+site playbook) to see what none of them manages.
 
 Here you started the run, and Ansible runs `check_mode: false` tasks for
 real: the plugin cannot stop them. It warns about each one as it starts,
