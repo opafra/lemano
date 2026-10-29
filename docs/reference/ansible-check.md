@@ -104,7 +104,7 @@ the `not listed` line.
 
 | Kind | Listed when |
 |---|---|
-| Package | installed by hand, not as a dependency |
+| Package | installed by hand, not as a dependency, and not with the system: a package of priority `required`, `important` or `standard`, one the Debian installer's list names, or one that dnf's first transaction installed came with the system |
 | File | in `/etc`, not a folder, and changed from its package's copy or owned by no package; files the system writes for itself (account databases, `hostname`, `resolv.conf`, links of `alternatives`, units enabled under `/etc/systemd`, certificates, host keys) and files other kinds hold (sudoers, cron and sysctl files) are left out |
 | Service | its unit file, or a drop-in that overrides it, is under `/etc/systemd/system` (written on the host); enabling a unit does not count |
 | User | a person's account, or a system account with a login shell; never root |

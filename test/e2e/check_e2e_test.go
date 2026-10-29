@@ -77,11 +77,12 @@ func TestAnsibleCheck(t *testing.T) {
 	leaseExclusive(t, hostRevertRocky)
 	h := lab.host(t, hostRevertRocky, nil)
 
-	pkg := strings.TrimSpace(h.root("rpm -q --qf '%{NAME}' libacl"))
-	if pkg == "" {
-		t.Fatal("libacl is not installed on the host")
-	}
-	h.cleanup(fmt.Sprintf("rm -rf %s %s %s && dnf -C -q mark remove %s >/dev/null", checkDir, checkCronFile, checkSudoersFile, pkg))
+	// Two dependencies are marked as installed by hand: cronie-anacron,
+	// which the lab's image added after the system's install, is then
+	// forgotten; libacl, which came with the system, is only counted.
+	const pkg, systemPkg = "cronie-anacron", "libacl"
+	h.root("rpm -q " + pkg + " " + systemPkg + " >/dev/null")
+	h.cleanup(fmt.Sprintf("rm -rf %s %s %s && dnf -C -q mark remove %s %s >/dev/null", checkDir, checkCronFile, checkSudoersFile, pkg, systemPkg))
 	h.root(fmt.Sprintf("rm -rf %s %s %s", checkDir, checkCronFile, checkSudoersFile))
 
 	e := newEnv(t)
@@ -146,11 +147,11 @@ func TestAnsibleCheck(t *testing.T) {
 		t.Errorf("the shell task is not listed as not tracked, with its place: %+v", report.Hosts[0].NotTracked)
 	}
 
-	// Hand changes: an edit, a removal, a package marked as installed by
+	// Hand changes: an edit, a removal, packages marked as installed by
 	// hand, a cron file and a sudo rule.
-	h.root(fmt.Sprintf(`printf 'by hand\n' >%[1]s/app.conf && rm %[1]s/extra.conf && dnf -C -q mark install %[2]s >/dev/null
+	h.root(fmt.Sprintf(`printf 'by hand\n' >%[1]s/app.conf && rm %[1]s/extra.conf && dnf -C -q mark install %[2]s %[5]s >/dev/null
 printf '17 3 * * * root /bin/true\n' >%[3]s
-printf 'lemano ALL=(root) NOPASSWD: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s`, checkDir, pkg, checkCronFile, checkSudoersFile))
+printf 'lemano ALL=(root) NOPASSWD: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s`, checkDir, pkg, checkCronFile, checkSudoersFile, systemPkg))
 
 	text := e.expect(command.ExitChanged, "ansible", "check", site, "-i", inv, "--limit", "rec", "--detailed-exitcode")
 	t.Logf("lemano ansible check site.yml --detailed-exitcode:\n%s", text.Stdout)
@@ -167,6 +168,9 @@ printf 'lemano ALL=(root) NOPASSWD: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s`
 		if !regexp.MustCompile(re).MatchString(text.Stdout) {
 			t.Errorf("no match for %s", re)
 		}
+	}
+	if strings.Contains(text.Stdout, "Package/"+systemPkg+" ") || !strings.Contains(text.Stdout, "Package (installed with the system)") {
+		t.Errorf("a package that came with the system is listed, or not counted as such")
 	}
 	if strings.Contains(text.Stdout, "part.conf") {
 		t.Errorf("a file managed in part is listed:\n%s", text.Stdout)

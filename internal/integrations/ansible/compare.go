@@ -315,10 +315,13 @@ var noLoginShells = []string{"", "/usr/sbin/nologin", "/sbin/nologin", "/bin/fal
 func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (bool, string) {
 	switch it.Kind {
 	case "Package":
+		if s, _ := statusBool(it, "installedWithSystem"); s {
+			return false, "installed with the system"
+		}
 		if m, _ := statusBool(it, "manual"); m {
 			return true, "installed by hand (not as a dependency)"
 		}
-		return false, "installed as a dependency, or with the system"
+		return false, "installed as a dependency"
 	case "File":
 		return meaningfulFile(it)
 	case "Service":
