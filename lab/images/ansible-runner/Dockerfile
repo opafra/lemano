@@ -5,7 +5,10 @@
 # the Go toolchain's image, plus Python and ansible-core. The tests that
 # need ansible-inventory and ansible are skipped where those are not on
 # PATH, so the ordinary test image runs everything else. jq is there for
-# the test of the summary's webhook recipe, which pipes JSON through it.
+# the test of the summary's webhook recipe, which pipes JSON through it;
+# sshpass lets Ansible log in with a password, for the test that records
+# a run on a host whose password comes from the inventory. Both come from
+# the base image's Debian archive, like python3-venv.
 #
 # Base image (official, by digest): golang:1.27.3, the image the other
 # tests run in.
@@ -17,7 +20,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 # hashed requirements only: pip refuses any file whose hash is not listed,
 # and builds nothing (wheels only, dependencies named in the file).
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends python3-venv jq \
+    && apt-get install --yes --no-install-recommends python3-venv jq sshpass \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/ansible \
