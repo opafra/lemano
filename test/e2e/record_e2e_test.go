@@ -468,7 +468,15 @@ func TestAnsibleRecordPasswordHost(t *testing.T) {
 			time.Sleep(2 * time.Second)
 		}
 	}
-	t.Logf("lemano summary pw after the background full check:\n%s", e.expect(0, "summary", "pw").Stdout)
+	summary := e.expect(0, "summary", "pw").Stdout
+	t.Logf("lemano summary pw after the background full check:\n%s", summary)
+	// What the first full check found is its own line, never a change.
+	if !strings.Contains(summary, "first full package check: ") {
+		t.Errorf("no line for what the first full package check found:\n%s", summary)
+	}
+	if strings.Contains(summary, "added (unknown)") {
+		t.Errorf("the first full package check's findings shown as changes:\n%s", summary)
+	}
 
 	start := time.Now()
 	out = w.run(nil, 0, "ansible-playbook", "pw.yml")

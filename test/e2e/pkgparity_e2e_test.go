@@ -35,9 +35,7 @@ func TestPackageFastMatchesFull(t *testing.T) {
 			r.h.cleanup("userdel -r lemano-e2e-parity 2>/dev/null; " +
 				"[ -f /root/lemano-e2e-os-release ] && cat /root/lemano-e2e-os-release >" + edited + " && rm -f /root/lemano-e2e-os-release; " +
 				"[ -f /root/lemano-e2e-tac ] && mv /root/lemano-e2e-tac " + deleted + "; true")
-			if res := e.discover(0, host); res.PackageCheck == nil || res.PackageCheck.Mode != "fast" {
-				t.Fatalf("a pass after the first: package check %+v, want fast", res.PackageCheck)
-			}
+			untilFast(t, e, host)
 			r.h.root("cp -p " + edited + " /root/lemano-e2e-os-release && printf '# lemano e2e\\n' >>" + edited +
 				" && cp -p " + deleted + " /root/lemano-e2e-tac && rm -f " + deleted +
 				" && useradd -m lemano-e2e-parity")

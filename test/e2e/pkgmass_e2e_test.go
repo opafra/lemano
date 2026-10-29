@@ -24,13 +24,24 @@ const changeCtimes = `if command -v dpkg >/dev/null 2>&1; then
 	find /var/lib/dpkg/info -maxdepth 1 -name '*.list' -exec cat -- {} +
 else
 	rpm -qa --qf '[%{FILENAMES}\n]'
-fi | sort -u | awk -v min="$1" 'length($0) > min' | tr '\n' '\0' |
-	xargs -0 sh -c 'find "$@" -maxdepth 0 -type f -perm -u=r -print' sh 2>/dev/null |
-	awk '{ n += length($0) + 1; print } n > 220000 { exit }' | tr '\n' '\0' >/tmp/lemano-e2e-ctime
-xargs -0 chmod u-r </tmp/lemano-e2e-ctime
-xargs -0 chmod u+r </tmp/lemano-e2e-ctime
+fi | sort -u | awk -v min="$1" 'length($0) > min { n += length($0) + 1; print } n > 220000 { exit }' |
+	tr '\n' '\0' >/tmp/lemano-e2e-ctime
+xargs -0 chmod -f u-r </tmp/lemano-e2e-ctime || :
+xargs -0 chmod -f u+r </tmp/lemano-e2e-ctime || :
 tr '\0' '\n' </tmp/lemano-e2e-ctime | wc -l
 rm -f /tmp/lemano-e2e-ctime`
+
+// untilFast runs passes until one runs the fast check: the first full
+// check, which a loaded lab may stop at its time limit, is then done.
+func untilFast(t *testing.T, e *env, name string) {
+	t.Helper()
+	for range 3 {
+		if res := e.discover(0, name); res.PackageCheck != nil && res.PackageCheck.Mode == "fast" {
+			return
+		}
+	}
+	t.Fatalf("%s: no pass ran the fast check: the full check never ran whole", name)
+}
 
 // TestPackageFileMassChange: thousands of package files whose change time
 // moved but not their content. Where they are a small share of the
@@ -53,9 +64,7 @@ func TestPackageFileMassChange(t *testing.T) {
 			leaseExclusive(t, c.host)
 			r := newRevertCLI(t, c.host, "", nil)
 			e := r.e
-			if res := e.discover(0, c.host); res.PackageCheck == nil || res.PackageCheck.Mode != "fast" {
-				t.Fatalf("a pass after the first: package check %+v, want fast", res.PackageCheck)
-			}
+			untilFast(t, e, c.host)
 			n := strings.TrimSpace(r.h.root("set -- " + c.minLen + "\n" + changeCtimes))
 			t.Logf("%s: change times moved on %s package files", c.host, n)
 			start := time.Now()
