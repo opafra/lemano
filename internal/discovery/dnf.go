@@ -39,7 +39,7 @@ const (
 )
 
 // historyFields are the Package fields dnf's history gives.
-var historyFields = []string{"manual", "origin"}
+var historyFields = []string{"manual", "origin", "installedWithSystem"}
 
 // NeedsDnfHistory reports whether the document has Package objects with a
 // field that only dnf's history can give.
@@ -60,10 +60,11 @@ func NeedsDnfHistory(doc *Document) bool {
 	return false
 }
 
-// ApplyDnfHistory fills in the manual and origin fields of those Package
-// objects from h. A package counts as installed by hand when dnf's reason
-// for it is user or unknown, as dnf's own list of user-installed packages
-// counts it. Its origin is the repository dnf recorded for the installed
+// ApplyDnfHistory fills in the manual, origin and installedWithSystem
+// fields of those Package objects from h. A package counts as installed
+// by hand when dnf's reason for it is user or unknown, as dnf's own list
+// of user-installed packages counts it; it came with the system when the
+// history's first transaction installed it. Its origin is the repository dnf recorded for the installed
 // version (a repository ID, @System or @commandline), or "local" when no
 // transaction names that version: it was installed with rpm directly. With
 // h nil, the fields stay unavailable with reason instead.
@@ -88,6 +89,9 @@ func ApplyDnfHistory(doc *Document, h *dnfhistory.History, reason string) {
 			switch field {
 			case "manual":
 				o.Status["manual"] = h.Reason(dnfhistory.Package{Name: name, Arch: arch}).Manual()
+				setUnavailable(o.Status, field, "")
+			case "installedWithSystem":
+				o.Status["installedWithSystem"] = h.InstalledWithSystem(dnfhistory.Package{Name: name, Arch: arch})
 				setUnavailable(o.Status, field, "")
 			case "origin":
 				version, _ := o.Status["version"].(string)

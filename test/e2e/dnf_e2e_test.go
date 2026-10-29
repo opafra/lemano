@@ -88,8 +88,13 @@ func TestDnfManual(t *testing.T) {
 		}
 		// The history also names the repository each package came from, and the
 		// lab image holds no repository metadata, so no candidate is known.
+		// The image's own install is the history's first transaction;
+		// the lab's image adds its packages in later ones.
+		if sys := key == "Package/bash" || key == "Package/glibc"; st["installedWithSystem"] != sys {
+			t.Errorf("%s: installedWithSystem = %v, want %v", key, st["installedWithSystem"], sys)
+		}
 		u, _ := st["unavailable"].(map[string]any)
-		if u["manual"] != nil || u["origin"] != nil || u["candidate"] != "NoDnfCache" {
+		if u["manual"] != nil || u["origin"] != nil || u["installedWithSystem"] != nil || u["candidate"] != "NoDnfCache" {
 			t.Errorf("%s: unavailable = %v, want only the candidate, for lack of a dnf cache", key, u)
 		}
 		if origin, _ := st["origin"].(string); origin == "" || (key == "Package/procps-ng" && origin != "baseos") {

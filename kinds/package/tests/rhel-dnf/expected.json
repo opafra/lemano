@@ -7,6 +7,7 @@
         "held": false,
         "state": "installed",
         "unavailable": {
+          "installedWithSystem": "NeedsDnf",
           "manual": "NeedsDnf",
           "origin": "NeedsDnf"
         },
@@ -21,6 +22,7 @@
         "held": false,
         "state": "installed",
         "unavailable": {
+          "installedWithSystem": "NeedsDnf",
           "manual": "NeedsDnf",
           "origin": "NeedsDnf"
         },
@@ -35,6 +37,7 @@
         "held": false,
         "state": "installed",
         "unavailable": {
+          "installedWithSystem": "NeedsDnf",
           "manual": "NeedsDnf",
           "origin": "NeedsDnf"
         },
@@ -49,6 +52,7 @@
         "held": false,
         "state": "installed",
         "unavailable": {
+          "installedWithSystem": "NeedsDnf",
           "manual": "NeedsDnf",
           "origin": "NeedsDnf"
         },
@@ -67,6 +71,7 @@
         "held": false,
         "state": "installed",
         "unavailable": {
+          "installedWithSystem": "NeedsDnf",
           "manual": "NeedsDnf",
           "origin": "NeedsDnf"
         },
@@ -80,6 +85,7 @@
         "held": false,
         "state": "installed",
         "unavailable": {
+          "installedWithSystem": "NeedsDnf",
           "manual": "NeedsDnf",
           "origin": "NeedsDnf"
         },

@@ -158,6 +158,20 @@ func (h *History) Reason(p Package) Reason {
 	return h.reasons[p]
 }
 
+// InstalledWithSystem reports whether the first completed transaction
+// of the history, the one that installed the system, installed p.
+func (h *History) InstalledWithSystem(p Package) bool {
+	if len(h.transactions) == 0 {
+		return false
+	}
+	for _, it := range h.transactions[0].Items {
+		if it.Package == p && it.Action == ActionInstall {
+			return true
+		}
+	}
+	return false
+}
+
 // Transactions returns the transactions that ended at or after from and
 // began at or before to, oldest first.
 func (h *History) Transactions(from, to time.Time) []Transaction {

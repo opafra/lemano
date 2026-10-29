@@ -1,4 +1,5 @@
 {
+  "errors": [],
   "objects": [
     {
       "id": "adduser",
@@ -6,6 +7,7 @@
         "arch": "all",
         "candidate": "3.134",
         "held": false,
+        "installedWithSystem": true,
         "manual": false,
         "origin": "http://deb.debian.org/debian bookworm/main",
         "state": "installed",
@@ -17,6 +19,7 @@
       "status": {
         "arch": "amd64",
         "held": false,
+        "installedWithSystem": false,
         "manual": true,
         "origin": "local",
         "state": "installed",
@@ -29,6 +32,7 @@
         "arch": "amd64",
         "candidate": "2.36-9+deb12u7",
         "held": false,
+        "installedWithSystem": true,
         "manual": false,
         "origin": "http://deb.debian.org/debian bookworm/main",
         "state": "installed",
@@ -41,6 +45,7 @@
         "arch": "i386",
         "candidate": "2.36-9+deb12u7",
         "held": false,
+        "installedWithSystem": true,
         "manual": true,
         "origin": "local",
         "state": "installed",
@@ -53,6 +58,7 @@
         "arch": "amd64",
         "candidate": "1.22.1-9+deb12u1",
         "held": true,
+        "installedWithSystem": false,
         "manual": true,
         "origin": "http://deb.debian.org/debian bookworm/main",
         "state": "installed",
@@ -64,11 +70,11 @@
       "status": {
         "arch": "amd64",
         "held": false,
+        "installedWithSystem": false,
         "manual": false,
         "state": "config-files",
         "version": "1.0-1"
       }
     }
-  ],
-  "errors": []
+  ]
 }

@@ -289,6 +289,33 @@ func TestTransactions(t *testing.T) {
 	}
 }
 
+// TestInstalledWithSystem: what the first transaction installed came with
+// the system, whatever its reason and later upgrades; what later ones
+// installed did not.
+func TestInstalledWithSystem(t *testing.T) {
+	main, wal := labHistory(t)
+	h, err := Open(t.Context(), main, wal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[Package]bool{
+		{"bash", "x86_64"}:      true,
+		{"glibc", "x86_64"}:     true,
+		{"dnf", "noarch"}:       true,
+		{"procps-ng", "x86_64"}: false,
+		{"cronie", "x86_64"}:    false,
+		{"bash", "i686"}:        false,
+		{"unknown", "x86_64"}:   false,
+	} {
+		if got := h.InstalledWithSystem(p); got != want {
+			t.Errorf("%v: %v, want %v", p, got, want)
+		}
+	}
+	if (&History{}).InstalledWithSystem(Package{"bash", "x86_64"}) {
+		t.Error("an empty history has a system install")
+	}
+}
+
 // TestBrokenFrame: a frame whose checksum does not match ends the log, as
 // it does for SQLite; what came before it is kept.
 func TestBrokenFrame(t *testing.T) {

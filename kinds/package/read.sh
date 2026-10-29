@@ -5,7 +5,8 @@
 # object per installed package, read from the package manager's own
 # database:
 #
-#   Debian family: dpkg-query -W (version, architecture, state, hold),
+#   Debian family: dpkg-query -W (version, architecture, state, hold,
+#   priority), the installer's initial-status.gz (installedWithSystem),
 #   apt-mark showmanual (manual), apt-cache policy (origin, candidate);
 #   RHEL family: rpm -qa, the versionlock plugin's list for held, and
 #   dnf check-update, from dnf's cache, for candidate.
@@ -17,9 +18,10 @@
 # logs even when it only reads from its cache. lemano_dnf_run runs it as
 # an ordinary account, whose only trace is a small folder under /var/tmp;
 # without such an account, or without a cache, candidate is recorded as
-# unavailable, with the reason NeedsDnf or NoDnfCache. manual and origin
-# are in dnf's history database, which the engine reads: the step records
-# them as unavailable with the reason NeedsDnf for the engine to fill.
+# unavailable, with the reason NeedsDnf or NoDnfCache. manual, origin and
+# installedWithSystem are in dnf's history database, which the engine
+# reads: the step records them as unavailable with the reason NeedsDnf
+# for the engine to fill.
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library
@@ -46,10 +48,18 @@ fi
 read_debian() {
 	native=$(dpkg --print-architecture 2>/dev/null) || native=
 	rc=0
-	list=$(lemano_with_timeout "$tool_time" dpkg-query -W -f '${Package}\t${Architecture}\t${Version}\t${Status}\n' 2>/dev/null) || rc=$?
+	list=$(lemano_with_timeout "$tool_time" dpkg-query -W -f '${Package}\t${Architecture}\t${Version}\t${Status}\t${Priority}\n' 2>/dev/null) || rc=$?
 	if [ "$rc" -ne 0 ]; then
 		lemano_emit_error Package "dpkg-query" "dpkg-query -W failed"
 		return 0
+	fi
+
+	# The packages the installer put on the system, when it kept their
+	# list. A package of priority required, important or standard also
+	# comes with the system: installers and images install those.
+	initial=
+	if [ -r "$root/var/log/installer/initial-status.gz" ]; then
+		initial=$(gzip -dc "$root/var/log/installer/initial-status.gz" 2>/dev/null) || initial=
 	fi
 
 	manual_ok=1
@@ -85,11 +95,13 @@ read_debian() {
 	# they are read.
 	{
 		printf '%s\n' "$manual" | awk 'NF { print "M\t" $1 }'
+		printf '%s\n' "$initial" | awk '/^Package: / { print "I\t" $2 }'
 		printf '%s\n' "$policy" | awk '{ print "P\t" $0 }'
 		printf '%s\n' "$list" | awk '{ print "L\t" $0 }'
 	} | awk -v native="$native" -v manual_ok="$manual_ok" -v policy_ok="$policy_ok" "$lemano_awk"'
 		function rest(s) { return substr(s, 3) }
 		/^M\t/ { manual[rest($0)] = 1; next }
+		/^I\t/ { initial[rest($0)] = 1; next }
 		/^P\t/ {
 			line = rest($0)
 			if (line ~ /^[^ ].*:$/) {
@@ -129,6 +141,7 @@ read_debian() {
 			lemano_o("Package", id, "state", state)
 			lemano_o("Package", id, "held", (want == "hold") ? "true" : "false")
 			if (manual_ok) lemano_o("Package", id, "manual", (id in manual) ? "true" : "false")
+			lemano_o("Package", id, "installedWithSystem", (f[5] == "required" || f[5] == "important" || f[5] == "standard" || f[1] in initial) ? "true" : "false")
 			if (policy_ok) {
 				if (id in candidate) lemano_o("Package", id, "candidate", candidate[id])
 				if (id in origin) lemano_o("Package", id, "origin", origin[id])
@@ -295,6 +308,7 @@ read_rhel() {
 				if (locks_ok) lemano_o("Package", id, "held", (id in held) ? "true" : "false")
 				lemano_o("Package", id, "unavailable.manual", "NeedsDnf")
 				lemano_o("Package", id, "unavailable.origin", "NeedsDnf")
+				lemano_o("Package", id, "unavailable.installedWithSystem", "NeedsDnf")
 				if (cand_state == "ok") {
 					k = pkgname[id] "." arch[id]
 					if (k in cand) lemano_o("Package", id, "candidate", cand[k])

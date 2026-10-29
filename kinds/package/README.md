@@ -20,6 +20,7 @@ their plain name, so adding an architecture to a host renames nothing.
 | `state` | dpkg's state: `installed`, `config-files` (removed, configuration kept), or a state in between | `installed` |
 | `held` | selection state `hold` (`apt-mark hold`) | an entry of the versionlock plugin's list, when the plugin is set up |
 | `manual` | `apt-mark showmanual` | dnf's history database, read by the engine (below) |
+| `installedWithSystem` | the package's priority is `required`, `important` or `standard` (`dpkg-query -W`), or the installer's list `/var/log/installer/initial-status.gz` names it | the first transaction of dnf's history database, the one that installed the system, installed it (read by the engine, below) |
 | `origin` | the first repository that offers the installed version (`apt-cache policy`), as its URI, suite and component; `local` when none does | the repository dnf installed the version from, as its history database records it (below); `local` when no transaction names the version |
 | `candidate` | the version apt would install (`apt-cache policy`); volatile | the version dnf would upgrade to (`dnf check-update`, from its cache), left out when none is newer; volatile; unavailable (`NoDnfCache`, `NeedsDnf`) when dnf cannot be run (below) |
 
@@ -57,10 +58,11 @@ out.
   pass, and `candidate` is left out. The one write is the folder dnf keeps
   for the account, `/var/tmp/dnf-<user>-<random>`, shared with the facts
   step.
-- `manual` and `origin` on the RHEL family come from dnf's history database
+- `manual`, `origin` and `installedWithSystem` on the RHEL family come
+  from dnf's history database
   (`/var/lib/dnf/history.sqlite` and its write-ahead log
   `history.sqlite-wal`, which holds the latest transactions until SQLite
-  moves them into the main file). The step reports both as unavailable
+  moves them into the main file). The step reports them as unavailable
   (`NeedsDnf`); the engine then fetches both files on the
   same session, compressed when the host has `gzip`, reads them in memory
   and never stores them. A package counts as installed by hand when the
@@ -71,7 +73,9 @@ out.
   --installed --qf "%{from_repo}"` says: `baseos`, `@System` for a package dnf
   found installed already, `@commandline` for a file it was given; `local`
   when no transaction names the version (installed with `rpm` directly,
-  for which dnf says nothing). Without a history database, `manual` and
+  for which dnf says nothing). `installedWithSystem` is set when the
+  history's first transaction installed the package: the system's own
+  install. Without a history database, `manual`, `installedWithSystem` and
   `origin` are unavailable with the reason `NoDnfHistory`; when the
   database cannot be read, with `DnfHistoryNotRead`, and the pass names the
   error.

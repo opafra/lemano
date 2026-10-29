@@ -159,13 +159,16 @@ that the two runs of the facts step take.
 system's package manager.
 
 - **Reads:** on the Debian family, `dpkg-query -W` (version,
-  architecture, state, hold), `apt-mark showmanual` and `apt-cache policy`
-  (installed by hand, origin, candidate version); on the RHEL family,
+  architecture, state, hold, priority), the installer's
+  `initial-status.gz`, `apt-mark showmanual` and `apt-cache policy`
+  (installed with the system, installed by hand, origin, candidate
+  version); on the RHEL family,
   `rpm -qa`, `dnf -C -q check-update` (the candidate version, run as an
   ordinary account), the versionlock plugin's own list for held packages,
   and dnf's history database (`/var/lib/dnf/history.sqlite` with its
   write-ahead log), fetched by the engine and read in memory, for
-  installed by hand and for origin (the repository dnf installed the
+  installed by hand, for installed with the system (its first
+  transaction) and for origin (the repository dnf installed the
   version from).
 - **Identity:** the package's name; a package of another architecture than
   the host's is named as the package manager names it (`libc6:i386`,

@@ -70,6 +70,7 @@ func rpmPackage(name, arch string) testutil.Object {
 	return testutil.Object{Kind: "Package", ID: name, Fields: [][2]string{
 		{"version", "1-1.el9"}, {"arch", arch}, {"state", "installed"}, {"held", "false"},
 		{"unavailable.manual", "NeedsDnf"}, {"unavailable.origin", "NeedsDnf"}, {"unavailable.candidate", "NeedsDnf"},
+		{"unavailable.installedWithSystem", "NeedsDnf"},
 	}}
 }
 
@@ -107,6 +108,10 @@ func TestDnfManual(t *testing.T) {
 		st := h.record(t, 0, "Package/"+id)["status"].(map[string]any)
 		if st["manual"] != want {
 			t.Errorf("%s: manual = %v, want %v", id, st["manual"], want)
+		}
+		// The first transaction installed the system.
+		if sys := id == "bash" || id == "glibc" || id == "glibc.i686"; st["installedWithSystem"] != sys {
+			t.Errorf("%s: installedWithSystem = %v, want %v", id, st["installedWithSystem"], sys)
 		}
 		if u, _ := st["unavailable"].(map[string]any); u["manual"] != nil || u["origin"] != nil || u["candidate"] != "NeedsDnf" {
 			t.Errorf("%s: unavailable = %v, want candidate only", id, u)
@@ -153,7 +158,7 @@ func TestDnfManualUnavailable(t *testing.T) {
 				t.Errorf("result = %s, want partial: the history could not be read", r.Result)
 			}
 			st := h.record(t, 0, "Package/bash")["status"].(map[string]any)
-			if u, _ := st["unavailable"].(map[string]any); st["manual"] != nil || st["origin"] != nil || u["manual"] != c.reason || u["origin"] != c.reason {
+			if u, _ := st["unavailable"].(map[string]any); st["manual"] != nil || st["origin"] != nil || u["manual"] != c.reason || u["origin"] != c.reason || u["installedWithSystem"] != c.reason {
 				t.Errorf("status = %v, want manual and origin unavailable: %s", st, c.reason)
 			}
 		})
