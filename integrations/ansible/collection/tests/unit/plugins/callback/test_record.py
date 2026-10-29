@@ -201,6 +201,26 @@ class CheckTask(FakeTask):
 PUBLIC_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKwJGlSxCBRkQvOX6v9JmM7oWJ8yHvDGGzOnKKfZDf3O test"
 
 
+class SelectionTest(unittest.TestCase):
+    def test_run_selection(self):
+        self.assertEqual(record.run_selection({"tags": ("all",), "skip_tags": ()}), "")
+        self.assertEqual(record.run_selection({}), "")
+        self.assertEqual(record.run_selection({"tags": ("users",)}), "tags")
+        self.assertEqual(record.run_selection({"tags": ("all",), "skip_tags": ("slow",)}), "tags")
+        self.assertEqual(record.run_selection({"start_at_task": "Deploy"}), "start")
+
+    def test_no_hint_without_forgotten_objects(self):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
+        cb.begun, cb.read, cb.real_tasks, cb.playbooks = ["web1"], [], {}, []
+        cb.collector = record.TaskCollector(check=True)
+        cb.source = lambda: {}
+        cb.call = lambda phase, req, command="record", raw=False: "web1: 1 in sync\n"
+        cb.v2_playbook_on_stats(None)
+        self.assertNotIn(record.HINT, cb._display.lines)
+
+
 class DocumentationTest(unittest.TestCase):
     def test_documentation_is_yaml(self):
         import yaml
@@ -243,7 +263,7 @@ class CheckModeTest(unittest.TestCase):
         cb = record.CallbackModule.__new__(record.CallbackModule)
         cb._display = FakeDisplay()
         cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
-        cb.begun, cb.read, cb.real_tasks = ["web1"], [], {"site.yml:4": "Write"}
+        cb.begun, cb.read, cb.real_tasks, cb.playbooks = ["web1"], [], {"site.yml:4": "Write"}, ["/p/site.yml"]
         cb.collector = record.TaskCollector(check=True)
         cb.source = lambda: {"inventories": []}
         called = []
@@ -260,17 +280,18 @@ class CheckModeTest(unittest.TestCase):
         self.assertEqual(called, [])
         self.assertEqual(got["hosts"][0]["host"], "web1")
         self.assertIn("site.yml:4", got["warnings"][0])
+        self.assertEqual((got["playbooks"], got["selection"]), (["/p/site.yml"], ""))
 
     def test_check_end_prints_the_comparison(self):
         cb = record.CallbackModule.__new__(record.CallbackModule)
         cb._display = FakeDisplay()
         cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
-        cb.begun, cb.read, cb.real_tasks = ["web1"], [{"host": "web1", "recorded": True}], {}
+        cb.begun, cb.read, cb.real_tasks, cb.playbooks = ["web1"], [{"host": "web1", "recorded": True}], {}, []
         cb.collector = record.TaskCollector(check=True)
         cb.source = lambda: {}
         cb.call = lambda phase, req, command="record", raw=False: "web1: 1 in sync\n  forgotten Package/htop\n"
         cb.v2_playbook_on_stats(None)
-        self.assertEqual(cb._display.lines, ["lemano: web1: 1 in sync", "lemano:   forgotten Package/htop"])
+        self.assertEqual(cb._display.lines, ["lemano: web1: 1 in sync", "lemano:   forgotten Package/htop", record.HINT])
 
 
 if __name__ == "__main__":

@@ -272,6 +272,23 @@ def git_state(path):
     return commit, "true" if status.strip() == "" else "false"
 
 
+# What a native check-mode run says once after its comparison, when it
+# lists forgotten objects: it compared with this run's playbooks only.
+HINT = ("lemano: to see what no playbook manages, run lemano ansible check with all your playbooks "
+        "(or your site playbook)")
+
+
+def run_selection(args):
+    """Return how a run selected only some of its tasks: "start" for
+    --start-at-task, "tags" for --tags or --skip-tags, else ""."""
+    if args.get("start_at_task"):
+        return "start"
+    tags = [t for t in (args.get("tags") or ()) if t != "all"]
+    if tags or args.get("skip_tags"):
+        return "tags"
+    return ""
+
+
 def check_lines(text):
     """Return the lines of a comparison, each marked as lemano's."""
     return ["lemano: " + line for line in text.rstrip("\n").split("\n") if line.strip()]
@@ -335,11 +352,14 @@ class CallbackModule(CallbackBase):
         # run for real, by place.
         self.read = []
         self.real_tasks = {}
+        self.playbooks = []
 
     # The run.
 
     def v2_playbook_on_start(self, playbook):
         self.playbook = getattr(playbook, "_file_name", "") or ""
+        if self.playbook and self.playbook not in self.playbooks:
+            self.playbooks.append(self.playbook)
         self.check = bool((context.CLIARGS or {}).get("check"))
         self.collector.check = self.check
 
@@ -469,7 +489,8 @@ class CallbackModule(CallbackBase):
         warnings = ["task %r (%s) ran for real in check mode (check_mode: false)" % (name, place)
                     for place, name in self.real_tasks.items()]
         return dict(self.source(), hosts=self.collector.host_results(hosts), read=self.read,
-                    refresh=bool(self.read), warnings=warnings)
+                    refresh=bool(self.read), warnings=warnings, playbooks=self.playbooks,
+                    selection=run_selection(context.CLIARGS or {}))
 
     def check_end(self):
         """Hand the results to lemano: to the file lemano ansible check
@@ -494,8 +515,11 @@ class CallbackModule(CallbackBase):
             return
         if self.store_note:
             self._display.display(self.store_note)
-        for line in check_lines(text):
+        lines = check_lines(text)
+        for line in lines:
             self._display.display(line)
+        if any(line.startswith("lemano:   forgotten ") for line in lines):
+            self._display.display(HINT)
 
     # The tasks.
 
