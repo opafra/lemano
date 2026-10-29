@@ -5,7 +5,10 @@
 
 package e2e
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // The types below are what the tests read from "-o json" output. They are
 // written out here, with the field names spelled as literals, and are not
@@ -40,6 +43,10 @@ type discoverResult struct {
 	Volatile *struct {
 		Facts map[string]any `json:"facts"`
 	} `json:"volatile"`
+	PackageCheck *struct {
+		Mode     string     `json:"mode"`
+		LastFull *time.Time `json:"lastFull"`
+	} `json:"packageCheck"`
 }
 
 type objectDiff struct {
