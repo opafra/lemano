@@ -54,6 +54,9 @@ var allDefaulted = []string{SettingPort, SettingUser, SettingCredential}
 func withDefaultDiscovery(ts []Target) []Target {
 	out := make([]Target, len(ts))
 	for i, t := range ts {
+		if t.Discovery.PackageCheckInterval == 0 {
+			t.Discovery.PackageCheckInterval = DefaultPackageCheckInterval
+		}
 		if t.Discovery.Interval == 0 {
 			t.Discovery.Interval = DefaultInterval
 		}
@@ -79,17 +82,19 @@ func TestParseDiscovery(t *testing.T) {
 		"    excludePaths: [/etc/secret, '/etc/*.bak']",
 		"    contentExcludePaths: [/etc/app/token, '/etc/ssl/private/*.key']",
 		"    interval: 30m",
+		"    packageCheckInterval: 168h",
 		"    contentLimit: 512Ki")
 	got, err := Parse(file, []byte(doc))
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := Discovery{
-		IncludePaths:        []string{"/opt/app/etc", "/srv/conf/app.ini"},
-		ExcludePaths:        []string{"/etc/secret", "/etc/*.bak"},
-		ContentExcludePaths: []string{"/etc/app/token", "/etc/ssl/private/*.key"},
-		Interval:            30 * time.Minute,
-		ContentLimit:        512 << 10,
+		IncludePaths:         []string{"/opt/app/etc", "/srv/conf/app.ini"},
+		ExcludePaths:         []string{"/etc/secret", "/etc/*.bak"},
+		ContentExcludePaths:  []string{"/etc/app/token", "/etc/ssl/private/*.key"},
+		Interval:             30 * time.Minute,
+		PackageCheckInterval: 168 * time.Hour,
+		ContentLimit:         512 << 10,
 	}
 	if diff := cmp.Diff(want, got[0].Discovery); diff != "" {
 		t.Errorf("discovery (-want +got):\n%s", diff)

@@ -35,6 +35,24 @@ type DiscoverRequest struct {
 	// trigger run, and the changes it finds since the run's pass before
 	// are attributed to the run.
 	Run *OutsideRun `json:"run,omitempty"`
+	// FullPackageCheck runs the package manager's full check of the
+	// package files in this pass, whether or not it is due. It is
+	// ignored with Run: a pass around another tool's run only ever
+	// compares the package files' metadata.
+	FullPackageCheck bool `json:"fullPackageCheck,omitempty"`
+}
+
+// PackageCheck says how a pass checked the files the packages own.
+type PackageCheck struct {
+	// Mode is "full" for the package manager's full check, which reads
+	// every package file, or "fast" for a comparison of their metadata
+	// with the previous pass's, which checks only the files that differ.
+	Mode string `json:"mode"`
+	// LastFull is when the full check last ran whole on the target; nil
+	// when it never did. Until it does, only the package files under the
+	// places the File kind reads say whether they differ from their
+	// package.
+	LastFull *time.Time `json:"lastFull,omitempty"`
 }
 
 // DiscoverResponse reports one pass per selected target, in the order the
@@ -59,6 +77,9 @@ type DiscoverResult struct {
 	Rebooted bool `json:"rebooted,omitempty"`
 	// Privilege is what the script ran as: root or user.
 	Privilege string `json:"privilege,omitempty"`
+	// PackageCheck says how the pass checked the package files; nil when
+	// it checked none (no package manager, or the pass stopped before).
+	PackageCheck *PackageCheck `json:"packageCheck,omitempty"`
 	// Changed lists the facts that changed since the latest generation.
 	Changed []string `json:"changed,omitempty"`
 	// Objects lists the objects added, removed and changed since the

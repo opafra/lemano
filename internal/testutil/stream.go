@@ -22,6 +22,10 @@ import (
 // that runs the script.
 const PassPlaceholder = "pass-placeholder"
 
+// PackageFilesMarker is a name only the package files script holds (its
+// function that sends the listing).
+const PackageFilesMarker = "lemano_pf_send"
+
 // Fact is one fact of a recorded stream.
 type Fact struct{ Name, Value string }
 
@@ -166,6 +170,9 @@ func Fingerprint(seed string) string {
 // WithPassIDs wraps a connector so that each script's output has
 // PassPlaceholder replaced by the pass ID the script was built for, as a
 // real host would print it.
+//
+// It answers the package files script itself, as a host without a
+// package manager would.
 func WithPassIDs(c connector.Connector) connector.Connector {
 	return passIDConnector{c}
 }
@@ -196,6 +203,15 @@ func (s *passIDSession) Run(ctx context.Context, req connector.Request) (connect
 	var buf bytes.Buffer
 	stdout := req.Stdout
 	req.Stdout = &buf
+	if bytes.Contains(req.Script, []byte(PackageFilesMarker)) {
+		// The package files listing: a host without a package manager,
+		// unless the test answers it itself.
+		out := Stream{Contents: []Content{{Path: "pkgfiles", Data: []byte("T\t1.0\nA\tnone\n")}}}.Bytes()
+		if stdout != nil {
+			_, _ = stdout.Write(bytes.ReplaceAll(out, []byte(PassPlaceholder), []byte(id)))
+		}
+		return connector.Result{Privilege: connector.PrivilegeRoot}, nil
+	}
 	res, err := s.Session.Run(ctx, req)
 	if stdout != nil {
 		out := bytes.ReplaceAll(buf.Bytes(), []byte(PassPlaceholder), []byte(id))

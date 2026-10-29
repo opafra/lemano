@@ -114,6 +114,7 @@ and the global switch `--ssh-config`, are in
 | `excludePaths` | | Files or directories not to read; `*`, `?` and `[...]` match within one path element. |
 | `contentExcludePaths` | | Files or directories read without storing their content: a change still shows, by a keyed hash. |
 | `contentLimit` | `1Mi` | The largest file whose content is stored, at most `50M`. |
+| `packageCheckInterval` | `24h` | How often the package manager's full check of every package file runs, from `1h` to `8760h`; the other passes check only the package files whose metadata changed. See the File kind's [package files](../../kinds/file/README.md#package-files). |
 
 ## Limits
 

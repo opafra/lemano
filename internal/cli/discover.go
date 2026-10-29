@@ -90,6 +90,7 @@ command from a systemd timer or cron at the target's interval.`,
 	f.StringVarP(&req.Filename, "filename", "f", "", "target file or directory of target files (default the current directory)")
 	f.StringVarP(&req.Selector, "selector", "l", "", "label selector: key=value pairs separated by commas, all of which must match")
 	f.BoolVar(&req.AcceptNewHostKey, "accept-new-host-key", false, "pin the host key of a target that has none pinned (a changed key is always refused)")
+	f.BoolVar(&req.FullPackageCheck, "full-package-check", false, "run the package manager's full check of every package file now, even if it is not due")
 	f.BoolVar(&detailed, "detailed-exitcode", false, "exit 8 when a generation was written and nothing failed (a failure still exits with its own code)")
 	f.IntVar(&req.Parallel, "parallel", v1alpha1.DefaultParallel, "how many targets to read at once")
 	addOutputFlag(cmd, &output)

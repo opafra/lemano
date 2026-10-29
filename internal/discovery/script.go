@@ -4,6 +4,7 @@
 package discovery
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/base64"
 	"errors"
@@ -65,6 +66,12 @@ type InventoryOptions struct {
 	// LEMANO_EXCLUDE_PATHS, one absolute path per line.
 	IncludePaths []string
 	ExcludePaths []string
+	// PackageCheck is how the File kind checks the package files: full,
+	// fast or off, passed as LEMANO_PACKAGE_CHECK; empty means full.
+	// PackageCheckPaths are the files the fast check checks, passed as
+	// LEMANO_PACKAGE_CHECK_PATHS, one per line.
+	PackageCheck      string
+	PackageCheckPaths []string
 }
 
 // InventoryScript returns the first script of a pass, ready to be sent to
@@ -82,7 +89,7 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 	for _, v := range []struct {
 		name  string
 		paths []string
-	}{{"LEMANO_INCLUDE_PATHS", o.IncludePaths}, {"LEMANO_EXCLUDE_PATHS", o.ExcludePaths}} {
+	}{{"LEMANO_INCLUDE_PATHS", o.IncludePaths}, {"LEMANO_EXCLUDE_PATHS", o.ExcludePaths}, {"LEMANO_PACKAGE_CHECK_PATHS", o.PackageCheckPaths}} {
 		for _, p := range v.paths {
 			if !ValidPath(p) {
 				return nil, fmt.Errorf("%s: %q is not an absolute path without control characters", v.name, p)
@@ -90,6 +97,12 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 		}
 		b.WriteString(v.name + "=" + shellQuote(strings.Join(v.paths, "\n")) + "\nexport " + v.name + "\n")
 	}
+	switch o.PackageCheck {
+	case "", "full", "fast", "off":
+	default:
+		return nil, fmt.Errorf("package check %q is not full, fast or off", o.PackageCheck)
+	}
+	b.WriteString("LEMANO_PACKAGE_CHECK=" + cmp.Or(o.PackageCheck, "full") + "\nexport LEMANO_PACKAGE_CHECK\n")
 	b.WriteString(frame)
 	b.WriteString("\nlemano_header\n{\n")
 	b.WriteString("lemano_run " + FactsKind + " " + shellQuote(factsStep) + "\n")

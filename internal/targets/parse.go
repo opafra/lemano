@@ -367,6 +367,19 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 			t.Discovery.Interval = v
 		}
 	}
+	t.Discovery.PackageCheckInterval = DefaultPackageCheckInterval
+	if s, ok := disc["packageCheckInterval"].(string); ok {
+		pos := c.pos["/spec/discovery/packageCheckInterval"]
+		v, err := time.ParseDuration(s)
+		switch {
+		case err != nil:
+			issues = append(issues, issue{pos: pos, msg: "not a valid duration, for example 12h or 168h"})
+		case v < MinPackageCheckInterval || v > MaxPackageCheckInterval:
+			issues = append(issues, issue{pos: pos, msg: fmt.Sprintf("must be from %s to %s", MinPackageCheckInterval, MaxPackageCheckInterval)})
+		default:
+			t.Discovery.PackageCheckInterval = v
+		}
+	}
 	t.Discovery.ContentLimit = files.DefaultContentLimit
 	if s, ok := disc["contentLimit"].(string); ok {
 		n, err := files.ParseContentLimit(s)

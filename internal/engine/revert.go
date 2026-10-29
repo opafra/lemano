@@ -151,7 +151,7 @@ func (e *Engine) Revert(ctx context.Context, in RevertInput, ui RevertPrompter) 
 
 	run := newID("run")
 	log := e.log.With("target", t.Name, "run", run)
-	before := e.passLocked(ctx, run, conn, t, nil, nil)
+	before := e.passLocked(ctx, run, conn, t, passOptions{fastOnly: true})
 	resp := &v1alpha1.RevertResponse{Before: before.result}
 	if before.result.Error != nil {
 		return resp, before.result.Error

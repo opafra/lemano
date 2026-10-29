@@ -193,8 +193,11 @@ in the configuration locations, with its content stored encrypted.
 - **Reads:** all of `/etc` and `/usr/local/etc`, the cron spool, each
   user's `authorized_keys` files, the paths the target adds in
   `spec.discovery.includePaths`, and any file the package manager reports
-  as changed (`dpkg --verify`, `rpm -Va`). Ownership by a package comes
-  from `dpkg-query -S` and rpm's file lists.
+  as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a
+  check of the files whose metadata changed on the other passes; see
+  [package files](../../kinds/file/README.md#package-files)).
+  Ownership by a package comes from `dpkg-query -S` and rpm's file
+  lists.
 - **Identity:** the absolute path.
 - **Hidden:** content is never in the object record: it is kept as an
   encrypted copy, fetched once and reused while unchanged. A file larger

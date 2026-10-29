@@ -55,6 +55,10 @@ type DiscoverySpec struct {
 	// "1h0m0s". Blind windows are measured against it. Empty in the copies
 	// of targets stored before it existed, which means one hour.
 	Interval string `json:"interval,omitempty"`
+	// PackageCheckInterval is how often the package manager's full check
+	// runs, as a Go duration. Empty in the copies of targets stored
+	// before it existed, which means 24 hours.
+	PackageCheckInterval string `json:"packageCheckInterval,omitempty"`
 	// IncludePaths are files or directories read beyond the defaults.
 	IncludePaths []string `json:"includePaths,omitempty"`
 	// ExcludePaths are files or directories, or patterns, not read.

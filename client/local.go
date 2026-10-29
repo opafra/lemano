@@ -352,6 +352,7 @@ func (l *local) Discover(ctx context.Context, req v1alpha1.DiscoverRequest) (*v1
 	resp, err := eng.Discover(ctx, engine.DiscoverInput{
 		Targets: l.withPrompts(loaded), Names: req.Names, Selector: sel,
 		AcceptNewHostKey: req.AcceptNewHostKey, Parallel: req.Parallel, Run: req.Run,
+		FullPackageCheck: req.FullPackageCheck,
 	})
 	return resp, apiErr(err)
 }

@@ -80,6 +80,11 @@
               "$ref": "#/$defs/duration",
               "default": "1h"
             },
+            "packageCheckInterval": {
+              "description": "How often the package manager's full check runs on this target: a duration from 1h to 8760h. The full check reads every file of every package; every other pass compares the package files' size, times, inode, mode and owner with the previous pass's and checks only the files that differ. The full check runs on the first pass, then when this interval has passed since the last one, on lemano discover --full-package-check, and never in a pass taken around another tool's run. Default 24h.",
+              "$ref": "#/$defs/duration",
+              "default": "24h"
+            },
             "contentLimit": {
               "description": "The largest file whose content is stored: a number of bytes, optionally followed by k, M, Ki or Mi, at most 50M. Larger files keep their metadata and a keyed hash only. Default 1Mi.",
               "type": "string",

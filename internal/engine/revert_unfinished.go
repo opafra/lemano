@@ -134,7 +134,7 @@ func (e *Engine) EndTrial(ctx context.Context, in EndTrialInput) (*v1alpha1.EndT
 			own[ch.ID] = true
 		}
 	}
-	after := e.passLocked(ctx, run, conn, t, own, nil)
+	after := e.passLocked(ctx, run, conn, t, passOptions{own: own, fastOnly: true})
 	resp.After = &after.result
 	if a.Status == store.ChangeApplied && trialGen != nil {
 		outcome := store.TrialConfirmed

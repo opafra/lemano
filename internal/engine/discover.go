@@ -39,6 +39,9 @@ type DiscoverInput struct {
 	// Run, if set, is the run of another tool the passes are taken
 	// around (v1alpha1.DiscoverRequest.Run).
 	Run *v1alpha1.OutsideRun
+	// FullPackageCheck asks for the package manager's full check
+	// (v1alpha1.DiscoverRequest.FullPackageCheck).
+	FullPackageCheck bool
 }
 
 // Discover runs the identity pass on each selected target, at most
@@ -80,7 +83,7 @@ func (e *Engine) Discover(ctx context.Context, in DiscoverInput) (*v1alpha1.Disc
 	for range min(in.Parallel, len(selected)) {
 		wg.Go(func() {
 			for i := range jobs {
-				resp.Results[i] = e.discoverOne(ctx, run, conn, selected[i], in.Run)
+				resp.Results[i] = e.discoverOne(ctx, run, conn, selected[i], passOptions{outside: in.Run, full: in.FullPackageCheck})
 			}
 		})
 	}
@@ -182,6 +185,11 @@ type pass struct {
 	// outside is the run of another tool the pass is taken around, if
 	// any (outside.go).
 	outside *v1alpha1.OutsideRun
+	// fullPackageCheck asks for the package manager's full check;
+	// fastOnly keeps it out of the pass; pkg is the check the pass runs
+	// (pkgfiles.go).
+	fullPackageCheck, fastOnly bool
+	pkg                        *packageCheck
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -226,7 +234,7 @@ func (p *pass) sudo() connector.SudoMode {
 
 // discoverOne runs one pass on one target and records it. It never
 // panics on a target's behaviour and always returns a result.
-func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Connector, t targets.Target, outside *v1alpha1.OutsideRun) v1alpha1.DiscoverResult {
+func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Connector, t targets.Target, opts passOptions) v1alpha1.DiscoverResult {
 	name := t.Name
 	lk, err := e.locker.Acquire(ctx, name, "discover")
 	if err != nil {
@@ -234,21 +242,35 @@ func (e *Engine) discoverOne(ctx context.Context, run string, conn connector.Con
 		return v1alpha1.DiscoverResult{Target: name, Error: targetError(name, err)}
 	}
 	defer e.release(ctx, name, lk)
-	return e.passLocked(ctx, run, conn, t, nil, outside).result
+	return e.passLocked(ctx, run, conn, t, opts).result
+}
+
+// passOptions are what a pass is taken for.
+type passOptions struct {
+	// own names the objects Lemano changed since the latest generation,
+	// whose changes are not attributed.
+	own map[string]bool
+	// outside is the run of another tool the pass is taken around.
+	outside *v1alpha1.OutsideRun
+	// full asks for the package manager's full check; fastOnly keeps it
+	// out of the pass even when it is due (a pass a revert takes).
+	full, fastOnly bool
 }
 
 // passLocked runs one pass on a target whose lock the caller holds,
-// records it, and returns it. own names the objects Lemano changed since
-// the latest generation, whose changes are not attributed. A trial that
-// ended without being confirmed is settled from what the pass read.
-func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Connector, t targets.Target, own map[string]bool, outside *v1alpha1.OutsideRun) *pass {
+// records it, and returns it. A trial that ended without being confirmed
+// is settled from what the pass read.
+func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Connector, t targets.Target, opts passOptions) *pass {
 	name := t.Name
+	own, outside := opts.own, opts.outside
 	p := &pass{
-		e:      e,
-		target: t,
-		start:  e.now(),
-		rec:    store.Pass{ID: newID("pass"), Target: name, Run: run},
-		own:    own,
+		e:                e,
+		target:           t,
+		start:            e.now(),
+		rec:              store.Pass{ID: newID("pass"), Target: name, Run: run},
+		own:              own,
+		fullPackageCheck: opts.full && outside == nil,
+		fastOnly:         opts.fastOnly,
 	}
 	if outside != nil {
 		p.outside = outside
@@ -280,6 +302,14 @@ func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Conn
 	p.result.Result = v1alpha1.PassResult(p.rec.Result)
 	p.result.Rebooted = p.rec.Rebooted
 	p.result.Privilege = string(p.rec.Privilege)
+	if p.rec.PackageCheck != "" && p.pkg != nil {
+		pc := &v1alpha1.PackageCheck{Mode: string(p.rec.PackageCheck)}
+		if !p.pkg.prevFull.IsZero() {
+			last := p.pkg.prevFull.UTC()
+			pc.LastFull = &last
+		}
+		p.result.PackageCheck = pc
+	}
 	p.result.Generation = p.rec.Generation
 	p.result.Errors = apiPassErrors(p.rec.Errors)
 	attrs := []any{"result", p.rec.Result, "privilege", p.rec.Privilege, "rebooted", p.rec.Rebooted, "duration", p.rec.Duration}
@@ -374,13 +404,24 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		steps = append(steps, discovery.Step{Kind: k.Name, Script: k.ReadScript})
 	}
 	timeouts := p.target.Connector.Timeouts.WithDefaults()
+	if _, ok := e.kinds.Get(discovery.ContentKind); ok {
+		if p.pkg, err = p.planPackageCheck(ctx, sess); err != nil {
+			return err
+		}
+		if !p.pkg.off {
+			p.rec.PackageCheck = p.pkg.mode
+		}
+	}
+	checkMode, checkPaths := p.pkg.inventoryEnv()
 	script, err := discovery.InventoryScript(discovery.InventoryOptions{
-		PassID:       p.rec.ID,
-		Helpers:      e.kinds.Helpers(),
-		Steps:        steps,
-		StepTimeout:  timeouts.Command,
-		IncludePaths: p.target.Discovery.IncludePaths,
-		ExcludePaths: p.target.Discovery.ExcludePaths,
+		PassID:            p.rec.ID,
+		Helpers:           e.kinds.Helpers(),
+		Steps:             steps,
+		StepTimeout:       timeouts.Command,
+		IncludePaths:      p.target.Discovery.IncludePaths,
+		ExcludePaths:      p.target.Discovery.ExcludePaths,
+		PackageCheck:      checkMode,
+		PackageCheckPaths: checkPaths,
 	})
 	if err != nil {
 		return err
@@ -480,6 +521,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	}
 	p.result.Volatile = apiVolatile(doc.Facts, obs.volatile)
 	if err := p.decide(ctx, st, doc, obs); err != nil {
+		return err
+	}
+	if err := p.keepPackageFiles(ctx, p.pkg, doc); err != nil {
 		return err
 	}
 	// The pass read the whole target and recorded it: what it observed is

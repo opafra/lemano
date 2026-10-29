@@ -126,12 +126,28 @@ const (
 	MaxInterval = 8760 * time.Hour
 )
 
+// The bounds of spec.discovery.packageCheckInterval.
+const (
+	// DefaultPackageCheckInterval is how often the package manager's full
+	// check runs when the file does not say: it reads every package file,
+	// and catches the one change the metadata comparison of the other
+	// passes misses, a file changed with its times set back on purpose.
+	DefaultPackageCheckInterval = 24 * time.Hour
+	// MinPackageCheckInterval is the shortest interval accepted.
+	MinPackageCheckInterval = time.Hour
+	// MaxPackageCheckInterval is the longest interval accepted.
+	MaxPackageCheckInterval = 8760 * time.Hour
+)
+
 // Discovery is a target's spec.discovery: what to read beyond the
 // defaults.
 type Discovery struct {
 	// Interval is how often a pass is expected: [DefaultInterval] when the
 	// file does not say. Blind windows are measured against it.
 	Interval time.Duration
+	// PackageCheckInterval is how often the package manager's full check
+	// runs: [DefaultPackageCheckInterval] when the file does not say.
+	PackageCheckInterval time.Duration
 	// IncludePaths are extra files or directories to read.
 	IncludePaths []string
 	// ExcludePaths are files or directories, or patterns, not to read.
