@@ -42,6 +42,25 @@ type recordWorld struct {
 
 // requirePlaybook skips a test that needs ansible-playbook and
 // ansible-galaxy.
+// waitBackgroundFullCheck waits, up to 5 minutes, until the first full
+// package check that a recorded run started in the background has left
+// a whole pass in the target's history.
+func waitBackgroundFullCheck(t *testing.T, e *env, name string) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Minute)
+	for {
+		for _, p := range e.history(name, true).Passes {
+			if p.PackageCheck == "full" && p.Result != "partial" {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the background full check of %s left no pass in history within 5 minutes", name)
+		}
+		time.Sleep(2 * time.Second)
+	}
+}
+
 func requirePlaybook(t *testing.T) {
 	t.Helper()
 	for _, name := range []string{"ansible-playbook", "ansible-galaxy"} {
@@ -352,7 +371,10 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 		t.Errorf("baseline %d, want 1: the successful run moves it", got)
 	}
 
-	// Check mode takes no pass.
+	// Check mode takes no pass. The first run started the host's first
+	// full package check in the background: it holds the target's lock
+	// and writes a pass of its own, so it must end first.
+	waitBackgroundFullCheck(t, e, "rec")
 	passes := func() int {
 		return len(decode[v1alpha1.History](t, e.expect(0, "history", "rec", "--passes", "-o", "json")).Passes)
 	}
@@ -456,18 +478,7 @@ func TestAnsibleRecordPasswordHost(t *testing.T) {
 			t.Errorf("a pass of the run ran the full check: %+v", p)
 		}
 	}
-	deadline := time.Now().Add(3 * time.Minute)
-	for full := false; !full; {
-		for _, p := range e.history("pw", true).Passes {
-			full = full || (p.PackageCheck == "full" && p.Result != "partial")
-		}
-		if !full && time.Now().After(deadline) {
-			t.Fatal("the background full check left no pass in history within 3 minutes")
-		}
-		if !full {
-			time.Sleep(2 * time.Second)
-		}
-	}
+	waitBackgroundFullCheck(t, e, "pw")
 	diff := e.expect(0, "diff", "pw", "0", "1").Stdout
 	t.Logf("lemano diff pw 0 1 after the background full check:\n%s", diff)
 	if !strings.Contains(diff, "First package check (the starting point, not changes):") {
