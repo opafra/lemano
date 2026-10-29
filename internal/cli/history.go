@@ -84,7 +84,7 @@ func printHistory(cmd *cobra.Command, h *v1alpha1.History, passes bool) error {
 		return nil
 	}
 	_, _ = fmt.Fprintln(out, "\nPasses:")
-	t := newTable(out, "PASS", "STARTED", "DURATION", "RESULT", "PRIVILEGE", "REBOOTED", "GENERATION", "ERRORS")
+	t := newTable(out, "PASS", "STARTED", "DURATION", "RESULT", "PRIVILEGE", "REBOOTED", "PACKAGES", "GENERATION", "ERRORS")
 	for _, p := range h.Passes {
 		rebooted := "-"
 		if p.Rebooted {
@@ -99,10 +99,13 @@ func printHistory(cmd *cobra.Command, h *v1alpha1.History, passes bool) error {
 			}
 		}
 		t.row(p.ID, timestamp(p.StartedAt), (time.Duration(p.DurationMs) * time.Millisecond).String(),
-			string(p.Result), orDash(p.Privilege), rebooted, seqOrDash(p.Generation), orDash(strings.Join(errs, ", ")))
+			string(p.Result), orDash(p.Privilege), rebooted, orDash(p.PackageCheck), seqOrDash(p.Generation), orDash(strings.Join(errs, ", ")))
 	}
 	if err := t.flush(); err != nil {
 		return err
+	}
+	if h.LastFullPackageCheck != nil {
+		_, _ = fmt.Fprintf(out, "\nLast full package check: %s\n", timestamp(*h.LastFullPackageCheck))
 	}
 	_, _ = fmt.Fprintf(out, "\nBlind windows (a window opens after two intervals of %s without a successful pass):\n", h.Interval)
 	if len(h.BlindWindows) == 0 {

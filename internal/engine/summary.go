@@ -443,6 +443,9 @@ func (e *Engine) summaryPasses(ctx context.Context, ts *v1alpha1.TargetSummary, 
 			break
 		}
 	}
+	if err := e.packageCheckNote(ctx, ts, t, now); err != nil {
+		return err
+	}
 	if s := t.Status.Schedule; s != nil && s.Overdue && s.NextPassDue != nil {
 		ts.Overdue = true
 		ts.NotRead = append(ts.NotRead, v1alpha1.SummaryNotReadReason{Reason: v1alpha1.NotReadOverdue, Since: *s.NextPassDue})

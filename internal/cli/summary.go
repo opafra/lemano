@@ -183,6 +183,18 @@ func printSummary(w io.Writer, s *v1alpha1.Summary) {
 	if len(none) > 0 {
 		_, _ = fmt.Fprintf(w, "\nno baseline: %s (lemano baseline NAME)\n", strings.Join(none, ", "))
 	}
+	// The notes of the targets that have no block of their own.
+	var notes []string
+	for _, t := range s.Targets {
+		if t.State == v1alpha1.SummaryUnchanged || t.State == v1alpha1.SummaryNoBaseline {
+			for _, n := range t.Notes {
+				notes = append(notes, t.Name+": "+n)
+			}
+		}
+	}
+	if len(notes) > 0 {
+		_, _ = fmt.Fprintf(w, "\nnotes:\n  %s\n", strings.Join(notes, "\n  "))
+	}
 }
 
 // printTargetSummary writes one target's block.
@@ -239,6 +251,9 @@ func printTargetSummary(w io.Writer, s *v1alpha1.Summary, t v1alpha1.TargetSumma
 	}
 	for _, c := range changes {
 		line("%s", c)
+	}
+	for _, n := range t.Notes {
+		line("note: %s", n)
 	}
 	for _, a := range t.Actions {
 		line("next: %s", a)

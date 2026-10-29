@@ -125,8 +125,17 @@ change time, which only the kernel sets. What the fast check misses is a
 change made with the clock or the file system's times set back on
 purpose, by root: the next full check finds it.
 
+The list of files to check reaches the read step on its standard input,
+so it has no size limit: after an upgrade it holds every file of the
+upgraded packages. When it holds more than a quarter of the package
+files and the pass may run the full check, the pass runs the full check
+instead: both read the same files, and the full check does it in one
+run at low priority. The passes around another tool's run and a
+revert's passes stay fast whatever the count.
+
 A pass whose read of the File kind fails keeps the stored table, so the
-files it did not check are checked by the next pass. On a target's first
+files it did not check are checked by the next pass; so is a file this
+pass could not read or check. On a target's first
 pass taken around another tool's run, before any full check, only the
 package files under the places walked are checked; `lemano discover`
 shows when the full check last ran (`packageCheck` in `-o json`).

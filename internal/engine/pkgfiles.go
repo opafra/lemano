@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
@@ -289,8 +290,41 @@ func (p *pass) planPackageCheck(ctx context.Context, sess connector.Session) (*p
 	if pc.mode == store.PackageCheckFast {
 		places := append(slices.Clone(filePlaces), p.target.Discovery.IncludePaths...)
 		pc.paths = packageSuspects(pc.prev, cur, places)
+		if fullInstead(pc.prev, cur, len(pc.paths), p.outside == nil && !p.fastOnly) {
+			// After an upgrade most files changed: the full check reads
+			// them in one pass at low priority, and is the cheaper way.
+			pc.mode, pc.paths = store.PackageCheckFull, nil
+		}
 	}
 	return pc, nil
+}
+
+// mostChangedShare is the share of the package files above which a pass
+// that may run the full check runs it instead of checking them one by
+// one: both read the same files, but the full check reads them at the
+// lowest priority in one sequential run, without the per-file lookups of
+// the package database.
+const mostChangedShare = 4 // one file in four
+
+// fullInstead reports whether a fast check of n files should be a full
+// check: the pass may run one (not around another tool's run, not a
+// revert), a previous table exists, and most files changed. A pass that
+// may not stays fast whatever the count: its list reaches the host on
+// standard input, with no size limit.
+func fullInstead(prev, cur *packageTable, n int, mayRunFull bool) bool {
+	return mayRunFull && prev != nil && mostChanged(n, cur)
+}
+
+// mostChanged reports whether n files to check are more than
+// 1/mostChangedShare of the package files that exist.
+func mostChanged(n int, cur *packageTable) bool {
+	total := 0
+	for _, meta := range cur.entries {
+		if meta != absentEntry {
+			total++
+		}
+	}
+	return total > 0 && n*mostChangedShare > total
 }
 
 // listPackageFiles runs the package files script.
@@ -358,6 +392,13 @@ func (p *pass) keepPackageFiles(ctx context.Context, pc *packageCheck, doc *disc
 			pc.cur.flagged[o.ID] = true
 		}
 	}
+	// A package file this pass could not read or check is checked again
+	// by the next, like one found changed.
+	for _, e := range doc.Errors {
+		if _, ok := pc.cur.entries[e.Scope]; ok && e.Kind == discovery.ContentKind {
+			pc.cur.flagged[e.Scope] = true
+		}
+	}
 	table, err := pc.cur.encode()
 	if err != nil {
 		return err
@@ -370,6 +411,38 @@ func (p *pass) keepPackageFiles(ctx context.Context, pc *packageCheck, doc *disc
 		return err
 	}
 	pc.prevFull = full
+	return nil
+}
+
+// packageCheckNote fills when the full package check last ran, and notes
+// one that never ran or is older than twice its interval: the passes
+// around another tool's run never run it, so a target only recorded that
+// way keeps the fast check alone. It is a note, not a reason for
+// attention.
+func (e *Engine) packageCheckNote(ctx context.Context, ts *v1alpha1.TargetSummary, t v1alpha1.Target, now time.Time) error {
+	pf, err := e.store.PackageFiles(ctx, t.Metadata.Name)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	interval := targets.DefaultPackageCheckInterval
+	if d := t.Spec.Discovery; d != nil && d.PackageCheckInterval != "" {
+		if v, err := time.ParseDuration(d.PackageCheckInterval); err == nil && v > 0 {
+			interval = v
+		}
+	}
+	if pf.FullCheckAt.IsZero() {
+		ts.Notes = append(ts.Notes, "the full package check never ran: lemano discover runs it")
+		return nil
+	}
+	at := pf.FullCheckAt
+	ts.LastFullPackageCheck = &at
+	if age := now.Sub(at); age > 2*interval {
+		ts.Notes = append(ts.Notes, fmt.Sprintf("the full package check last ran %s ago, more than twice its interval (%s): lemano discover runs it",
+			age.Round(time.Minute), interval))
+	}
 	return nil
 }
 

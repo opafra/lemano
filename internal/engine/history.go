@@ -71,7 +71,8 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		ap := v1alpha1.Pass{
 			ID: p.ID, Run: p.Run, StartedAt: p.StartedAt, DurationMs: p.Duration.Milliseconds(),
 			Result: v1alpha1.PassResult(p.Result), Rebooted: p.Rebooted, Privilege: string(p.Privilege),
-			Generation: p.Generation, KindsFailed: slices.Clone(p.KindsFailed), Errors: []v1alpha1.PassError{},
+			Generation: p.Generation, PackageCheck: string(p.PackageCheck),
+			KindsFailed: slices.Clone(p.KindsFailed), Errors: []v1alpha1.PassError{},
 		}
 		if errs := apiPassErrors(p.Errors); errs != nil {
 			ap.Errors = errs
@@ -81,6 +82,13 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 	interval := storedInterval(spec)
 	h.Interval = interval.String()
 	h.BlindWindows = blindWindows(passes, interval, e.now())
+	switch pf, err := e.store.PackageFiles(ctx, name); {
+	case err == nil && !pf.FullCheckAt.IsZero():
+		at := pf.FullCheckAt
+		h.LastFullPackageCheck = &at
+	case err != nil && !errors.Is(err, store.ErrNotFound):
+		return nil, err
+	}
 	return h, nil
 }
 

@@ -408,8 +408,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		if p.pkg, err = p.planPackageCheck(ctx, sess); err != nil {
 			return err
 		}
-		if !p.pkg.off {
-			p.rec.PackageCheck = p.pkg.mode
+		p.rec.PackageCheck = p.pkg.mode
+		if p.pkg.off {
+			p.rec.PackageCheck = store.PackageCheckOff
 		}
 	}
 	checkMode, checkPaths := p.pkg.inventoryEnv()

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 )
@@ -218,5 +219,106 @@ func TestPackageFilesListing(t *testing.T) {
 	}
 	if bytes.Contains([]byte(tab.entries["/usr/bin/a"]), []byte("\t")) {
 		t.Error("tab in a stored entry")
+	}
+}
+
+func TestPackageCheckNote(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	if err := h.store.PutTarget(ctx, store.Target{Name: "web", Spec: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	tgt := v1alpha1.Target{Metadata: v1alpha1.ObjectMeta{Name: "web"}}
+	note := func() v1alpha1.TargetSummary {
+		t.Helper()
+		var ts v1alpha1.TargetSummary
+		if err := h.eng.packageCheckNote(ctx, &ts, tgt, now); err != nil {
+			t.Fatal(err)
+		}
+		return ts
+	}
+	if ts := note(); len(ts.Notes) != 0 || ts.LastFullPackageCheck != nil {
+		t.Errorf("no package files table: %+v, want nothing", ts)
+	}
+	for _, c := range []struct {
+		name string
+		full time.Time
+		want string
+	}{
+		{"never ran", time.Time{}, "the full package check never ran"},
+		{"a day ago", now.Add(-24 * time.Hour), ""},
+		{"three days ago", now.Add(-72 * time.Hour), "the full package check last ran 72h0m0s ago, more than twice its interval (24h0m0s)"},
+	} {
+		if err := h.store.PutPackageFiles(ctx, store.PackageFiles{Target: "web", Table: []byte("x"), FullCheckAt: c.full}); err != nil {
+			t.Fatal(err)
+		}
+		ts := note()
+		switch {
+		case c.want == "" && len(ts.Notes) > 0:
+			t.Errorf("%s: notes %v, want none", c.name, ts.Notes)
+		case c.want != "" && (len(ts.Notes) != 1 || !strings.HasPrefix(ts.Notes[0], c.want)):
+			t.Errorf("%s: notes %v, want %q", c.name, ts.Notes, c.want)
+		case !c.full.IsZero() && (ts.LastFullPackageCheck == nil || !ts.LastFullPackageCheck.Equal(c.full)):
+			t.Errorf("%s: last full check %v, want %v", c.name, ts.LastFullPackageCheck, c.full)
+		}
+	}
+}
+
+func TestFullInstead(t *testing.T) {
+	var lines []string
+	for i := range 8 {
+		lines = append(lines, stat("/usr/bin/f"+string(rune('a'+i)), "1", "1.0", "1.0", "1"))
+	}
+	lines = append(lines, "X\t/usr/share/doc/x", "X\t/usr/share/doc/y", "X\t/usr/share/doc/z")
+	cur := mustTable(t, listing("2.0", lines...))
+	prev := mustTable(t, listing("1.0"))
+	for _, c := range []struct {
+		name       string
+		prev       *packageTable
+		n          int
+		mayRunFull bool
+		want       bool
+	}{
+		{"a quarter of the files", prev, 2, true, false},
+		{"more than a quarter", prev, 3, true, true},
+		{"around a run: stays fast", prev, 8, false, false},
+		{"no previous table", nil, 8, true, false},
+	} {
+		if got := fullInstead(c.prev, cur, c.n, c.mayRunFull); got != c.want {
+			t.Errorf("%s: full instead = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestKeepPackageFilesFlagsUnchecked: a package file the pass could not
+// read or check is checked again by the next pass.
+func TestKeepPackageFilesFlagsUnchecked(t *testing.T) {
+	h := newHarness(t)
+	ctx := t.Context()
+	if err := h.store.PutTarget(ctx, store.Target{Name: "web", Spec: []byte(`{}`)}); err != nil {
+		t.Fatal(err)
+	}
+	p := &pass{e: h.eng, target: target("web", nil), start: time.Now()}
+	two := func(scanned string) *packageTable {
+		return mustTable(t, listing(scanned, stat("/usr/bin/a", "10", "1.0", "1.0", "1"), stat("/usr/bin/b", "10", "1.0", "1.0", "2")))
+	}
+	doc := &discovery.Document{Errors: []discovery.Error{{Kind: discovery.ContentKind, Scope: "/usr/bin/a", Message: "permission denied"}}}
+	if err := p.keepPackageFiles(ctx, &packageCheck{mode: store.PackageCheckFast, cur: two("100.0")}, doc); err != nil {
+		t.Fatal(err)
+	}
+	pf, err := h.store.PackageFiles(ctx, "web")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tab, err := decodePackageTable(pf.Table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tab.flagged["/usr/bin/a"] || tab.flagged["/usr/bin/b"] {
+		t.Errorf("flagged = %v, want only the file that was not checked", tab.flagged)
+	}
+	if got := packageSuspects(tab, two("200.0"), nil); !slices.Equal(got, []string{"/usr/bin/a"}) {
+		t.Errorf("next pass checks %v, want the file not checked before", got)
 	}
 }

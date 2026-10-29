@@ -73,6 +73,9 @@ const (
 	// PackageCheckFast: the metadata of the package files compared with
 	// the previous pass's, and only the files that differ checked.
 	PackageCheckFast PackageCheck = "fast"
+	// PackageCheckOff: the package files could not be listed, and no
+	// file said whether it differs from its package.
+	PackageCheckOff PackageCheck = "off"
 )
 
 // OutsidePhase says when a pass was taken around a run of another tool.

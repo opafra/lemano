@@ -169,6 +169,10 @@ type Pass struct {
 	// Privilege is root or user; empty when the script never ran.
 	Privilege  string `json:"privilege,omitempty"`
 	Generation *int64 `json:"generation,omitempty"`
+	// PackageCheck is the check of the package files the pass ran: full,
+	// fast, or off when the files could not be listed; empty when it ran
+	// none (no package manager, or the pass stopped before).
+	PackageCheck string `json:"packageCheck,omitempty"`
 	// KindsFailed lists the kinds the pass could not read, in reading
 	// order.
 	KindsFailed []string    `json:"kindsFailed,omitempty"`

@@ -61,7 +61,7 @@ func TestPassPackageCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	start := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
-	for i, c := range []PackageCheck{PackageCheckFull, PackageCheckFast, ""} {
+	for i, c := range []PackageCheck{PackageCheckFull, PackageCheckFast, PackageCheckOff, ""} {
 		p := Pass{ID: "pass-" + string(rune('a'+i)), Target: "web", StartedAt: start.Add(time.Duration(i) * time.Minute),
 			Result: PassUnchanged, PackageCheck: c, KindsFailed: []string{}, Errors: []PassError{}}
 		if err := s.RecordPass(ctx, p); err != nil {
@@ -69,10 +69,10 @@ func TestPassPackageCheck(t *testing.T) {
 		}
 	}
 	passes, err := s.Passes(ctx, "web", time.Time{})
-	if err != nil || len(passes) != 3 {
+	if err != nil || len(passes) != 4 {
 		t.Fatalf("Passes = %v, %v", passes, err)
 	}
-	for i, want := range []PackageCheck{PackageCheckFull, PackageCheckFast, ""} {
+	for i, want := range []PackageCheck{PackageCheckFull, PackageCheckFast, PackageCheckOff, ""} {
 		if passes[i].PackageCheck != want {
 			t.Errorf("pass %d: package check %q, want %q", i, passes[i].PackageCheck, want)
 		}

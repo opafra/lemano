@@ -29,6 +29,10 @@ type History struct {
 	// BlindWindows are the periods in which the target was not seen; set
 	// only when passes were asked for.
 	BlindWindows []BlindWindow `json:"blindWindows,omitempty"`
+	// LastFullPackageCheck is when the package manager's full check last
+	// ran whole on the target; set only when passes were asked for, and
+	// nil when it never did.
+	LastFullPackageCheck *time.Time `json:"lastFullPackageCheck,omitempty"`
 	// Runs lists every pass taken right after a run of another tool,
 	// oldest first, whether it wrote a generation or not: an entry with
 	// no generation and result unchanged is a run that changed nothing.

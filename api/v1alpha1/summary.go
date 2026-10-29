@@ -134,6 +134,14 @@ type TargetSummary struct {
 	// KindsNotRead counts the kinds the latest generation did not read:
 	// failed, skipped because they need root, or not supported.
 	KindsNotRead int `json:"kindsNotRead"`
+	// LastFullPackageCheck is when the package manager's full check last
+	// ran whole on the target; nil when it never did, or when the target
+	// has no package manager Lemano knows.
+	LastFullPackageCheck *time.Time `json:"lastFullPackageCheck,omitempty"`
+	// Notes say what is worth knowing but needs no action now, such as a
+	// full package check older than twice its interval. They do not
+	// change State.
+	Notes []string `json:"notes,omitempty"`
 	// Actions are the commands that act on what the summary shows: the
 	// diff of the period, the command a condition asks for.
 	Actions []string `json:"actions,omitempty"`

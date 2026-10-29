@@ -19,4 +19,4 @@ CREATE TABLE package_files (
     updated_at    INTEGER NOT NULL
 ) STRICT;
 
-ALTER TABLE passes ADD COLUMN package_check TEXT CHECK (package_check IN ('full', 'fast'));
+ALTER TABLE passes ADD COLUMN package_check TEXT CHECK (package_check IN ('full', 'fast', 'off'));

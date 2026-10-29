@@ -59,7 +59,12 @@ target that needs attention, in the order of the table above; unchanged
 targets are only counted. A block lists the target's conditions, why it
 was not read, its changes grouped as in `groups` (about ten lines, then
 `and N more` with the diff command), its reverts and trials, the facts
-that changed, and ends with its actions, one `next:` line each.
+that changed, its notes (`note:`), and ends with its actions, one
+`next:` line each. The notes of targets without a block follow under
+`notes:`. A note needs no action now and does not change the state: a
+full package check that never ran, or ran more than two of its
+`packageCheckInterval` ago (the passes around a recorded run never run
+it).
 
 ## JSON and YAML
 
@@ -96,6 +101,8 @@ Each target:
 | `lastCompletePass` | When the latest pass that read the whole target (result changed or unchanged) started. Omitted when none did. |
 | `overdue` | `true` when its next pass is due and has not run. Omitted. |
 | `kindsNotRead` | Kinds the latest generation did not read: failed, skipped because they need root, or not supported. |
+| `lastFullPackageCheck` | When the package manager's full check last ran whole. Omitted when it never did. |
+| `notes` | What is worth knowing without acting now, such as an old full package check. Omitted. |
 | `actions` | The commands to look closer or act, each once. Omitted. |
 
 `notRead` reasons:
