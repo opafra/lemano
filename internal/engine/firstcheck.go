@@ -106,20 +106,35 @@ func (e *Engine) knownModified(ctx context.Context, g *store.Generation, key str
 // applyFirstCheck moves out of d the objects first found that objects
 // (the later side of the comparison) still holds as found.
 func applyFirstCheck(d *v1alpha1.ObjectDiff, first *store.FirstPackageCheck, objects map[string]canonical.Digest) {
-	for _, f := range slices.Concat(first.Differ, first.Missing) {
-		if objects[f.Object] != f.Record {
-			continue
+	out := &v1alpha1.FirstPackageCheck{Differ: []string{}, Missing: []string{}}
+	for _, list := range []struct {
+		found []store.PackageFinding
+		to    *[]string
+	}{{first.Differ, &out.Differ}, {first.Missing, &out.Missing}} {
+		for _, f := range list.found {
+			if objects[f.Object] != f.Record {
+				continue
+			}
+			if !slices.Contains(d.Added, f.Object) && !slices.Contains(d.Changed, f.Object) {
+				continue
+			}
+			d.Added = slices.DeleteFunc(d.Added, func(s string) bool { return s == f.Object })
+			d.Changed = slices.DeleteFunc(d.Changed, func(s string) bool { return s == f.Object })
+			delete(d.Fields, f.Object)
+			*list.to = append(*list.to, strings.TrimPrefix(f.Object, discovery.ContentKind+"/"))
 		}
-		in := slices.Contains(d.Added, f.Object) || slices.Contains(d.Changed, f.Object)
-		if !in {
-			continue
-		}
-		d.Added = slices.DeleteFunc(d.Added, func(s string) bool { return s == f.Object })
-		d.Changed = slices.DeleteFunc(d.Changed, func(s string) bool { return s == f.Object })
-		delete(d.Fields, f.Object)
-		d.FirstPackageCheck = append(d.FirstPackageCheck, f.Object)
 	}
-	slices.Sort(d.FirstPackageCheck)
+	if len(out.Differ)+len(out.Missing) > 0 {
+		d.FirstPackageCheck = out
+	}
+}
+
+// firstCheckCount is how many files d lists as found by the first check.
+func firstCheckCount(d v1alpha1.ObjectDiff) int {
+	if d.FirstPackageCheck == nil {
+		return 0
+	}
+	return len(d.FirstPackageCheck.Differ) + len(d.FirstPackageCheck.Missing)
 }
 
 // firstCheckBetween returns the findings of the target's first full
@@ -146,6 +161,31 @@ func (e *Engine) firstCheckBetween(ctx context.Context, a, b store.Generation) (
 		return nil, nil
 	}
 	return g.Observation.FirstPackageCheck, nil
+}
+
+// onlyFirstCheck reports whether the generations of a summary's period
+// are only the one the target's first full package check wrote, and it
+// changed nothing but what that check found.
+func (e *Engine) onlyFirstCheck(ctx context.Context, name string, ts v1alpha1.TargetSummary) (bool, error) {
+	if ts.FirstPackageCheck == nil || ts.ObjectsChanged+len(ts.Facts)+len(ts.Kinds) > 0 || len(ts.Generations) == 0 {
+		return false, nil
+	}
+	pf, err := e.store.PackageFiles(ctx, name)
+	if errors.Is(err, store.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if pf.FirstCheckSeq == nil {
+		return false, nil
+	}
+	for _, g := range ts.Generations {
+		if g.Seq != *pf.FirstCheckSeq {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 // firstCheckSummary says what a first full package check found, for the

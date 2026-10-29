@@ -136,6 +136,9 @@ func (e *Engine) generationSummary(ctx context.Context, prev *store.Generation, 
 		if note := kindsNote(kinds); note != "" {
 			gs.Summary += "; " + note
 		}
+		if note := v1alpha1.FirstPackageCheckText(objs.FirstPackageCheck); note != "" {
+			gs.Summary += "; " + note
+		}
 		prevNotRead = latestNotRead(prev)
 	}
 	if note := notReadNote(prevNotRead, latestNotRead(&g)); note != "" {

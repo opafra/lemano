@@ -49,7 +49,11 @@ kind could not read in the newer generation, for lack of privilege, is
 named under "Not read": the objects read from it before are kept unchanged
 and listed there, not as removed. A file that could be listed but not read
 keeps the content fields it had, named under "Content not read": its mode,
-owner and size are compared as usual, its content is not.
+owner and size are compared as usual, its content is not. What the
+target's first full package check found between the two (package files
+that already differed from their package, or were gone) is named under
+"First package check": the starting point, not changes, for as long as
+those files stay as found (objects.firstPackageCheck in JSON).
 
 When a kind was read with another version in one of the two generations, its
 records are written again, and each differs in the version alone. That is not
@@ -223,6 +227,12 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 			_, _ = fmt.Fprintf(out, "  %s: %s in generation %d, %s in generation %d\n",
 				k.Kind, v1alpha1.KindStateText(k.From), d.From, v1alpha1.KindStateText(k.To), d.To)
 		}
+	}
+	if f := d.Objects.FirstPackageCheck; f != nil {
+		// What the first full package check found was there before it
+		// could be checked: the starting point, not changes.
+		_, _ = fmt.Fprintln(out, "\nFirst package check (the starting point, not changes):")
+		_, _ = fmt.Fprintf(out, "  %s\n", v1alpha1.FirstPackageCheckText(f))
 	}
 	printDiffNotRead(out, d)
 	if len(d.Objects.KindUpdated) > 0 {

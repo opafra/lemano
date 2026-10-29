@@ -187,7 +187,7 @@ func printSummary(w io.Writer, s *v1alpha1.Summary) {
 	var notes []string
 	for _, t := range s.Targets {
 		if t.State == v1alpha1.SummaryUnchanged || t.State == v1alpha1.SummaryNoBaseline {
-			if s := firstCheckText(t.FirstPackageCheck); s != "" {
+			if s := v1alpha1.FirstPackageCheckText(t.FirstPackageCheck); s != "" {
 				notes = append(notes, t.Name+": "+s)
 			}
 			for _, n := range t.Notes {
@@ -198,36 +198,6 @@ func printSummary(w io.Writer, s *v1alpha1.Summary) {
 	if len(notes) > 0 {
 		_, _ = fmt.Fprintf(w, "\nnotes:\n  %s\n", strings.Join(notes, "\n  "))
 	}
-}
-
-// firstCheckShown is how many paths of each list the line of a first
-// package check names; the rest are counted.
-const firstCheckShown = 5
-
-// firstCheckText says what a target's first full package check found, in
-// one line, or "" when there is nothing to say: "first full package
-// check: 2 package files differ from their package (a, b); 1 missing
-// (c)".
-func firstCheckText(f *v1alpha1.FirstPackageCheck) string {
-	if f == nil || len(f.Differ)+len(f.Missing) == 0 {
-		return ""
-	}
-	list := func(paths []string) string {
-		shown := paths[:min(len(paths), firstCheckShown)]
-		s := strings.Join(shown, ", ")
-		if n := len(paths) - len(shown); n > 0 {
-			s += fmt.Sprintf(" and %d more", n)
-		}
-		return s
-	}
-	var parts []string
-	if n := len(f.Differ); n > 0 {
-		parts = append(parts, fmt.Sprintf("%s differ from their package (%s)", plural(n, "package file", "package files"), list(f.Differ)))
-	}
-	if n := len(f.Missing); n > 0 {
-		parts = append(parts, fmt.Sprintf("%d missing (%s)", n, list(f.Missing)))
-	}
-	return "first full package check: " + strings.Join(parts, "; ")
 }
 
 // printTargetSummary writes one target's block.
@@ -285,7 +255,7 @@ func printTargetSummary(w io.Writer, s *v1alpha1.Summary, t v1alpha1.TargetSumma
 	for _, c := range changes {
 		line("%s", c)
 	}
-	if s := firstCheckText(t.FirstPackageCheck); s != "" {
+	if s := v1alpha1.FirstPackageCheckText(t.FirstPackageCheck); s != "" {
 		line("%s", s)
 	}
 	for _, n := range t.Notes {

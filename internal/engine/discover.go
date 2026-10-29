@@ -680,7 +680,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if first != nil {
 		applyFirstCheck(&objDiff, first, obs.objects)
 	}
-	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(objDiff.KindUpdated)+len(kinds)+len(objDiff.FirstPackageCheck) > 0
+	objectsChanged := len(objDiff.Added)+len(objDiff.Removed)+len(objDiff.Changed)+len(objDiff.KindUpdated)+len(kinds)+firstCheckCount(objDiff) > 0
 	// A source that could not be read, or can be read again, counts as a
 	// change too: the generation records which objects were not read.
 	if hasGen && !sameNotRead(latestNotRead(latest), obs.notRead) {

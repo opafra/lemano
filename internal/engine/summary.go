@@ -191,6 +191,15 @@ func (e *Engine) targetSummary(ctx context.Context, t v1alpha1.Target, now, sinc
 		}
 	}
 	changed := len(ts.Generations) > 0
+	if changed {
+		// A generation that holds only what the first full package check
+		// found is the target's starting point, not a change.
+		only, err := e.onlyFirstCheck(ctx, name, ts)
+		if err != nil {
+			return ts, err
+		}
+		changed = !only
+	}
 	if withBaseline {
 		changed = ts.ObjectsChanged+len(ts.Facts)+len(ts.Kinds) > 0
 	}
