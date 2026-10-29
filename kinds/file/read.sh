@@ -176,11 +176,17 @@ fast_verify() {
 			command -v "$fv_tool" >/dev/null 2>&1 || continue
 			printf '%s\n' "$fv_want" | awk -F '\t' -v a="$fv_algo" -v root="$root" '$2 == a && $3 != "" { printf "%s%s%c", root, $6, 0 }' |
 				xargs -0 -r "$fv_tool" -- 2>/dev/null | awk -v a="$fv_algo" '
-					# A name with a backslash or a line break is escaped:
-					# it is left unchecked.
-					substr($0, 1, 1) != "\\" {
-						k = index($0, "  ")
-						print "H\t" a "\t" substr($0, 1, k - 1) "\t" substr($0, k + 2)
+					# The tool writes "\" before the line of a name holding a
+					# backslash (systemd escapes "-" as \x2d in unit names)
+					# and escapes it in the name: undone here. Names with a
+					# line break are never listed.
+					{
+						esc = (substr($0, 1, 1) == "\\")
+						line = esc ? substr($0, 2) : $0
+						k = index(line, "  ")
+						p = substr(line, k + 2)
+						if (esc) { gsub(/\\\\/, "\001", p); gsub(/\001/, "\\", p) }
+						print "H\t" a "\t" substr(line, 1, k - 1) "\t" p
 					}' || :
 		done
 	} | awk -F '\t' -v root="$root" '
