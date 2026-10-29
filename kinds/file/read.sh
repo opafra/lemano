@@ -139,14 +139,15 @@ fast_verify() {
 				$1 == "R" && ($2 in want) && !($2 in seen) && ($7 == 0 || $7 == "normal") {
 					seen[$2] = 1
 					algo = ($3 == "" || $3 == "(none)") ? 1 : $3
-					# The checks to make: the digest (bit 1) and the link
-					# target (bit 4), unless the package turned them off.
-					# The flags are a 32-bit number, printed signed.
+					# The checks to make: the digest (RPMVERIFY_FILEDIGEST, 1) and
+					# the link target (RPMVERIFY_LINKTO, 4), unless the package
+					# turned them off (rpmfiles.h of rpm). The flags are a 32-bit
+					# number, printed signed.
 					v = ($8 == "") ? 4294967295 : $8 + 0
 					if (v < 0) v += 4294967296
 					digest = bit(v, 1) ? $4 : ""
 					link = bit(v, 4) ? $5 : ""
-					# A file with the flag ghost (64) or missingok (8)
+					# A file with the flag RPMFILE_GHOST (64) or RPMFILE_MISSINGOK (8)
 					# may be absent.
 					print "W\t" algo "\t" digest "\t" link "\t" (bit($6, 64) || bit($6, 8)) "\t" $2
 				}'
