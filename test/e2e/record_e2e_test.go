@@ -194,13 +194,26 @@ const recordPlaybook = `- name: Configure the app
         dest: "{{ playbook_dir }}/controller.txt"
         content: "local\n"
       when: inventory_hostname == 'controller'
-- name: Password host
-  hosts: pw
+`
+
+// recordPasswordPlaybook reaches a host with no Python, by its password.
+const recordPasswordPlaybook = `- name: Password host
+  hosts: all
   gather_facts: false
   tasks:
     - name: Reach it with its password
       ansible.builtin.raw: "true"
       changed_when: false
+`
+
+// recordLocalPlaybook runs on the controller alone.
+const recordLocalPlaybook = `- name: On the controller
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Say hello
+      ansible.builtin.debug:
+        msg: hello
 `
 
 const recordFailPlaybook = `- name: A run that fails
@@ -229,10 +242,9 @@ func TestAnsibleRecord(t *testing.T) {
 	t.Parallel()
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	other := pickHost(t, true, "debian-12")
-	leases(t, []string{other.name}, []string{hostRevertRocky, hostPwTwo})
+
+	leaseExclusive(t, hostRevertRocky)
 	h := lab.host(t, hostRevertRocky, nil)
-	pw := newPasswordLab2(t)
 
 	was := strings.TrimSpace(h.root("sysctl -n " + recordSysctlKey))
 	h.cleanup("rm -rf " + recordDir + " " + recordSysctlFile + " && sysctl -w " + recordSysctlKey + "=" + was + " >/dev/null")
@@ -244,7 +256,8 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	key := credentialPath(t, h.target.Credential)
 
 	// The user's own known_hosts: the right key for rec, a wrong one for
-	// the other host.
+	// wrongkey, the same host under its name in the lab's DNS, so that no
+	// other host is held for it.
 	scan, err := exec.CommandContext(t.Context(), "ssh-keyscan", "-t", "ed25519", h.target.Host).Output() //nolint:gosec // the lab host the test leases
 	if err != nil || len(scan) == 0 {
 		t.Fatalf("ssh-keyscan %s: %v", h.target.Host, err)
@@ -254,7 +267,7 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 		t.Fatalf("ssh-keygen: %v\n%s", err, out)
 	}
 	pub := readFile(t, wrong+".pub")
-	known := string(scan) + other.conn.Host + " " + strings.Join(strings.Fields(pub)[:2], " ") + "\n"
+	known := string(scan) + "revert-rocky " + strings.Join(strings.Fields(pub)[:2], " ") + "\n"
 	userKnown := filepath.Join(e.sshDir(), "known_hosts")
 	if err := os.WriteFile(userKnown, []byte(known), 0o600); err != nil {
 		t.Fatal(err)
@@ -274,30 +287,24 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
     rec:
       ansible_host: %[1]s
     wrongkey:
-      ansible_host: %[4]s
+      ansible_host: revert-rocky
     elsewhere:
       ansible_host: 192.0.2.10
     controller:
       ansible_connection: local
       ansible_python_interpreter: "{{ ansible_playbook_python }}"
-    pw:
-      ansible_host: %[5]s
-      ansible_password: %[6]s
-      ansible_become_password: %[6]s
-`, h.target.Host, key, recordDir, other.conn.Host, pw.address, pw.password))
+`, h.target.Host, key, recordDir))
 	w.write("site.yml", recordPlaybook)
 	w.write("fail.yml", recordFailPlaybook)
-	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
-	inventory := filepath.Join(w.dir, "hosts.yml")
 
-	// The first run: no store and no target yet, a host whose password is
-	// in the inventory, and --limit leaves one host out.
-	out := w.run(nil, 0, "ansible-playbook", "--limit", "rec,wrongkey,controller,pw", "site.yml")
-	t.Logf("ansible-playbook --limit rec,wrongkey,controller,pw site.yml:\n%s", out)
+	// The first run: no store and no target yet, and --limit leaves one
+	// host out.
+	out := w.run(nil, 0, "ansible-playbook", "--limit", "rec,wrongkey,controller", "site.yml")
+	t.Logf("ansible-playbook --limit rec,wrongkey,controller site.yml:\n%s", out)
 	if !regexp.MustCompile(`(?m)^lemano: created your Lemano store \(\S+\) and its key \(\S+\)\. Back up the key: without it this history cannot be read\.$`).MatchString(out) {
 		t.Errorf("no line saying the store was created:\n%s", out)
 	}
-	if !regexp.MustCompile(`lemano: recorded rec \(generation 1: 2 added, 3 changed; new target; baseline moved\), pw \(nothing changed; new target; baseline moved\)`).MatchString(out) {
+	if !regexp.MustCompile(`(?m)^lemano: recorded rec \(generation 1: 2 added, 3 changed; new target; baseline moved\)$`).MatchString(out) {
 		t.Errorf("no line saying what was recorded:\n%s", out)
 	}
 	notRecorded := regexp.MustCompile(`(?m)^lemano: not recorded: .*$`).FindString(out)
@@ -307,9 +314,6 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	}
 	if !regexp.MustCompile(`\[WARNING\]: lemano: wrongkey not recorded: host key changed: .*presented ssh-ed25519 SHA256:.*; if the new key is right, run lemano target rekey wrongkey`).MatchString(out) {
 		t.Errorf("no detailed warning for the refused host key:\n%s", out)
-	}
-	if strings.Contains(out, pw.password) {
-		t.Error("the password host's password is in the output")
 	}
 	names := map[string]bool{}
 	for _, tg := range decode[targetList](t, e.expect(0, "get", "targets", "-o", "json")).Items {
@@ -323,7 +327,7 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	if len(gens) != 2 || gens[1].Trigger != v1alpha1.TriggerRun || gens[1].Run == nil {
 		t.Fatalf("generations = %+v, want the first discovery and the pass after the run", gens)
 	}
-	if r := gens[1].Run; r.Tool != "ansible" || r.Title != "site.yml" || r.Unit != "task" || r.Meta["plays"] != "Configure the app, Second play, Password host" {
+	if r := gens[1].Run; r.Tool != "ansible" || r.Title != "site.yml" || r.Unit != "task" || r.Meta["plays"] != "Configure the app, Second play" {
 		t.Errorf("the run = %+v", r)
 	}
 	if !regexp.MustCompile(`^ansible run site.yml by \S+: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them$`).MatchString(gens[1].Summary) {
@@ -400,28 +404,6 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 		t.Errorf("baseline %d after a failed run, want 2", got)
 	}
 
-	// Between runs: a hand change, found by lemano ansible discover from
-	// the inventory, with no target file, and undone by lemano ansible
-	// revert.
-	h.root("printf 'by hand\\n' >" + recordDir + "/app.conf")
-	found := e.expect(0, "ansible", "discover", "-i", inventory, "rec")
-	t.Logf("lemano ansible discover -i hosts.yml rec:\n%s", found.output())
-	gens = recordHistory(e, "rec")
-	if len(gens) != 5 || gens[4].Trigger != "discover" {
-		t.Fatalf("after lemano ansible discover: %+v", gens)
-	}
-	hand := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "3", "4", "-o", "json"))
-	if !slices.Contains(hand.Objects.Changed, "File/"+recordDir+"/app.conf") {
-		t.Errorf("the hand change was not found: %+v", hand.Objects)
-	}
-	e.expect(2, "ansible", "discover", "-f", "x")
-	preview := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "3", recordDir+"/app.conf", "--dry-run")
-	undone := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "3", recordDir+"/app.conf", "--auto-approve")
-	t.Logf("lemano ansible revert --dry-run:\n%s\nlemano ansible revert --auto-approve:\n%s", preview.output(), undone.output())
-	if got := h.content(recordDir + "/app.conf"); got != "three\n" {
-		t.Errorf("app.conf after the revert: %q, want generation 3's", got)
-	}
-
 	// The plugin as a single file, with lemano missing: a warning, and
 	// the play succeeds.
 	n := len(recordHistory(e, "rec"))
@@ -434,18 +416,49 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	if got := len(recordHistory(e, "rec")); got != n {
 		t.Errorf("a run without lemano wrote %d generations", got-n)
 	}
+}
 
-	// A store sealed by a passphrase that is not set: the run succeeds,
-	// and the end line and the warning name the cause and the fix. No
-	// other store is made beside it.
-	sealed := newEnv(t)
-	sealed.vars = append(sealed.vars, "LEMANO_PASSPHRASE=correct horse battery staple")
-	sealed.initStore()
-	sealed.vars = sealed.vars[:len(sealed.vars)-1]
-	sealed.setenv("LEMANO_SSH_CONFIG", e.sshConfigPath())
-	w.e = sealed
-	w.config("lemano.lemano.record", false)
-	out = w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
+// TestAnsibleRecordPasswordHost records a host that logs in with the
+// password its inventory gives, with no targets option. The password
+// host is held only for the run.
+func TestAnsibleRecordPasswordHost(t *testing.T) {
+	t.Parallel()
+	requirePlaybook(t)
+	e := newEnv(t)
+	w := newRecordWorld(t, e, "all:\n  hosts: {}\n")
+	w.write("pw.yml", recordPasswordPlaybook)
+	pw := newPasswordLab2(t)
+	w.write("hosts.yml", fmt.Sprintf(`all:
+  hosts:
+    pw:
+      ansible_host: %[1]s
+      ansible_user: lemano
+      ansible_password: %[2]s
+      ansible_become_password: %[2]s
+`, pw.address, pw.password))
+	out := w.run(nil, 0, "ansible-playbook", "pw.yml")
+	if !strings.Contains(out, "lemano: recorded pw (nothing changed; new target; baseline moved)\n") {
+		t.Errorf("the password host was not recorded:\n%s", out)
+	}
+	if strings.Contains(out, pw.password) || strings.Contains(e.allOutput(), pw.password) {
+		t.Error("the password host's password is in the output")
+	}
+}
+
+// TestAnsibleRecordSealedStore: a store sealed by a passphrase that is
+// not set leaves the run successful, with the cause and the fix named,
+// and no other store made beside it. No lab host is needed.
+func TestAnsibleRecordSealedStore(t *testing.T) {
+	t.Parallel()
+	requirePlaybook(t)
+	e := newEnv(t)
+	e.vars = append(e.vars, "LEMANO_PASSPHRASE=correct horse battery staple")
+	e.initStore()
+	e.vars = e.vars[:len(e.vars)-1]
+	w := newRecordWorld(t, e, "all:\n  hosts:\n    controller:\n      ansible_connection: local\n"+
+		"      ansible_python_interpreter: \"{{ ansible_playbook_python }}\"\n")
+	w.write("local.yml", recordLocalPlaybook)
+	out := w.run(nil, 0, "ansible-playbook", "local.yml")
 	t.Logf("a passphrase store with no passphrase:\n%s", out)
 	if !strings.Contains(out, "lemano: not recorded: the store cannot be opened\n") ||
 		!regexp.MustCompile(`\[WARNING\]: lemano: this run is not recorded: the store cannot be opened \(.*\): set LEMANO_PASSPHRASE`).MatchString(out) {
@@ -453,5 +466,59 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	}
 	if strings.Contains(out, "created your Lemano store") {
 		t.Error("a second store was made beside the passphrase store")
+	}
+}
+
+// TestAnsibleBetweenRuns: with no store and no target, lemano ansible
+// discover reads the hosts of an inventory (--limit keeps one out),
+// finds a hand change, and lemano ansible revert undoes it. No playbook
+// runs, so the revert host needs no Python.
+func TestAnsibleBetweenRuns(t *testing.T) {
+	t.Parallel()
+	requirePlaybook(t)
+	lab := newRevertLab(t)
+	leaseExclusive(t, hostRevertDebian)
+	h := lab.host(t, hostRevertDebian, nil)
+	const dir = "/etc/lemano-e2e-between"
+	h.cleanup("rm -rf " + dir)
+	h.root("rm -rf " + dir + " && mkdir -p " + dir + " && printf 'one\\n' >" + dir + "/app.conf")
+
+	e := newEnv(t)
+	inventory := filepath.Join(filepath.Dir(e.home), "hosts.yml")
+	if err := os.WriteFile(inventory, []byte(fmt.Sprintf(`all:
+  hosts:
+    rec:
+      ansible_host: %s
+      ansible_user: lemano
+      ansible_ssh_private_key_file: %s
+    elsewhere:
+      ansible_host: 192.0.2.10
+`, h.target.Host, credentialPath(t, h.target.Credential))), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	e.setenv("ANSIBLE_HOST_KEY_CHECKING", "False")
+
+	first := e.expect(0, "ansible", "discover", "-i", inventory, "--limit", "all:!elsewhere")
+	if !strings.Contains(first.Stderr, "created your Lemano store") || strings.Contains(first.output(), "elsewhere") {
+		t.Errorf("first discover:\n%s", first.output())
+	}
+	h.root("printf 'by hand\\n' >" + dir + "/app.conf")
+	found := e.expect(0, "ansible", "discover", "-i", inventory, "rec")
+	t.Logf("lemano ansible discover -i hosts.yml rec:\n%s", found.output())
+	gens := recordHistory(e, "rec")
+	if len(gens) != 2 {
+		t.Fatalf("generations = %+v", gens)
+	}
+	hand := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "0", "1", "-o", "json"))
+	if !slices.Contains(hand.Objects.Changed, "File/"+dir+"/app.conf") {
+		t.Errorf("the hand change was not found: %+v", hand.Objects)
+	}
+	e.expect(2, "ansible", "discover", "-f", "x")
+	e.expect(2, "ansible", "revert", "-i", inventory, "rec", "--limit", "rec", "--to", "0")
+	preview := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "0", dir+"/app.conf", "--dry-run")
+	undone := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "0", dir+"/app.conf", "--auto-approve")
+	t.Logf("lemano ansible revert --dry-run:\n%s\nlemano ansible revert --auto-approve:\n%s", preview.output(), undone.output())
+	if got := h.content(dir + "/app.conf"); got != "one\n" {
+		t.Errorf("app.conf after the revert: %q, want generation 0's", got)
 	}
 }
