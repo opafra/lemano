@@ -6,6 +6,7 @@ package engine
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -262,6 +263,39 @@ func TestPackageCheckNote(t *testing.T) {
 		case !c.full.IsZero() && (ts.LastFullPackageCheck == nil || !ts.LastFullPackageCheck.Equal(c.full)):
 			t.Errorf("%s: last full check %v, want %v", c.name, ts.LastFullPackageCheck, c.full)
 		}
+	}
+}
+
+// TestMassChangeThenFullCheck: a mass change of change times right before
+// a pass that runs the full check leaves most entries racy for the next
+// pass. They are checked again, but they do not count toward the share
+// that turns a pass into a full check, so the next pass stays fast.
+func TestMassChangeThenFullCheck(t *testing.T) {
+	var prevLines, curLines []string
+	for i := range 8000 {
+		p := fmt.Sprintf("/usr/share/f%04d", i)
+		ctime := "1700000000.0"
+		if i < 5711 {
+			// Changed half a second before the listing of the full pass.
+			ctime = "1700000099.5"
+		}
+		line := stat(p, "10", "1600000000.0", ctime, fmt.Sprint(i))
+		prevLines = append(prevLines, line)
+		curLines = append(curLines, line)
+	}
+	prev := mustTable(t, listing("1700000100.0", prevLines...))
+	cur := mustTable(t, listing("1700000110.0", curLines...))
+	paths := packageSuspects(prev, cur, nil)
+	if len(paths) != 5711 || racyOnly(prev, cur) != 5711 {
+		t.Fatalf("suspects %d, racy only %d; want 5711 each", len(paths), racyOnly(prev, cur))
+	}
+	if fullInstead(prev, cur, len(paths)-racyOnly(prev, cur), true) {
+		t.Error("racy entries alone turned the pass into a full check")
+	}
+	// The same share with real metadata changes does.
+	cur.entries["/usr/share/f0000"] += "x"
+	if !fullInstead(prev, cur, len(paths), true) {
+		t.Error("a quarter of the files changed did not turn the pass into a full check")
 	}
 }
 

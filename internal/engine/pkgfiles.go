@@ -213,6 +213,24 @@ func packageSuspects(prev, cur *packageTable, places []string) []string {
 	return out
 }
 
+// racyOnly counts the entries packageSuspects lists only because they are
+// racy: their metadata is as prev holds it, and prev did not find them
+// changed.
+func racyOnly(prev, cur *packageTable) int {
+	if prev == nil {
+		return 0
+	}
+	scanned, ok := parseHostTime(prev.scanned)
+	n := 0
+	for p, meta := range cur.entries {
+		old, had := prev.entries[p]
+		if had && old == meta && !prev.flagged[p] && (!ok || racy(old, scanned)) {
+			n++
+		}
+	}
+	return n
+}
+
 // filePlaces are the places the File kind walks, whatever the target.
 var filePlaces = []string{"/etc", "/usr/local/etc", "/var/spool/cron"}
 
@@ -290,7 +308,12 @@ func (p *pass) planPackageCheck(ctx context.Context, sess connector.Session) (*p
 	if pc.mode == store.PackageCheckFast {
 		places := append(slices.Clone(filePlaces), p.target.Discovery.IncludePaths...)
 		pc.paths = packageSuspects(pc.prev, cur, places)
-		if fullInstead(pc.prev, cur, len(pc.paths), p.outside == nil && !p.fastOnly) {
+		// Racy entries are checked again for safety, not because their
+		// metadata changed: they do not count toward the share, or a mass
+		// change just before a full check would make the next pass run
+		// another one.
+		changed := len(pc.paths) - racyOnly(pc.prev, cur)
+		if fullInstead(pc.prev, cur, changed, p.outside == nil && !p.fastOnly) {
 			// After an upgrade most files changed: the full check reads
 			// them in one pass at low priority, and is the cheaper way.
 			pc.mode, pc.paths = store.PackageCheckFull, nil
