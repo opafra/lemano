@@ -7,8 +7,7 @@ readme: README.md
 authors:
   - The Lemano Authors
 description: Record each Ansible playbook run in Lemano's history of your servers.
-license:
-  - GPL-3.0-or-later
+license_file: COPYING
 tags:
   - linux
   - monitoring
