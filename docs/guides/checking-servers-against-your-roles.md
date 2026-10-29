@@ -48,10 +48,15 @@ web1: 212 in sync, 3 drifted, 1 missing, 7 forgotten, 14 not tracked (coverage 8
   Lemano's view of what changed since the host's baseline and who changed
   it. When you [record your playbook runs](recording-ansible-runs.md), the
   baseline is the last successful run, so a drifted file names the hand
-  edit made since.
+  edit made since. Who made it comes from the host's logs: sudo's log,
+  in the journal or the auth log, attributes a change when the command
+  names the file (`sudo vi /etc/app.conf`); a change made through a
+  shell (`sudo -i`, or `sudo sh` with a script) is shown as made by an
+  unknown hand.
 - **forgotten** is what your roles do not cover. The list keeps to what
-  matters (packages installed by hand, configuration files changed from
-  their package's copy or owned by no package, local unit files, people's
+  matters (packages installed by hand after the system, configuration
+  files changed from their package's copy or owned by no package, local
+  unit files, people's
   accounts, authorized keys, sudo rules, cron entries, firewall rules,
   kernel settings and mounts set in `/etc`). Everything else is counted on
   the `not listed` line, with the reason it was left out. The
