@@ -11,54 +11,56 @@ import (
 	"time"
 )
 
-// touchPackageFiles is a script that sets the times of package files with
-// long names (so that they stay a small share of the files on hosts with
-// many) whose paths add up to about 220 KB, without changing their
-// content: after an upgrade, as many files change at once. Their list is
-// far over what the kernel lets one variable of the environment hold
-// (128 KiB).
-const touchPackageFiles = `if command -v dpkg >/dev/null 2>&1; then
+// changeCtimes is a script that changes the change time of package files,
+// and nothing else: their content, modification time and final mode stay
+// as they were, so nothing on the host reacts (a service manager that
+// compares unit files' times, a language runtime that recompiles a
+// cached file). It takes the files whose paths are longer than $1
+// characters, until their paths add up to about 220 KB: after an
+// upgrade, as many files change at once, far over what the kernel lets
+// one variable of the environment hold (128 KiB). Removing the owner's
+// read bit and putting it back does not stop root from reading them.
+const changeCtimes = `if command -v dpkg >/dev/null 2>&1; then
 	find /var/lib/dpkg/info -maxdepth 1 -name '*.list' -exec cat -- {} +
 else
 	rpm -qa --qf '[%{FILENAMES}\n]'
-fi | sort -u | awk -v min="$1" 'length($0) > min { n += length($0) + 1; print } n > 220000 { exit }' | tr '\n' '\0' | xargs -0 touch -c -h --`
+fi | sort -u | awk -v min="$1" 'length($0) > min' | tr '\n' '\0' |
+	xargs -0 sh -c 'find "$@" -maxdepth 0 -type f -perm -u=r -print' sh 2>/dev/null |
+	awk '{ n += length($0) + 1; print } n > 220000 { exit }' | tr '\n' '\0' >/tmp/lemano-e2e-ctime
+xargs -0 chmod u-r </tmp/lemano-e2e-ctime
+xargs -0 chmod u+r </tmp/lemano-e2e-ctime
+tr '\0' '\n' </tmp/lemano-e2e-ctime | wc -l
+rm -f /tmp/lemano-e2e-ctime`
 
-// TestPackageFileMassChange: thousands of package files whose times
-// changed but not their content. On rocky-9, where they are a small
-// share of the package files, the next pass checks them one by one: its
-// list reaches the File step on standard input, the pass succeeds and
-// reports nothing modified. On debian-12, where they are more than a
-// quarter of the package files, the pass runs the full check instead.
+// TestPackageFileMassChange: thousands of package files whose change time
+// moved but not their content. Where they are a small share of the
+// package files (revert-rocky, long paths only), the next pass checks
+// them one by one: its list reaches the File step on standard input, the
+// pass succeeds and reports nothing modified. Where they are more than a
+// quarter of them (revert-debian, every path), the pass runs the full
+// check instead. It runs on the revert hosts, which no shared baseline
+// reads, under an exclusive lease.
 func TestPackageFileMassChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
 	for _, c := range []struct {
 		host, mode string
-		// minLen keeps paths longer than this: on debian-12 all of
-		// them, a large share of its package files.
+		// minLen keeps the paths longer than this.
 		minLen string
-	}{{"rocky-9", "fast", "60"}, {"debian-12", "full", "0"}} {
+	}{{hostRevertRocky, "fast", "60"}, {hostRevertDebian, "full", "0"}} {
 		t.Run(c.host, func(t *testing.T) {
 			t.Parallel()
-			var h labHost
-			for _, l := range labHosts(t) {
-				if l.name == c.host {
-					h = l
-				}
-			}
-			if h.name == "" {
-				t.Skipf("no lab host %s", c.host)
-			}
-			leaseExclusive(t, h.name)
-			r := newRemote(t, h)
-			e := firstPass(t, h).env(t)
-			if res := e.discover(0, h.name); res.PackageCheck == nil || res.PackageCheck.Mode != "fast" {
+			leaseExclusive(t, c.host)
+			r := newRevertCLI(t, c.host, "", nil)
+			e := r.e
+			if res := e.discover(0, c.host); res.PackageCheck == nil || res.PackageCheck.Mode != "fast" {
 				t.Fatalf("a pass after the first: package check %+v, want fast", res.PackageCheck)
 			}
-			r.must(t, "set -- "+c.minLen+"\n"+touchPackageFiles, true)
+			n := strings.TrimSpace(r.h.root("set -- " + c.minLen + "\n" + changeCtimes))
+			t.Logf("%s: change times moved on %s package files", c.host, n)
 			start := time.Now()
-			res := e.discover(0, h.name)
-			t.Logf("%s: pass after the mass change (%s check): %s", h.name, c.mode, time.Since(start).Round(10*time.Millisecond))
+			res := e.discover(0, c.host)
+			t.Logf("%s: pass after the mass change (%s check): %s", c.host, c.mode, time.Since(start).Round(10*time.Millisecond))
 			if res.PackageCheck == nil || res.PackageCheck.Mode != c.mode {
 				t.Fatalf("after the mass change: package check %+v, want %s", res.PackageCheck, c.mode)
 			}
@@ -70,15 +72,15 @@ func TestPackageFileMassChange(t *testing.T) {
 			if res.Objects != nil {
 				for _, id := range append(res.Objects.Added, res.Objects.Changed...) {
 					if strings.HasPrefix(id, "File//usr/") {
-						t.Errorf("%s reported after a change of times alone", id)
+						t.Errorf("%s reported after a change of its change time alone", id)
 					}
 				}
 			}
 			start = time.Now()
-			if again := e.discover(0, h.name); again.PackageCheck == nil || again.PackageCheck.Mode != "fast" {
+			if again := e.discover(0, c.host); again.PackageCheck == nil || again.PackageCheck.Mode != "fast" {
 				t.Errorf("the pass after: package check %+v, want fast", again.PackageCheck)
 			}
-			t.Logf("%s: the fast pass after it: %s", h.name, time.Since(start).Round(10*time.Millisecond))
+			t.Logf("%s: the fast pass after it: %s", c.host, time.Since(start).Round(10*time.Millisecond))
 		})
 	}
 }
