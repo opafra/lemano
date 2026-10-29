@@ -53,6 +53,9 @@ type Options struct {
 	// ReadInventory reads a run's inventory for record; nil means
 	// [ansible.RunInventory].
 	ReadInventory func(ctx context.Context, inventories []string, cwd, home string) (*ansible.Result, error)
+	// RunCore runs lemano with args; nil means the lemano installed
+	// beside this program, with this program's standard streams.
+	RunCore func(ctx context.Context, args []string) error
 }
 
 // Main runs the command line with the process's arguments and returns the
@@ -134,6 +137,7 @@ import in which a host could not be imported), 130 interrupted.`,
 		},
 	}
 	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand())
+	ansible.AddCommand(a.wrapCommands()...)
 	root.AddCommand(ansible)
 	return root
 }

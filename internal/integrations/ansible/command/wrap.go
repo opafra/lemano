@@ -1,0 +1,211 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package command
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opafra/lemano/internal/sibling"
+)
+
+// valueFlags are the flags of lemano discover and lemano revert, and
+// lemano's global flags, that take their value as the next argument.
+var valueFlags = map[string]bool{
+	"-o": true, "--output": true, "-l": true, "--selector": true, "--parallel": true,
+	"--to": true, "--sysctl": true, "--reload": true,
+	"--store": true, "--log-level": true, "--ssh-config": true,
+}
+
+// wrapArgs is a command line of lemano ansible discover or revert, split
+// into what this program reads and what goes on to lemano.
+type wrapArgs struct {
+	// inventories are the -i values, as Ansible takes them.
+	inventories []string
+	// names are the positional arguments, and flags everything else, in
+	// their order.
+	names, flags []string
+}
+
+// splitWrapArgs takes the -i values out of args and separates the
+// positional arguments from the flags to pass on. -f is refused: target
+// files are built from the inventory here.
+func splitWrapArgs(args []string) (wrapArgs, error) {
+	var w wrapArgs
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		name, value, hasValue := strings.Cut(a, "=")
+		switch {
+		case a == "--":
+			w.names = append(w.names, args[i+1:]...)
+			return w, nil
+		case name == "-i" || name == "--inventory":
+			if !hasValue {
+				if i+1 >= len(args) {
+					return w, usagef("%s needs a value", name)
+				}
+				i++
+				value = args[i] //nolint:gosec // G602: i+1 < len(args) is checked above
+			}
+			w.inventories = append(w.inventories, value)
+		case strings.HasPrefix(a, "-i") && !strings.HasPrefix(a, "--"):
+			w.inventories = append(w.inventories, a[2:])
+		case name == "-f" || name == "--filename" || strings.HasPrefix(a, "-f") && !strings.HasPrefix(a, "--"):
+			return w, usagef("-f names target files, which lemano ansible builds from the inventory: give -i INVENTORY, " +
+				"or run lemano itself with -f")
+		case strings.HasPrefix(a, "-"):
+			w.flags = append(w.flags, a)
+			if valueFlags[a] && i+1 < len(args) {
+				i++
+				w.flags = append(w.flags, args[i])
+			}
+		default:
+			w.names = append(w.names, a)
+		}
+	}
+	return w, nil
+}
+
+func (a *app) wrapCommands() []*cobra.Command {
+	discover := &cobra.Command{
+		Use:   "discover [-i INVENTORY]... [HOST]... [lemano discover flags]",
+		Short: "Run lemano discover on the hosts of an Ansible inventory",
+		Long: `Run lemano discover on the hosts of an Ansible inventory, reached with
+the inventory's own settings: the same as recording a playbook run does,
+with no target file to keep. With -i, the inventory is read as Ansible
+reads it (repeatable); without, Ansible's configured inventory is used.
+With HOST names, only those hosts are read; without, every host of the
+inventory. A host with no Lemano target gets one. Every other flag goes to
+lemano discover, whose output and exit code are this command's.
+
+A host key Lemano has not pinned is checked against your known_hosts
+files when they have the host, else pinned on first sight; a changed key
+is always refused.`,
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runWrapped(cmd, "discover", args)
+		},
+	}
+	revert := &cobra.Command{
+		Use:   "revert [-i INVENTORY]... HOST --to SEQ [PATH]... [lemano revert flags]",
+		Short: "Run lemano revert on a host of an Ansible inventory",
+		Long: `Run lemano revert on a host of an Ansible inventory, reached with the
+inventory's own settings, with no target file to keep. Every flag but -i
+goes to lemano revert: its preview, its question, its trial, its output
+and its exit code are this command's.`,
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.runWrapped(cmd, "revert", args)
+		},
+	}
+	return []*cobra.Command{discover, revert}
+}
+
+// runWrapped builds the target files of the hosts named in a private
+// folder and runs lemano's own command on them.
+func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
+	ctx := cmd.Context()
+	for _, h := range args {
+		if h == "-h" || h == "--help" {
+			return cmd.Help()
+		}
+	}
+	w, err := splitWrapArgs(args)
+	if err != nil {
+		return err
+	}
+	var hosts []string // nil: every host of the inventory
+	rest := w.names
+	if verb == "revert" {
+		if len(w.names) == 0 {
+			return usagef("revert needs a host")
+		}
+		hosts, rest = w.names[:1], w.names[1:]
+	} else if len(w.names) > 0 {
+		hosts, rest = w.names, nil
+	}
+
+	c, err := a.recordClient()
+	if err != nil {
+		return storeError(err)
+	}
+	list, made, err := targetsOrNewStore(ctx, c)
+	if err != nil {
+		_ = c.Close()
+		return storeError(err)
+	}
+	if made != nil {
+		_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: created your Lemano store (%s) and its key (%s). Back up the key: without it this history cannot be read.\n", made.Store, made.Key)
+	}
+	cwd, _ := os.Getwd()
+	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd}, hosts, list.Items)
+	_ = c.Close()
+	if err != nil {
+		return err
+	}
+	for _, s := range withCauses(&RecordResponse{Hosts: skipped}).Hosts {
+		msg := fmt.Sprintf("lemano ansible: %s not read: %s", s.Host, s.Reason)
+		if s.Fix != "" {
+			msg += "; " + s.Fix
+		}
+		_, _ = fmt.Fprintln(a.opts.Stderr, msg)
+	}
+	if len(plan) == 0 {
+		return &exitError{code: ExitError, msg: "no host of the inventory can be read"}
+	}
+	dir, err := os.MkdirTemp("", "lemano-ansible-")
+	if err != nil {
+		return fmt.Errorf("make a folder for the targets: %w", err)
+	}
+	defer func() { _ = os.RemoveAll(dir) }()
+	var names []string
+	for _, p := range plan {
+		if err := writeTarget(dir, p.target, p.doc); err != nil {
+			return err
+		}
+		names = append(names, p.target)
+	}
+	seedHostKeys(ctx, plan)
+	for _, p := range plan {
+		for _, n := range p.notes {
+			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: %s: %s\n", p.host, n)
+		}
+	}
+
+	core := []string{verb, "-f", dir}
+	core = append(core, names...)
+	core = append(core, rest...)
+	core = append(core, w.flags...)
+	if verb == "discover" {
+		core = append(core, "--accept-new-host-key")
+	}
+	return a.runCore(ctx, core)
+}
+
+// runCore runs lemano from the folder of this program, with this
+// program's standard streams, and gives its exit code back.
+func (a *app) runCore(ctx context.Context, args []string) error {
+	if a.opts.RunCore != nil {
+		return a.opts.RunCore(ctx, args)
+	}
+	folder, err := sibling.Folder()
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, filepath.Join(folder, "lemano"), args...) //nolint:gosec // lemano, installed beside this program
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = a.opts.Stdin, a.opts.Stdout, a.opts.Stderr
+	err = cmd.Run()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return &exitError{code: ee.ExitCode()}
+	}
+	return err
+}
