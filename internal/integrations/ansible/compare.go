@@ -97,6 +97,23 @@ func taskRef(t TaskResult, why string) TaskRef {
 	return TaskRef{Name: t.Name, Action: t.Action, Role: t.Role, Path: t.Path, Why: why}
 }
 
+// The ways a run can show only some of its tasks.
+const (
+	// SelectionTags: the run selected tasks with --tags or --skip-tags.
+	SelectionTags = "tags"
+	// SelectionStart: the run started at a task (--start-at-task).
+	SelectionStart = "start"
+)
+
+// SelectionText says why a run that showed only some of its tasks gives
+// no forgotten list.
+func SelectionText(selection string) string {
+	if selection == SelectionStart {
+		return "this run started at a task"
+	}
+	return "this run selected tasks by tag"
+}
+
 // stateRank orders the states of an object several tasks manage: the
 // worst one wins.
 var stateRank = map[string]int{StateInSync: 0, StateDrifted: 1, StateMissing: 2}
@@ -105,7 +122,11 @@ var stateRank = map[string]int{StateInSync: 0, StateDrifted: 1, StateMissing: 2}
 // of its tasks in a check-mode run. diff, when not nil, is the diff from
 // the host's baseline to that generation: it gives the changed fields and
 // their attribution.
-func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff) HostCheck {
+//
+// selection, when not empty, says why the run did not show every task
+// (SelectionTags, SelectionStart): objects no task names are then only
+// counted, with that reason, and coverage is not computed.
+func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff, selection string) HostCheck {
 	hc := HostCheck{Host: host, Target: objs.Target, Generation: objs.Generation, Objects: []CheckedObject{}}
 	byID := map[string]*v1alpha1.ObjectItem{}
 	for i := range objs.Items {
@@ -201,13 +222,17 @@ func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v
 			notListed[[2]string{it.Kind, reason}]++
 			continue
 		}
+		if selection != "" {
+			notListed[[2]string{it.Kind, SelectionText(selection)}]++
+			continue
+		}
 		hc.Meaningful++
 		o := CheckedObject{ID: id, State: StateForgotten, Reason: reason}
 		detail(&o)
 		hc.Objects = append(hc.Objects, o)
 	}
 	hc.Managed = meaningfulManaged
-	if hc.Meaningful > 0 {
+	if hc.Meaningful > 0 && selection == "" {
 		pc := hc.Managed * 100 / hc.Meaningful
 		hc.Coverage = &pc
 	}
@@ -317,6 +342,11 @@ func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (
 	case "Package":
 		if s, _ := statusBool(it, "installedWithSystem"); s {
 			return false, "installed with the system"
+		}
+		if sec := statusString(it, "section"); sec != "" {
+			if _, s, _ := strings.Cut(sec, "/"); s == "libs" || s == "oldlibs" || sec == "libs" || sec == "oldlibs" {
+				return false, "a library"
+			}
 		}
 		if m, _ := statusBool(it, "manual"); m {
 			return true, "installed by hand (not as a dependency)"

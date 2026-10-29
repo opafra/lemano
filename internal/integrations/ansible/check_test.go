@@ -114,7 +114,7 @@ func TestCompare(t *testing.T) {
 		Objects:     v1alpha1.ObjectDiff{Fields: map[string][]v1alpha1.FieldChange{"File//etc/nginx/nginx.conf": {{Path: "/status/size", Op: v1alpha1.FieldReplace, From: []byte("1"), To: []byte("2")}}}},
 		Attribution: []v1alpha1.Attribution{{ID: "File//etc/nginx/nginx.conf", Evidence: []v1alpha1.Evidence{{Source: "sudo", User: "alice"}}}},
 	}
-	hc := Compare("web1", hostObjects(), tasks, diff)
+	hc := Compare("web1", hostObjects(), tasks, diff, "")
 	states := map[string]string{}
 	for _, o := range hc.Objects {
 		states[o.ID] = o.State
@@ -153,7 +153,7 @@ func TestCompare(t *testing.T) {
 			}
 		}
 	}
-	text := CheckText([]HostCheck{hc}, RolesCoverage(map[string][]TaskResult{"web1": tasks}), nil, nil, nil)
+	text := CheckText([]string{"/p/site.yml", "users.yml"}, "", []HostCheck{hc}, RolesCoverage(map[string][]TaskResult{"web1": tasks}), nil, nil, nil)
 	for _, s := range []string{
 		"web1: 2 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)",
 		`drifted   File//etc/nginx/nginx.conf  role nginx, task "Deploy nginx.conf"  changed by alice`,
@@ -174,9 +174,61 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+// TestCompareSelectedTasks: a run that selected tasks by tag lists no
+// forgotten object and computes no coverage; in sync, drifted and missing
+// stay.
+func TestCompareSelectedTasks(t *testing.T) {
+	tasks := []TaskResult{
+		{Name: "Install nginx", Action: "apt", Args: map[string]string{"name": "nginx"}},
+		{Name: "Install fail2ban", Action: "apt", Changed: true, Args: map[string]string{"name": "fail2ban"}},
+	}
+	hc := Compare("web1", hostObjects(), tasks, nil, SelectionTags)
+	if hc.Counts.Forgotten != 0 || hc.Coverage != nil || hc.Counts.InSync != 1 || hc.Counts.Missing != 1 {
+		t.Errorf("counts %+v, coverage %v", hc.Counts, hc.Coverage)
+	}
+	found := false
+	for _, n := range hc.NotListed {
+		if n.Kind == "Package" && n.Reason == "this run selected tasks by tag" && n.Count == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("htop is not counted for the tag selection: %+v", hc.NotListed)
+	}
+	text := CheckText([]string{"site.yml"}, SelectionTags, []HostCheck{hc}, nil, nil, nil, nil)
+	if !strings.Contains(text, "forgotten: not listed, this run selected tasks by tag; coverage not computed\n") ||
+		!strings.Contains(text, "(coverage n/a)") || strings.Contains(text, "managed by none") {
+		t.Errorf("text:\n%s", text)
+	}
+}
+
+// TestCompareSeveralPlaybooks: the tasks of every playbook of the run
+// count; an object the second playbook manages is not forgotten.
+func TestCompareSeveralPlaybooks(t *testing.T) {
+	site := TaskResult{Name: "Install nginx", Action: "apt", Path: "/p/site.yml:3", Args: map[string]string{"name": "nginx"}}
+	users := TaskResult{Name: "Deploy", Action: "user", Path: "/p/users.yml:3", Args: map[string]string{"name": "deploy"}}
+	one := Compare("web1", hostObjects(), []TaskResult{site}, nil, "")
+	both := Compare("web1", hostObjects(), []TaskResult{site, users}, nil, "")
+	state := func(hc HostCheck, id string) string {
+		for _, o := range hc.Objects {
+			if o.ID == id {
+				return o.State
+			}
+		}
+		return ""
+	}
+	if state(one, "User/deploy") != StateForgotten || state(both, "User/deploy") != StateInSync {
+		t.Errorf("User/deploy: %q with site.yml, %q with both", state(one, "User/deploy"), state(both, "User/deploy"))
+	}
+	text := CheckText([]string{"/p/site.yml", "/p/users.yml"}, "", []HostCheck{both}, nil, nil, nil, nil)
+	if !strings.HasPrefix(text, "forgotten: managed by none of site.yml, users.yml\n") {
+		t.Errorf("text:\n%s", text)
+	}
+}
+
 func TestCompareSkippedIsNotInSync(t *testing.T) {
 	tasks := []TaskResult{{Name: "Deploy", Action: "copy", Skipped: true, SkipReason: "check mode", Args: map[string]string{"dest": "/etc/app.conf"}}}
-	hc := Compare("web1", hostObjects(), tasks, nil)
+	hc := Compare("web1", hostObjects(), tasks, nil, "")
 	for _, o := range hc.Objects {
 		if o.ID == "File//etc/app.conf" && o.State != StateForgotten {
 			t.Errorf("a file only a skipped task names is %s", o.State)
@@ -192,7 +244,7 @@ func TestCompareAbsent(t *testing.T) {
 		{Name: "No htop", Action: "apt", Changed: true, Args: map[string]string{"name": "htop", "state": "absent"}},
 		{Name: "No telnet", Action: "apt", Args: map[string]string{"name": "telnet", "state": "absent"}},
 	}
-	hc := Compare("web1", hostObjects(), tasks, nil)
+	hc := Compare("web1", hostObjects(), tasks, nil, "")
 	got := map[string]string{}
 	for _, o := range hc.Objects {
 		got[o.ID] = o.State
@@ -213,7 +265,11 @@ func TestMeaningfulRules(t *testing.T) {
 		want bool
 	}{
 		{item("Package", "bash", map[string]any{"manual": true, "installedWithSystem": true}), false},
-		{item("Package", "htop", map[string]any{"manual": true, "installedWithSystem": false}), true},
+		{item("Package", "htop", map[string]any{"manual": true, "installedWithSystem": false, "section": "utils"}), true},
+		{item("Package", "libssl3t64", map[string]any{"manual": true, "section": "libs"}), false},
+		{item("Package", "libfoo1", map[string]any{"manual": true, "section": "universe/libs"}), false},
+		{item("Package", "libold", map[string]any{"manual": true, "section": "oldlibs"}), false},
+		{item("Package", "libsys", map[string]any{"manual": true, "section": "libdevel"}), true},
 		{item("Service", "app", map[string]any{"fragmentPath": "/etc/systemd/system/app.service"}), true},
 		{item("Service", "ssh", map[string]any{"fragmentPath": "/lib/systemd/system/ssh.service", "unitFileState": "enabled"}), false},
 		{item("Service", "nginx", map[string]any{"fragmentPath": "/lib/systemd/system/nginx.service",

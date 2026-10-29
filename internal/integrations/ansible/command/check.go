@@ -40,6 +40,10 @@ type CheckRequest struct {
 	// Warnings are the plugin's own notes about the run, such as the
 	// tasks that ran for real.
 	Warnings []string `json:"warnings,omitempty"`
+	// Playbooks are the playbooks of the run, as Ansible names them;
+	// Selection says that it ran only some of their tasks (tags, start).
+	Playbooks []string `json:"playbooks,omitempty"`
+	Selection string   `json:"selection,omitempty"`
 }
 
 // readByHost indexes the hosts begin read, by host.
@@ -56,7 +60,12 @@ func readByHost(hs []RecordHostResult) map[string]RecordHostResult {
 
 // CheckReport is the result of a check against a playbook.
 type CheckReport struct {
-	Hosts []ansible.HostCheck    `json:"hosts"`
+	// Playbooks are the playbooks compared: forgotten means managed by
+	// none of them. Selection is set when the run ran only some of their
+	// tasks (tags, start): nothing is then listed as forgotten.
+	Playbooks []string            `json:"playbooks"`
+	Selection string              `json:"selection,omitempty"`
+	Hosts     []ansible.HostCheck `json:"hosts"`
 	Roles []ansible.RoleCoverage `json:"roles"`
 	// NotRead lists the hosts that could not be compared, and why.
 	NotRead []RecordHostResult `json:"notRead,omitempty"`
@@ -129,7 +138,7 @@ in check mode; it is not meant to be run by hand.`,
 			if err := readRequest(a.opts.Stdin, &req); err != nil {
 				return err
 			}
-			report, err := a.compareRun(cmd.Context(), req.Hosts, readByHost(req.Read))
+			report, err := a.compareRun(cmd.Context(), req, readByHost(req.Read))
 			if err != nil {
 				return err
 			}
@@ -145,7 +154,8 @@ in check mode; it is not meant to be run by hand.`,
 // compareRun compares each host with its tasks' results. read holds the
 // fresh pass of each host, by host, when one was taken; a host with none
 // is compared with its target's latest generation.
-func (a *app) compareRun(ctx context.Context, hosts []RecordHost, read map[string]RecordHostResult) (*CheckReport, error) {
+func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]RecordHostResult) (*CheckReport, error) {
+	hosts := req.Hosts
 	c, err := a.recordClient()
 	if err != nil {
 		return nil, storeError(err)
@@ -155,7 +165,10 @@ func (a *app) compareRun(ctx context.Context, hosts []RecordHost, read map[strin
 	if err != nil {
 		return nil, storeError(err)
 	}
-	report := &CheckReport{Hosts: []ansible.HostCheck{}}
+	report := &CheckReport{Playbooks: req.Playbooks, Selection: req.Selection, Hosts: []ansible.HostCheck{}}
+	if report.Playbooks == nil {
+		report.Playbooks = []string{}
+	}
 	byHost := map[string][]ansible.TaskResult{}
 	for _, h := range hosts {
 		if r, ok := read[h.Host]; ok && !r.Recorded {
@@ -187,9 +200,11 @@ func (a *app) compareRun(ctx context.Context, hosts []RecordHost, read map[strin
 			diff = d
 		}
 		byHost[h.Host] = h.Tasks
-		report.Hosts = append(report.Hosts, ansible.Compare(h.Host, objs, h.Tasks, diff))
+		report.Hosts = append(report.Hosts, ansible.Compare(h.Host, objs, h.Tasks, diff, req.Selection))
 	}
-	report.Roles = ansible.RolesCoverage(byHost)
+	if req.Selection == "" {
+		report.Roles = ansible.RolesCoverage(byHost)
+	}
 	return report, nil
 }
 
@@ -388,7 +403,10 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 	if err := json.Unmarshal(b, &req); err != nil {
 		return fmt.Errorf("read the results of the run: %w", err)
 	}
-	report, err := a.compareRun(ctx, req.Hosts, read)
+	if len(req.Playbooks) == 0 {
+		req.Playbooks = ca.playbooks
+	}
+	report, err := a.compareRun(ctx, req, read)
 	if err != nil {
 		return err
 	}
@@ -465,7 +483,7 @@ func (a *app) printReport(w io.Writer, format string, r *CheckReport) error {
 	if format != outputTable {
 		return printObject(w, format, r)
 	}
-	_, err := io.WriteString(w, ansible.CheckText(r.Hosts, r.Roles, notReadText(r.NotRead), r.Unsafe, r.Warnings))
+	_, err := io.WriteString(w, ansible.CheckText(r.Playbooks, r.Selection, r.Hosts, r.Roles, notReadText(r.NotRead), r.Unsafe, r.Warnings))
 	return err
 }
 

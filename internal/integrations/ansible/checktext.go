@@ -5,6 +5,7 @@ package ansible
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -21,8 +22,18 @@ var stateWords = map[string]string{
 // counts and coverage, then each object that is not in sync, then the
 // tasks not tracked and what was left out, by reason; then each role's
 // coverage.
-func CheckText(hosts []HostCheck, roles []RoleCoverage, notRead []string, unsafe []ScanFinding, warnings []string) string {
+func CheckText(playbooks []string, selection string, hosts []HostCheck, roles []RoleCoverage, notRead []string, unsafe []ScanFinding, warnings []string) string {
 	var b strings.Builder
+	switch {
+	case selection != "":
+		fmt.Fprintf(&b, "forgotten: not listed, %s; coverage not computed\n", SelectionText(selection))
+	case len(playbooks) > 0:
+		names := make([]string, len(playbooks))
+		for i, p := range playbooks {
+			names[i] = path.Base(p)
+		}
+		fmt.Fprintf(&b, "forgotten: managed by none of %s\n", strings.Join(names, ", "))
+	}
 	for _, w := range warnings {
 		fmt.Fprintf(&b, "warning: %s\n", w)
 	}
