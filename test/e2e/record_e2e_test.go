@@ -194,6 +194,13 @@ const recordPlaybook = `- name: Configure the app
         dest: "{{ playbook_dir }}/controller.txt"
         content: "local\n"
       when: inventory_hostname == 'controller'
+- name: Password host
+  hosts: pw
+  gather_facts: false
+  tasks:
+    - name: Reach it with its password
+      ansible.builtin.raw: "true"
+      changed_when: false
 `
 
 const recordFailPlaybook = `- name: A run that fails
@@ -223,16 +230,17 @@ func TestAnsibleRecord(t *testing.T) {
 	requirePlaybook(t)
 	lab := newRevertLab(t)
 	other := pickHost(t, true, "debian-12")
-	leases(t, []string{other.name}, []string{hostRevertRocky})
+	leases(t, []string{other.name}, []string{hostRevertRocky, hostPwTwo})
 	h := lab.host(t, hostRevertRocky, nil)
+	pw := newPasswordLab2(t)
 
 	was := strings.TrimSpace(h.root("sysctl -n " + recordSysctlKey))
 	h.cleanup("rm -rf " + recordDir + " " + recordSysctlFile + " && sysctl -w " + recordSysctlKey + "=" + was + " >/dev/null")
 	h.root(fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s && printf 'one\n' >%[1]s/app.conf
 mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev/null`, recordDir, recordSysctlKey, recordSysctlFile))
 
+	// No lemano init: the first recorded run creates the store.
 	e := newEnv(t)
-	e.initStore()
 	key := credentialPath(t, h.target.Credential)
 
 	// The user's own known_hosts: the right key for rec, a wrong one for
@@ -272,23 +280,36 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
     controller:
       ansible_connection: local
       ansible_python_interpreter: "{{ ansible_playbook_python }}"
-`, h.target.Host, key, recordDir, other.conn.Host))
+    pw:
+      ansible_host: %[5]s
+      ansible_password: %[6]s
+      ansible_become_password: %[6]s
+`, h.target.Host, key, recordDir, other.conn.Host, pw.address, pw.password))
 	w.write("site.yml", recordPlaybook)
 	w.write("fail.yml", recordFailPlaybook)
+	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
+	inventory := filepath.Join(w.dir, "hosts.yml")
 
-	// The first run: no target yet, and --limit leaves one host out.
-	out := w.run(nil, 0, "ansible-playbook", "--limit", "rec,wrongkey,controller", "site.yml")
-	t.Logf("ansible-playbook --limit rec,wrongkey,controller site.yml:\n%s", out)
-	if !regexp.MustCompile(`lemano: recorded rec \(generation 1: 2 added, 3 changed; new target; baseline moved\)`).MatchString(out) {
+	// The first run: no store and no target yet, a host whose password is
+	// in the inventory, and --limit leaves one host out.
+	out := w.run(nil, 0, "ansible-playbook", "--limit", "rec,wrongkey,controller,pw", "site.yml")
+	t.Logf("ansible-playbook --limit rec,wrongkey,controller,pw site.yml:\n%s", out)
+	if !regexp.MustCompile(`(?m)^lemano: created your Lemano store \(\S+\) and its key \(\S+\)\. Back up the key: without it this history cannot be read\.$`).MatchString(out) {
+		t.Errorf("no line saying the store was created:\n%s", out)
+	}
+	if !regexp.MustCompile(`lemano: recorded rec \(generation 1: 2 added, 3 changed; new target; baseline moved\), pw \(nothing changed; new target; baseline moved\)`).MatchString(out) {
 		t.Errorf("no line saying what was recorded:\n%s", out)
 	}
 	notRecorded := regexp.MustCompile(`(?m)^lemano: not recorded: .*$`).FindString(out)
-	if !strings.Contains(notRecorded, "controller (not an SSH host") || !strings.Contains(notRecorded, "wrongkey (host key") ||
+	if notRecorded != "lemano: not recorded: controller (not an SSH host), wrongkey (host key changed)" ||
 		strings.Contains(out, "elsewhere") {
 		t.Errorf("not-recorded line %q; elsewhere must not be named:\n%s", notRecorded, out)
 	}
-	if !strings.Contains(out, "[WARNING]: lemano: wrongkey not recorded: host key") {
-		t.Errorf("no warning for the refused host key:\n%s", out)
+	if !regexp.MustCompile(`\[WARNING\]: lemano: wrongkey not recorded: host key changed: .*presented ssh-ed25519 SHA256:.*; if the new key is right, run lemano target rekey wrongkey`).MatchString(out) {
+		t.Errorf("no detailed warning for the refused host key:\n%s", out)
+	}
+	if strings.Contains(out, pw.password) {
+		t.Error("the password host's password is in the output")
 	}
 	names := map[string]bool{}
 	for _, tg := range decode[targetList](t, e.expect(0, "get", "targets", "-o", "json")).Items {
@@ -302,7 +323,7 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	if len(gens) != 2 || gens[1].Trigger != v1alpha1.TriggerRun || gens[1].Run == nil {
 		t.Fatalf("generations = %+v, want the first discovery and the pass after the run", gens)
 	}
-	if r := gens[1].Run; r.Tool != "ansible" || r.Title != "site.yml" || r.Unit != "task" || r.Meta["plays"] != "Configure the app, Second play" {
+	if r := gens[1].Run; r.Tool != "ansible" || r.Title != "site.yml" || r.Unit != "task" || r.Meta["plays"] != "Configure the app, Second play, Password host" {
 		t.Errorf("the run = %+v", r)
 	}
 	if !regexp.MustCompile(`^ansible run site.yml by \S+: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them$`).MatchString(gens[1].Summary) {
@@ -379,15 +400,58 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 		t.Errorf("baseline %d after a failed run, want 2", got)
 	}
 
+	// Between runs: a hand change, found by lemano ansible discover from
+	// the inventory, with no target file, and undone by lemano ansible
+	// revert.
+	h.root("printf 'by hand\\n' >" + recordDir + "/app.conf")
+	found := e.expect(0, "ansible", "discover", "-i", inventory, "rec")
+	t.Logf("lemano ansible discover -i hosts.yml rec:\n%s", found.output())
+	gens = recordHistory(e, "rec")
+	if len(gens) != 5 || gens[4].Trigger != "discover" {
+		t.Fatalf("after lemano ansible discover: %+v", gens)
+	}
+	hand := decode[v1alpha1.Diff](t, e.expect(0, "diff", "rec", "3", "4", "-o", "json"))
+	if !slices.Contains(hand.Objects.Changed, "File/"+recordDir+"/app.conf") {
+		t.Errorf("the hand change was not found: %+v", hand.Objects)
+	}
+	e.expect(2, "ansible", "discover", "-f", "x")
+	preview := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "3", recordDir+"/app.conf", "--dry-run")
+	undone := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "3", recordDir+"/app.conf", "--auto-approve")
+	t.Logf("lemano ansible revert --dry-run:\n%s\nlemano ansible revert --auto-approve:\n%s", preview.output(), undone.output())
+	if got := h.content(recordDir + "/app.conf"); got != "three\n" {
+		t.Errorf("app.conf after the revert: %q, want generation 3's", got)
+	}
+
 	// The plugin as a single file, with lemano missing: a warning, and
 	// the play succeeds.
+	n := len(recordHistory(e, "rec"))
 	w.config("record", true)
 	out = w.run([]string{"LEMANO_ANSIBLE_LEMANO=/nonexistent/lemano"}, 0, "ansible-playbook", "--limit", "rec", "site.yml")
 	if !strings.Contains(out, "lemano: this run is not recorded: /nonexistent/lemano not found") ||
-		!strings.Contains(out, "lemano: not recorded: /nonexistent/lemano not found") {
+		!strings.Contains(out, "lemano: not recorded: /nonexistent/lemano not found\n") {
 		t.Errorf("no warning that lemano is missing:\n%s", out)
 	}
-	if n := len(recordHistory(e, "rec")); n != 4 {
-		t.Errorf("a run without lemano wrote %d generations", n-4)
+	if got := len(recordHistory(e, "rec")); got != n {
+		t.Errorf("a run without lemano wrote %d generations", got-n)
+	}
+
+	// A store sealed by a passphrase that is not set: the run succeeds,
+	// and the end line and the warning name the cause and the fix. No
+	// other store is made beside it.
+	sealed := newEnv(t)
+	sealed.vars = append(sealed.vars, "LEMANO_PASSPHRASE=correct horse battery staple")
+	sealed.initStore()
+	sealed.vars = sealed.vars[:len(sealed.vars)-1]
+	sealed.setenv("LEMANO_SSH_CONFIG", e.sshConfigPath())
+	w.e = sealed
+	w.config("lemano.lemano.record", false)
+	out = w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
+	t.Logf("a passphrase store with no passphrase:\n%s", out)
+	if !strings.Contains(out, "lemano: not recorded: the store cannot be opened\n") ||
+		!regexp.MustCompile(`\[WARNING\]: lemano: this run is not recorded: the store cannot be opened \(.*\): set LEMANO_PASSPHRASE`).MatchString(out) {
+		t.Errorf("no cause and fix for a store that cannot be opened:\n%s", out)
+	}
+	if strings.Contains(out, "created your Lemano store") {
+		t.Error("a second store was made beside the passphrase store")
 	}
 }
