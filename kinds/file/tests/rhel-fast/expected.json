@@ -1,0 +1,83 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app/app.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "app",
+        "sha256": "f352615d5d6e7fc320a2a9280f24213f00dbb64b100f5ba91af379fcd7af44f6",
+        "size": 7,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/gone",
+      "status": {
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "app",
+        "type": "missing"
+      }
+    },
+    {
+      "id": "/usr/bin/link",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0777",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "app",
+        "target": "other",
+        "type": "symlink"
+      }
+    },
+    {
+      "id": "/usr/lib/app/data",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "app",
+        "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+        "size": 2,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

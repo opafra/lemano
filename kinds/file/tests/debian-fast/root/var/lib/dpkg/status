@@ -1,0 +1,13 @@
+Package: openssh-server
+Status: install ok installed
+Conffiles:
+ /etc/ssh/sshd_config 22222222222222222222222222222222
+ /etc/default/ssh ede302827fb86697e6bac4697ea7cb4a
+Description: secure shell server
+
+Package: cron
+Status: install ok installed
+Conffiles:
+ /etc/cron.daily/removed 33333333333333333333333333333333
+ /etc/cron.daily/old 44444444444444444444444444444444 obsolete
+Description: process scheduling daemon

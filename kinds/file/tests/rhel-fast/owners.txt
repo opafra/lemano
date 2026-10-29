@@ -1,0 +1,5 @@
+/etc/app/app.conf	app
+/etc/app/gone	app
+/usr/bin/tool	app
+/usr/bin/link	app
+/usr/lib/app/data	app

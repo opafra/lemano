@@ -1,0 +1,12 @@
+{
+  "description": "The fast check on the Debian family: only the listed files are checked, against dpkg's md5sums files and the conffiles of its status file, and dpkg --verify never runs. A changed conffile, an unchanged one, a missing conffile, a changed package file outside the configuration locations, an unchanged one, an obsolete conffile left unchecked, and missing documentation that dpkg's path filters kept out",
+  "env": {
+    "LEMANO_PACKAGE_CHECK": "fast",
+    "LEMANO_PACKAGE_CHECK_PATHS": "/etc/default/ssh\n/etc/ssh/sshd_config\n/etc/cron.daily/removed\n/etc/cron.daily/old\n/usr/lib/tmpfiles.d/x.conf\n/usr/bin/tool\n/usr/share/doc/foo/README"
+  },
+  "tools": {
+    "dpkg": { "exit": 2 },
+    "dpkg-query": { "stdout": "owners.txt", "exit": 1 }
+  },
+  "normalize": ["owner", "group", "mtime", "atime"]
+}

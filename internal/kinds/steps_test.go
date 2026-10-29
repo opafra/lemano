@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"flag"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -54,6 +55,9 @@ type stepCase struct {
 	// Hide lists basic tools left out of PATH, to test a host without
 	// them.
 	Hide []string `json:"hide"`
+	// Env sets variables of the step's environment, such as the engine's
+	// settings for the package check.
+	Env map[string]string `json:"env"`
 }
 
 type fakeTool struct {
@@ -90,7 +94,7 @@ type stepError struct {
 // basicTools are the commands a step may use without faking them.
 var basicTools = []string{
 	"sh", "awk", "sed", "grep", "base64", "tr", "sort", "cut", "uniq", "readlink", "cat",
-	"wc", "head", "tail", "date", "find", "stat", "sha256sum", "id", "uname", "timeout",
+	"wc", "head", "tail", "date", "find", "stat", "sha256sum", "md5sum", "id", "uname", "timeout",
 	"env", "ls", "basename", "dirname", "xargs", "od", "printf",
 }
 
@@ -295,6 +299,9 @@ func execStepCase(t *testing.T, set *Set, k *Kind, dir string) (stepCase, []byte
 	cmd.Env = []string{
 		"PATH=" + bin, "LC_ALL=C", "LEMANO_KIND=" + k.Name, "LEMANO_OP=discover",
 		"LEMANO_ROOT=" + root, "LEMANO_COMMAND_TIMEOUT=60", "LEMANO_CASE=" + caseDir,
+	}
+	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
+		cmd.Env = append(cmd.Env, name+"="+c.Env[name])
 	}
 	cmd.Stdin = nil
 	var stderr bytes.Buffer

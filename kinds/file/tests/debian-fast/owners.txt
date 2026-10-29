@@ -1,0 +1,5 @@
+openssh-server: /etc/ssh/sshd_config
+openssh-server: /etc/default/ssh
+cron: /etc/cron.daily/removed
+foo: /usr/lib/tmpfiles.d/x.conf
+foo: /usr/share/doc/foo/README

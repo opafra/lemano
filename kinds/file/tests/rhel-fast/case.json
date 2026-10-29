@@ -1,0 +1,21 @@
+{
+  "description": "The fast check on the RHEL family: only the listed files are checked, against rpm's file digests (upper case is accepted) and link targets, and rpm -Va never runs. A changed configuration file, a missing one, an unchanged file, a link whose target changed, a changed package file outside the configuration locations, an absent ghost file, a file rpm did not install, and a file of the package that is not listed",
+  "env": {
+    "LEMANO_PACKAGE_CHECK": "fast",
+    "LEMANO_PACKAGE_CHECK_PATHS": "/etc/app/app.conf\n/etc/app/gone\n/usr/bin/tool\n/usr/bin/link\n/usr/lib/app/data\n/var/log/app.log\n/usr/share/locale/fr/app.mo\n/usr/lib/none"
+  },
+  "tools": {
+    "rpm": {
+      "args": {
+        "-qf *": { "stdout": "rpmqf.txt", "exit": 1 },
+        "-q --qf *": { "stdout": "files.txt" },
+        "-qa *": { "stdout": "owners.txt" }
+      },
+      "exit": 2
+    }
+  },
+  "links": {
+    "usr/bin/link": "other"
+  },
+  "normalize": ["owner", "group", "mtime", "atime"]
+}

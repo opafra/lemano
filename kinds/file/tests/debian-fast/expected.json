@@ -1,0 +1,131 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/cron.daily/removed",
+      "status": {
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "cron",
+        "type": "missing"
+      }
+    },
+    {
+      "id": "/etc/default",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/default/ssh",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": false,
+        "packageOwner": "openssh-server",
+        "sha256": "2ba06c8f5ab323208b8ae3cb60ab1942f8502ac6531f89f22d6609613295b077",
+        "size": 11,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/dpkg",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/dpkg/dpkg.cfg.d",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/dpkg/dpkg.cfg.d/excludes",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "30f5247d2dd423e92dc3f721c5ddfa0f4a13ee8de5d66b783c41213e4242b4d2",
+        "size": 157,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/ssh",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/ssh/sshd_config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "openssh-server",
+        "sha256": "e807422bad84e7926a98fb262153b3d9c84244080e69b0e5d20446c183ffafc4",
+        "size": 8,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/usr/lib/tmpfiles.d/x.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "foo",
+        "sha256": "0e90c502b857862c2c70995d2a846cf635b166757a7e81e460af5ce34e59340b",
+        "size": 9,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

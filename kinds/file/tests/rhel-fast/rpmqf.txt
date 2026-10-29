@@ -1,0 +1,2 @@
+app-1.0-1.el9.x86_64
+file /usr/lib/none is not owned by any package

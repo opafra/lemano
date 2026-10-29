@@ -9,7 +9,20 @@
 #   - each user's authorized_keys files, at the paths sshd uses;
 #   - the paths the target adds (LEMANO_INCLUDE_PATHS);
 #   - any file the package manager reports as changed or missing,
-#     wherever it is (dpkg --verify, rpm -Va).
+#     wherever it is.
+#
+# Which package files are checked depends on LEMANO_PACKAGE_CHECK:
+#
+#   full  the package manager's own check (dpkg --verify, rpm -Va), which
+#         reads every file of every package, at the lowest priority the
+#         host offers (the default);
+#   fast  only the files in LEMANO_PACKAGE_CHECK_PATHS (one path per
+#         line), whose digest is compared with the package database's:
+#         dpkg's md5sums files and the conffiles of its status file, or
+#         rpm's file digests and link targets. The engine lists the
+#         files whose metadata changed since the previous pass; the
+#         others are known unchanged;
+#   off   none: no file says whether it differs from its package.
 #
 # For each it prints the metadata and, for a regular file it can read,
 # the SHA-256 of its content. It never prints content: the engine fetches
@@ -57,16 +70,136 @@ elif command -v rpm >/dev/null 2>&1; then
 	adapter=rhel
 fi
 
+check=${LEMANO_PACKAGE_CHECK:-full}
+case $check in
+full | fast | off) ;;
+*) check=full ;;
+esac
+
+# fast_verify: checks the files in LEMANO_PACKAGE_CHECK_PATHS against the
+# package database and prints, for each that differs, a line in the form
+# the package manager's own check prints (rpm's verify format): "..5"
+# for a digest that differs, "....L" for a link target that differs,
+# "..?" for a file that could not be read, "missing" for a file that is
+# gone. A path the database has no digest for is not reported.
+fast_verify() {
+	[ -n "${LEMANO_PACKAGE_CHECK_PATHS:-}" ] || return 0
+	case $adapter in
+	debian)
+		# The expected MD5 of each path: dpkg's md5sums files (paths
+		# without their leading "/"), then the conffiles of its status
+		# file, which md5sums files leave out.
+		fv_want=$(
+			{
+				printf '%s\n' "$LEMANO_PACKAGE_CHECK_PATHS" | awk 'NF { print "P\t" $0 }'
+				find "$root/var/lib/dpkg/info" -maxdepth 1 -name '*.md5sums' -exec awk '{ print "M\t" $0 }' {} + 2>/dev/null || :
+				awk '/^Conffiles:/ { c = 1; next } /^[^ ]/ { c = 0 } c && /^ \// { print "C\t" substr($0, 2) }' \
+					"$root/var/lib/dpkg/status" 2>/dev/null || :
+			} | awk -F '\t' '
+				$1 == "P" { want[substr($0, 3)] = 1; next }
+				$1 == "M" {
+					line = substr($0, 3)
+					p = "/" substr(line, 35)
+					if ((p in want) && !(p in sum)) sum[p] = "1\t" substr(line, 1, 32)
+					next
+				}
+				$1 == "C" {
+					n = split(substr($0, 3), f, " ")
+					if (n >= 2 && f[n] == "obsolete") { gone[f[1]] = 1; next }
+					if (n < 2 || f[2] == "newconffile") next
+					if ((f[1] in want) && !(f[1] in sum)) sum[f[1]] = "1\t" f[2]
+				}
+				# A path without a digest (a directory, a link) is still
+				# reported when it is gone, as dpkg --verify does.
+				END { for (p in want) if (!(p in gone)) print "W\t" ((p in sum) ? sum[p] : "1\t") "\t\t0\t" p }'
+		) || fv_want=
+		;;
+	rhel)
+		# The packages that own the paths, then their files: the digest
+		# algorithm (rpm's numbers), the digest or the link target, the
+		# file flags and the file state.
+		fv_pkgs=$(printf '%s\n' "$LEMANO_PACKAGE_CHECK_PATHS" | awk 'NF' | tr '\n' '\0' |
+			xargs -0 -r rpm -qf --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' -- 2>/dev/null | awk '!/ / && NF' | sort -u) || fv_pkgs=
+		fv_want=$(
+			{
+				printf '%s\n' "$LEMANO_PACKAGE_CHECK_PATHS" | awk 'NF { print "P\t" $0 }'
+				if [ -n "$fv_pkgs" ]; then
+					printf '%s\n' "$fv_pkgs" | xargs -r rpm -q --qf '[R\t%{FILENAMES}\t%{=FILEDIGESTALGO}\t%{FILEDIGESTS}\t%{FILELINKTOS}\t%{FILEFLAGS}\t%{FILESTATES}\n]' -- 2>/dev/null || :
+				fi
+			} | awk -F '\t' '
+				$1 == "P" { want[substr($0, 3)] = 1; next }
+				$1 == "R" && ($2 in want) && !($2 in seen) && ($7 == 0 || $7 == "normal") {
+					seen[$2] = 1
+					algo = ($3 == "" || $3 == "(none)") ? 1 : $3
+					# A ghost file (flag 64) may be absent.
+					print "W\t" algo "\t" $4 "\t" $5 "\t" (int($6 / 64) % 2) "\t" $2
+				}'
+		) || fv_want=
+		;;
+	*) return 0 ;;
+	esac
+	[ -n "$fv_want" ] || return 0
+	# The type (and link target) of each path, and the digests of the
+	# regular files, by algorithm. find and the digest tools exit with an
+	# error for a path that is gone or cannot be read: the comparison
+	# below tells those apart.
+	{
+		printf '%s\n' "$fv_want"
+		printf '%s\n' "$fv_want" | awk -F '\t' -v root="$root" '{ printf "%s%s%c", root, $6, 0 }' |
+			xargs -0 -r sh -c 'exec find "$@" -maxdepth 0 -printf "Y\t%y\t%l\t%p\n"' sh 2>/dev/null || :
+		for fv_tool in 1:md5sum 2:sha1sum 8:sha256sum 9:sha384sum 10:sha512sum 11:sha224sum; do
+			fv_algo=${fv_tool%%:*}
+			fv_tool=${fv_tool#*:}
+			command -v "$fv_tool" >/dev/null 2>&1 || continue
+			printf '%s\n' "$fv_want" | awk -F '\t' -v a="$fv_algo" -v root="$root" '$2 == a && $3 != "" { printf "%s%s%c", root, $6, 0 }' |
+				xargs -0 -r "$fv_tool" -- 2>/dev/null | awk -v a="$fv_algo" '
+					# A name with a backslash or a line break is escaped:
+					# it is left unchecked.
+					substr($0, 1, 1) != "\\" {
+						k = index($0, "  ")
+						print "H\t" a "\t" substr($0, 1, k - 1) "\t" substr($0, k + 2)
+					}' || :
+		done
+	} | awk -F '\t' -v root="$root" '
+		$1 == "W" { n++; path[n] = $6; algo[n] = $2; digest[n] = tolower($3); link[n] = $4; ghost[n] = $5; next }
+		$1 == "Y" { p = substr($0, length($1 $2 $3) + 4 + length(root)); type[p] = $2; target[p] = $3; next }
+		$1 == "H" { p = substr($0, length($1 $2 $3) + 4 + length(root)); got[p] = tolower($3) }
+		END {
+			for (i = 1; i <= n; i++) {
+				p = path[i]
+				if (!(p in type)) {
+					if (!ghost[i]) print "missing     " p
+					continue
+				}
+				if (link[i] != "") {
+					if (type[p] != "l" || target[p] != link[i]) print "....L....  " p
+					continue
+				}
+				if (digest[i] == "") continue
+				if (!(p in got)) { print "..?......  " p; continue }
+				if (got[p] != digest[i]) print "..5......  " p
+			}
+		}'
+}
+
 # 1. What the package manager reports as changed: one line per path,
 # "V", a flag and the path. The flags: m, the content differs from the
 # package's; x, missing; u, not checked (the file could not be read);
 # d, missing as far as it can tell, for lack of privilege.
 verify_ok=0
 verified=
+# The full check reads every package file: it runs at the lowest
+# priority, so as not to slow the host's own work.
+low=$(lemano_low_priority)
 case $adapter in
 debian)
 	rc=0
-	out=$(lemano_with_timeout "$verify_time" dpkg --verify --verify-format rpm 2>/dev/null) || rc=$?
+	# shellcheck disable=SC2086 # low is a list of words
+	case $check in
+	full) out=$(lemano_with_timeout "$verify_time" $low dpkg --verify --verify-format rpm 2>/dev/null) || rc=$? ;;
+	fast) out=$(fast_verify) || rc=$? ;;
+	*) out= ;;
+	esac
 	# dpkg's path filters, in the order dpkg reads them: the main file,
 	# then the fragments whose names are letters, digits, "_" and "-".
 	filters=$(
@@ -90,7 +223,12 @@ debian)
 	;;
 rhel)
 	rc=0
-	out=$(lemano_with_timeout "$verify_time" rpm -Va 2>/dev/null) || rc=$?
+	# shellcheck disable=SC2086 # low is a list of words
+	case $check in
+	full) out=$(lemano_with_timeout "$verify_time" $low rpm -Va 2>/dev/null) || rc=$? ;;
+	fast) out=$(fast_verify) || rc=$? ;;
+	*) out= ;;
+	esac
 	filters=
 	;;
 *)
@@ -99,7 +237,7 @@ rhel)
 	filters=
 	;;
 esac
-if [ "$adapter" != none ]; then
+if [ "$adapter" != none ] && [ "$check" != off ]; then
 	case $rc in
 	0 | 1) verify_ok=1 ;;
 	124 | 137) lemano_emit_error File "verify" "the package manager's check stopped after ${verify_time}s" ;;

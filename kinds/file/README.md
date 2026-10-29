@@ -16,9 +16,9 @@ The absolute path.
   (`AuthorizedKeysFile` from `sshd -T`, which needs root; without root,
   sshd's default `.ssh/authorized_keys .ssh/authorized_keys2`);
 - the paths the target adds in `spec.discovery.includePaths`;
-- any file the package manager reports as changed, wherever it is
-  (`dpkg --verify`, `rpm -Va`), for example a vendor unit edited in
-  `/usr/lib/systemd/system`.
+- any file a package installed that differs from the package's copy,
+  wherever it is, for example a vendor unit edited in
+  `/usr/lib/systemd/system` (see [Package files](#package-files)).
 
 It does not read `/run`, data under `/var` and `/home` (other than the
 cron spool and `authorized_keys`), or `/opt` and `/srv`.
@@ -94,13 +94,51 @@ root) and the pass stays complete.
 - A path with a line break in its name is not read; one error counts
   them.
 
+## Package files
+
+The package manager's own check (`dpkg --verify`, `rpm -Va`) reads every
+file of every package: seconds on a small server, minutes on a large one.
+It runs on a target's first pass, then once per
+`spec.discovery.packageCheckInterval` (24 hours by default), and on
+`lemano discover --full-package-check`; at the lowest priority the host
+offers (`nice -n 19`, and `ionice -c3` when the kernel takes it). It never
+runs in a pass taken around another tool's run (a recorded Ansible
+playbook) nor in the passes of a revert.
+
+Every other pass is fast. Before the read step, the engine lists the files
+the installed packages own (dpkg's file lists, rpm's database) with their
+size, modification and change times in nanoseconds, inode, mode, owner and
+group, and compares them with what the previous pass listed. The table it
+compares with is kept in the store, sealed like the rest, one per target;
+nothing is written on the host. The read step then checks against the
+package database only:
+
+- the files whose metadata differs, and those that appeared or are gone;
+- the files found changed or missing before;
+- the files whose times are within a second of the previous listing,
+  which a later change could have left with the same times.
+
+A file is checked by comparing its digest with dpkg's md5sums files (and
+the conffiles of dpkg's status file), or with rpm's file digests and link
+targets. A change that sets the modification time back still moves the
+change time, which only the kernel sets. What the fast check misses is a
+change made with the clock or the file system's times set back on
+purpose, by root: the next full check finds it.
+
+A pass whose read of the File kind fails keeps the stored table, so the
+files it did not check are checked by the next pass. On a target's first
+pass taken around another tool's run, before any full check, only the
+package files under the places walked are checked; `lemano discover`
+shows when the full check last ran (`packageCheck` in `-o json`).
+
 ## Limits
 
 - `packageOwner` comes from the package database; a file a package's
   scripts created (Debian's `/etc/ssh/sshd_config`, written by ucf) is
   owned by no package.
 - `dpkg --verify` checks content only: a package file's mode and owner
-  are not compared with the package's.
+  are not compared with the package's. The fast check compares content
+  and link targets on both families.
 
 ## Tests
 
