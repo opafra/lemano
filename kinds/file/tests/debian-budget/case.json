@@ -1,0 +1,15 @@
+{
+  "description": "The full check has a time budget of its own (LEMANO_PACKAGE_CHECK_TIME): a dpkg --verify that takes longer than the step's share (three quarters of a 4-second step, at least 5 seconds) but less than the budget completes, and the result is that of the debian case",
+  "env": { "LEMANO_COMMAND_TIMEOUT": "4", "LEMANO_PACKAGE_CHECK_TIME": "15" },
+  "tools": {
+    "dpkg-query": { "stdout": "owners.txt", "exit": 1 }
+  },
+  "modes": {
+    "etc/sudoers": "0440",
+    "var/spool/cron/crontabs": "1730"
+  },
+  "links": {
+    "etc/localtime": "/usr/share/zoneinfo/Etc/UTC"
+  },
+  "normalize": ["owner", "group", "mtime", "atime"]
+}

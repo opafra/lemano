@@ -1,0 +1,287 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/cron.daily/removed",
+      "status": {
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "cron",
+        "type": "missing"
+      }
+    },
+    {
+      "id": "/etc/default",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/default/ssh",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": false,
+        "packageOwner": "openssh-server",
+        "sha256": "2ba06c8f5ab323208b8ae3cb60ab1942f8502ac6531f89f22d6609613295b077",
+        "size": 11,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/dpkg",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/dpkg/dpkg.cfg.d",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/dpkg/dpkg.cfg.d/excludes",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "30f5247d2dd423e92dc3f721c5ddfa0f4a13ee8de5d66b783c41213e4242b4d2",
+        "size": 157,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/hosts",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "02c82a9ffce44f1517b0b64380e11ea41d15812267a0fbff97221b5a6921df50",
+        "size": 20,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/ld.so.conf.d",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/ld.so.conf.d/x86_64-linux-gnu.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": false,
+        "packageOwner": "libc6:i386, libc6:amd64",
+        "sha256": "10d473fdf0015247242e0c5a3b2d63367d857cdf8bf10c561309654ce689cff3",
+        "size": 26,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/localtime",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0777",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "target": "/usr/share/zoneinfo/Etc/UTC",
+        "type": "symlink"
+      }
+    },
+    {
+      "id": "/etc/passwd",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "6c84f2e990a2b372c8327633c069aefdc9e91da9e5ea0fc7c9fff3303498278d",
+        "size": 185,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/ssh",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/ssh/sshd_config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "openssh-server",
+        "sha256": "44c91857f34b1ec68e246ebcbad66c4b9380b41c3490c719bdfd6696ba7b40b5",
+        "size": 19,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/sudoers",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0440",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageOwner": "sudo",
+        "sha256": "553123545395f6f5806ae71f8f0a7650d78f0e4a0bfb7b08619bb51190971ae7",
+        "size": 23,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/authorized_keys",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "c35446348af8cd80c56b09d65acc607624277c9117bbbe823686ea7e13dea754",
+        "size": 95,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/usr/lib/tmpfiles.d/x.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "x",
+        "sha256": "206334a73849a727ef319753ce1a40016127cfb7c71e105c6eaa09f7766c143d",
+        "size": 26,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/usr/local/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/usr/local/etc/app.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "e44b99bc2fab62760c07e9ffad5eb213ed59204a1ae1aba00ad73937df7debff",
+        "size": 10,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/usr/share/doc/foo/copyright",
+      "status": {
+        "ownership": "package",
+        "packageModified": true,
+        "packageOwner": "foo",
+        "type": "missing"
+      }
+    },
+    {
+      "id": "/var/spool/cron/crontabs",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "1730",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/var/spool/cron/crontabs/alice",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "c831c1fc52d60953a36860f066aa7d6a40141c0688e79713b33fd79ae8cf1ed2",
+        "size": 32,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

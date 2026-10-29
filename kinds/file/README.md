@@ -100,8 +100,11 @@ The package manager's own check (`dpkg --verify`, `rpm -Va`) reads every
 file of every package: seconds on a small server, minutes on a large one.
 It runs on a target's first pass, then once per
 `spec.discovery.packageCheckInterval` (24 hours by default), and on
-`lemano discover --full-package-check`; at the lowest priority the host
-offers (`nice -n 19`, and `ionice -c3` when the kernel takes it). It never
+`lemano discover --full-package-check`; at a low priority (`nice -n 19`,
+and `ionice -c2 -n7`, the lowest level of the best-effort class, when the
+kernel takes it: the idle class could wait without end on a busy disk),
+and with a time budget of its own, half the pass's time limit (5 minutes
+by default) instead of the step's. It never
 runs in a pass taken around another tool's run (a recorded Ansible
 playbook) nor in the passes of a revert.
 

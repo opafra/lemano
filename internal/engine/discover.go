@@ -418,14 +418,15 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	}
 	checkMode, checkPaths := p.pkg.inventoryEnv()
 	script, err := discovery.InventoryScript(discovery.InventoryOptions{
-		PassID:            p.rec.ID,
-		Helpers:           e.kinds.Helpers(),
-		Steps:             steps,
-		StepTimeout:       timeouts.Command,
-		IncludePaths:      p.target.Discovery.IncludePaths,
-		ExcludePaths:      p.target.Discovery.ExcludePaths,
-		PackageCheck:      checkMode,
-		PackageCheckPaths: checkPaths,
+		PassID:              p.rec.ID,
+		Helpers:             e.kinds.Helpers(),
+		Steps:               steps,
+		StepTimeout:         timeouts.Command,
+		IncludePaths:        p.target.Discovery.IncludePaths,
+		ExcludePaths:        p.target.Discovery.ExcludePaths,
+		PackageCheck:        checkMode,
+		PackageCheckPaths:   checkPaths,
+		PackageCheckTimeout: fullCheckBudget(timeouts),
 	})
 	if err != nil {
 		return err

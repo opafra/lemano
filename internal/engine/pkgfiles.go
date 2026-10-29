@@ -354,6 +354,16 @@ func (p *pass) listPackageFiles(ctx context.Context, sess connector.Session) (*p
 	return parsePackageListing(got.List)
 }
 
+// fullCheckBudget is the full check's own time budget: half the pass's
+// time limit (5 minutes by default), never less than the time limit per
+// step. The full check runs rarely and reads every package file, which
+// on a large server takes minutes; the other half of the pass is left
+// to the other steps and the scripts after the inventory. The pass's
+// limit still bounds everything.
+func fullCheckBudget(t connector.Timeouts) time.Duration {
+	return max(t.Pass/2, t.Command)
+}
+
 // inventoryEnv returns the File kind's settings for the check.
 func (pc *packageCheck) inventoryEnv() (mode string, paths []string) {
 	switch {

@@ -1,0 +1,11 @@
+#!/bin/sh
+# dpkg --verify that takes 7 seconds: longer than three quarters of the
+# 4-second step, within the 15-second budget of the full check.
+case "$*" in
+--verify*)
+	/bin/sleep 7
+	cat "$LEMANO_CASE/verify.txt"
+	exit 1
+	;;
+esac
+exit 2

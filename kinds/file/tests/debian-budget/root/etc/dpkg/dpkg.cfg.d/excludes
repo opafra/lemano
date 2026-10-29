@@ -1,0 +1,4 @@
+# Leave out documentation, but keep the copyright files.
+path-exclude /usr/share/doc/*
+path-include /usr/share/doc/*/copyright
+path-exclude=/usr/share/man/*

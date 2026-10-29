@@ -1,0 +1,7 @@
+??5?????? c /etc/ssh/sshd_config
+????????? c /etc/sudoers
+missing   c /etc/cron.daily/removed
+missing     /usr/share/doc/foo/README
+missing     /usr/share/man/man1/foo.1.gz
+missing     /usr/share/doc/foo/copyright
+??5??????   /usr/lib/tmpfiles.d/x.conf

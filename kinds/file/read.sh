@@ -14,8 +14,8 @@
 # Which package files are checked depends on LEMANO_PACKAGE_CHECK:
 #
 #   full  the package manager's own check (dpkg --verify, rpm -Va), which
-#         reads every file of every package, at the lowest priority the
-#         host offers (the default);
+#         reads every file of every package, at a low priority and in
+#         its own time budget (the default);
 #   fast  only the files listed on the step's standard input (one path
 #         per line; the list may be long, and so is never passed in the
 #         environment or as an argument), whose digest is compared with the package database's:
@@ -56,9 +56,15 @@ root=${LEMANO_ROOT:-}
 nl='
 '
 step_time=${LEMANO_COMMAND_TIMEOUT:-60}
-# The package manager's check reads every file of every package: it may
-# use three quarters of the step's time, and the walk the rest.
+# The package manager's full check reads every file of every package: it
+# has the time LEMANO_PACKAGE_CHECK_TIME gives it (seconds), its own
+# budget, which the engine adds to the step's time limit; without it,
+# three quarters of the step's time, and the walk the rest.
 verify_time=$((step_time * 3 / 4))
+case ${LEMANO_PACKAGE_CHECK_TIME:-} in
+'' | *[!0-9]*) ;;
+*) verify_time=$LEMANO_PACKAGE_CHECK_TIME ;;
+esac
 if [ "$verify_time" -lt 5 ]; then
 	verify_time=5
 fi
@@ -205,7 +211,7 @@ fast_verify() {
 # d, missing as far as it can tell, for lack of privilege.
 verify_ok=0
 verified=
-# The full check reads every package file: it runs at the lowest
+# The full check reads every package file: it runs at a low
 # priority, so as not to slow the host's own work.
 low=$(lemano_low_priority)
 case $adapter in

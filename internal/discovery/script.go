@@ -72,6 +72,11 @@ type InventoryOptions struct {
 	// File step on its standard input, one per line.
 	PackageCheck      string
 	PackageCheckPaths []string
+	// PackageCheckTimeout is the full check's own time budget, rounded up
+	// to whole seconds: the File step then gets it on top of the time
+	// limit per step, as LEMANO_PACKAGE_CHECK_TIME. Zero leaves the full
+	// check within the step's limit.
+	PackageCheckTimeout time.Duration
 }
 
 // InventoryScript returns the first script of a pass, ready to be sent to
@@ -134,6 +139,16 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 				b.WriteString(" " + shellQuote(p))
 			}
 			b.WriteString(" | lemano_run_input " + s.Kind + " " + shellQuote(s.Script) + "\n")
+			continue
+		}
+		if s.Kind == ContentKind && o.PackageCheck != "fast" && o.PackageCheck != "off" && o.PackageCheckTimeout > 0 {
+			// The full check runs rarely and reads every package file: it
+			// has a budget of its own, in a subshell so that the larger
+			// limit holds for this step only.
+			budget := int64(math.Ceil(o.PackageCheckTimeout.Seconds()))
+			b.WriteString("(\nLEMANO_PACKAGE_CHECK_TIME=" + strconv.FormatInt(budget, 10) +
+				"\nLEMANO_COMMAND_TIMEOUT=$((LEMANO_COMMAND_TIMEOUT + LEMANO_PACKAGE_CHECK_TIME))" +
+				"\nexport LEMANO_PACKAGE_CHECK_TIME LEMANO_COMMAND_TIMEOUT\nlemano_run " + s.Kind + " " + shellQuote(s.Script) + "\n)\n")
 			continue
 		}
 		b.WriteString("lemano_run " + s.Kind + " " + shellQuote(s.Script) + "\n")

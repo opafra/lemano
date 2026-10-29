@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestLongPackageCheckList: the fast check's list reaches the File step on
@@ -49,6 +50,34 @@ lemano_emit_error File count "$n"`
 		}
 		if strings.Contains(out, "\tFile\t\t") {
 			t.Errorf("%s: the step failed:\n%.2000s", sh, out)
+		}
+	}
+}
+
+// TestFullCheckBudget: a pass that runs the full check gives the File
+// step the check's own budget on top of the step's limit, for that step
+// only; a fast pass does not.
+func TestFullCheckBudget(t *testing.T) {
+	set := builtinKinds(t)
+	steps := []Step{{Kind: "Sysctl", Script: "true"}, {Kind: ContentKind, Script: "true"}}
+	for _, c := range []struct {
+		check string
+		want  bool
+	}{{"full", true}, {"", true}, {"fast", false}, {"off", false}} {
+		script, err := InventoryScript(InventoryOptions{
+			PassID: testPass, Helpers: set.Helpers(), Steps: steps,
+			PackageCheck: c.check, PackageCheckTimeout: 5 * time.Minute,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(script)
+		got := strings.Contains(s, "(\nLEMANO_PACKAGE_CHECK_TIME=300\nLEMANO_COMMAND_TIMEOUT=$((LEMANO_COMMAND_TIMEOUT + LEMANO_PACKAGE_CHECK_TIME))")
+		if got != c.want {
+			t.Errorf("check %q: budget in the script = %v, want %v", c.check, got, c.want)
+		}
+		if strings.Count(s, "LEMANO_PACKAGE_CHECK_TIME=") > 1 || strings.Contains(s, "lemano_run Sysctl 'true'\n)") {
+			t.Errorf("check %q: the budget reaches another step:\n%s", c.check, s[strings.Index(s, "lemano_header"):])
 		}
 	}
 }
