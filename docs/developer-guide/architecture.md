@@ -21,20 +21,30 @@ and a read step in POSIX `sh` (`read.sh`). The kinds are embedded in the
 binary and checked when the engine starts. [Kinds](../reference/kinds.md)
 lists the eleven that exist and what each reads.
 
-A pass runs two scripts on the same connection, and two more when it
+A pass runs three scripts on the same connection, and two more when it
 needs them:
 
-1. **Inventory.** The facts step, then each kind's read step in a fixed
+1. **Package files.** The files the installed packages own (dpkg's file
+   lists, rpm's database) with their size, times, inode, mode and owner,
+   never their content. The engine compares them with the table the
+   previous pass left in the store (`package_files`, sealed, the latest
+   only) and passes the File kind the files to check against the package
+   database. The package manager's full check, which reads every package
+   file, runs instead on a target's first pass, once per
+   `spec.discovery.packageCheckInterval` and on `--full-package-check`,
+   never in a pass around another tool's run or a revert
+   (`internal/engine/pkgfiles.go`).
+2. **Inventory.** The facts step, then each kind's read step in a fixed
    order, each in a shell of its own under the time limit per step, with
    the helper library (`kinds/helpers.sh`) in front. Files are reported
    with their metadata and a plain SHA-256, never their content.
-2. **Data**, on the RHEL family only: dnf's history database and its
+3. **Data**, on the RHEL family only: dnf's history database and its
    write-ahead log, which the engine reads in memory for the `manual`
    field of `Package` and never stores.
-3. **Content.** The engine compares each file's hash with the content the
+4. **Content.** The engine compares each file's hash with the content the
    store already holds and fetches only the rest, in 48 KiB chunks. A host
    that did not change sends no content.
-4. **Evidence**, only when the pass found changes: the host's package
+5. **Evidence**, only when the pass found changes: the host's package
    logs, sudo's and sshd's journal messages and auditd's records (when its
    rules are already in place) since the previous pass, from which the
    engine attributes each change (`internal/attribution`). Command lines

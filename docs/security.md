@@ -198,6 +198,14 @@ written to only when you run `lemano revert`, described below. The login
 account is a dedicated one (`lemano` by default) that escalates with
 `sudo -n` when allowed.
 
+Between the package manager's full checks (daily by default), a package
+file outside `/etc` is checked only when its size, times, inode, mode or
+owner changed since the previous pass. Its change time is set by the
+kernel, so an edit is seen even when its modification time is put back;
+an attacker with root who also sets the clock back is seen only by the
+next full check. Set `spec.discovery.packageCheckInterval` lower, or run
+`lemano discover --full-package-check`, where that matters.
+
 ## What a revert writes
 
 `lemano revert` is the only command that changes a server, and it
