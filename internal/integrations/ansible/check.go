@@ -1,0 +1,215 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ansible
+
+import (
+	"path"
+	"slices"
+	"strings"
+)
+
+// The states of an object in a check against a playbook.
+const (
+	// StateInSync: a task manages the object and would not change it.
+	StateInSync = "inSync"
+	// StateDrifted: a task would change the object.
+	StateDrifted = "drifted"
+	// StateMissing: a task wants the object and the host does not have
+	// it.
+	StateMissing = "missing"
+	// StateForgotten: the object is on the host and meaningful, and no
+	// task manages it.
+	StateForgotten = "forgotten"
+)
+
+// The reasons a task is not tracked.
+const (
+	NotTrackedCommand     = "shell or command"
+	NotTrackedUnmapped    = "module with no mapping"
+	NotTrackedSkipped     = "skipped in check mode"
+	NotTrackedRunsForReal = "runs for real in check mode (check_mode: false)"
+	NotTrackedFailed      = "failed in check mode"
+	NotTrackedNoName      = "names no object Lemano can find"
+)
+
+// Claim is an object a task manages. ID is the object's identity; for
+// the kinds whose identity a task cannot spell out (Cron, FirewallRule),
+// File or Comment names the objects instead.
+type Claim struct {
+	Kind string
+	ID   string
+	// File matches every Cron object whose file is File.
+	File string
+	// Comment matches every FirewallRule object whose comment is Comment.
+	Comment string
+	// Part is set when the task manages only part of the object (some
+	// lines of a file).
+	Part bool
+	// Absent is set when the task wants the object gone.
+	Absent bool
+}
+
+// informational are the modules that manage nothing on the host: they
+// are left out of the comparison and of coverage.
+var informational = []string{
+	"debug", "set_fact", "assert", "fail", "meta", "include_tasks", "import_tasks", "include_role",
+	"import_role", "include_vars", "setup", "gather_facts", "stat", "ping", "pause", "wait_for",
+	"wait_for_connection", "add_host", "group_by", "set_stats", "fetch", "slurp", "find", "getent",
+	"package_facts", "service_facts", "command_info", "validate_argument_spec", "uri", "async_status",
+}
+
+var commandModules = []string{"shell", "command", "raw", "script", "expect"}
+
+var packageModules = []string{"apt", "dnf", "dnf5", "yum", "package", "apk", "pacman", "zypper"}
+
+// checkCollections are the collections whose modules a check maps, by
+// their short name.
+var checkCollections = []string{"ansible.builtin", "ansible.legacy", "ansible.posix", "community.general"}
+
+// shortModule returns a module's short name, and false when it belongs to
+// a collection the check does not map.
+func shortModule(action string) (string, bool) {
+	i := strings.LastIndex(action, ".")
+	if i < 0 {
+		return action, true
+	}
+	return action[i+1:], slices.Contains(checkCollections, action[:i])
+}
+
+// Informational reports whether a task manages nothing on the host.
+func Informational(t TaskResult) bool {
+	short, ok := shortModule(t.Action)
+	return ok && slices.Contains(informational, short)
+}
+
+// Claims returns the objects a task manages, or why it is not tracked.
+// Tasks that manage nothing and tasks skipped by their condition return
+// neither: they are not part of the check.
+func Claims(t TaskResult) (claims []Claim, notTracked string) {
+	if Informational(t) {
+		return nil, ""
+	}
+	short, known := shortModule(t.Action)
+	switch {
+	case t.RunsForReal:
+		return nil, NotTrackedRunsForReal
+	case t.Skipped && t.SkipReason == conditionFalse:
+		return nil, ""
+	case known && slices.Contains(commandModules, short):
+		return nil, NotTrackedCommand
+	case t.Skipped:
+		return nil, NotTrackedSkipped
+	case t.Failed:
+		return nil, NotTrackedFailed
+	case !known:
+		return nil, NotTrackedUnmapped
+	}
+	a := t.Args
+	absent := a["state"] == "absent"
+	file := func(p string, part bool) []Claim {
+		if !strings.HasPrefix(p, "/") || strings.HasSuffix(p, "/") {
+			return nil
+		}
+		p = path.Clean(p)
+		c := []Claim{{Kind: "File", ID: p, Part: part, Absent: absent && !part}}
+		if strings.HasPrefix(p, "/etc/sudoers.d/") || p == "/etc/sudoers" {
+			c = append(c, Claim{Kind: "SudoRule", ID: p, Part: part, Absent: absent && !part})
+		}
+		return c
+	}
+	switch {
+	case slices.Contains(packageModules, short):
+		for _, n := range splitNames(a["name"]) {
+			if strings.ContainsAny(n, "/:") || strings.HasPrefix(n, "@") {
+				continue // a package file, a URL or a group
+			}
+			if i := strings.IndexAny(n, "=<>"); i > 0 {
+				n = n[:i]
+			}
+			claims = append(claims, Claim{Kind: "Package", ID: n, Absent: absent})
+		}
+	case short == "copy" || short == "template":
+		claims = file(a["dest"], false)
+	case short == "file":
+		claims = file(firstOf(a, "path", "dest", "name"), false)
+	case short == "lineinfile" || short == "blockinfile" || short == "ini_file" || short == "replace":
+		claims = file(firstOf(a, "path", "dest", "name"), true)
+	case short == "service" || short == "systemd" || short == "systemd_service":
+		if n := strings.TrimSuffix(a["name"], ".service"); n != "" && !strings.Contains(n, "/") {
+			claims = []Claim{{Kind: "Service", ID: n}}
+		}
+	case short == "user":
+		if n := a["name"]; n != "" {
+			claims = []Claim{{Kind: "User", ID: n, Absent: absent}}
+		}
+	case short == "group":
+		if n := a["name"]; n != "" {
+			claims = []Claim{{Kind: "Group", ID: n, Absent: absent}}
+		}
+	case short == "authorized_key":
+		if a["user"] != "" {
+			for _, fp := range splitNames(a["fingerprint"]) {
+				claims = append(claims, Claim{Kind: "SshAuthorizedKey", ID: a["user"] + "/" + fp, Absent: absent})
+			}
+		}
+	case short == "cron":
+		claims = cronClaims(a)
+	case short == "ufw" || short == "firewalld" || short == "iptables":
+		if c := a["comment"]; c != "" {
+			claims = []Claim{{Kind: "FirewallRule", Comment: c, Absent: absent}}
+		}
+	case short == "sysctl":
+		if n := a["name"]; n != "" {
+			claims = []Claim{{Kind: "Sysctl", ID: n, Absent: absent}}
+		}
+		if f := a["sysctl_file"]; f != "" {
+			claims = append(claims, file(f, true)...)
+		}
+	case short == "mount":
+		if p := firstOf(a, "path", "name"); strings.HasPrefix(p, "/") {
+			claims = []Claim{{Kind: "Mount", ID: path.Clean(p), Absent: absent}}
+		}
+	default:
+		return nil, NotTrackedUnmapped
+	}
+	if len(claims) == 0 {
+		return nil, NotTrackedNoName
+	}
+	return claims, ""
+}
+
+// conditionFalse is the skip reason Ansible gives a task whose when
+// condition is false.
+const conditionFalse = "Conditional result was False"
+
+// cronClaims maps a cron task: an entry of a file of /etc/cron.d, else of
+// the user's crontab. The task's entry cannot be told apart from the
+// file's other entries, so the file's entries are managed in part.
+func cronClaims(a map[string]string) []Claim {
+	f := a["cron_file"]
+	switch {
+	case f != "" && !strings.HasPrefix(f, "/"):
+		f = "/etc/cron.d/" + f
+	case f == "":
+		u := a["user"]
+		if u == "" {
+			u = "root"
+		}
+		return []Claim{
+			{Kind: "Cron", File: "/var/spool/cron/crontabs/" + u, Part: true},
+			{Kind: "Cron", File: "/var/spool/cron/" + u, Part: true},
+		}
+	}
+	f = path.Clean(f)
+	return []Claim{{Kind: "Cron", File: f, Part: true}, {Kind: "File", ID: f, Part: true}}
+}
+
+func firstOf(a map[string]string, keys ...string) string {
+	for _, k := range keys {
+		if v := a[k]; v != "" {
+			return v
+		}
+	}
+	return ""
+}

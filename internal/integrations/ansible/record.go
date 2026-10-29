@@ -110,6 +110,15 @@ type TaskResult struct {
 	Changed bool `json:"changed,omitempty"`
 	Failed  bool `json:"failed,omitempty"`
 	Skipped bool `json:"skipped,omitempty"`
+	// SkipReason is why a skipped task was skipped, as Ansible says it.
+	SkipReason string `json:"skipReason,omitempty"`
+	// Role is the role the task belongs to; empty for a play's own
+	// tasks. Path is where the task is written, as file:line.
+	Role string `json:"role,omitempty"`
+	Path string `json:"path,omitempty"`
+	// RunsForReal is set for a task that runs even in check mode
+	// (check_mode: false).
+	RunsForReal bool `json:"runsForReal,omitempty"`
 }
 
 // pathArgs are the arguments that name a path on the managed host, in

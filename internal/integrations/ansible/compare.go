@@ -1,0 +1,497 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ansible
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+)
+
+// HostCheck is the comparison of one host with the tasks of a check-mode
+// run.
+type HostCheck struct {
+	Host   string `json:"host"`
+	Target string `json:"target,omitempty"`
+	// Generation is the generation the host's objects come from.
+	Generation int64 `json:"generation"`
+	// Counts holds how many objects are in each state, and NotTracked
+	// how many tasks are not tracked.
+	Counts CheckCounts `json:"counts"`
+	// Coverage is the share of the host's meaningful objects that a task
+	// manages, in percent; nil when the host has none.
+	Coverage *int `json:"coverage"`
+	// Meaningful and Managed are the two counts coverage is made of.
+	Meaningful int `json:"meaningful"`
+	Managed    int `json:"managed"`
+	// Objects lists every object in sync, drifted, missing or forgotten.
+	Objects []CheckedObject `json:"objects"`
+	// NotListed counts the objects on the host that are not meaningful,
+	// by the reason they are left out.
+	NotListed []ReasonCount `json:"notListed,omitempty"`
+	// NotTracked lists the tasks the check cannot compare.
+	NotTracked []TaskRef `json:"notTracked,omitempty"`
+}
+
+// CheckCounts counts the objects of a host by state.
+type CheckCounts struct {
+	InSync     int `json:"inSync"`
+	Drifted    int `json:"drifted"`
+	Missing    int `json:"missing"`
+	Forgotten  int `json:"forgotten"`
+	NotTracked int `json:"notTracked"`
+}
+
+// CheckedObject is one object and its state.
+type CheckedObject struct {
+	// ID is "Kind/identity".
+	ID    string `json:"id"`
+	State string `json:"state"`
+	// Part is set when the tasks manage only part of the object, such
+	// as some lines of a file: the rest of it is neither drifted nor
+	// forgotten.
+	Part bool `json:"part,omitempty"`
+	// Task is the task that manages the object; nil for a forgotten one.
+	Task *TaskRef `json:"task,omitempty"`
+	// Reason says why a forgotten object is listed.
+	Reason string `json:"reason,omitempty"`
+	// Fields are the fields that changed since the baseline, and
+	// Attribution who changed them, for a drifted or forgotten object
+	// that changed since then.
+	Fields      []v1alpha1.FieldChange `json:"fields,omitempty"`
+	Attribution *v1alpha1.Attribution  `json:"attribution,omitempty"`
+}
+
+// TaskRef names a task: its name, module, role and place.
+type TaskRef struct {
+	Name   string `json:"name"`
+	Action string `json:"action"`
+	Role   string `json:"role,omitempty"`
+	Path   string `json:"path,omitempty"`
+	// Why says why a task is not tracked.
+	Why string `json:"why,omitempty"`
+}
+
+// ReasonCount is a number of objects left out for one reason.
+type ReasonCount struct {
+	Kind   string `json:"kind"`
+	Reason string `json:"reason"`
+	Count  int    `json:"count"`
+}
+
+// RoleCoverage is the share of a role's tasks that map to objects.
+type RoleCoverage struct {
+	// Role is the role's name; empty for the plays' own tasks.
+	Role       string    `json:"role"`
+	Tasks      int       `json:"tasks"`
+	Mapped     int       `json:"mapped"`
+	Coverage   int       `json:"coverage"`
+	NotTracked []TaskRef `json:"notTracked,omitempty"`
+}
+
+func taskRef(t TaskResult, why string) TaskRef {
+	return TaskRef{Name: t.Name, Action: t.Action, Role: t.Role, Path: t.Path, Why: why}
+}
+
+// stateRank orders the states of an object several tasks manage: the
+// worst one wins.
+var stateRank = map[string]int{StateInSync: 0, StateDrifted: 1, StateMissing: 2}
+
+// Compare compares the objects of a host's generation with the results
+// of its tasks in a check-mode run. diff, when not nil, is the diff from
+// the host's baseline to that generation: it gives the changed fields and
+// their attribution.
+func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff) HostCheck {
+	hc := HostCheck{Host: host, Target: objs.Target, Generation: objs.Generation, Objects: []CheckedObject{}}
+	byID := map[string]*v1alpha1.ObjectItem{}
+	for i := range objs.Items {
+		it := &objs.Items[i]
+		byID[it.Kind+"/"+it.ID] = it
+	}
+	got := map[string]*CheckedObject{}
+	var order []string
+	seenNT := map[string]bool{}
+	for _, t := range tasks {
+		claims, why := Claims(t)
+		if why != "" {
+			key := t.Path + "\x00" + t.Name + "\x00" + why
+			if !seenNT[key] {
+				seenNT[key] = true
+				hc.NotTracked = append(hc.NotTracked, taskRef(t, why))
+			}
+			continue
+		}
+		for _, c := range claims {
+			ids := matchClaim(c, objs.Items, byID)
+			if len(ids) == 0 && c.ID == "" {
+				// A Cron file or a firewall comment with no object: the
+				// task's entry is missing when it would change.
+				if t.Changed && !c.Absent {
+					ids = []string{c.Kind + "/" + strings.TrimPrefix(c.File+c.Comment, "/")}
+					if c.File != "" {
+						ids = []string{c.Kind + "/" + c.File}
+					}
+				} else {
+					continue
+				}
+			}
+			for _, id := range ids {
+				state := StateInSync
+				switch {
+				case !t.Changed:
+				case c.Absent || byID[id] != nil:
+					state = StateDrifted
+				default:
+					state = StateMissing
+				}
+				ref := taskRef(t, "")
+				o, ok := got[id]
+				if !ok {
+					o = &CheckedObject{ID: id, State: state, Part: c.Part, Task: &ref}
+					got[id] = o
+					order = append(order, id)
+					continue
+				}
+				o.Part = o.Part && c.Part
+				if stateRank[state] > stateRank[o.State] {
+					o.State, o.Task = state, &ref
+				}
+			}
+		}
+	}
+	changed := map[string]*v1alpha1.Attribution{}
+	if diff != nil {
+		for i := range diff.Attribution {
+			changed[diff.Attribution[i].ID] = &diff.Attribution[i]
+		}
+	}
+	detail := func(o *CheckedObject) {
+		if diff == nil {
+			return
+		}
+		o.Fields = diff.Objects.Fields[o.ID]
+		o.Attribution = changed[o.ID]
+	}
+	for _, id := range order {
+		o := got[id]
+		if o.State == StateDrifted {
+			detail(o)
+		}
+		hc.Objects = append(hc.Objects, *o)
+	}
+	// What no task manages: forgotten when meaningful, else counted.
+	notListed := map[[2]string]int{}
+	meaningfulManaged := 0
+	for i := range objs.Items {
+		it := &objs.Items[i]
+		id := it.Kind + "/" + it.ID
+		meaningful, reason := Meaningful(it, byID)
+		if o, ok := got[id]; ok {
+			if meaningful || o.Part {
+				hc.Meaningful++
+				meaningfulManaged++
+			}
+			continue
+		}
+		if !meaningful {
+			notListed[[2]string{it.Kind, reason}]++
+			continue
+		}
+		hc.Meaningful++
+		o := CheckedObject{ID: id, State: StateForgotten, Reason: reason}
+		detail(&o)
+		hc.Objects = append(hc.Objects, o)
+	}
+	hc.Managed = meaningfulManaged
+	if hc.Meaningful > 0 {
+		pc := hc.Managed * 100 / hc.Meaningful
+		hc.Coverage = &pc
+	}
+	for k, n := range notListed {
+		hc.NotListed = append(hc.NotListed, ReasonCount{Kind: k[0], Reason: k[1], Count: n})
+	}
+	sort.Slice(hc.NotListed, func(i, j int) bool {
+		a, b := hc.NotListed[i], hc.NotListed[j]
+		if a.Kind != b.Kind {
+			return a.Kind < b.Kind
+		}
+		return a.Reason < b.Reason
+	})
+	for _, o := range hc.Objects {
+		switch o.State {
+		case StateInSync:
+			hc.Counts.InSync++
+		case StateDrifted:
+			hc.Counts.Drifted++
+		case StateMissing:
+			hc.Counts.Missing++
+		case StateForgotten:
+			hc.Counts.Forgotten++
+		}
+	}
+	hc.Counts.NotTracked = len(hc.NotTracked)
+	return hc
+}
+
+// matchClaim returns the identities of the objects a claim names that
+// the generation holds; for a claim by identity, that identity even when
+// the generation does not hold it.
+func matchClaim(c Claim, items []v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) []string {
+	if c.ID != "" {
+		id := c.Kind + "/" + c.ID
+		if c.Kind == "Service" && byID[id] == nil && byID[id+".service"] != nil {
+			id += ".service"
+		}
+		return []string{id}
+	}
+	var out []string
+	for i := range items {
+		it := &items[i]
+		if it.Kind != c.Kind {
+			continue
+		}
+		if c.File != "" && statusString(it, "file") == c.File || c.Comment != "" && statusString(it, "comment") == c.Comment {
+			out = append(out, it.Kind+"/"+it.ID)
+		}
+	}
+	return out
+}
+
+func statusString(it *v1alpha1.ObjectItem, key string) string {
+	s, _ := it.Status[key].(string)
+	return s
+}
+
+func statusBool(it *v1alpha1.ObjectItem, key string) (value, ok bool) {
+	value, ok = it.Status[key].(bool)
+	return value, ok
+}
+
+func statusNumber(it *v1alpha1.ObjectItem, key string) (float64, bool) {
+	switch v := it.Status[key].(type) {
+	case float64:
+		return v, true
+	case int:
+		return float64(v), true
+	case int64:
+		return float64(v), true
+	}
+	return 0, false
+}
+
+// systemFiles are files of /etc that the system writes for itself, or
+// that other kinds hold: they are never forgotten.
+var systemFiles = []string{
+	"/etc/passwd", "/etc/shadow", "/etc/group", "/etc/gshadow", "/etc/subuid", "/etc/subgid",
+	"/etc/passwd-", "/etc/shadow-", "/etc/group-", "/etc/gshadow-", "/etc/subuid-", "/etc/subgid-",
+	"/etc/hostname", "/etc/hosts", "/etc/resolv.conf", "/etc/machine-id", "/etc/adjtime", "/etc/mtab",
+	"/etc/localtime", "/etc/timezone", "/etc/ld.so.cache", "/etc/fstab", "/etc/.pwd.lock", "/etc/shells",
+	"/etc/sudoers", "/etc/crontab", "/etc/hostid", "/etc/.updated", "/etc/locale.conf", "/etc/default/locale",
+}
+
+// systemDirs are folders of /etc whose files the system writes for
+// itself (links that select alternatives, enabled units, generated
+// certificates and host keys) or that other kinds hold.
+var systemDirs = []string{
+	"/etc/alternatives/", "/etc/systemd/system/", "/etc/systemd/user/", "/etc/ssl/certs/", "/etc/rc0.d/", "/etc/rc1.d/",
+	"/etc/rc2.d/", "/etc/rc3.d/", "/etc/rc4.d/", "/etc/rc5.d/", "/etc/rc6.d/", "/etc/rcS.d/",
+	"/etc/sudoers.d/", "/etc/cron.d/", "/etc/cron.daily/", "/etc/cron.hourly/", "/etc/cron.weekly/",
+	"/etc/cron.monthly/", "/etc/sysctl.d/", "/etc/pki/", "/etc/udev/hwdb.bin", "/etc/selinux/",
+	"/etc/dnf/protected.d/", "/etc/apt/trusted.gpg.d/", "/etc/ssh/ssh_host_",
+}
+
+// localUnits is where units written or overridden on the host live.
+const localUnits = "/etc/systemd/system/"
+
+var noLoginShells = []string{"", "/usr/sbin/nologin", "/sbin/nologin", "/bin/false", "/usr/bin/false", "/bin/sync", "/sbin/shutdown", "/sbin/halt"}
+
+// Meaningful reports whether an object no task manages is listed as
+// forgotten, and why; or, when it is not, the reason it is only counted.
+// byID holds the generation's objects, by "Kind/identity".
+func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (bool, string) {
+	switch it.Kind {
+	case "Package":
+		if m, _ := statusBool(it, "manual"); m {
+			return true, "installed by hand (not as a dependency)"
+		}
+		return false, "installed as a dependency, or with the system"
+	case "File":
+		return meaningfulFile(it)
+	case "Service":
+		if strings.HasPrefix(statusString(it, "fragmentPath"), localUnits) {
+			return true, "unit file written on the host"
+		}
+		if d, ok := it.Status["dropIns"].([]any); ok {
+			for _, p := range d {
+				if s, _ := p.(string); strings.HasPrefix(s, localUnits) {
+					return true, "unit overridden on the host"
+				}
+			}
+		}
+		return false, "unit files from packages (enabling a unit does not count)"
+	case "User":
+		uid, _ := statusNumber(it, "uid")
+		sys, _ := statusBool(it, "system")
+		if uid == 0 {
+			return false, "the system's accounts"
+		}
+		if !sys {
+			return true, "a person's account (not a system account)"
+		}
+		if !slices.Contains(noLoginShells, statusString(it, "shell")) {
+			return true, "a system account with a login shell"
+		}
+		return false, "the system's accounts"
+	case "Group":
+		if m, ok := it.Status["members"].([]any); ok && len(m) > 0 {
+			return true, "a group with members"
+		}
+		return false, "a group with no members"
+	case "SshAuthorizedKey":
+		return true, "an authorized key"
+	case "SudoRule":
+		if it.ID == "/etc/sudoers" {
+			if f := byID["File//etc/sudoers"]; f != nil {
+				if m, _ := statusBool(f, "packageModified"); m {
+					return true, "sudo rules changed from the package's"
+				}
+			}
+			return false, "the distribution's sudo rules"
+		}
+		if f := byID["File/"+it.ID]; f != nil && statusString(f, "ownership") == "package" {
+			if m, _ := statusBool(f, "packageModified"); !m {
+				return false, "the distribution's sudo rules"
+			}
+		}
+		if n, _ := statusNumber(it, "entries"); n == 0 {
+			return false, "a sudoers file with no rule"
+		}
+		return true, "a sudo rule outside the distribution's"
+	case "Cron":
+		f := statusString(it, "file")
+		if strings.HasPrefix(f, "/var/spool/") {
+			return true, "a user's crontab entry"
+		}
+		if o := byID["File/"+f]; o != nil {
+			if statusString(o, "ownership") == "none" {
+				return true, "a cron file owned by no package"
+			}
+			if m, _ := statusBool(o, "packageModified"); m {
+				return true, "a cron file changed from its package's"
+			}
+		}
+		return false, "cron entries as their package ships them"
+	case "FirewallRule":
+		return meaningfulRule(it, byID)
+	case "Sysctl":
+		s := statusString(it, "source")
+		if s == "/etc/sysctl.conf" || strings.HasPrefix(s, "/etc/sysctl.d/") {
+			return true, "a kernel setting set in /etc"
+		}
+		return false, "kernel settings from packages, or not persisted"
+	case "Mount":
+		if in, _ := statusBool(it, "inFstab"); in {
+			return true, "a mount in /etc/fstab"
+		}
+		return false, "mounts not in /etc/fstab"
+	}
+	return false, fmt.Sprintf("%s objects are not compared", it.Kind)
+}
+
+// meaningfulRule lists the rules a firewall's configuration holds: ufw's
+// rules, and the rules of a firewalld zone changed on the host (its file
+// in /etc/firewalld/zones). The kernel's live rules are what the
+// configurations, other programs and container engines load; they are
+// counted, and the configuration files themselves are compared as files.
+func meaningfulRule(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (bool, string) {
+	if statusString(it, "entry") != "rule" {
+		return false, "default policies"
+	}
+	switch statusString(it, "backend") {
+	case "ufw":
+		return true, "a ufw rule"
+	case "firewalld":
+		if byID["File//etc/firewalld/zones/"+statusString(it, "zone")+".xml"] != nil {
+			return true, "a rule of a firewalld zone changed on the host"
+		}
+		return false, "rules of firewalld's zones as shipped"
+	}
+	return false, "live kernel rules (their configuration files are compared as files)"
+}
+
+func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
+	p := it.ID
+	switch t := statusString(it, "type"); {
+	case t == "dir":
+		return false, "folders"
+	case !strings.HasPrefix(p, "/etc/"):
+		return false, "files outside /etc as their package ships them"
+	}
+	if slices.Contains(systemFiles, p) {
+		return false, "files the system writes, or other kinds hold"
+	}
+	for _, d := range systemDirs {
+		if strings.HasPrefix(p, d) {
+			return false, "files the system writes, or other kinds hold"
+		}
+	}
+	if m, _ := statusBool(it, "packageModified"); m {
+		return true, "changed from its package's copy"
+	}
+	switch statusString(it, "ownership") {
+	case "none":
+		return true, "owned by no package"
+	case "unknown":
+		return false, "files on a host whose package manager is not read"
+	}
+	return false, "files as their package ships them"
+}
+
+// RolesCoverage computes, across hosts, the share of each role's tasks
+// that map to objects, with the list of those that do not. A task is
+// counted once, by its place, whatever the hosts and loop items.
+func RolesCoverage(hosts map[string][]TaskResult) []RoleCoverage {
+	type taskKey struct{ path, name string }
+	byRole := map[string]*RoleCoverage{}
+	seen := map[taskKey]bool{}
+	names := make([]string, 0, len(hosts))
+	for h := range hosts {
+		names = append(names, h)
+	}
+	sort.Strings(names)
+	for _, h := range names {
+		for _, t := range hosts[h] {
+			claims, why := Claims(t)
+			if claims == nil && why == "" {
+				continue
+			}
+			k := taskKey{t.Path, t.Name}
+			if seen[k] {
+				continue
+			}
+			seen[k] = true
+			r := byRole[t.Role]
+			if r == nil {
+				r = &RoleCoverage{Role: t.Role}
+				byRole[t.Role] = r
+			}
+			r.Tasks++
+			if why == "" {
+				r.Mapped++
+			} else {
+				r.NotTracked = append(r.NotTracked, taskRef(t, why))
+			}
+		}
+	}
+	var out []RoleCoverage
+	for _, r := range byRole {
+		r.Coverage = r.Mapped * 100 / r.Tasks
+		out = append(out, *r)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Role < out[j].Role })
+	return out
+}

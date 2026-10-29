@@ -1,0 +1,245 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ansible
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+)
+
+func TestClaims(t *testing.T) {
+	cases := []struct {
+		name string
+		task TaskResult
+		want []Claim
+		why  string
+	}{
+		{"apt", TaskResult{Action: "ansible.builtin.apt", Args: map[string]string{"name": "nginx,curl=7.88"}},
+			[]Claim{{Kind: "Package", ID: "nginx"}, {Kind: "Package", ID: "curl"}}, ""},
+		{"dnf absent", TaskResult{Action: "dnf", Args: map[string]string{"name": "telnet", "state": "absent"}},
+			[]Claim{{Kind: "Package", ID: "telnet", Absent: true}}, ""},
+		{"package from a file", TaskResult{Action: "ansible.builtin.apt", Args: map[string]string{"name": "/tmp/x.deb"}},
+			nil, NotTrackedNoName},
+		{"copy", TaskResult{Action: "ansible.builtin.copy", Args: map[string]string{"dest": "/etc/app//app.conf"}},
+			[]Claim{{Kind: "File", ID: "/etc/app/app.conf"}}, ""},
+		{"copy to a folder", TaskResult{Action: "copy", Args: map[string]string{"dest": "/etc/app/"}}, nil, NotTrackedNoName},
+		{"template sudoers", TaskResult{Action: "ansible.builtin.template", Args: map[string]string{"dest": "/etc/sudoers.d/ops"}},
+			[]Claim{{Kind: "File", ID: "/etc/sudoers.d/ops"}, {Kind: "SudoRule", ID: "/etc/sudoers.d/ops"}}, ""},
+		{"file absent", TaskResult{Action: "ansible.builtin.file", Args: map[string]string{"path": "/etc/old", "state": "absent"}},
+			[]Claim{{Kind: "File", ID: "/etc/old", Absent: true}}, ""},
+		{"lineinfile", TaskResult{Action: "ansible.builtin.lineinfile", Args: map[string]string{"path": "/etc/ssh/sshd_config"}},
+			[]Claim{{Kind: "File", ID: "/etc/ssh/sshd_config", Part: true}}, ""},
+		{"blockinfile", TaskResult{Action: "ansible.builtin.blockinfile", Args: map[string]string{"path": "/etc/hosts", "state": "absent"}},
+			[]Claim{{Kind: "File", ID: "/etc/hosts", Part: true}}, ""},
+		{"lineinfile sudoers", TaskResult{Action: "lineinfile", Args: map[string]string{"path": "/etc/sudoers"}},
+			[]Claim{{Kind: "File", ID: "/etc/sudoers", Part: true}, {Kind: "SudoRule", ID: "/etc/sudoers", Part: true}}, ""},
+		{"service", TaskResult{Action: "ansible.builtin.systemd_service", Args: map[string]string{"name": "nginx.service"}},
+			[]Claim{{Kind: "Service", ID: "nginx"}}, ""},
+		{"user", TaskResult{Action: "ansible.builtin.user", Args: map[string]string{"name": "deploy"}},
+			[]Claim{{Kind: "User", ID: "deploy"}}, ""},
+		{"group", TaskResult{Action: "ansible.builtin.group", Args: map[string]string{"name": "ops", "state": "absent"}},
+			[]Claim{{Kind: "Group", ID: "ops", Absent: true}}, ""},
+		{"authorized_key", TaskResult{Action: "ansible.posix.authorized_key", Args: map[string]string{"user": "deploy", "fingerprint": "SHA256:abc"}},
+			[]Claim{{Kind: "SshAuthorizedKey", ID: "deploy/SHA256:abc"}}, ""},
+		{"cron file", TaskResult{Action: "ansible.builtin.cron", Args: map[string]string{"name": "backup", "cron_file": "backup"}},
+			[]Claim{{Kind: "Cron", File: "/etc/cron.d/backup", Part: true}, {Kind: "File", ID: "/etc/cron.d/backup", Part: true}}, ""},
+		{"cron user", TaskResult{Action: "cron", Args: map[string]string{"name": "x", "user": "deploy"}},
+			[]Claim{{Kind: "Cron", File: "/var/spool/cron/crontabs/deploy", Part: true}, {Kind: "Cron", File: "/var/spool/cron/deploy", Part: true}}, ""},
+		{"ufw with comment", TaskResult{Action: "community.general.ufw", Args: map[string]string{"comment": "web"}},
+			[]Claim{{Kind: "FirewallRule", Comment: "web"}}, ""},
+		{"firewalld without comment", TaskResult{Action: "ansible.posix.firewalld", Args: map[string]string{}}, nil, NotTrackedNoName},
+		{"sysctl", TaskResult{Action: "ansible.posix.sysctl", Args: map[string]string{"name": "vm.swappiness", "sysctl_file": "/etc/sysctl.d/90-x.conf"}},
+			[]Claim{{Kind: "Sysctl", ID: "vm.swappiness"}, {Kind: "File", ID: "/etc/sysctl.d/90-x.conf", Part: true}}, ""},
+		{"mount", TaskResult{Action: "ansible.posix.mount", Args: map[string]string{"path": "/srv/data"}},
+			[]Claim{{Kind: "Mount", ID: "/srv/data"}}, ""},
+		{"shell", TaskResult{Action: "ansible.builtin.shell"}, nil, NotTrackedCommand},
+		{"other collection", TaskResult{Action: "acme.web.site"}, nil, NotTrackedUnmapped},
+		{"unmapped builtin", TaskResult{Action: "ansible.builtin.git"}, nil, NotTrackedUnmapped},
+		{"skipped by when", TaskResult{Action: "copy", Skipped: true, SkipReason: "Conditional result was False"}, nil, ""},
+		{"skipped in check mode", TaskResult{Action: "copy", Skipped: true, SkipReason: "check mode not supported"}, nil, NotTrackedSkipped},
+		{"runs for real", TaskResult{Action: "copy", RunsForReal: true, Args: map[string]string{"dest": "/etc/x"}}, nil, NotTrackedRunsForReal},
+		{"failed", TaskResult{Action: "service", Failed: true, Args: map[string]string{"name": "x"}}, nil, NotTrackedFailed},
+		{"debug", TaskResult{Action: "ansible.builtin.debug"}, nil, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got, why := Claims(c.task)
+			if !reflect.DeepEqual(got, c.want) || why != c.why {
+				t.Errorf("Claims = %+v, %q; want %+v, %q", got, why, c.want, c.why)
+			}
+		})
+	}
+}
+
+func item(kind, id string, status map[string]any) v1alpha1.ObjectItem {
+	return v1alpha1.ObjectItem{Kind: kind, ID: id, Status: status}
+}
+
+// hostObjects is a small host: a package installed by hand and one as a
+// dependency, a config file changed from its package, an unowned file, a
+// file as shipped, a folder, a user and a cron entry.
+func hostObjects() *v1alpha1.ObjectList {
+	return &v1alpha1.ObjectList{Target: "web1", Generation: 4, Items: []v1alpha1.ObjectItem{
+		item("Package", "nginx", map[string]any{"manual": true}),
+		item("Package", "htop", map[string]any{"manual": true}),
+		item("Package", "libc6", map[string]any{"manual": false}),
+		item("File", "/etc/nginx/nginx.conf", map[string]any{"type": "file", "ownership": "package", "packageModified": true}),
+		item("File", "/etc/ssh/sshd_config", map[string]any{"type": "file", "ownership": "package", "packageModified": true}),
+		item("File", "/etc/app.conf", map[string]any{"type": "file", "ownership": "none"}),
+		item("File", "/etc/nanorc", map[string]any{"type": "file", "ownership": "package", "packageModified": false}),
+		item("File", "/etc/nginx", map[string]any{"type": "dir"}),
+		item("File", "/etc/passwd", map[string]any{"type": "file", "ownership": "none"}),
+		item("File", "/etc/cron.d/backup-tmp", map[string]any{"type": "file", "ownership": "none"}),
+		item("Cron", "/etc/cron.d/backup-tmp/abc", map[string]any{"file": "/etc/cron.d/backup-tmp"}),
+		item("User", "root", map[string]any{"uid": float64(0), "system": true, "shell": "/bin/bash"}),
+		item("User", "deploy", map[string]any{"uid": float64(1001), "system": false, "shell": "/bin/bash"}),
+		item("User", "www-data", map[string]any{"uid": float64(33), "system": true, "shell": "/usr/sbin/nologin"}),
+	}}
+}
+
+func TestCompare(t *testing.T) {
+	tasks := []TaskResult{
+		{Name: "Install nginx", Action: "ansible.builtin.apt", Role: "nginx", Path: "roles/nginx/tasks/main.yml:2", Args: map[string]string{"name": "nginx"}},
+		{Name: "Deploy nginx.conf", Action: "ansible.builtin.template", Role: "nginx", Changed: true, Args: map[string]string{"dest": "/etc/nginx/nginx.conf"}},
+		{Name: "Install fail2ban", Action: "ansible.builtin.apt", Role: "security", Changed: true, Args: map[string]string{"name": "fail2ban"}},
+		{Name: "No root login", Action: "ansible.builtin.lineinfile", Role: "security", Args: map[string]string{"path": "/etc/ssh/sshd_config"}},
+		{Name: "Reload", Action: "ansible.builtin.shell", Role: "nginx", Path: "roles/nginx/tasks/main.yml:9"},
+		{Name: "Say", Action: "ansible.builtin.debug"},
+	}
+	diff := &v1alpha1.Diff{
+		Objects:     v1alpha1.ObjectDiff{Fields: map[string][]v1alpha1.FieldChange{"File//etc/nginx/nginx.conf": {{Path: "/status/size", Op: v1alpha1.FieldReplace, From: []byte("1"), To: []byte("2")}}}},
+		Attribution: []v1alpha1.Attribution{{ID: "File//etc/nginx/nginx.conf", Evidence: []v1alpha1.Evidence{{Source: "sudo", User: "alice"}}}},
+	}
+	hc := Compare("web1", hostObjects(), tasks, diff)
+	states := map[string]string{}
+	for _, o := range hc.Objects {
+		states[o.ID] = o.State
+	}
+	want := map[string]string{
+		"Package/nginx":                   StateInSync,
+		"File//etc/nginx/nginx.conf":      StateDrifted,
+		"Package/fail2ban":                StateMissing,
+		"File//etc/ssh/sshd_config":       StateInSync,
+		"Package/htop":                    StateForgotten,
+		"File//etc/app.conf":              StateForgotten,
+		"Cron//etc/cron.d/backup-tmp/abc": StateForgotten,
+		"User/deploy":                     StateForgotten,
+	}
+	if !reflect.DeepEqual(states, want) {
+		t.Errorf("states:\n got %v\nwant %v", states, want)
+	}
+	if hc.Counts != (CheckCounts{InSync: 2, Drifted: 1, Missing: 1, Forgotten: 4, NotTracked: 1}) {
+		t.Errorf("counts = %+v", hc.Counts)
+	}
+	// Meaningful: htop, nginx, nginx.conf, sshd_config (managed in part),
+	// app.conf, the cron entry, deploy; managed: nginx, nginx.conf,
+	// sshd_config.
+	if hc.Meaningful != 7 || hc.Managed != 3 || hc.Coverage == nil || *hc.Coverage != 42 {
+		t.Errorf("coverage %v of %d meaningful, %d managed", hc.Coverage, hc.Meaningful, hc.Managed)
+	}
+	for _, o := range hc.Objects {
+		switch o.ID {
+		case "File//etc/nginx/nginx.conf":
+			if len(o.Fields) != 1 || o.Attribution == nil || o.Task == nil || o.Task.Role != "nginx" {
+				t.Errorf("drifted object without its detail: %+v", o)
+			}
+		case "File//etc/ssh/sshd_config":
+			if !o.Part {
+				t.Errorf("a file a lineinfile task manages is not managed in part: %+v", o)
+			}
+		}
+	}
+	text := CheckText([]HostCheck{hc}, RolesCoverage(map[string][]TaskResult{"web1": tasks}), nil, nil, nil)
+	for _, s := range []string{
+		"web1: 2 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)",
+		`drifted   File//etc/nginx/nginx.conf  role nginx, task "Deploy nginx.conf"  changed by alice`,
+		"~ /status/size: 1 -> 2",
+		`missing   Package/fail2ban  role security, task "Install fail2ban"`,
+		"forgotten Package/htop  installed by hand",
+		`role nginx, task "Reload" (roles/nginx/tasks/main.yml:9): shell or command`,
+		"role nginx: 2 of 3 tasks map to objects (66%)",
+		"role security: 2 of 2 tasks map to objects (100%)",
+		"not listed: 1 File (files as their package ships them)",
+	} {
+		if !strings.Contains(text, s) {
+			t.Errorf("text lacks %q:\n%s", s, text)
+		}
+	}
+	if strings.Contains(text, "Say") {
+		t.Errorf("a debug task is in the text:\n%s", text)
+	}
+}
+
+func TestCompareSkippedIsNotInSync(t *testing.T) {
+	tasks := []TaskResult{{Name: "Deploy", Action: "copy", Skipped: true, SkipReason: "check mode", Args: map[string]string{"dest": "/etc/app.conf"}}}
+	hc := Compare("web1", hostObjects(), tasks, nil)
+	for _, o := range hc.Objects {
+		if o.ID == "File//etc/app.conf" && o.State != StateForgotten {
+			t.Errorf("a file only a skipped task names is %s", o.State)
+		}
+	}
+	if hc.Counts.InSync != 0 || len(hc.NotTracked) != 1 {
+		t.Errorf("counts %+v, not tracked %+v", hc.Counts, hc.NotTracked)
+	}
+}
+
+func TestCompareAbsent(t *testing.T) {
+	tasks := []TaskResult{
+		{Name: "No htop", Action: "apt", Changed: true, Args: map[string]string{"name": "htop", "state": "absent"}},
+		{Name: "No telnet", Action: "apt", Args: map[string]string{"name": "telnet", "state": "absent"}},
+	}
+	hc := Compare("web1", hostObjects(), tasks, nil)
+	got := map[string]string{}
+	for _, o := range hc.Objects {
+		got[o.ID] = o.State
+	}
+	if got["Package/htop"] != StateDrifted || got["Package/telnet"] != StateInSync {
+		t.Errorf("states %v", got)
+	}
+}
+
+func TestMeaningfulRules(t *testing.T) {
+	byID := map[string]*v1alpha1.ObjectItem{}
+	sudoers := item("File", "/etc/sudoers.d/ops", map[string]any{"ownership": "none"})
+	byID["File//etc/sudoers.d/ops"] = &sudoers
+	zone := item("File", "/etc/firewalld/zones/public.xml", map[string]any{"ownership": "none"})
+	byID["File//etc/firewalld/zones/public.xml"] = &zone
+	cases := []struct {
+		it   v1alpha1.ObjectItem
+		want bool
+	}{
+		{item("Service", "app", map[string]any{"fragmentPath": "/etc/systemd/system/app.service"}), true},
+		{item("Service", "ssh", map[string]any{"fragmentPath": "/lib/systemd/system/ssh.service", "unitFileState": "enabled"}), false},
+		{item("Service", "nginx", map[string]any{"fragmentPath": "/lib/systemd/system/nginx.service",
+			"dropIns": []any{"/etc/systemd/system/nginx.service.d/override.conf"}}), true},
+		{item("Service", "cron", map[string]any{"fragmentPath": "/lib/systemd/system/cron.service",
+			"dropIns": []any{"/usr/lib/systemd/system/service.d/10-timeout-abort.conf"}}), false},
+		{item("Group", "ops", map[string]any{"members": []any{"alice"}}), true},
+		{item("Group", "adm", map[string]any{}), false},
+		{item("SshAuthorizedKey", "alice/SHA256:x", nil), true},
+		{item("SudoRule", "/etc/sudoers.d/ops", map[string]any{"entries": float64(1)}), true},
+		{item("SudoRule", "/etc/sudoers", map[string]any{"entries": float64(3)}), false},
+		{item("Cron", "/var/spool/cron/crontabs/alice/x", map[string]any{"file": "/var/spool/cron/crontabs/alice"}), true},
+		{item("FirewallRule", "x", map[string]any{"entry": "rule", "backend": "ufw"}), true},
+		{item("FirewallRule", "public/a", map[string]any{"entry": "rule", "backend": "firewalld", "zone": "public"}), true},
+		{item("FirewallRule", "home/a", map[string]any{"entry": "rule", "backend": "firewalld", "zone": "home"}), false},
+		{item("FirewallRule", "ip/nat/DOCKER/a", map[string]any{"entry": "rule", "backend": "nftables"}), false},
+		{item("FirewallRule", "y", map[string]any{"entry": "policy"}), false},
+		{item("Sysctl", "vm.swappiness", map[string]any{"source": "/etc/sysctl.d/90-x.conf"}), true},
+		{item("Sysctl", "fs.x", map[string]any{"source": "/usr/lib/sysctl.d/50-default.conf"}), false},
+		{item("Mount", "/srv", map[string]any{"inFstab": true}), true},
+		{item("Mount", "/proc", map[string]any{"inFstab": false}), false},
+		{item("User", "app", map[string]any{"uid": float64(998), "system": true, "shell": "/bin/bash"}), true},
+		{item("File", "/etc/alternatives/editor", map[string]any{"type": "link", "ownership": "none"}), false},
+		{item("File", "/usr/local/bin/x", map[string]any{"type": "file", "ownership": "none"}), false},
+	}
+	for _, c := range cases {
+		if got, why := Meaningful(&c.it, byID); got != c.want || why == "" {
+			t.Errorf("%s/%s: meaningful %v (%q), want %v", c.it.Kind, c.it.ID, got, why, c.want)
+		}
+	}
+}
