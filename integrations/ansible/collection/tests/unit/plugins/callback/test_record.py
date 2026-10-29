@@ -115,6 +115,40 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(len(cb._display.warnings), 2)
         self.assertIn("presented SHA256:b; run lemano target rekey app3", cb._display.warnings[1])
 
+    def test_first_full_check_starts_detached(self):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        options = {"lemano": "/opt/lemano", "targets": None}
+        cb.option = options.get
+        cb.source = lambda: {"inventories": ["/play/hosts.yml"]}
+        started = []
+
+        class FakePopen:
+            def __init__(self, cmd, **kw):
+                started.append((cmd, kw))
+
+        real = record.subprocess.Popen
+        record.subprocess.Popen = FakePopen
+        try:
+            cb.start_full_check([{"host": "web1"}, {"host": "web2"}])
+        finally:
+            record.subprocess.Popen = real
+        cmd, kw = started[0]
+        self.assertEqual(cmd, ["/opt/lemano", "ansible", "discover", "-i", "/play/hosts.yml", "web1", "web2",
+                               "--full-package-check"])
+        self.assertTrue(kw["start_new_session"])
+        for stream in ("stdin", "stdout", "stderr"):
+            self.assertIs(kw[stream], record.subprocess.DEVNULL)
+        self.assertEqual(cb._display.lines, [
+            "lemano: first full package check of web1, web2 running in the background (about a minute); "
+            "see lemano summary"])
+
+    def test_first_full_check_with_a_targets_folder(self):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb.option = {"lemano": None, "targets": "/srv/targets"}.get
+        self.assertEqual(cb.full_check_command([{"host": "web1", "target": "web-1"}]),
+                         ["lemano", "discover", "-f", "/srv/targets", "--full-package-check", "web-1"])
+
     def test_short_cause(self):
         self.assertEqual(record.short_cause("the store cannot be opened (no passphrase): set LEMANO_PASSPHRASE"),
                          "the store cannot be opened")

@@ -154,6 +154,11 @@ type RecordHostResult struct {
 	// Baseline is set when the baseline moved to the generation read
 	// after the run.
 	Baseline bool `json:"baseline,omitempty"`
+	// FullCheckNeeded is set when the package manager's full check never
+	// ran whole on the host: the passes around a run only compare the
+	// package files' metadata, so the plugin starts that first full
+	// check in the background once the playbook ends.
+	FullCheckNeeded bool `json:"fullCheckNeeded,omitempty"`
 	// Reason says why the host was not recorded, or what went wrong;
 	// Fix what to do about it, when there is something to do.
 	Reason string `json:"reason,omitempty"`
@@ -449,6 +454,7 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 		out.Added, out.Removed, out.Changed = len(r.Objects.Added), len(r.Objects.Removed), len(r.Objects.Changed)
 	}
 	out.NothingChanged = r.Result == v1alpha1.PassUnchanged
+	out.FullCheckNeeded = out.Recorded && r.PackageCheck != nil && r.PackageCheck.LastFull == nil
 	if r.Error != nil {
 		out.Reason, out.Fix = passFailure(r.Target, r.Error)
 	}

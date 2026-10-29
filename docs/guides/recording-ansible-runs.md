@@ -240,6 +240,30 @@ Two passes per host per playbook, hosts read in parallel (a pass takes
 about two seconds on a small server), and one `ansible-inventory` run
 before each.
 
+The passes around a run never run the package manager's full check of
+every package file (`dpkg --verify`, `rpm -Va`), which takes from seconds
+to minutes: they check only the package files whose size, times, inode,
+mode or owner changed since the previous pass (see the File kind's
+[package files](../../kinds/file/README.md#package-files)). The full
+check runs on the passes of `lemano discover` or `lemano ansible
+discover` when it is due, once a day by default.
+
+A host that never had a full check gets its first one in the background
+when the playbook ends: the plugin starts `lemano ansible discover
+--full-package-check` on those hosts, in a session of its own with its
+output dropped, and the playbook returns at once. The end line says so:
+
+```text
+lemano: first full package check of web1, web2 running in the background (about a minute); see lemano summary
+```
+
+Its result is in `lemano history` and `lemano summary` when it ends. A
+playbook started on the same host meanwhile waits for it (the `timeout`
+option bounds the wait). A CI job that ends at once may stop it; the next
+`lemano discover` then runs it. If you only record runs and never run
+`lemano discover`, later full checks do not run: schedule `lemano
+discover` (see [Scheduling](scheduling.md)) to have them.
+
 ## AWX and Ansible Automation Platform
 
 Not tested. A job runs in an execution environment, a container: the

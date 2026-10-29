@@ -270,6 +270,7 @@ class CallbackModule(CallbackBase):
         if self.check:
             return
         recorded = []
+        unchecked = []
         try:
             if self.begun and not self.stopped:
                 req = dict(self.source(), run=self.run(), hosts=self.collector.host_results(self.begun),
@@ -277,6 +278,8 @@ class CallbackModule(CallbackBase):
                 for h in self.call("end", req).get("hosts") or []:
                     if h.get("recorded"):
                         recorded.append(recorded_text(dict(h, created=h.get("created") or h["host"] in self.created)))
+                        if h.get("fullCheckNeeded"):
+                            unchecked.append(h)
                         for note in ([h["reason"]] if h.get("reason") else []) + (h.get("notes") or []):
                             self._display.warning("lemano: %s: %s" % (h["host"], note))
                     else:
@@ -289,6 +292,38 @@ class CallbackModule(CallbackBase):
             if host not in self.begun and host not in self.not_recorded and not self.failure:
                 self.skip({"host": host, "reason": "no pass before the run (added during the run)"})
         self.report(recorded)
+        if unchecked:
+            self.start_full_check(unchecked)
+
+    def full_check_command(self, hosts):
+        """Return the command that runs the first full package check of
+        hosts: through the run's inventory, or the targets folder the
+        options name."""
+        lemano = self.option("lemano") or "lemano"
+        folder = self.option("targets")
+        if folder:
+            return [lemano, "discover", "-f", folder, "--full-package-check"] + [h.get("target") or h["host"] for h in hosts]
+        cmd = [lemano, "ansible", "discover"]
+        for i in self.source()["inventories"]:
+            cmd += ["-i", i]
+        return cmd + [h["host"] for h in hosts] + ["--full-package-check"]
+
+    def start_full_check(self, hosts):
+        """Start the first full package check of hosts that never had one,
+        detached from Ansible: in a session of its own, with no terminal
+        and its output dropped, so the playbook returns at once. Its result
+        is in lemano history and lemano summary when it ends; a pass that
+        finds it still running waits for the target's lock."""
+        names = ", ".join(h["host"] for h in hosts)
+        try:
+            subprocess.Popen(self.full_check_command(hosts), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+        except OSError as e:
+            self._display.warning("lemano: the first full package check of %s did not start: %s; "
+                                  "run lemano discover to run it" % (names, e))
+            return
+        self._display.display("lemano: first full package check of %s running in the background "
+                              "(about a minute); see lemano summary" % names)
 
     # The tasks.
 
