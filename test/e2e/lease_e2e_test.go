@@ -62,6 +62,7 @@ const (
 	hostRevertInner    = "revert-inner"
 	hostRevertPassword = "revert-password"
 	hostRevertLockout  = "revert-lockout"
+	hostRevertFresh    = "revert-fresh"
 )
 
 // maxSharing is the number of tests that may share one host. Each of them
