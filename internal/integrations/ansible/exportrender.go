@@ -69,6 +69,11 @@ func node(v any) *yaml.Node {
 	case string:
 		n := &yaml.Node{}
 		_ = n.Encode(x)
+		if strings.Contains(x, ":") && strings.Trim(x, "0123456789:") == "" {
+			// A YAML 1.1 reader, as Ansible's is, reads 22:30 as a
+			// number in base 60: a port range stays a string.
+			n.Style = yaml.DoubleQuotedStyle
+		}
 		return n
 	default:
 		n := &yaml.Node{}
@@ -134,7 +139,7 @@ func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k,
 
 // listVars are the list variables of each role, in their order in the
 // tasks.
-var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files"}
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files", "ufw_rules", "firewalld_rules"}
 
 // hostOnlyLists are the lists whose items always stay per host.
 var hostOnlyLists = map[string]bool{"mounts": true}
@@ -159,7 +164,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	sum.Roles = roles
 	hv := exportVars{}
 	secrets := map[string]*SecretVar{}
-	needPosix := false
+	needPosix, needGeneral := false, false
 
 	for _, role := range roles {
 		hs := roleHosts[role]
@@ -342,15 +347,14 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		sysctlNotify := false
 
 		// Tasks.
-		// One package per loop item: each result names its package, so
-		// that a check-mode run tells which one would change.
+		// The list in one task: the package manager runs once.
 		if ref, ok := listRef["names"]; ok {
 			tasks = append(tasks, omap{{"name", "Install the packages installed by hand"},
-				{"ansible.builtin.package", omap{{"name", "{{ item }}"}, {"state", "present"}}}, {"loop", ref}})
+				{"ansible.builtin.package", omap{{"name", ref}, {"state", "present"}}}})
 		}
 		if ref, ok := listRef["packages"]; ok {
 			tasks = append(tasks, omap{{"name", "Install the packages of " + role},
-				{"ansible.builtin.package", omap{{"name", "{{ item }}"}, {"state", "present"}}}, {"loop", ref}})
+				{"ansible.builtin.package", omap{{"name", ref}, {"state", "present"}}}})
 		}
 		if ref, ok := listRef["groups"]; ok {
 			tasks = append(tasks, omap{{"name", "Create the groups"},
@@ -426,6 +430,23 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 				t = append(t, kv{"notify", loopNotify})
 			}
 			tasks = append(tasks, t)
+		}
+		if ref, ok := listRef["ufw_rules"]; ok {
+			needGeneral = true
+			tasks = append(tasks, omap{{"name", "Add the ufw rules"},
+				{"community.general.ufw", omap{{"rule", "{{ item.rule }}"}, {"direction", "{{ item.direction }}"},
+					{"proto", "{{ item.proto | default(omit) }}"}, {"to_port", "{{ item.port | default(omit) }}"},
+					{"from_ip", "{{ item.from_ip | default(omit) }}"}, {"to_ip", "{{ item.to_ip | default(omit) }}"},
+					{"comment", "{{ item.comment | default(omit) }}"}}},
+				{"loop", ref}})
+		}
+		if ref, ok := listRef["firewalld_rules"]; ok {
+			needPosix = true
+			tasks = append(tasks, omap{{"name", "Add the firewalld rules"},
+				{"ansible.posix.firewalld", omap{{"zone", "{{ item.zone }}"}, {"service", "{{ item.service | default(omit) }}"},
+					{"port", "{{ item.port | default(omit) }}"}, {"rich_rule", "{{ item.rich_rule | default(omit) }}"},
+					{"state", "enabled"}, {"permanent", true}, {"immediate", true}}},
+				{"loop", ref}})
 		}
 		if ref, ok := listRef["mounts"]; ok {
 			needPosix = true
@@ -567,9 +588,16 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		vars := hv[h.host.Host]
 		p.Files["host_vars/"+h.host.Host+".yml"] = yamlDoc("Values of "+h.host.Host+" that differ from the other hosts, or describe it.", vars)
 	}
+	var colls []any
 	if needPosix {
+		colls = append(colls, omap{{"name", "ansible.posix"}})
+	}
+	if needGeneral {
+		colls = append(colls, omap{{"name", "community.general"}})
+	}
+	if len(colls) > 0 {
 		p.Files["requirements.yml"] = yamlDoc("Install with: ansible-galaxy collection install -r requirements.yml",
-			omap{{"collections", []any{omap{{"name", "ansible.posix"}}}}})
+			omap{{"collections", colls}})
 	}
 	names := make([]string, 0, len(secrets))
 	for n := range secrets {
@@ -587,7 +615,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		return a.ID < b.ID
 	})
 	p.Summary = sum
-	p.Files["README.md"] = readme(plans, roleHosts, sum, needPosix)
+	p.Files["README.md"] = readme(plans, roleHosts, sum, needPosix || needGeneral)
 	return p, nil
 }
 
@@ -631,9 +659,30 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 		out = append(out, TaskResult{Name: role, Action: action, Args: args, Role: role})
 	}
 	for _, l := range [][]any{lists["names"], lists["packages"]} {
-		for _, p := range l {
-			add("ansible.builtin.package", map[string]string{"name": fmt.Sprint(p)})
+		if len(l) > 0 {
+			names := make([]string, len(l))
+			for i, p := range l {
+				names[i] = fmt.Sprint(p)
+			}
+			add("ansible.builtin.package", map[string]string{"name": strings.Join(names, ",")})
 		}
+	}
+	for _, r := range lists["ufw_rules"] {
+		args := map[string]string{}
+		for k, v := range r.(map[string]any) {
+			if k == "port" {
+				k = "to_port"
+			}
+			args[k] = fmt.Sprint(v)
+		}
+		add("community.general.ufw", args)
+	}
+	for _, r := range lists["firewalld_rules"] {
+		args := map[string]string{"state": "enabled"}
+		for k, v := range r.(map[string]any) {
+			args[k] = fmt.Sprint(v)
+		}
+		add("ansible.posix.firewalld", args)
 	}
 	for _, g := range lists["groups"] {
 		add("ansible.builtin.group", map[string]string{"name": fmt.Sprint(g.(map[string]any)["name"])})

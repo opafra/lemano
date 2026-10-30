@@ -76,7 +76,9 @@ type ExportSummary struct {
 // The reasons an object is not exported.
 const (
 	NotExportedLocalPackage = "installed from a local file: no repository can install it"
-	NotExportedFirewall     = "firewall rules are not exported: their configuration files are exported as files when changed"
+	NotExportedFirewall     = "a live kernel rule: its configuration file (/etc/nftables.conf) is exported as a file when changed"
+	NotExportedFirewallUfw  = "a ufw rule that is not a plain rule of one direction (an application profile or a route)"
+	NotExportedFirewalld    = "a firewalld entry other than a service, a port or a rich rule"
 	NotExportedMountSecret  = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
 	NotExportedNoFile       = "the file that holds it is not in Lemano's records"
 )
@@ -383,6 +385,11 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			if r, ok := ownerRole[statusString(it, "packageOwner")]; ok {
 				role = r
 			}
+			if slices.Contains(nftablesFiles, it.ID) {
+				// The rules nftables loads at boot: no module writes them
+				// rule by rule, so the file is the rule set.
+				role = roleSystem
+			}
 			notify := ""
 			if role != roleFiles {
 				notify = "Restart " + role
@@ -507,9 +514,19 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			r.lists["mounts"] = append(r.lists["mounts"], m)
 			h.exported = append(h.exported, id)
 		case "FirewallRule":
-			if selected(it, h.byID, opts) {
-				notExported(id, NotExportedFirewall, false)
+			if !selected(it, h.byID, opts) {
+				continue
 			}
+			list, rule, why := firewallItem(it)
+			if rule == nil {
+				notExported(id, why, false)
+				continue
+			}
+			r := h.role(roleSystem)
+			if !containsItem(r.lists[list], rule) {
+				r.lists[list] = append(r.lists[list], rule)
+			}
+			h.exported = append(h.exported, id)
 		}
 	}
 	for i := range items {
@@ -528,6 +545,52 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	sort.Strings(h.exported)
 	h.exported = slices.Compact(h.exported)
 	return h
+}
+
+// nftablesFiles are the rule sets nftables loads at boot.
+var nftablesFiles = []string{"/etc/nftables.conf", "/etc/sysconfig/nftables.conf"}
+
+// ufwRules maps the action Lemano records for a ufw rule to the rule
+// argument of community.general.ufw.
+var ufwRules = map[string]string{"accept": "allow", "drop": "deny", "reject": "reject", "limit": "limit"}
+
+// firewallItem returns the list and the item of a firewall rule a role
+// writes: a ufw rule by its tuple, a firewalld zone's service, port or
+// rich rule. Other rules are not exported, and why says why.
+func firewallItem(it *v1alpha1.ObjectItem) (list string, item map[string]any, why string) {
+	switch statusString(it, "backend") {
+	case "ufw":
+		rule, ok := ufwRules[statusString(it, "action")]
+		dir := statusString(it, "direction")
+		if !ok || dir != "in" && dir != "out" || len(strings.Fields(statusString(it, "expression"))) != 7 {
+			return "", nil, NotExportedFirewallUfw
+		}
+		m := map[string]any{"rule": rule, "direction": dir}
+		if p := statusString(it, "protocol"); p != "" && p != "any" {
+			m["proto"] = p
+		}
+		if p := statusString(it, "port"); p != "" {
+			m["port"] = strings.ReplaceAll(p, "-", ":")
+		}
+		if s := statusString(it, "source"); s != "" {
+			m["from_ip"] = s
+		}
+		if d := statusString(it, "destination"); d != "" {
+			m["to_ip"] = d
+		}
+		if c := statusString(it, "comment"); c != "" {
+			m["comment"] = c
+		}
+		return "ufw_rules", m, ""
+	case "firewalld":
+		key, val, _ := strings.Cut(statusString(it, "expression"), " ")
+		arg := map[string]string{"service": "service", "port": "port", "rich-rule": "rich_rule"}[key]
+		if arg == "" || val == "" {
+			return "", nil, NotExportedFirewalld
+		}
+		return "firewalld_rules", map[string]any{"zone": statusString(it, "zone"), arg: val}, ""
+	}
+	return "", nil, NotExportedFirewall
 }
 
 // exportableFile reports whether --all exports a file the forgotten

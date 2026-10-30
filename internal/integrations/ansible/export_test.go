@@ -82,6 +82,18 @@ func fixtureHost(name string) ExportHost {
 		obj("Cron", "/etc/cron.d/backup#1", map[string]any{"file": "/etc/cron.d/backup"}),
 		obj("Sysctl", "vm.swappiness", map[string]any{"source": "/etc/sysctl.d/90-app.conf"}),
 		obj("FirewallRule", "ufw/allow-80", map[string]any{"entry": "rule", "backend": "ufw"}),
+		obj("FirewallRule", "in/tcp/22/10.0.0.0/8", map[string]any{"entry": "rule", "backend": "ufw", "action": "accept",
+			"direction": "in", "protocol": "tcp", "port": "22", "source": "10.0.0.0/8", "family": "ip",
+			"expression": "allow tcp 22 0.0.0.0/0 any 10.0.0.0/8 in"}),
+		obj("FirewallRule", "in/tcp/6000-6010/", map[string]any{"entry": "rule", "backend": "ufw", "action": "limit",
+			"direction": "in", "protocol": "tcp", "port": "6000-6010", "family": "ip6", "comment": "x11",
+			"expression": "limit tcp 6000:6010 ::/0 any ::/0 in"}),
+		obj("FirewallRule", "firewalld/public/5da6a6703306", map[string]any{"entry": "rule", "backend": "firewalld",
+			"zone": "public", "expression": "service https", "action": "accept"}),
+		obj("FirewallRule", "firewalld/public/0aaaaaaaaaaa", map[string]any{"entry": "rule", "backend": "firewalld",
+			"zone": "public", "expression": "masquerade"}),
+		obj("FirewallRule", "inet/filter/input/abc", map[string]any{"entry": "rule", "backend": "nftables"}),
+		file("/etc/firewalld/zones/public.xml", "0644", "none", false),
 	}
 	// Generated objects carry their kind/ID order.
 	sort.Slice(items, func(i, j int) bool { return items[i].Kind+items[i].ID < items[j].Kind+items[j].ID })
@@ -97,6 +109,7 @@ func fixtureHost(name string) ExportHost {
 			"/etc/sudoers.d/deploy":                             {Reason: v1alpha1.ContentNotShownSensitive},
 			"/etc/cron.d/backup":                                {Reason: v1alpha1.ContentNotShownSensitive},
 			"/etc/sysctl.d/90-app.conf":                         {Data: []byte(sysctlConf)},
+			"/etc/firewalld/zones/public.xml":                   {Data: []byte("<zone/>\n")},
 			"/etc/systemd/system/nginx.service.d/override.conf": {Data: []byte(dropIn)},
 			"/home/deploy/.ssh/authorized_keys":                 {Reason: v1alpha1.ContentNotShownRestricted},
 		},
@@ -145,6 +158,7 @@ func TestExportLayout(t *testing.T) {
 	sort.Strings(names)
 	want := []string{
 		"README.md", "group_vars/all.yml", "host_files/web1/etc/network/interfaces", "host_vars/web1.yml", "inventory.yml",
+		"requirements.yml", "roles/files/files/etc/firewalld/zones/public.xml",
 		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",
 		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/tasks/main.yml",
@@ -259,6 +273,69 @@ func TestExportServiceRole(t *testing.T) {
 	}
 	if _, ok := p.Files["roles/cron/tasks/main.yml"]; ok {
 		t.Error("a unit from its package with nothing written on the host has a role")
+	}
+}
+
+func TestExportFirewallRules(t *testing.T) {
+	p := mustExport(t, ExportOptions{}, fixtureHost("web1"))
+	tasks := string(p.Files["roles/system/tasks/main.yml"])
+	for _, s := range []string{"community.general.ufw:", "ansible.posix.firewalld:", "permanent: true"} {
+		if !strings.Contains(tasks, s) {
+			t.Errorf("system tasks lack %q:\n%s", s, tasks)
+		}
+	}
+	d := string(p.Files["roles/system/defaults/main.yml"])
+	for _, s := range []string{"from_ip: 10.0.0.0/8", "port: \"6000:6010\"", "rule: limit", "comment: x11", "service: https", "zone: public"} {
+		if !strings.Contains(d, s) {
+			t.Errorf("system defaults lack %q:\n%s", s, d)
+		}
+	}
+	readme := string(p.Files["README.md"])
+	for _, s := range []string{"FirewallRule/firewalld/public/0aaaaaaaaaaa: " + NotExportedFirewalld, "FirewallRule/ufw/allow-80: " + NotExportedFirewallUfw} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q", s)
+		}
+	}
+	if strings.Contains(readme, "inet/filter/input/abc") {
+		t.Error("a live kernel rule is listed without --all")
+	}
+	req := string(p.Files["requirements.yml"])
+	if !strings.Contains(req, "ansible.posix") || !strings.Contains(req, "community.general") {
+		t.Errorf("requirements.yml:\n%s", req)
+	}
+}
+
+// TestClaimsOfAWholeFileWithoutEntries: a changed task that writes a
+// whole cron file, on a host whose file holds no cron entry, reports the
+// file missing and nothing else.
+func TestClaimsOfAWholeFileWithoutEntries(t *testing.T) {
+	objs := &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{}}
+	task := TaskResult{Name: "Write", Action: "ansible.builtin.copy", Args: map[string]string{"dest": "/etc/cron.d/backup"}, Changed: true}
+	hc := Compare("web1", objs, []TaskResult{task}, nil, "")
+	var got []string
+	for _, o := range hc.Objects {
+		got = append(got, o.ID+" "+o.State)
+	}
+	if want := []string{"File//etc/cron.d/backup missing"}; !slices.Equal(got, want) {
+		t.Errorf("objects = %q, want %q", got, want)
+	}
+}
+
+func TestClaimsOfAPinnedPackage(t *testing.T) {
+	objs := &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{
+		obj("Package", "nginx", map[string]any{"manual": true}), obj("Package", "python3-libs", map[string]any{"manual": true})}}
+	tasks := []TaskResult{
+		{Name: "dnf", Action: "ansible.builtin.dnf", Args: map[string]string{"name": "nginx-1.24.0-1.el9,python3-libs-3.9.18"}},
+		{Name: "apt", Action: "ansible.builtin.apt", Args: map[string]string{"name": "nginx=1.24.0-1"}},
+	}
+	hc := Compare("web1", objs, tasks, nil, "")
+	for _, o := range hc.Objects {
+		if o.State != StateInSync {
+			t.Errorf("%s is %s, want inSync", o.ID, o.State)
+		}
+	}
+	if hc.Counts.InSync != 2 {
+		t.Errorf("in sync = %d, want 2: %+v", hc.Counts.InSync, hc.Objects)
 	}
 }
 
