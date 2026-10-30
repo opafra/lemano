@@ -59,6 +59,12 @@ class KeptArgsTest(unittest.TestCase):
         self.assertEqual(got, {"rule": "deny", "to_port": "23", "delete": "true"})
         self.assertNotIn("delete", record.kept_args({"delete": True}))
 
+    def test_check_keeps_ufw_profiles_routes_and_policies(self):
+        got = record.kept_args({"rule": "allow", "name": "OpenSSH", "route": True}, check=True)
+        self.assertEqual(got, {"rule": "allow", "name": "OpenSSH", "route": "true"})
+        got = record.kept_args({"default": "deny", "direction": "incoming"}, check=True)
+        self.assertEqual(got, {"default": "deny", "direction": "incoming"})
+
     def test_ignores_what_is_not_text(self):
         self.assertEqual(record.kept_args({"path": 3, "name": [1, 2]}), {})
         self.assertEqual(record.kept_args(None), {})

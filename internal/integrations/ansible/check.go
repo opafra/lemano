@@ -189,6 +189,8 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 		switch c := a["comment"]; {
 		case c != "":
 			claims = []Claim{{Kind: "FirewallRule", Comment: c, Absent: absent}}
+		case short == "ufw" && firstOf(a, "default", "policy") != "":
+			claims = ufwPolicyClaims(a)
 		case short == "ufw":
 			claims = ufwClaims(a)
 		case short == "firewalld":
@@ -247,12 +249,42 @@ func ufwClaims(a map[string]string) []Claim {
 		}
 		return s
 	}
-	absent := a["delete"] == "true" || a["delete"] == "yes"
-	return []Claim{{Kind: "FirewallRule", Absent: absent, Fields: map[string]string{
+	if isTrue(a["route"]) {
+		dir = "forward"
+	}
+	absent := isTrue(a["delete"])
+	fields := map[string]string{
 		"backend": "ufw", "entry": "rule", "action": action, "direction": dir, "protocol": proto, "port": port,
 		"source": anyAddr(firstOf(a, "from_ip", "src")), "destination": anyAddr(a["to_ip"]),
-	}}}
+	}
+	if name := a["name"]; name != "" {
+		// An application profile names the ports: the rule is matched
+		// by its profile instead.
+		delete(fields, "protocol")
+		delete(fields, "port")
+		fields["profile"] = name
+	}
+	return []Claim{{Kind: "FirewallRule", Absent: absent, Fields: fields}}
 }
+
+// ufwPolicyClaims maps a ufw task that sets a default policy to ufw's
+// policy of that direction.
+func ufwPolicyClaims(a map[string]string) []Claim {
+	pol, ok := ufwActions[firstOf(a, "default", "policy")]
+	if !ok {
+		return nil
+	}
+	chain := "incoming"
+	switch a["direction"] {
+	case "out", "outgoing":
+		chain = "outgoing"
+	case "routed":
+		chain = "routed"
+	}
+	return []Claim{{Kind: "FirewallRule", Fields: map[string]string{"backend": "ufw", "entry": "policy", "chain": chain, "policy": pol}}}
+}
+
+func isTrue(s string) bool { return s == "true" || s == "yes" || s == "True" }
 
 // firewalldClaims maps a firewalld task to the entry of its zone it
 // manages: a service, a port or a rich rule, as firewall-cmd lists them.

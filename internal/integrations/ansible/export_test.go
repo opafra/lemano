@@ -96,6 +96,11 @@ func fixtureHost(name string) ExportHost {
 		obj("FirewallRule", "out/udp/5353/", map[string]any{"entry": "rule", "backend": "ufw", "action": "reject",
 			"direction": "out", "protocol": "udp", "port": "5353", "family": "ip",
 			"expression": "reject udp 5353 0.0.0.0/0 any 0.0.0.0/0 out"}),
+		obj("FirewallRule", "in/tcp/22/#3", map[string]any{"entry": "rule", "backend": "ufw", "action": "accept",
+			"direction": "in", "protocol": "tcp", "port": "22", "family": "ip", "enabled": true,
+			"expression": "allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 OpenSSH - in"}),
+		obj("FirewallRule", "ufw/incoming", map[string]any{"entry": "policy", "backend": "ufw", "chain": "incoming", "policy": "drop", "enabled": true}),
+		obj("FirewallRule", "ufw/outgoing", map[string]any{"entry": "policy", "backend": "ufw", "chain": "outgoing", "policy": "accept", "enabled": true}),
 		obj("FirewallRule", "forward/tcp/80/", map[string]any{"entry": "rule", "backend": "ufw", "action": "accept",
 			"direction": "forward", "protocol": "tcp", "port": "80", "family": "ip",
 			"expression": "route:allow tcp 80 0.0.0.0/0 any 0.0.0.0/0 in"}),
@@ -290,10 +295,18 @@ func TestExportServiceRole(t *testing.T) {
 func TestExportFirewallRules(t *testing.T) {
 	p := mustExport(t, ExportOptions{}, fixtureHost("web1"))
 	tasks := string(p.Files["roles/system/tasks/main.yml"])
-	for _, s := range []string{"community.general.ufw:", "ansible.posix.firewalld:", "permanent: true", "name: Enable ufw"} {
+	for _, s := range []string{"community.general.ufw:", "ansible.posix.firewalld:", "permanent: true", "name: '{{ item.name | default(omit) }}'",
+		"route: '{{ item.route | default(omit) }}'", "default: '{{ item.default }}'"} {
 		if !strings.Contains(tasks, s) {
 			t.Errorf("system tasks lack %q:\n%s", s, tasks)
 		}
+	}
+	// One ufw rule of the host is left out: ufw stays off.
+	if strings.Contains(tasks, "Enable ufw") {
+		t.Errorf("ufw is enabled with a rule of the host left out:\n%s", tasks)
+	}
+	if !strings.Contains(string(p.Files["README.md"]), "FirewallRule/ufw: "+NotExportedUfwOff) {
+		t.Error("the README does not say why ufw is left off")
 	}
 	d := string(p.Files["roles/system/defaults/main.yml"])
 	var defaults map[string]any
@@ -303,14 +316,27 @@ func TestExportFirewallRules(t *testing.T) {
 	rules := map[string]string{}
 	for _, r := range defaults["system_ufw_rules"].([]any) {
 		m := r.(map[string]any)
-		rules[fmt.Sprint(m["direction"], "/", m["proto"], "/", m["port"])] = fmt.Sprint(m["rule"])
+		dir, port := fmt.Sprint(m["direction"]), fmt.Sprint(m["port"])
+		if m["route"] == true {
+			dir = "route"
+		}
+		if n, ok := m["name"]; ok {
+			port = fmt.Sprint(n)
+		}
+		rules[dir+"/"+fmt.Sprint(m["proto"])+"/"+port] = fmt.Sprint(m["rule"])
 	}
-	want := map[string]string{"in/tcp/22": "allow", "in/tcp/6000:6010": "limit", "in/tcp/23": "deny", "out/udp/5353": "reject"}
+	want := map[string]string{"in/tcp/22": "allow", "in/tcp/6000:6010": "limit", "in/tcp/23": "deny", "out/udp/5353": "reject",
+		"route/tcp/80": "allow", "in/<nil>/OpenSSH": "allow"}
 	if !maps.Equal(rules, want) {
-		t.Errorf("ufw rules = %v, want %v (a route rule is never a task)", rules, want)
+		t.Errorf("ufw rules = %v, want %v", rules, want)
 	}
-	if !strings.Contains(string(p.Files["README.md"]), "FirewallRule/forward/tcp/80/: "+NotExportedFirewallUfw) {
-		t.Error("the route rule is not listed as not exported")
+	var pols []string
+	for _, r := range defaults["system_ufw_policies"].([]any) {
+		m := r.(map[string]any)
+		pols = append(pols, fmt.Sprint(m["direction"], "=", m["default"]))
+	}
+	if want := []string{"incoming=deny", "outgoing=allow"}; !slices.Equal(pols, want) {
+		t.Errorf("ufw policies = %v, want %v", pols, want)
 	}
 	for _, s := range []string{"from_ip: 10.0.0.0/8", "port: \"6000:6010\"", "rule: limit", "comment: x11", "service: https", "zone: public"} {
 		if !strings.Contains(d, s) {
@@ -329,6 +355,25 @@ func TestExportFirewallRules(t *testing.T) {
 	req := string(p.Files["requirements.yml"])
 	if !strings.Contains(req, "ansible.posix") || !strings.Contains(req, "community.general") {
 		t.Errorf("requirements.yml:\n%s", req)
+	}
+}
+
+// TestExportEnablesUfwLast: when every ufw rule and policy of the host is
+// exported, ufw is enabled, after the rules and then the policies.
+func TestExportEnablesUfwLast(t *testing.T) {
+	h := fixtureHost("web1")
+	var items []v1alpha1.ObjectItem
+	for _, it := range h.Objects.Items {
+		if it.ID != "ufw/allow-80" {
+			items = append(items, it)
+		}
+	}
+	h.Objects = &v1alpha1.ObjectList{Target: "web1", Generation: 4, Items: items}
+	p := mustExport(t, ExportOptions{}, h)
+	tasks := string(p.Files["roles/system/tasks/main.yml"])
+	rules, pols, on := strings.Index(tasks, "Add the ufw rules"), strings.Index(tasks, "Set the ufw default policies"), strings.Index(tasks, "Enable ufw")
+	if rules < 0 || pols <= rules || on <= pols {
+		t.Errorf("ufw tasks at %d, %d, %d: want the rules, then the policies, then Enable:\n%s", rules, pols, on, tasks)
 	}
 }
 

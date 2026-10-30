@@ -318,11 +318,26 @@ func unpinned(name string, byID map[string]*v1alpha1.ObjectItem) string {
 // fields, an absent field counting as empty.
 func fieldsMatch(it *v1alpha1.ObjectItem, fields map[string]string) bool {
 	for k, v := range fields {
-		if statusString(it, k) != v {
+		got := statusString(it, k)
+		if k == "profile" {
+			got = ufwProfile(it)
+		}
+		if got != v {
 			return false
 		}
 	}
 	return true
+}
+
+// ufwProfile returns the application profile a ufw rule's tuple names:
+// the tuple holds the destination and source profiles before the
+// direction when the rule names one.
+func ufwProfile(it *v1alpha1.ObjectItem) string {
+	w := strings.Fields(statusString(it, "expression"))
+	if len(w) == 9 && w[6] != "-" {
+		return w[6]
+	}
+	return ""
 }
 
 // fieldsID names a firewall rule a task wants and the host lacks.

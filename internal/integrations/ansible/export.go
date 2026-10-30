@@ -77,10 +77,12 @@ type ExportSummary struct {
 const (
 	NotExportedLocalPackage = "installed from a local file: no repository can install it"
 	NotExportedFirewall     = "a live kernel rule: its configuration file (/etc/nftables.conf) is exported as a file when changed"
-	NotExportedFirewallUfw  = "a ufw rule that is not a plain rule of one direction (an application profile or a route)"
+	NotExportedFirewallUfw  = "a ufw rule bound to a network interface or to a source application profile"
 	NotExportedFirewalld    = "a firewalld entry other than a service, a port or a rich rule"
-	NotExportedMountSecret  = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
-	NotExportedNoFile       = "the file that holds it is not in Lemano's records"
+	NotExportedUfwOff       = "ufw is on on the host, but some of its rules or policies were not exported (listed here): " +
+		"the project leaves ufw off; add them, then enable ufw by hand"
+	NotExportedMountSecret = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
+	NotExportedNoFile      = "the file that holds it is not in Lemano's records"
 )
 
 // NotExported is an object left out of an export.
@@ -368,6 +370,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		return it.ID + "=" + v
 	}
 	groupsWanted := map[string]bool{}
+	ufwOn, ufwAll := false, true
 	for i := range items {
 		it := &items[i]
 		id := it.Kind + "/" + it.ID
@@ -533,23 +536,37 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			r.lists["mounts"] = append(r.lists["mounts"], m)
 			h.exported = append(h.exported, id)
 		case "FirewallRule":
-			if !selected(it, h.byID, opts) {
+			isUfw := statusString(it, "backend") == "ufw"
+			if b, _ := statusBool(it, "enabled"); b && isUfw {
+				ufwOn = true
+			}
+			// ufw's default policies go with its rules: without them a
+			// target keeps its own, which may block what the host allows.
+			if !selected(it, h.byID, opts) && (!isUfw || statusString(it, "entry") != "policy") {
 				continue
 			}
 			list, rule, why := firewallItem(it)
 			if rule == nil {
 				notExported(id, why, false)
+				if isUfw {
+					ufwAll = false
+				}
 				continue
 			}
 			r := h.role(roleSystem)
 			if !containsItem(r.lists[list], rule) {
 				r.lists[list] = append(r.lists[list], rule)
 			}
-			if b, _ := statusBool(it, "enabled"); b && list == "ufw_rules" {
-				r.lists["ufw_enabled"] = appendUnique(r.lists["ufw_enabled"], "yes")
-			}
 			h.exported = append(h.exported, id)
 		}
+	}
+	// ufw is enabled only when every rule and policy of the host is in the
+	// project: enabled with one missing, it could shut the user out.
+	if ufwOn && ufwAll {
+		r := h.role(roleSystem)
+		r.lists["ufw_enabled"] = appendUnique(r.lists["ufw_enabled"], "yes")
+	} else if ufwOn {
+		notExported("FirewallRule/ufw", NotExportedUfwOff, false)
 	}
 	for i := range items {
 		it := &items[i]
@@ -598,17 +615,44 @@ var ufwRules = map[string]string{"accept": "allow", "drop": "deny", "reject": "r
 func firewallItem(it *v1alpha1.ObjectItem) (list string, item map[string]any, why string) {
 	switch statusString(it, "backend") {
 	case "ufw":
+		if statusString(it, "entry") == "policy" {
+			pol, ok := ufwRules[statusString(it, "policy")]
+			chain := statusString(it, "chain")
+			if !ok || chain != "incoming" && chain != "outgoing" && chain != "routed" {
+				return "", nil, NotExportedFirewallUfw
+			}
+			return "ufw_policies", map[string]any{"direction": chain, "default": pol}, ""
+		}
 		rule, ok := ufwRules[statusString(it, "action")]
 		dir := statusString(it, "direction")
-		if !ok || dir != "in" && dir != "out" || len(strings.Fields(statusString(it, "expression"))) != 7 {
+		words := strings.Fields(statusString(it, "expression"))
+		// ufw's tuple: action, protocol, port, destination, source port,
+		// source, then the destination and source application profiles
+		// when the rule names one, then the direction.
+		if !ok || len(words) != 7 && len(words) != 9 || words[len(words)-1] != "in" && words[len(words)-1] != "out" {
 			return "", nil, NotExportedFirewallUfw
 		}
-		m := map[string]any{"rule": rule, "direction": dir}
-		if p := statusString(it, "protocol"); p != "" && p != "any" {
-			m["proto"] = p
+		m := map[string]any{"rule": rule}
+		switch {
+		case strings.HasPrefix(words[0], "route:"):
+			m["route"] = true
+		case dir == "in" || dir == "out":
+			m["direction"] = dir
+		default:
+			return "", nil, NotExportedFirewallUfw
 		}
-		if p := statusString(it, "port"); p != "" {
-			m["port"] = strings.ReplaceAll(p, "-", ":")
+		if len(words) == 9 {
+			if words[6] == "-" || words[7] != "-" {
+				return "", nil, NotExportedFirewallUfw
+			}
+			m["name"] = words[6]
+		} else {
+			if p := statusString(it, "protocol"); p != "" && p != "any" {
+				m["proto"] = p
+			}
+			if p := statusString(it, "port"); p != "" {
+				m["port"] = strings.ReplaceAll(p, "-", ":")
+			}
 		}
 		if s := statusString(it, "source"); s != "" {
 			m["from_ip"] = s

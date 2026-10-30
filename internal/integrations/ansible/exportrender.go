@@ -139,7 +139,7 @@ func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k,
 
 // listVars are the list variables of each role, in their order in the
 // tasks.
-var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files", "ufw_rules", "ufw_enabled", "firewalld_rules"}
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files", "ufw_rules", "ufw_policies", "ufw_enabled", "firewalld_rules"}
 
 // hostOnlyLists are the lists whose items always stay per host.
 var hostOnlyLists = map[string]bool{"mounts": true}
@@ -434,18 +434,27 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		if ref, ok := listRef["ufw_rules"]; ok {
 			needGeneral = true
 			tasks = append(tasks, omap{{"name", "Add the ufw rules"},
-				{"community.general.ufw", omap{{"rule", "{{ item.rule }}"}, {"direction", "{{ item.direction }}"},
+				{"community.general.ufw", omap{{"rule", "{{ item.rule }}"}, {"direction", "{{ item.direction | default(omit) }}"},
+					{"route", "{{ item.route | default(omit) }}"}, {"name", "{{ item.name | default(omit) }}"},
 					{"proto", "{{ item.proto | default(omit) }}"}, {"to_port", "{{ item.port | default(omit) }}"},
 					{"from_ip", "{{ item.from_ip | default(omit) }}"}, {"to_ip", "{{ item.to_ip | default(omit) }}"},
 					{"comment", "{{ item.comment | default(omit) }}"}}},
 				{"loop", ref}})
-			if on, ok := listRef["ufw_enabled"]; ok {
-				// After the rules, so that the rule that lets SSH in is
-				// there before ufw blocks what no rule allows.
-				expr := strings.TrimSuffix(strings.TrimPrefix(on, "{{ "), " }}")
-				tasks = append(tasks, omap{{"name", "Enable ufw"},
-					{"community.general.ufw", omap{{"state", "enabled"}}}, {"when", "(" + expr + ") | length > 0"}})
-			}
+		}
+		// The policies after the rules: on a target where ufw is on, a
+		// deny policy set first would cut the connection before the rule
+		// that lets it in.
+		if ref, ok := listRef["ufw_policies"]; ok {
+			needGeneral = true
+			tasks = append(tasks, omap{{"name", "Set the ufw default policies"},
+				{"community.general.ufw", omap{{"default", "{{ item.default }}"}, {"direction", "{{ item.direction }}"}}},
+				{"loop", ref}})
+		}
+		if on, ok := listRef["ufw_enabled"]; ok {
+			// Last, once every rule and policy of the host is in place.
+			expr := strings.TrimSuffix(strings.TrimPrefix(on, "{{ "), " }}")
+			tasks = append(tasks, omap{{"name", "Enable ufw"},
+				{"community.general.ufw", omap{{"state", "enabled"}}}, {"when", "(" + expr + ") | length > 0"}})
 		}
 		if ref, ok := listRef["firewalld_rules"]; ok {
 			needPosix = true
@@ -674,7 +683,7 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 			add("ansible.builtin.package", map[string]string{"name": strings.Join(names, ",")})
 		}
 	}
-	for _, r := range lists["ufw_rules"] {
+	for _, r := range append(append([]any{}, lists["ufw_rules"]...), lists["ufw_policies"]...) {
 		args := map[string]string{}
 		for k, v := range r.(map[string]any) {
 			if k == "port" {
