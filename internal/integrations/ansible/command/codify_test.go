@@ -11,6 +11,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/integrations/ansible"
 )
 
@@ -28,6 +29,20 @@ func TestSplitCodifyArgs(t *testing.T) {
 		if _, err := splitCodifyArgs(args); err == nil {
 			t.Errorf("%v: accepted", args)
 		}
+	}
+}
+
+// The revert offered is to the generation of the newest recorded Ansible
+// run that wrote one.
+func TestLastRunGeneration(t *testing.T) {
+	g := func(n int64) *int64 { return &n }
+	runs := []v1alpha1.RunPass{{Tool: "ansible", Generation: g(3)}, {Tool: "other", Generation: g(5)}, {Tool: "ansible", Generation: g(7)},
+		{Tool: "ansible"}}
+	if n, ok := lastRunGeneration(runs); !ok || n != 7 {
+		t.Errorf("got %d, %v", n, ok)
+	}
+	if _, ok := lastRunGeneration(runs[1:2]); ok {
+		t.Error("a run of another tool was offered")
 	}
 }
 

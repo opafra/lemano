@@ -310,7 +310,7 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 	for _, s := range notReadText(run.report.NotRead) {
 		_, _ = fmt.Fprintln(a.opts.Stdout, s)
 	}
-	putBack := putBackCommand(ca.check)
+	putBack := putBackCommand(ca.check) + a.revertHints(ctx, run.report)
 	partial := func() error {
 		if len(run.report.NotRead) > 0 {
 			return &exitError{code: ExitPartial}
@@ -353,6 +353,44 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 		_, _ = fmt.Fprintln(a.opts.Stdout, "nothing written: add --out FILE to write a patch, or --write to edit the files")
 	}
 	return partial()
+}
+
+// revertHints offers, for each host whose history has a recorded Ansible
+// run that wrote a generation, the revert to the newest such generation.
+func (a *app) revertHints(ctx context.Context, report *CheckReport) string {
+	c, err := a.recordClient()
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = c.Close() }()
+	var parts []string
+	for _, h := range report.Hosts {
+		if h.Target == "" {
+			continue
+		}
+		hist, err := c.History(ctx, v1alpha1.HistoryRequest{Name: h.Target})
+		if err != nil {
+			continue
+		}
+		if seq, ok := lastRunGeneration(hist.Runs); ok {
+			parts = append(parts, fmt.Sprintf("lemano revert %s --to %d", h.Target, seq))
+		}
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "; or back to the generation after the last Ansible run: " + strings.Join(parts, "; ")
+}
+
+// lastRunGeneration returns the generation the newest recorded Ansible
+// run wrote.
+func lastRunGeneration(runs []v1alpha1.RunPass) (int64, bool) {
+	for i := len(runs) - 1; i >= 0; i-- {
+		if runs[i].Tool == ansible.RecordTool && runs[i].Generation != nil {
+			return *runs[i].Generation, true
+		}
+	}
+	return 0, false
 }
 
 // vaultFileOf returns the --vault-password-file the command line gives
