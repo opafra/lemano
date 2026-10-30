@@ -545,6 +545,9 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			if !containsItem(r.lists[list], rule) {
 				r.lists[list] = append(r.lists[list], rule)
 			}
+			if b, _ := statusBool(it, "enabled"); b && list == "ufw_rules" {
+				r.lists["ufw_enabled"] = appendUnique(r.lists["ufw_enabled"], "yes")
+			}
 			h.exported = append(h.exported, id)
 		}
 	}

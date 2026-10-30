@@ -139,7 +139,7 @@ func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k,
 
 // listVars are the list variables of each role, in their order in the
 // tasks.
-var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files", "ufw_rules", "firewalld_rules"}
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files", "ufw_rules", "ufw_enabled", "firewalld_rules"}
 
 // hostOnlyLists are the lists whose items always stay per host.
 var hostOnlyLists = map[string]bool{"mounts": true}
@@ -439,6 +439,13 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					{"from_ip", "{{ item.from_ip | default(omit) }}"}, {"to_ip", "{{ item.to_ip | default(omit) }}"},
 					{"comment", "{{ item.comment | default(omit) }}"}}},
 				{"loop", ref}})
+			if on, ok := listRef["ufw_enabled"]; ok {
+				// After the rules, so that the rule that lets SSH in is
+				// there before ufw blocks what no rule allows.
+				expr := strings.TrimSuffix(strings.TrimPrefix(on, "{{ "), " }}")
+				tasks = append(tasks, omap{{"name", "Enable ufw"},
+					{"community.general.ufw", omap{{"state", "enabled"}}}, {"when", "(" + expr + ") | length > 0"}})
+			}
 		}
 		if ref, ok := listRef["firewalld_rules"]; ok {
 			needPosix = true

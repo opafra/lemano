@@ -86,7 +86,7 @@ func fixtureHost(name string) ExportHost {
 		obj("FirewallRule", "ufw/allow-80", map[string]any{"entry": "rule", "backend": "ufw"}),
 		obj("FirewallRule", "in/tcp/22/10.0.0.0/8", map[string]any{"entry": "rule", "backend": "ufw", "action": "accept",
 			"direction": "in", "protocol": "tcp", "port": "22", "source": "10.0.0.0/8", "family": "ip",
-			"expression": "allow tcp 22 0.0.0.0/0 any 10.0.0.0/8 in"}),
+			"expression": "allow tcp 22 0.0.0.0/0 any 10.0.0.0/8 in", "enabled": true}),
 		obj("FirewallRule", "in/tcp/6000-6010/", map[string]any{"entry": "rule", "backend": "ufw", "action": "limit",
 			"direction": "in", "protocol": "tcp", "port": "6000-6010", "family": "ip6", "comment": "x11",
 			"expression": "limit tcp 6000:6010 ::/0 any ::/0 in"}),
@@ -290,7 +290,7 @@ func TestExportServiceRole(t *testing.T) {
 func TestExportFirewallRules(t *testing.T) {
 	p := mustExport(t, ExportOptions{}, fixtureHost("web1"))
 	tasks := string(p.Files["roles/system/tasks/main.yml"])
-	for _, s := range []string{"community.general.ufw:", "ansible.posix.firewalld:", "permanent: true"} {
+	for _, s := range []string{"community.general.ufw:", "ansible.posix.firewalld:", "permanent: true", "name: Enable ufw"} {
 		if !strings.Contains(tasks, s) {
 			t.Errorf("system tasks lack %q:\n%s", s, tasks)
 		}
