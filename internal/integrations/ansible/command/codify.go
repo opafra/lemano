@@ -301,7 +301,8 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 		return err
 	}
 	playbooks := absPaths(ca.check.playbooks, run.cwd)
-	opts := ansible.CodifyOptions{Root: filepath.Dir(playbooks[0]), Playbooks: playbooks, Only: ca.only, Skip: ca.skip, Vault: vault}
+	opts := ansible.CodifyOptions{Root: filepath.Dir(playbooks[0]), Playbooks: playbooks, Only: ca.only, Skip: ca.skip, Vault: vault,
+		Plays: run.plays}
 	plan, err := ansible.Codify(run.hosts, opts)
 	if err != nil {
 		return err

@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -55,6 +56,40 @@ type ScanResult struct {
 	Findings []ScanFinding `json:"findings"`
 	// Hosts are the hosts of the playbook's plays, after the limit.
 	Hosts []string `json:"hosts"`
+	// Plays are the plays' hosts without the limit, with the places of
+	// their tasks (file:line).
+	Plays []ScanPlay `json:"plays,omitempty"`
+}
+
+// ScanPlay is a play: every host it targets, whatever the limit, and the
+// places of its tasks.
+type ScanPlay struct {
+	Hosts []string `json:"hosts"`
+	Tasks []string `json:"tasks"`
+}
+
+// HostsOf returns the hosts of the plays that run a task at place, or of
+// the plays that run a task of file when place has no line.
+func HostsOf(plays []ScanPlay, place string) []string {
+	var out []string
+	for _, p := range plays {
+		hit := false
+		for _, t := range p.Tasks {
+			if t == place || strings.HasPrefix(t, place+":") {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			continue
+		}
+		for _, h := range p.Hosts {
+			if !slices.Contains(out, h) {
+				out = append(out, h)
+			}
+		}
+	}
+	return out
 }
 
 // ScanRequest names the playbooks to scan, with the inventory and limit

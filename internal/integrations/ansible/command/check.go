@@ -358,6 +358,9 @@ type checkRun struct {
 	req    CheckRequest
 	hosts  []ansible.CodifyHost
 	cwd    string
+	// plays are the plays with every host they target, whatever the
+	// limit.
+	plays []ansible.ScanPlay
 }
 
 // checkPlaybook runs a check: the safety scan, a fresh pass of the hosts,
@@ -451,7 +454,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	if ca.allowUnsafe {
 		report.Unsafe = found.Findings
 	}
-	run := &checkRun{report: report, req: req, cwd: cwd}
+	run := &checkRun{report: report, req: req, cwd: cwd, plays: found.Plays}
 	if run.hosts, err = a.codifyHosts(ctx, report, req, ca.withSecrets); err != nil {
 		return nil, err
 	}

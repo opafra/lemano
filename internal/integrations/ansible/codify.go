@@ -52,6 +52,9 @@ type CodifyOptions struct {
 	// Vault, when set, encrypts the content of a file Lemano does not
 	// show as an Ansible Vault value; nil leaves it a variable to define.
 	Vault func(plain []byte) (string, error)
+	// Plays are the playbooks' plays with every host they target, whatever
+	// the limit: a place a host outside the check also uses is not changed.
+	Plays []ScanPlay
 }
 
 // Finding is one object that is not in sync, and the edit codify
@@ -658,9 +661,33 @@ func (c *codifier) allHostsOf(place, name string) []string {
 	return out
 }
 
+// others returns the hosts outside the check that run a task at place,
+// or a task of the file place names: a run that is not limited.
+func (c *codifier) others(place string) []string {
+	var out []string
+	for _, h := range HostsOf(c.opts.Plays, place) {
+		checked := false
+		for _, ch := range c.hosts {
+			checked = checked || ch.Host == h
+		}
+		if !checked {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// protected says which hosts outside the check an edit leaves alone.
+func protected(others []string) string {
+	return "also used by " + strings.Join(others, ", ") + ": not changed there"
+}
+
 // uniform reports whether every host that runs the task has the same
 // new value, so that one edit of the role is right for all of them.
 func (c *codifier) uniform(t *TaskResult, values map[string]string) bool {
+	if len(c.others(t.Path)) > 0 {
+		return false
+	}
 	all := c.allHostsOf(t.Path, t.Name)
 	if len(values) != len(all) {
 		return false
@@ -704,6 +731,9 @@ func (c *codifier) editArg(t *TaskResult, ae argEdit) (where, note, why string) 
 			return "", "", notInProject
 		}
 		if !c.uniform(t, ae.values) {
+			if o := c.others(t.Path); len(o) > 0 {
+				return "", "", fmt.Sprintf("%s is a literal of a task %s; make it a variable, then run codify again", ae.arg, protected(o))
+			}
 			return "", "", fmt.Sprintf("%s differs between the hosts that run the task, and the task writes it as a literal: "+
 				"make it a variable, then run codify again", ae.arg)
 		}
@@ -739,6 +769,9 @@ func (c *codifier) editVar(name, old, hint, role string, values map[string]strin
 			hs = append(hs, h)
 		}
 		sort.Strings(hs)
+		if o := c.others(t.Path); len(o) > 0 {
+			return fmt.Sprintf("host_vars/%s.yml %s (%s)", strings.Join(hs, ", host_vars/"), name, protected(o)), "", ""
+		}
 		return fmt.Sprintf("host_vars/%s.yml %s (the value differs on these hosts only)", strings.Join(hs, ", host_vars/"), name), "", ""
 	}
 	value := firstValue(values)
@@ -1273,6 +1306,10 @@ func (c *codifier) missing(f *Finding, hostIdx []int) {
 		f.NotPatched = "the task's result was not found"
 		return
 	}
+	if o := c.others(t.Path); len(o) > 0 {
+		f.NotPatched = "the task is " + protected(o)
+		return
+	}
 	all := c.allHostsOf(t.Path, t.Name)
 	if len(all) != len(hostIdx) {
 		f.NotPatched = fmt.Sprintf("missing on %d of the %d hosts that run the task: decide by hand", len(hostIdx), len(all))
@@ -1444,6 +1481,26 @@ func (c *codifier) claimsByFile() map[string][]Claim {
 // placeForgotten adds the forgotten packages and files to the role that
 // manages the same kind of thing, else to a new role by function.
 func (c *codifier) placeForgotten(plan *CodifyPlan, items map[string][]forgottenItem) {
+	// A task added to a role runs on every host of its plays: when hosts
+	// outside the check run them too, nothing is added.
+	var outside []string
+	for _, p := range c.opts.Plays {
+		for _, h := range p.Hosts {
+			checked := slices.ContainsFunc(c.hosts, func(ch CodifyHost) bool { return ch.Host == h })
+			if !checked && !slices.Contains(outside, h) {
+				outside = append(outside, h)
+			}
+		}
+	}
+	if len(outside) > 0 {
+		for _, its := range items {
+			for _, it := range its {
+				plan.Findings[it.finding].NotPatched = "the playbook's roles are " + protected(outside) +
+					"; check every host of the plays to add it, or add it by hand where it belongs"
+			}
+		}
+		return
+	}
 	byFile := c.claimsByFile()
 	fileNames := make([]string, 0, len(byFile))
 	for f := range byFile {

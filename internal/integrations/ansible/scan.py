@@ -35,8 +35,10 @@ def main():
     if req.get("limit"):
         inventory.subset(req["limit"])
     variables = VariableManager(loader=loader, inventory=inventory)
-    out = {"findings": [], "hosts": []}
+    out = {"findings": [], "hosts": [], "plays": []}
     hosts = []
+    # The places of each play's tasks, for the play's hosts.
+    places = []
 
     def note(task, why):
         out["findings"].append({"name": task.get_name(), "action": task.action, "path": task.get_path() or "",
@@ -51,6 +53,8 @@ def main():
                 visit(task, play, seen, depth)
 
     def visit(task, play, seen, depth):
+        if places and task.get_path():
+            places[-1].add(task.get_path())
         if task.check_mode is False:
             note(task, "check_mode")
         action = (task.action or "").rsplit(".", 1)[-1]
@@ -94,15 +98,21 @@ def main():
     for pb_path in req.get("playbooks") or []:
         pb = Playbook.load(pb_path, variable_manager=variables, loader=loader)
         for play in pb.get_plays():
+            every = []
             try:
                 for h in inventory.get_hosts(play.hosts):
                     if h.name not in hosts:
                         hosts.append(h.name)
+                # Without the limit: the hosts a task also runs on in a
+                # run that is not limited.
+                every = [h.name for h in inventory.get_hosts(play.hosts, ignore_limits=True)]
             except Exception:
                 pass
+            places.append(set())
             walk_blocks(play.compile(), play, frozenset())
             for handler_block in play.handlers or []:
                 walk_blocks([handler_block], play, frozenset())
+            out["plays"].append({"hosts": every, "tasks": sorted(places[-1])})
     out["hosts"] = hosts
     json.dump(out, sys.stdout)
 
