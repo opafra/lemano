@@ -1,0 +1,5 @@
+---
+- name: Keep sshd running
+  ansible.builtin.service:
+    name: sshd
+    state: started

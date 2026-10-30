@@ -1,0 +1,12 @@
+---
+- name: Make the folder
+  ansible.builtin.file:
+    path: /etc/lemano-e2e-codify-secrets
+    state: directory
+    mode: "0755"
+
+- name: Write the token file
+  ansible.builtin.copy:
+    src: token.conf
+    dest: /etc/lemano-e2e-codify-secrets/token.conf
+    mode: "0600"

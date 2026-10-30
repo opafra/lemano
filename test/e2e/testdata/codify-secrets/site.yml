@@ -1,0 +1,8 @@
+---
+- name: Configure sshd and the vault file
+  hosts: all
+  become: true
+  gather_facts: false
+  roles:
+    - ssh
+    - vault
