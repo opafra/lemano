@@ -45,8 +45,12 @@ func TestAnsibleExportUfw(t *testing.T) {
 		"sed -n 's/^\\([a-z][^= ]*\\) *=.*/\\1/p' /etc/ufw/sysctl.conf | while read -r key; do\n" +
 		"printf '%s=%s\\n' \"$key\" \"$(sysctl -n \"$key\")\"\ndone > " + sysctls + "\n" +
 		"tar -C /etc -cpf " + saved + " ufw\n" +
-		// SSH, which the test itself uses, is allowed first.
-		"ufw allow 22/tcp >/dev/null && ufw allow 8080/tcp >/dev/null && ufw deny 2323/tcp >/dev/null && ufw --force enable >/dev/null")
+		// SSH, which the test itself uses, is allowed first, through the
+		// application profile openssh-server installs: no rule names
+		// port 22, so an export that left the profile out would shut the
+		// apply out.
+		"ufw allow OpenSSH >/dev/null && ufw default deny incoming >/dev/null && ufw allow 8080/tcp >/dev/null && " +
+		"ufw deny 2323/tcp >/dev/null && ufw --force enable >/dev/null")
 
 	e := newEnv(t)
 	key := credentialPath(t, h.target.Credential)
@@ -63,7 +67,10 @@ func TestAnsibleExportUfw(t *testing.T) {
 		t.Logf("%s:\n%s", f, readFile(t, filepath.Join(out, f)))
 	}
 	d := readFile(t, filepath.Join(out, "roles", "system", "defaults", "main.yml"))
-	for _, s := range []string{"port: \"8080\"", "port: \"2323\"", "rule: deny", "rule: allow"} {
+	if tasks := readFile(t, filepath.Join(out, "roles", "system", "tasks", "main.yml")); !strings.Contains(tasks, "name: Enable ufw") {
+		t.Errorf("ufw is not enabled by the project:\n%s", tasks)
+	}
+	for _, s := range []string{"port: \"8080\"", "port: \"2323\"", "rule: deny", "rule: allow", "name: OpenSSH", "default: deny"} {
 		if !strings.Contains(d, s) {
 			t.Errorf("the system role lacks %q", s)
 		}
@@ -93,6 +100,13 @@ func TestAnsibleExportUfw(t *testing.T) {
 	if hc.Counts.Drifted != 0 || hc.Counts.Missing != 0 {
 		t.Errorf("drifted %d, missing %d: %+v", hc.Counts.Drifted, hc.Counts.Missing, hc.Objects)
 	}
+	inSync := 0
+	for _, o := range hc.Objects {
+		if strings.HasPrefix(o.ID, "FirewallRule/") && o.State == "inSync" {
+			inSync++
+		}
+	}
+	t.Logf("%d firewall objects in sync", inSync)
 	for _, port := range []string{"8080", "2323"} {
 		n := 0
 		for _, o := range hc.Objects {
