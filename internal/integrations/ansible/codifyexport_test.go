@@ -30,7 +30,7 @@ func TestCodifyForgottenKinds(t *testing.T) {
 		all += "=== " + p + "\n" + string(fe.New)
 	}
 	for _, s := range []string{"=== roles/users/tasks/main.yml", "name: deploy", "=== roles/system/tasks/main.yml",
-		"vm.swappiness", "community.general.ufw", "=== roles/nginx/tasks/main.yml", "    - role: users"} {
+		"vm.swappiness", "community.general.ufw", "=== roles/nginx/tasks/main.yml", "    - app\n    - users\n"} {
 		if !strings.Contains(all, s) {
 			t.Errorf("edits lack %q", s)
 		}

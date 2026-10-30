@@ -1481,26 +1481,6 @@ func (c *codifier) claimsByFile() map[string][]Claim {
 // placeForgotten adds the forgotten packages and files to the role that
 // manages the same kind of thing, else to a new role by function.
 func (c *codifier) placeForgotten(plan *CodifyPlan, items map[string][]forgottenItem) {
-	// A task added to a role runs on every host of its plays: when hosts
-	// outside the check run them too, nothing is added.
-	var outside []string
-	for _, p := range c.opts.Plays {
-		for _, h := range p.Hosts {
-			checked := slices.ContainsFunc(c.hosts, func(ch CodifyHost) bool { return ch.Host == h })
-			if !checked && !slices.Contains(outside, h) {
-				outside = append(outside, h)
-			}
-		}
-	}
-	if len(outside) > 0 {
-		for _, its := range items {
-			for _, it := range its {
-				plan.Findings[it.finding].NotPatched = "the playbook's roles are " + protected(outside) +
-					"; check every host of the plays to add it, or add it by hand where it belongs"
-			}
-		}
-		return
-	}
 	byFile := c.claimsByFile()
 	fileNames := make([]string, 0, len(byFile))
 	for f := range byFile {
@@ -1531,28 +1511,38 @@ func (c *codifier) placeForgotten(plan *CodifyPlan, items map[string][]forgotten
 		}
 		why := "(the role that installs packages)"
 		if target == "" {
-			target = c.newRole(rolePackages)
-			why = "(a new role)"
+			target, why = c.newRoleIfAllowed(rolePackages)
 		}
 		var names []any
+		if why := c.blockedAt(target); why != "" {
+			for _, it := range pk {
+				plan.Findings[it.finding].NotPatched = why
+			}
+			pk = nil
+		}
 		for _, it := range pk {
 			names = append(names, it.id)
 			plan.Findings[it.finding].Edits = append(plan.Findings[it.finding].Edits,
 				fmt.Sprintf("add to %s %s", c.rel(target), why))
 		}
-		c.appends[target] = append(c.appends[target], yamlText([]any{omap{
-			{"name", "Install the packages kept on the server"},
-			{"ansible.builtin.package", omap{{"name", names}, {"state", "present"}}},
-		}}))
+		if len(names) > 0 {
+			c.appends[target] = append(c.appends[target], yamlText([]any{omap{
+				{"name", "Install the packages kept on the server"},
+				{"ansible.builtin.package", omap{{"name", names}, {"state", "present"}}},
+			}}))
+		}
 	}
 	for _, it := range items["File"] {
 		target, why := c.fileRole(it.id, byFile, fileNames)
 		if target == "" {
-			target = c.newRole(roleFiles)
-			why = "(a new role)"
+			target, why = c.newRoleIfAllowed(roleFiles)
+		}
+		f := &plan.Findings[it.finding]
+		if b := c.blockedAt(target); b != "" {
+			f.NotPatched = b
+			continue
 		}
 		role := roleDir(target)
-		f := &plan.Findings[it.finding]
 		args := omap{}
 		if it.vaulted != "" {
 			v := slug(roleNameOf(role)) + "_content_" + slug(it.id)
@@ -1622,6 +1612,84 @@ func commonDepth(a, b string) int {
 		n++
 	}
 	return n
+}
+
+// blockedNoPlay marks a new role that no play can take: every play that
+// lists roles runs on hosts outside the check.
+const blockedNoPlay = "\x00blocked"
+
+// newRoleIfAllowed returns the tasks file of a new role, or blockedNoPlay
+// with the hosts that keep every play from taking it.
+func (c *codifier) newRoleIfAllowed(name string) (string, string) {
+	if _, others := c.rolePlay(); others != nil {
+		return blockedNoPlay, protected(others)
+	}
+	return c.newRole(name), "(a new role)"
+}
+
+// blockedAt says why nothing may be added to a tasks file: the plays that
+// run it also run on hosts outside the check; "" when it may.
+func (c *codifier) blockedAt(target string) string {
+	if target == blockedNoPlay {
+		_, others := c.rolePlay()
+		return "every play of the playbook that lists roles is " + protected(others) + "; add it by hand where it belongs"
+	}
+	if c.isNewTasksFile(target) {
+		return ""
+	}
+	if o := c.others(target); len(o) > 0 {
+		return "the role " + roleNameOf(roleDir(target)) + " is " + protected(o) + "; check every host of its plays to add it there"
+	}
+	return ""
+}
+
+// rolePlay returns the index of the first play of the first playbook that
+// lists roles and whose hosts were all checked; with none, the hosts
+// outside the check of those plays. Without play information, the first
+// play that lists roles.
+func (c *codifier) rolePlay() (int, []string) {
+	b, err := c.readFile(c.opts.Playbooks[0])
+	if err != nil {
+		return 0, nil
+	}
+	root, err := parseYAML(b)
+	if err != nil || root.Kind != yaml.SequenceNode {
+		return 0, nil
+	}
+	var others []string
+	first := -1
+	for i, play := range root.Content {
+		roles := mapValue(play, "roles")
+		if roles == nil || roles.Kind != yaml.SequenceNode || len(roles.Content) == 0 {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		if len(c.opts.Plays) == 0 {
+			return i, nil
+		}
+		var out []string
+		if i < len(c.opts.Plays) {
+			for _, h := range c.opts.Plays[i].Hosts {
+				if !slices.ContainsFunc(c.hosts, func(ch CodifyHost) bool { return ch.Host == h }) {
+					out = append(out, h)
+				}
+			}
+		}
+		if len(out) == 0 {
+			return i, nil
+		}
+		for _, h := range out {
+			if !slices.Contains(others, h) {
+				others = append(others, h)
+			}
+		}
+	}
+	if first < 0 {
+		return 0, nil
+	}
+	return 0, others
 }
 
 // newRole returns the tasks file of a new role, added to the first
@@ -1828,9 +1896,13 @@ func (c *codifier) addRoleToPlaybook(role string) error {
 	if err != nil || root.Kind != yaml.SequenceNode || len(root.Content) == 0 {
 		return fmt.Errorf("%s: not a list of plays", c.rel(pb))
 	}
-	entry := yamlText([]any{omap{{"role", role}}})
-	for i, play := range root.Content {
-		if roles := mapValue(play, "roles"); roles != nil && roles.Kind == yaml.SequenceNode && len(roles.Content) > 0 {
+	if i, others := c.rolePlay(); others == nil {
+		if roles := mapValue(root.Content[i], "roles"); roles != nil && roles.Kind == yaml.SequenceNode && len(roles.Content) > 0 {
+			// In the list's own style: a plain name, or a mapping.
+			entry := yamlText([]any{omap{{"role", role}}})
+			if roles.Content[0].Kind == yaml.ScalarNode {
+				entry = yamlText([]any{role})
+			}
 			c.yamlEdits[pb] = append(c.yamlEdits[pb], yamlEdit{Kind: editAppend, Path: []any{i, "roles"}, Text: entry})
 			return nil
 		}

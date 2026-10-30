@@ -86,7 +86,7 @@ func (c *codifier) exportForgotten(plan *CodifyPlan, items []forgottenItem, byFi
 			}
 		}
 	}
-	ufwCovered := c.ufwCovered(only)
+	ufwCovered := c.ufwCovered(p.Exported)
 	for _, role := range p.Summary.Roles {
 		var ids []string
 		for id, r := range roleOf {
@@ -99,6 +99,12 @@ func (c *codifier) exportForgotten(plan *CodifyPlan, items []forgottenItem, byFi
 			continue
 		}
 		target, why := c.exportTarget(role, ids, byFile, fileNames)
+		if b := c.blockedAt(target); b != "" {
+			for _, id := range ids {
+				notPatched(id, b)
+			}
+			continue
+		}
 		edits, notes, err := c.mergeExportRole(p, role, target, ufwCovered)
 		for _, id := range ids {
 			f := &plan.Findings[findingOf[id]]
@@ -123,11 +129,17 @@ func (c *codifier) exportForgotten(plan *CodifyPlan, items []forgottenItem, byFi
 	}
 }
 
-// ufwCovered reports whether every ufw rule of every host is managed by
-// the project or written by this codify: only then may a task enable
-// ufw, since ufw on with a rule missing could shut the user out.
-func (c *codifier) ufwCovered(only map[string]bool) bool {
+// ufwCovered reports whether every ufw rule and default policy of every
+// host is managed by the project or written by this codify (exported
+// lists the objects the export wrote, by host): only then may a task
+// enable ufw, since ufw on with a rule or a policy missing could shut
+// the user out.
+func (c *codifier) ufwCovered(exported map[string][]string) bool {
 	for _, h := range c.hosts {
+		written := map[string]bool{}
+		for _, id := range exported[h.Host] {
+			written[id] = true
+		}
 		managed := map[string]bool{}
 		for _, o := range h.Check.Objects {
 			if o.State != StateForgotten {
@@ -136,7 +148,9 @@ func (c *codifier) ufwCovered(only map[string]bool) bool {
 		}
 		for _, it := range h.Objects.Items {
 			id := it.Kind + "/" + it.ID
-			if it.Kind == "FirewallRule" && statusString(&it, "backend") == "ufw" && statusString(&it, "entry") == "rule" && !managed[id] && !only[id] {
+			entry := statusString(&it, "entry")
+			if it.Kind == "FirewallRule" && statusString(&it, "backend") == "ufw" && (entry == "rule" || entry == "policy") &&
+				!managed[id] && !written[id] {
 				return false
 			}
 		}
@@ -172,7 +186,7 @@ func (c *codifier) exportTarget(role string, ids []string, byFile map[string][]C
 			}
 		}
 	}
-	return c.newRole(role), "(a new role)"
+	return c.newRoleIfAllowed(role)
 }
 
 // mergeExportRole adds an export role's tasks, handlers, files and the
@@ -197,7 +211,7 @@ func (c *codifier) mergeExportRole(p *Project, role, target string, ufwCovered b
 	for _, t := range troot.Content {
 		if u := mapValue(t, "community.general.ufw"); u != nil && mapValue(u, "state") != nil && mapValue(u, "state").Value == "enabled" {
 			if !ufwCovered {
-				notes = append(notes, "ufw is on on the host, but not every ufw rule is in your roles: no task enables it; add the others, then enable it")
+				notes = append(notes, "ufw is on on the host, but not every ufw rule and default policy is in your roles: no task enables it; add the others, then enable it")
 				continue
 			}
 			removeKey(t, "when")
