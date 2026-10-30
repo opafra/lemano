@@ -4,6 +4,8 @@
 package ansible
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"path"
@@ -435,6 +437,12 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			if addFile(roleUsers, f, "", "") {
 				h.exported = append(h.exported, id)
+				// The folder of the keys, when Lemano has no record of it,
+				// as sshd wants it: the user's own, closed to others.
+				if d := path.Dir(f); h.byID["File/"+d] == nil {
+					fi := h.byID["File/"+f]
+					h.role(roleUsers).addDir(dirItem{Path: d, Owner: statusString(fi, "owner"), Group: statusString(fi, "group"), Mode: "0700"})
+				}
 			}
 		case "SudoRule":
 			if !selected(it, h.byID, opts) {
@@ -465,6 +473,8 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				continue
 			}
 			if addFile(roleSystem, s, "", "Apply the kernel settings") {
+				r := h.role(roleSystem)
+				r.lists["sysctl_files"] = appendUnique(r.lists["sysctl_files"], s)
 				h.exported = append(h.exported, id)
 			}
 		case "Mount":
@@ -613,6 +623,13 @@ func slug(p string) string {
 	s := strings.Trim(b.String(), "_")
 	for strings.Contains(s, "__") {
 		s = strings.ReplaceAll(s, "__", "_")
+	}
+	// A long path keeps its end, and a hash of the whole keeps names
+	// apart: the lines that hold the name stay short.
+	const maxSlug = 40
+	if len(s) > maxSlug {
+		sum := sha256.Sum256([]byte(p))
+		s = strings.TrimLeft(s[len(s)-maxSlug:], "_") + "_" + hex.EncodeToString(sum[:4])
 	}
 	return s
 }

@@ -145,13 +145,13 @@ func TestExportLayout(t *testing.T) {
 	sort.Strings(names)
 	want := []string{
 		"README.md", "group_vars/all.yml", "host_files/web1/etc/network/interfaces", "host_vars/web1.yml", "inventory.yml",
-		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/meta/main.yml", "roles/files/tasks/main.yml",
+		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",
-		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/meta/main.yml", "roles/nginx/tasks/main.yml",
-		"roles/packages/defaults/main.yml", "roles/packages/meta/main.yml", "roles/packages/tasks/main.yml",
+		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/tasks/main.yml",
+		"roles/packages/defaults/main.yml", "roles/packages/tasks/main.yml",
 		"roles/system/defaults/main.yml", "roles/system/files/etc/sysctl.d/90-app.conf", "roles/system/handlers/main.yml",
-		"roles/system/meta/main.yml", "roles/system/tasks/main.yml",
-		"roles/users/defaults/main.yml", "roles/users/meta/main.yml", "roles/users/tasks/main.yml",
+		"roles/system/tasks/main.yml",
+		"roles/users/defaults/main.yml", "roles/users/tasks/main.yml",
 		"site.yml",
 	}
 	sort.Strings(want)

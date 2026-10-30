@@ -134,7 +134,7 @@ func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k,
 
 // listVars are the list variables of each role, in their order in the
 // tasks.
-var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts"}
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files"}
 
 // hostOnlyLists are the lists whose items always stay per host.
 var hostOnlyLists = map[string]bool{"mounts": true}
@@ -269,7 +269,7 @@ func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Projec
 			}
 			varName := role + "_content_" + slug(path)
 			if first.Secret {
-				defaults = append(defaults, kv{varName, fmt.Sprintf("{{ undef(hint='Define %s: the content of %s, see README.md') }}", varName, path)})
+				defaults = append(defaults, kv{varName, fmt.Sprintf("{{ undef(hint='The content of %s: see README.md') }}", path)})
 				s := secrets[varName]
 				if s == nil {
 					s = &SecretVar{Name: varName, Path: path}
@@ -342,13 +342,15 @@ func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Projec
 		sysctlNotify := false
 
 		// Tasks.
+		// One package per loop item: each result names its package, so
+		// that a check-mode run tells which one would change.
 		if ref, ok := listRef["names"]; ok {
 			tasks = append(tasks, omap{{"name", "Install the packages installed by hand"},
-				{"ansible.builtin.package", omap{{"name", ref}, {"state", "present"}}}})
+				{"ansible.builtin.package", omap{{"name", "{{ item }}"}, {"state", "present"}}}, {"loop", ref}})
 		}
 		if ref, ok := listRef["packages"]; ok {
 			tasks = append(tasks, omap{{"name", "Install the packages of " + role},
-				{"ansible.builtin.package", omap{{"name", ref}, {"state", "present"}}}})
+				{"ansible.builtin.package", omap{{"name", "{{ item }}"}, {"state", "present"}}}, {"loop", ref}})
 		}
 		if ref, ok := listRef["groups"]; ok {
 			tasks = append(tasks, omap{{"name", "Create the groups"},
@@ -360,7 +362,7 @@ func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Projec
 				{"ansible.builtin.user", omap{
 					{"name", "{{ item.name }}"}, {"uid", "{{ item.uid | default(omit) }}"},
 					{"group", "{{ item.group | default(omit) }}"}, {"groups", "{{ item.groups | default(omit) }}"},
-					{"append", true}, {"home", "{{ item.home | default(omit) }}"}, {"shell", "{{ item.shell | default(omit) }}"}}},
+					{"append", "{{ item.groups is defined }}"}, {"home", "{{ item.home | default(omit) }}"}, {"shell", "{{ item.shell | default(omit) }}"}}},
 				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.name }}"}}}})
 		}
 		if ref, ok := listRef["dirs"]; ok {
@@ -492,9 +494,11 @@ func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Projec
 			handlers = append(handlers, omap{{"name", notify},
 				{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}}})
 		}
-		if sysctlNotify {
+		if ref, ok := listRef["sysctl_files"]; ok && sysctlNotify {
+			// Each file alone: the distribution's own files may set keys
+			// the host does not let it change.
 			handlers = append(handlers, omap{{"name", "Apply the kernel settings"},
-				{"ansible.builtin.command", omap{{"cmd", "sysctl --system"}}}, {"changed_when", true}})
+				{"ansible.builtin.command", omap{{"cmd", "sysctl -p {{ item }}"}}}, {"loop", ref}, {"changed_when", true}})
 		}
 		dir := "roles/" + role + "/"
 		comment := roleComment(role)
@@ -505,11 +509,8 @@ func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Projec
 		if len(defaults) > 0 {
 			p.Files[dir+"defaults/main.yml"] = yamlDoc("Values every host of this role shares. A host's own values are in\nhost_vars/HOST.yml.", defaults)
 		}
-		p.Files[dir+"meta/main.yml"] = yamlDoc("", omap{
-			{"galaxy_info", omap{{"author", "lemano ansible export"}, {"description", roleDescription(role)},
-				{"license", "license (GPL-2.0-or-later, MIT, etc)"}, {"min_ansible_version", "2.15"}}},
-			{"dependencies", []any{}},
-		})
+		// No meta/main.yml: the roles are the project's own, not for
+		// publishing, and their licence is the user's to choose.
 		// The tasks each host runs, as a check sees them.
 		for _, h := range hs {
 			p.Tasks[h.host.Host] = append(p.Tasks[h.host.Host], hostTasks(role, h, sharedFiles, hostFiles[h.host.Host], hostSecrets[h.host.Host], h.roles[role].lists)...)
@@ -629,11 +630,10 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 	add := func(action string, args map[string]string) {
 		out = append(out, TaskResult{Name: role, Action: action, Args: args, Role: role})
 	}
-	if l := lists["names"]; len(l) > 0 {
-		add("ansible.builtin.package", map[string]string{"name": joinItems(l)})
-	}
-	if l := lists["packages"]; len(l) > 0 {
-		add("ansible.builtin.package", map[string]string{"name": joinItems(l)})
+	for _, l := range [][]any{lists["names"], lists["packages"]} {
+		for _, p := range l {
+			add("ansible.builtin.package", map[string]string{"name": fmt.Sprint(p)})
+		}
 	}
 	for _, g := range lists["groups"] {
 		add("ansible.builtin.group", map[string]string{"name": fmt.Sprint(g.(map[string]any)["name"])})
@@ -665,12 +665,4 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 		add("ansible.builtin.systemd_service", map[string]string{"name": strings.TrimSuffix(s.Unit, ".service")})
 	}
 	return out
-}
-
-func joinItems(l []any) string {
-	s := make([]string, len(l))
-	for i, x := range l {
-		s[i] = fmt.Sprint(x)
-	}
-	return strings.Join(s, ",")
 }
