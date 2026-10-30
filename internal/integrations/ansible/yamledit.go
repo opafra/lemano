@@ -90,6 +90,10 @@ func applyYAMLEdits(src []byte, edits []yamlEdit) ([]byte, error) {
 		}
 		sps = append(sps, sp)
 	}
+	// From the end of the file: offsets before a splice still hold. Of two
+	// additions at one place, the later one goes in first, so that they
+	// end up in their order.
+	slices.Reverse(sps)
 	sort.SliceStable(sps, func(i, j int) bool { return sps[i].start > sps[j].start })
 	for i := 1; i < len(sps); i++ {
 		if sps[i].end > sps[i-1].start || sps[i].start == sps[i-1].start && sps[i].end != sps[i].start {

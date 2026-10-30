@@ -46,6 +46,9 @@ type CodifyOptions struct {
 	// Only and Skip narrow the findings by object name ("Kind/identity"
 	// or the identity alone).
 	Only, Skip []string
+	// Vault, when set, encrypts the content of a file Lemano does not
+	// show as an Ansible Vault value; nil leaves it a variable to define.
+	Vault func(plain []byte) (string, error)
 }
 
 // Finding is one object that is not in sync, and the edit codify
@@ -111,6 +114,8 @@ type codifier struct {
 	newRoles  []string
 	// hostVars holds the values to set per host.
 	hostVars map[string][]kv
+	// varTags holds the YAML type of each variable's definition.
+	varTags map[string]string
 }
 
 // lineEdit replaces a line of a text file (a template) by lines; an
@@ -596,16 +601,18 @@ type varPlace struct {
 	path  []any
 	line  int
 	value string
+	tag   string
 }
 
 // editVar plans the change of a variable to the server's values. old is
 // its value as the task used it; hint is where Ansible says it came
 // from.
 func (c *codifier) editVar(name, old, hint, role string, values map[string]string, t *TaskResult) (where, note, why string) {
+	tag := c.varTag(name, role)
 	if !c.uniform(t, values) {
 		var hs []string
 		for h, v := range values {
-			c.hostVars[h] = append(c.hostVars[h], kv{name, v})
+			c.hostVars[h] = append(c.hostVars[h], kv{name, typed(v, tag)})
 			hs = append(hs, h)
 		}
 		sort.Strings(hs)
@@ -644,11 +651,50 @@ func (c *codifier) editVar(name, old, hint, role string, values map[string]strin
 	return fmt.Sprintf("%s:%d %s (defined there, confirmed)", c.rel(p.file), p.line, name), "", ""
 }
 
+// varTag returns the YAML type of a variable's first definition in the
+// standard places, so that a value set per host keeps it.
+func (c *codifier) varTag(name, role string) string {
+	if t, ok := c.varTags[name]; ok {
+		return t
+	}
+	for _, file := range c.standardPlaces(role) {
+		if p, ok := definedIn(c, file, name); ok {
+			if c.varTags == nil {
+				c.varTags = map[string]string{}
+			}
+			c.varTags[name] = p.tag
+			return p.tag
+		}
+	}
+	return ""
+}
+
+// typed returns v as the YAML type tag names, when it reads as one: a
+// number stays a number and a boolean a boolean; else text.
+func typed(v, tag string) any {
+	switch tag {
+	case "!!int":
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+			return n
+		}
+	case "!!float":
+		if f, err := strconv.ParseFloat(v, 64); err == nil {
+			return f
+		}
+	case "!!bool":
+		if b, err := strconv.ParseBool(v); err == nil {
+			return b
+		}
+	}
+	return v
+}
+
 // override sets a variable in host_vars for each host, with a note.
 func (c *codifier) override(name string, values map[string]string, why string) (where, note, whyNot string) {
 	var hs []string
+	tag := c.varTag(name, "")
 	for h, v := range values {
-		c.hostVars[h] = append(c.hostVars[h], kv{name, v})
+		c.hostVars[h] = append(c.hostVars[h], kv{name, typed(v, tag)})
 		hs = append(hs, h)
 	}
 	sort.Strings(hs)
@@ -684,7 +730,7 @@ func definedIn(c *codifier, file, name string) (varPlace, bool) {
 	if n == nil || n.Kind != yaml.ScalarNode {
 		return varPlace{}, false
 	}
-	return varPlace{file: file, path: []any{name}, line: n.Line, value: n.Value}, true
+	return varPlace{file: file, path: []any{name}, line: n.Line, value: n.Value, tag: n.ShortTag()}, true
 }
 
 // standardPlaces lists the files that may define a variable, from the
@@ -1198,7 +1244,7 @@ func (c *codifier) forgottenItem(f *Finding, hostIdx []int) (forgottenItem, stri
 		}
 		return it, ""
 	}
-	return it, "codify writes forgotten packages and files; add this object to a role by hand"
+	return it, ""
 }
 
 // manages returns, for each tasks file of the project, the claims of its
@@ -1227,6 +1273,14 @@ func (c *codifier) placeForgotten(plan *CodifyPlan, items map[string][]forgotten
 		fileNames = append(fileNames, f)
 	}
 	sort.Strings(fileNames)
+	var others []forgottenItem
+	for k, its := range items {
+		if k != "Package" && k != "File" {
+			others = append(others, its...)
+		}
+	}
+	sort.Slice(others, func(i, j int) bool { return others[i].finding < others[j].finding })
+	c.exportForgotten(plan, others, byFile, fileNames)
 	// Packages: the tasks file that installs packages.
 	if pk := items["Package"]; len(pk) > 0 {
 		target := ""
@@ -1394,7 +1448,11 @@ func (c *codifier) render(plan *CodifyPlan) error {
 			}
 			seen[e.K] = true
 			if root != nil && root.Kind == yaml.MappingNode && mapValue(root, e.K) != nil {
-				c.yamlEdits[file] = append(c.yamlEdits[file], yamlEdit{Kind: editReplace, Path: []any{e.K}, Value: e.V.(string)})
+				if s, ok := scalarText(e.V); ok {
+					c.yamlEdits[file] = append(c.yamlEdits[file], yamlEdit{Kind: editReplace, Path: []any{e.K}, Value: s})
+				} else {
+					return fmt.Errorf("%s already sets %s: change it by hand", c.rel(file), e.K)
+				}
 				continue
 			}
 			add = append(add, e)
@@ -1483,6 +1541,17 @@ func (c *codifier) isNewTasksFile(p string) bool {
 		}
 	}
 	return false
+}
+
+// scalarText returns a plain value as text.
+func scalarText(v any) (string, bool) {
+	switch x := v.(type) {
+	case string:
+		return x, true
+	case int64, float64, bool:
+		return fmt.Sprint(x), true
+	}
+	return "", false
 }
 
 func fileExists(p string) bool {

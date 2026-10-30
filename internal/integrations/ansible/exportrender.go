@@ -64,6 +64,8 @@ func node(v any) *yaml.Node {
 			a[i] = s
 		}
 		return node(a)
+	case rawNode:
+		return x.n
 	case vaultValue:
 		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!vault", Style: yaml.LiteralStyle, Value: string(x)}
 	case string:

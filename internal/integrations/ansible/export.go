@@ -27,6 +27,10 @@ type ExportOptions struct {
 	// Vault encrypts a secret file's content as an Ansible Vault value;
 	// nil leaves each secret as a variable the user must define.
 	Vault func(plain []byte) (string, error)
+	// Only, when not nil, exports these objects alone ("Kind/identity"),
+	// with the files they need: codify writes forgotten objects into
+	// roles that already manage the others.
+	Only map[string]bool
 }
 
 // ExportHost is one host to export: its latest objects, the content of
@@ -222,6 +226,9 @@ func ExportPaths(objs *v1alpha1.ObjectList, opts ExportOptions) []string {
 
 // selected reports whether an object is part of the export.
 func selected(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem, opts ExportOptions) bool {
+	if opts.Only != nil {
+		return opts.Only[it.Kind+"/"+it.ID]
+	}
 	m, _ := Meaningful(it, byID)
 	return m || opts.All
 }
