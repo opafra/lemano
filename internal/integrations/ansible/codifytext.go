@@ -23,13 +23,14 @@ func CodifyText(plan *CodifyPlan, hosts []CodifyHost, playbooks []string) string
 		return b.String()
 	}
 	b.WriteString("\n")
-	notPatched := 0
+	notPatched, left := 0, 0
 	for _, f := range plan.Findings {
-		b.WriteString(findingHead(f))
 		if f.Left {
-			b.WriteString("   left out (--only, --skip)\n")
+			// Named once, at the end: a narrowed run lists what it keeps.
+			left++
 			continue
 		}
+		b.WriteString(findingHead(f))
 		if f.Attribution != "" {
 			fmt.Fprintf(&b, "   %s\n", f.Attribution)
 		}
@@ -56,6 +57,9 @@ func CodifyText(plan *CodifyPlan, hosts []CodifyHost, playbooks []string) string
 		}
 	}
 	fmt.Fprintf(&b, "\nnot patched: %d\n", notPatched)
+	if left > 0 {
+		fmt.Fprintf(&b, "left out by --only or --skip: %d\n", left)
+	}
 	return b.String()
 }
 
