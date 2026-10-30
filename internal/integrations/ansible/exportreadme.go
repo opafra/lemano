@@ -59,7 +59,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 			w("the playbook with `--ask-vault-pass` or `--vault-password-file`.\n\n")
 		} else {
 			w("Each such content is a variable you define. Until you do, the play stops\n")
-			w("at the task that needs it, with a message that names the variable. Define\n")
+			w("at the task that needs it, with a message that names the file. Define\n")
 			w("each one for the hosts listed, for example in `host_vars/HOST.yml` as a\n")
 			w("value encrypted with `ansible-vault encrypt_string`, or export again with\n")
 			w("`--with-secrets` to have them written encrypted.\n\n")
