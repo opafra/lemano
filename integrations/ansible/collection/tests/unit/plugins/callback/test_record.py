@@ -54,6 +54,11 @@ class KeptArgsTest(unittest.TestCase):
         self.assertEqual(got, {"rule": "allow", "to_port": "22", "proto": "tcp", "from_ip": "10.0.0.0/8",
                                "zone": "public", "rich_rule": "rule service name=ssh accept"})
 
+    def test_check_keeps_whether_a_ufw_task_deletes(self):
+        got = record.kept_args({"rule": "deny", "to_port": "23", "delete": True}, check=True)
+        self.assertEqual(got, {"rule": "deny", "to_port": "23", "delete": "true"})
+        self.assertNotIn("delete", record.kept_args({"delete": True}))
+
     def test_ignores_what_is_not_text(self):
         self.assertEqual(record.kept_args({"path": 3, "name": [1, 2]}), {})
         self.assertEqual(record.kept_args(None), {})
