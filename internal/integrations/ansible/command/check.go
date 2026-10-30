@@ -415,7 +415,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	}
 	env := []string{EnvCheckResults + "=" + results,
 		"ANSIBLE_CALLBACKS_ENABLED=" + callbacksEnabled(os.Getenv("ANSIBLE_CALLBACKS_ENABLED"), configured(ctx, cwd))}
-	if p := a.writeContentPaths(ctx, dir, read); p != "" {
+	if p := a.writeContentPaths(ctx, dir, found.Hosts, read); p != "" {
 		env = append(env, EnvContentPaths+"="+p)
 	}
 	runPlaybook := a.opts.RunPlaybook

@@ -33,8 +33,8 @@ const EnvContentPaths = "LEMANO_ANSIBLE_CONTENT_PATHS"
 // user can read, that hold nothing other kinds keep sealed and that the
 // target does not exclude. It returns the file's path, or "" when there
 // is none.
-func (a *app) writeContentPaths(ctx context.Context, dir string, read map[string]RecordHostResult) string {
-	if len(read) == 0 {
+func (a *app) writeContentPaths(ctx context.Context, dir string, hosts []string, read map[string]RecordHostResult) string {
+	if len(hosts) == 0 {
 		return ""
 	}
 	c, err := a.recordClient()
@@ -42,12 +42,23 @@ func (a *app) writeContentPaths(ctx context.Context, dir string, read map[string
 		return ""
 	}
 	defer func() { _ = c.Close() }()
-	paths := []string{}
-	for _, r := range read {
-		if !r.Recorded || r.Target == "" {
-			continue
+	var targets []string
+	if read != nil {
+		for _, r := range read {
+			if r.Recorded && r.Target != "" {
+				targets = append(targets, r.Target)
+			}
 		}
-		objs, err := c.GetObjects(ctx, v1alpha1.ObjectsRequest{Name: r.Target, IncludeStatus: true})
+	} else if list, err := c.GetTargets(ctx, v1alpha1.GetTargetsRequest{}); err == nil {
+		// Without a fresh pass, each host's latest generation.
+		mapped, _ := ansible.HostTargets(hosts, list.Items)
+		for _, m := range mapped {
+			targets = append(targets, m[1])
+		}
+	}
+	paths := []string{}
+	for _, target := range targets {
+		objs, err := c.GetObjects(ctx, v1alpha1.ObjectsRequest{Name: target, IncludeStatus: true})
 		if err != nil {
 			continue
 		}
