@@ -530,6 +530,10 @@ func modeLike(task, server string) string {
 // drifted plans the edits of a drifted object.
 func (c *codifier) drifted(f *Finding, hostIdx []int) {
 	kind, ident, _ := strings.Cut(f.ID, "/")
+	if kind == "Package" {
+		c.driftedPin(f, hostIdx, ident)
+		return
+	}
 	specs := driftFields[kind]
 	if specs == nil {
 		f.NotPatched = "codify does not edit " + kind + " tasks: change this task by hand"
