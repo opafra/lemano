@@ -11,6 +11,8 @@ import (
 	"crypto/pbkdf2"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -88,6 +90,15 @@ func fixtureHost(name string) ExportHost {
 		obj("FirewallRule", "in/tcp/6000-6010/", map[string]any{"entry": "rule", "backend": "ufw", "action": "limit",
 			"direction": "in", "protocol": "tcp", "port": "6000-6010", "family": "ip6", "comment": "x11",
 			"expression": "limit tcp 6000:6010 ::/0 any ::/0 in"}),
+		obj("FirewallRule", "in/tcp/23/", map[string]any{"entry": "rule", "backend": "ufw", "action": "drop",
+			"direction": "in", "protocol": "tcp", "port": "23", "family": "ip",
+			"expression": "deny tcp 23 0.0.0.0/0 any 0.0.0.0/0 in"}),
+		obj("FirewallRule", "out/udp/5353/", map[string]any{"entry": "rule", "backend": "ufw", "action": "reject",
+			"direction": "out", "protocol": "udp", "port": "5353", "family": "ip",
+			"expression": "reject udp 5353 0.0.0.0/0 any 0.0.0.0/0 out"}),
+		obj("FirewallRule", "forward/tcp/80/", map[string]any{"entry": "rule", "backend": "ufw", "action": "accept",
+			"direction": "forward", "protocol": "tcp", "port": "80", "family": "ip",
+			"expression": "route:allow tcp 80 0.0.0.0/0 any 0.0.0.0/0 in"}),
 		obj("FirewallRule", "firewalld/public/5da6a6703306", map[string]any{"entry": "rule", "backend": "firewalld",
 			"zone": "public", "expression": "service https", "action": "accept"}),
 		obj("FirewallRule", "firewalld/public/0aaaaaaaaaaa", map[string]any{"entry": "rule", "backend": "firewalld",
@@ -158,7 +169,7 @@ func TestExportLayout(t *testing.T) {
 	sort.Strings(names)
 	want := []string{
 		"README.md", "group_vars/all.yml", "host_files/web1/etc/network/interfaces", "host_vars/web1.yml", "inventory.yml",
-		"requirements.yml", "roles/files/files/etc/firewalld/zones/public.xml",
+		"requirements.yml", // no zone file: the zone's rules are tasks
 		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",
 		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/tasks/main.yml",
@@ -285,6 +296,22 @@ func TestExportFirewallRules(t *testing.T) {
 		}
 	}
 	d := string(p.Files["roles/system/defaults/main.yml"])
+	var defaults map[string]any
+	if err := yaml.Unmarshal(p.Files["roles/system/defaults/main.yml"], &defaults); err != nil {
+		t.Fatal(err)
+	}
+	rules := map[string]string{}
+	for _, r := range defaults["system_ufw_rules"].([]any) {
+		m := r.(map[string]any)
+		rules[fmt.Sprint(m["direction"], "/", m["proto"], "/", m["port"])] = fmt.Sprint(m["rule"])
+	}
+	want := map[string]string{"in/tcp/22": "allow", "in/tcp/6000:6010": "limit", "in/tcp/23": "deny", "out/udp/5353": "reject"}
+	if !maps.Equal(rules, want) {
+		t.Errorf("ufw rules = %v, want %v (a route rule is never a task)", rules, want)
+	}
+	if !strings.Contains(string(p.Files["README.md"]), "FirewallRule/forward/tcp/80/: "+NotExportedFirewallUfw) {
+		t.Error("the route rule is not listed as not exported")
+	}
 	for _, s := range []string{"from_ip: 10.0.0.0/8", "port: \"6000:6010\"", "rule: limit", "comment: x11", "service: https", "zone: public"} {
 		if !strings.Contains(d, s) {
 			t.Errorf("system defaults lack %q:\n%s", s, d)

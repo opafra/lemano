@@ -277,7 +277,7 @@ func firewalldClaims(a map[string]string) []Claim {
 	absent := a["state"] == "disabled" || a["state"] == "absent"
 	return []Claim{{Kind: "FirewallRule", Absent: absent, Fields: map[string]string{
 		"backend": "firewalld", "entry": "rule", "zone": zone, "expression": expr,
-	}}}
+	}}, {Kind: "File", ID: zoneFile(zone), Part: true}} // the zone's file holds the entry
 }
 
 // conditionFalse is the skip reason Ansible gives a task whose when

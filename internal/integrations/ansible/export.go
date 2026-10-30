@@ -343,6 +343,20 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		h.exported = append(h.exported, it.Kind+"/"+it.ID)
 	}
 
+	// The firewalld zones whose rules are written as tasks.
+	taskZones := map[string]bool{}
+	for i := range items {
+		it := &items[i]
+		if it.Kind == "FirewallRule" && selected(it, h.byID, opts) {
+			if list, _, _ := firewallItem(it); list == "firewalld_rules" {
+				z := statusString(it, "zone")
+				if !taskZones[z] && h.byID["File/"+zoneFile(z)] != nil {
+					h.exported = append(h.exported, "File/"+zoneFile(z))
+				}
+				taskZones[z] = true
+			}
+		}
+	}
 	pinned := func(it *v1alpha1.ObjectItem) string {
 		v := statusString(it, "version")
 		if !opts.PinVersions || v == "" {
@@ -379,6 +393,11 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				continue
 			}
 			if ok, _ := meaningfulFile(it); !ok && !exportableFile(it) {
+				continue
+			}
+			if z, ok := zoneOfFile(it.ID); ok && taskZones[z] {
+				// The zone's rules are tasks: its file is what firewalld
+				// writes from them.
 				continue
 			}
 			role := roleFiles
@@ -545,6 +564,22 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	sort.Strings(h.exported)
 	h.exported = slices.Compact(h.exported)
 	return h
+}
+
+// zoneFile is the file firewalld keeps a zone's permanent rules in.
+func zoneFile(zone string) string { return firewalldZones + zone + ".xml" }
+
+const firewalldZones = "/etc/firewalld/zones/"
+
+// zoneOfFile returns the zone a file of firewalld's zones folder holds,
+// or its backup.
+func zoneOfFile(p string) (string, bool) {
+	name, ok := strings.CutPrefix(p, firewalldZones)
+	if !ok {
+		return "", false
+	}
+	name = strings.TrimSuffix(name, ".old")
+	return strings.CutSuffix(name, ".xml")
 }
 
 // nftablesFiles are the rule sets nftables loads at boot.

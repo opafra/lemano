@@ -511,7 +511,8 @@ func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 	case !strings.HasPrefix(p, "/etc/"):
 		return false, "files outside /etc as their package ships them"
 	}
-	if slices.Contains(systemFiles, p) {
+	if slices.Contains(systemFiles, p) || strings.HasPrefix(p, "/etc/firewalld/") && strings.HasSuffix(p, ".old") {
+		// firewalld writes a .old copy of a file each time it saves it.
 		return false, "files the system writes, or other kinds hold"
 	}
 	for _, d := range systemDirs {
