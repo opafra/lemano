@@ -60,10 +60,18 @@ func TestAnsibleCodifyTwoHosts(t *testing.T) {
 	if !strings.Contains(r.Stdout, "edit: host_vars/two.yml app_port (the value differs on these hosts only)") {
 		t.Errorf("the value is not set for the one host that differs")
 	}
+	// Checked alone with --limit, two still gets the value in its
+	// host_vars, and the preview names the host left alone.
+	limited := e.expect(0, "ansible", "codify", site, "-i", inv, "--limit", "two", "--no-refresh",
+		"--only", "File/"+codifyDir+"/app.conf")
+	t.Logf("lemano ansible codify --limit two:\n%s", limited.Stdout)
+	if !strings.Contains(limited.Stdout, "edit: host_vars/two.yml app_port (also used by one: not changed there)") {
+		t.Errorf("the limited run does not protect the host outside the check")
+	}
 	patch := readFile(t, patchFile)
 	t.Logf("the patch:\n%s", patch)
 	if strings.Contains(patch, "roles/app/defaults/main.yml") || !strings.Contains(patch, "+++ b/host_vars/two.yml") ||
-		!strings.Contains(patch, "+app_port: 9090") && !strings.Contains(patch, `+app_port: "9090"`) {
+		!strings.Contains(patch, "+app_port: 9090\n") {
 		t.Errorf("the patch does not set app_port in host_vars/two.yml alone")
 	}
 	apply := exec.CommandContext(t.Context(), "git", "apply", patchFile) //nolint:gosec // the test's own patch

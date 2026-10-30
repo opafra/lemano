@@ -34,3 +34,9 @@
     content: "computed\n"
     dest: /etc/lemano-e2e-codify/computed.conf
     mode: "{{ app_base_mode | default('0644') }}"
+
+- name: Write the motd
+  ansible.builtin.copy:
+    content: "motd\n"
+    dest: /etc/lemano-e2e-codify/motd.txt
+    mode: "{{ app_motd_mode }}"

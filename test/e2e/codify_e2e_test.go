@@ -11,11 +11,30 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/opafra/lemano/internal/integrations/ansible/command"
+)
+
+var (
+	patchWhen   = regexp.MustCompile(`(under a minute|\d+ (minutes|hours|days)) ago`)
+	patchNumber = regexp.MustCompile(`(?m)^\d+\. `)
+)
+
+// normalizePatch writes the parts of a patch that depend on the run as
+// placeholders: when a change was made and the finding numbers.
+func normalizePatch(p string) string {
+	return patchNumber.ReplaceAllString(patchWhen.ReplaceAllString(p, "<when> ago"), "N. ")
+}
+
+// codifyUser and codifySysctl are an account and a kernel setting the
+// codify test adds by hand.
+const (
+	codifyUser   = "lemcod"
+	codifySysctl = "/etc/sysctl.d/90-lemano-codify.conf"
 )
 
 // codifyDir is the folder the codify test's role manages on the host.
@@ -58,6 +77,10 @@ func TestAnsibleCodify(t *testing.T) {
 	const pkg = "cronie-anacron"
 	h.root("rpm -q " + pkg + " >/dev/null")
 	h.cleanup(fmt.Sprintf("rm -rf %s && dnf -C -q mark remove %s >/dev/null", codifyDir, pkg))
+	// A forgotten account and kernel setting, written with the export's
+	// tasks.
+	h.cleanup(fmt.Sprintf("userdel -r %[1]s 2>/dev/null || true; rm -f %[2]s; sysctl -w net.ipv4.tcp_keepalive_intvl=75 >/dev/null",
+		codifyUser, codifySysctl))
 	h.root("rm -rf " + codifyDir)
 
 	e := newEnv(t)
@@ -84,14 +107,17 @@ func TestAnsibleCodify(t *testing.T) {
 	// The hand changes.
 	h.root(fmt.Sprintf(`sed -i 's/^port = 8080$/port = 9090/; s/^workers = 4$/workers = 8/' %[1]s/app.conf
 printf 'Welcome back.\n' >%[1]s/banner.txt
-chmod 0600 %[1]s/notes.txt %[1]s/computed.conf %[1]s/vendor.conf
+chmod 0600 %[1]s/notes.txt %[1]s/computed.conf %[1]s/vendor.conf %[1]s/motd.txt
 rm %[1]s/extra.conf
 printf 'local = yes\n' >%[1]s/local.conf && chmod 0644 %[1]s/local.conf
-dnf -C -q mark install %[2]s >/dev/null`, codifyDir, pkg))
+dnf -C -q mark install %[2]s >/dev/null
+useradd -m -u 1778 -s /bin/bash %[3]s
+mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_intvl = 30\n' >%[4]s && sysctl -p %[4]s >/dev/null`, codifyDir, pkg, codifyUser, codifySysctl))
 
 	only := []string{"--only", "File/" + codifyDir + "/app.conf", "--only", codifyDir + "/banner.txt", "--only", codifyDir + "/notes.txt",
 		"--only", codifyDir + "/extra.conf", "--only", codifyDir + "/local.conf", "--only", "Package/" + pkg,
-		"--only", codifyDir + "/computed.conf", "--only", codifyDir + "/vendor.conf"}
+		"--only", codifyDir + "/computed.conf", "--only", codifyDir + "/vendor.conf", "--only", codifyDir + "/motd.txt",
+		"--only", "User/" + codifyUser, "--only", "Sysctl/net.ipv4.tcp_keepalive_intvl"}
 
 	site, inv := filepath.Join(w.dir, "site.yml"), filepath.Join(w.dir, "hosts.yml")
 	// The check, with a fresh pass, shows the content diff of the
@@ -121,6 +147,10 @@ dnf -C -q mark install %[2]s >/dev/null`, codifyDir, pkg))
 		"installed outside the project",
 		"wrote " + patchFile,
 		"to put the servers back instead",
+		// The variable's place comes from where Ansible says the value
+		// came from, read back and confirmed.
+		"roles/app/defaults/main.yml:5 app_motd_mode (where Ansible says it was defined, confirmed)",
+		"; or back to the generation after the last Ansible run: lemano revert rec --to ",
 	} {
 		if !strings.Contains(r.Stdout, s) {
 			t.Errorf("codify output lacks %q", s)
@@ -128,23 +158,13 @@ dnf -C -q mark install %[2]s >/dev/null`, codifyDir, pkg))
 	}
 	patch := readFile(t, patchFile)
 	t.Logf("the patch:\n%s", patch)
-	// Only the intended lines change.
-	allowed := []string{
-		"-app_port: 8080", "+app_port: 9090", "-workers = 4", "+workers = 8", "-Welcome.", "+Welcome back.",
-		"-    mode: '0644' # read by every user", "+    mode: '0600' # read by every user",
-		"-- name: Write the extra config", "-  ansible.builtin.copy:", `-    content: "extra\n"`, "-    dest: " + codifyDir + "/extra.conf",
-		`-    mode: "0644"`, "-", "+", "+- name: Write " + codifyDir + "/local.conf", "+  ansible.builtin.copy:", "+    src: local.conf",
-		"+    dest: " + codifyDir + "/local.conf", "+    owner: root", "+    group: root", `+    mode: "0644"`, "+local = yes",
-		"+---", "+# Packages installed by hand, kept from the servers.", "+- name: Install the packages kept on the server",
-		"+  ansible.builtin.package:", "+    name:", "+      - " + pkg, "+    state: present", "+    - role: packages",
-		`+    mode: "0644"`, `-    mode: "0644"`,
-	}
-	_, body, _ := strings.Cut(patch, "\n--- ")
-	for _, l := range strings.Split(body, "\n") {
-		if (strings.HasPrefix(l, "+") || strings.HasPrefix(l, "-")) && !strings.HasPrefix(l, "+++") && !strings.HasPrefix(l, "--- ") &&
-			!slices.Contains(allowed, l) {
-			t.Errorf("unexpected changed line in the patch: %q", l)
-		}
+	// Only the intended lines change: the golden patch, with the
+	// attribution times and the finding numbers, which depend on the
+	// host, written as placeholders.
+	golden := normalizePatch(patch)
+	t.Logf("the normalized patch:\n%s", golden)
+	if want := readFile(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "codify.patch.golden")); golden != want {
+		t.Errorf("the patch differs from testdata/codify.patch.golden")
 	}
 	if head, _, _ := strings.Cut(patch, "\n--- "); !strings.Contains(head, "drifted   File/"+codifyDir+"/app.conf (role app) on rec") {
 		t.Errorf("the patch's head lacks the findings:\n%s", head)
@@ -213,6 +233,7 @@ dnf -C -q mark install %[2]s >/dev/null`, codifyDir, pkg))
 	}
 	states := objectStates(t, report)
 	for _, id := range []string{"File/" + codifyDir + "/app.conf", "File/" + codifyDir + "/banner.txt", "File/" + codifyDir + "/notes.txt",
+		"File/" + codifyDir + "/motd.txt", "User/" + codifyUser, "Sysctl/net.ipv4.tcp_keepalive_intvl",
 		"File/" + codifyDir + "/local.conf", "Package/" + pkg} {
 		if states[id] != "inSync" {
 			t.Errorf("%s is %q after codify, want inSync", id, states[id])

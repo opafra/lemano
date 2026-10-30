@@ -1,0 +1,159 @@
+Proposed by lemano ansible codify: edits that make the roles describe the servers.
+
+N. drifted   File//etc/lemano-e2e-codify/app.conf (role app) on rec: changed since the baseline, by an unknown hand
+N. drifted   File//etc/lemano-e2e-codify/banner.txt (role app) on rec: changed since the baseline, by an unknown hand
+N. drifted   File//etc/lemano-e2e-codify/notes.txt (role app) on rec: changed since the baseline, by an unknown hand
+N. missing   File//etc/lemano-e2e-codify/extra.conf (role app) on rec
+N. drifted   File//etc/lemano-e2e-codify/motd.txt (role app) on rec: changed since the baseline, by an unknown hand
+N. forgotten File//etc/lemano-e2e-codify/local.conf on rec: changed since the baseline, by an unknown hand
+N. forgotten Package/cronie-anacron on rec: changed by lemano <when> ago (dnf)
+N. forgotten Sysctl/net.ipv4.tcp_keepalive_intvl on rec: changed since the baseline, by an unknown hand
+N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
+
+--- a/roles/app/defaults/main.yml
++++ b/roles/app/defaults/main.yml
+@@ -1,5 +1,5 @@
+ ---
+ # The port the app listens on.
+-app_port: 8080
++app_port: 9090
+ # The mode of the motd.
+-app_motd_mode: "0644"
++app_motd_mode: "0600"
+--- a/roles/app/files/banner.txt
++++ b/roles/app/files/banner.txt
+@@ -1 +1 @@
+-Welcome.
++Welcome back.
+--- /dev/null
++++ b/roles/app/files/local.conf
+@@ -0,0 +1 @@
++local = yes
+--- a/roles/app/tasks/main.yml
++++ b/roles/app/tasks/main.yml
+@@ -21,14 +21,8 @@
+   ansible.builtin.copy:
+     content: "notes\n"
+     dest: /etc/lemano-e2e-codify/notes.txt
+-    mode: '0644' # read by every user
++    mode: '0600' # read by every user
+ 
+-- name: Write the extra config
+-  ansible.builtin.copy:
+-    content: "extra\n"
+-    dest: /etc/lemano-e2e-codify/extra.conf
+-    mode: "0644"
+-
+ - name: Write the computed config
+   ansible.builtin.copy:
+     content: "computed\n"
+@@ -40,3 +34,11 @@
+     content: "motd\n"
+     dest: /etc/lemano-e2e-codify/motd.txt
+     mode: "{{ app_motd_mode }}"
++
++- name: Write /etc/lemano-e2e-codify/local.conf
++  ansible.builtin.copy:
++    src: local.conf
++    dest: /etc/lemano-e2e-codify/local.conf
++    owner: root
++    group: root
++    mode: "0644"
+--- a/roles/app/templates/app.conf.j2
++++ b/roles/app/templates/app.conf.j2
+@@ -1,3 +1,3 @@
+ # The app's settings.
+ port = {{ app_port }}
+-workers = 4
++workers = 8
+--- /dev/null
++++ b/roles/packages/tasks/main.yml
+@@ -0,0 +1,7 @@
++---
++# Packages installed by hand, kept from the servers.
++- name: Install the packages kept on the server
++  ansible.builtin.package:
++    name:
++      - cronie-anacron
++    state: present
+--- /dev/null
++++ b/roles/system/files/etc/sysctl.d/90-lemano-codify.conf
+@@ -0,0 +1 @@
++net.ipv4.tcp_keepalive_intvl = 30
+--- /dev/null
++++ b/roles/system/handlers/main.yml
+@@ -0,0 +1,7 @@
++---
++- name: Apply the kernel settings
++  ansible.builtin.command:
++    cmd: sysctl -p {{ item }}
++  loop:
++    - /etc/sysctl.d/90-lemano-codify.conf
++  changed_when: true
+--- /dev/null
++++ b/roles/system/tasks/main.yml
+@@ -0,0 +1,24 @@
++---
++# Kernel settings, cron files and mounts, kept from the servers.
++- name: Create the folders of the files
++  ansible.builtin.file:
++    path: '{{ item.path }}'
++    state: directory
++    owner: '{{ item.owner }}'
++    group: '{{ item.group }}'
++    mode: '{{ item.mode }}'
++  loop:
++    - path: /etc/sysctl.d
++      group: root
++      mode: "0755"
++      owner: root
++  loop_control:
++    label: '{{ item.path }}'
++- name: Write /etc/sysctl.d/90-lemano-codify.conf
++  ansible.builtin.copy:
++    src: etc/sysctl.d/90-lemano-codify.conf
++    dest: /etc/sysctl.d/90-lemano-codify.conf
++    owner: root
++    group: root
++    mode: "0644"
++  notify: Apply the kernel settings
+--- /dev/null
++++ b/roles/users/tasks/main.yml
+@@ -0,0 +1,28 @@
++---
++# Accounts, groups, authorized keys and sudo rules, kept from the servers.
++- name: Create the groups
++  ansible.builtin.group:
++    name: '{{ item.name }}'
++    gid: '{{ item.gid | default(omit) }}'
++  loop:
++    - name: lemcod
++      gid: 1778
++  loop_control:
++    label: '{{ item.name }}'
++- name: Create the accounts
++  ansible.builtin.user:
++    name: '{{ item.name }}'
++    uid: '{{ item.uid | default(omit) }}'
++    group: '{{ item.group | default(omit) }}'
++    groups: '{{ item.groups | default(omit) }}'
++    append: '{{ item.groups is defined }}'
++    home: '{{ item.home | default(omit) }}'
++    shell: '{{ item.shell | default(omit) }}'
++  loop:
++    - name: lemcod
++      group: lemcod
++      home: /home/lemcod
++      shell: /bin/bash
++      uid: 1778
++  loop_control:
++    label: '{{ item.name }}'
+--- a/site.yml
++++ b/site.yml
+@@ -6,3 +6,6 @@
+   roles:
+     - app
+     - vendor
++    - role: users
++    - role: system
++    - role: packages
