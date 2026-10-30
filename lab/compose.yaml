@@ -136,6 +136,8 @@ services:
   #   revert-inner         reached only through the bastion
   #   revert-password      the nosudo image, with a login and a sudo password
   #   revert-lockout       the one host whose sshd a test locks itself out of
+  #   revert-fresh         a clean host an exported Ansible project is applied to
+  #                        (RHEL family: its image has the Python Ansible needs)
   revert-debian:
     <<: *lab-host
     hostname: revert-debian
@@ -168,6 +170,11 @@ services:
     <<: *lab-host
     hostname: revert-lockout
     image: lemano-lab/debian-12:dev
+
+  revert-fresh:
+    <<: *lab-host
+    hostname: revert-fresh
+    image: lemano-lab/rocky-9:dev
 
   # The end-to-end tests of the binary, run in the Go toolchain's image on the
   # lab's network: Docker Desktop and similar setups cannot reach that network
