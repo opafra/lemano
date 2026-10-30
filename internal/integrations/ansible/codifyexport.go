@@ -208,6 +208,9 @@ func (c *codifier) mergeExportRole(p *Project, role, target string, ufwCovered b
 	inline(troot, defaults)
 	var tasks bytes.Buffer
 	for _, t := range troot.Content {
+		// The export's file comments describe its own role, not the
+		// user's.
+		t.HeadComment = ""
 		tasks.WriteString(yamlText([]any{rawNode{t}}))
 	}
 	if tasks.Len() == 0 {
@@ -215,9 +218,23 @@ func (c *codifier) mergeExportRole(p *Project, role, target string, ufwCovered b
 	}
 	c.appends[target] = append(c.appends[target], tasks.String())
 	roleDirPath := roleDir(target)
-	// Values the tasks still name: secrets left to define, Vault values
-	// and values that differ between hosts.
-	text := tasks.String()
+	// Handlers, with their values written in as the tasks' are.
+	handlers := ""
+	if hb := p.Files[dir+"handlers/main.yml"]; hb != nil {
+		if hroot, err := parseYAML(hb); err == nil && hroot.Kind == yaml.SequenceNode {
+			inline(hroot, defaults)
+			var hs bytes.Buffer
+			for _, h := range hroot.Content {
+				h.HeadComment = ""
+				hs.WriteString(yamlText([]any{rawNode{h}}))
+			}
+			handlers = hs.String()
+			edits = append(edits, c.addHandlers(roleDirPath, []byte("---\n"+handlers))...)
+		}
+	}
+	// Values the tasks and handlers still name: secrets left to define,
+	// Vault values and values that differ between hosts.
+	text := tasks.String() + handlers
 	for name, v := range defaults {
 		if regexp.MustCompile(`\b` + regexp.QuoteMeta(name) + `\b`).MatchString(text) {
 			c.appendDefaultNode(roleDirPath, name, v)
@@ -235,10 +252,7 @@ func (c *codifier) mergeExportRole(p *Project, role, target string, ufwCovered b
 			}
 		}
 	}
-	// Handlers, files and host files.
-	if hb := p.Files[dir+"handlers/main.yml"]; hb != nil {
-		edits = append(edits, c.addHandlers(roleDirPath, hb)...)
-	}
+	// Files and host files.
 	paths := make([]string, 0, len(p.Files))
 	for k := range p.Files {
 		paths = append(paths, k)

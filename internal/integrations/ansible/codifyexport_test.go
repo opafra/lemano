@@ -38,7 +38,8 @@ func TestCodifyForgottenKinds(t *testing.T) {
 	if strings.Contains(all, "state: enabled\n") && strings.Contains(all, "Enable ufw") {
 		t.Error("ufw enabled while some of its rules are in no role")
 	}
-	if strings.Contains(all, sudoRule) || strings.Contains(all, "users_users") {
+	if strings.Contains(all, sudoRule) || strings.Contains(all, "users_users") || strings.Contains(all, "system_sysctl_files") ||
+		strings.Contains(all, "as Lemano last saw them") {
 		t.Errorf("a secret in plain text, or a list variable left in the tasks:\n%s", all)
 	}
 	for _, f := range plan.Findings {
