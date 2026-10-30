@@ -33,6 +33,9 @@ type CodifyHost struct {
 	// Contents holds the content of files, by path, as the store gives
 	// it under the content rules of a diff.
 	Contents map[string]v1alpha1.FileContent
+	// Secrets holds, with --with-secrets only, the content of the files
+	// the rules keep hidden: it is written only encrypted with Vault.
+	Secrets map[string]v1alpha1.FileContent
 }
 
 // CodifyOptions say where the project is and which findings to codify.
@@ -899,7 +902,7 @@ func (c *codifier) driftedContent(f *Finding, hostIdx []int, t *TaskResult, path
 	}
 	if fc.Data == nil {
 		f.NotShown = notShownText(fc.Reason)
-		return false, ""
+		return c.vaultedCopy(f, hostIdx, t, path)
 	}
 	for _, i := range hostIdx[1:] {
 		if o := c.hosts[i].Contents[path]; !bytes.Equal(o.Data, fc.Data) {
@@ -1004,6 +1007,53 @@ func AttachContentDiffs(hosts []CodifyHost, playbooks []string) {
 			}
 		}
 	}
+}
+
+// vaulted returns a file's content encrypted with Vault, with
+// --with-secrets, when every host holds the same; "" without.
+func (c *codifier) vaulted(hostIdx []int, path string) (string, string) {
+	if c.opts.Vault == nil {
+		return "", ""
+	}
+	first := c.hosts[hostIdx[0]].Secrets[path]
+	if first.Data == nil {
+		return "", "the content is not stored: add it by hand"
+	}
+	for _, i := range hostIdx[1:] {
+		if !bytes.Equal(c.hosts[i].Secrets[path].Data, first.Data) {
+			return "", "the content differs between the hosts: add it by hand"
+		}
+	}
+	v, err := c.opts.Vault(first.Data)
+	if err != nil {
+		return "", "could not encrypt it: " + err.Error()
+	}
+	return v, ""
+}
+
+// vaultedCopy replaces the file a copy task copies by the server's
+// content encrypted with Vault, with --with-secrets: the copy module
+// decrypts a Vault file it copies.
+func (c *codifier) vaultedCopy(f *Finding, hostIdx []int, t *TaskResult, path string) (bool, string) {
+	short, _ := shortModule(t.Action)
+	if c.opts.Vault == nil || short != "copy" || t.Args["src"] == "" {
+		return false, ""
+	}
+	v, why := c.vaulted(hostIdx, path)
+	if why != "" {
+		return false, why
+	}
+	file, _, _ := splitPlace(t.Path)
+	srcPath := resolveSrc(t.Args["src"], roleDir(file), "files", filepath.Dir(c.opts.Playbooks[0]))
+	if srcPath == "" {
+		return false, "the task's source file " + t.Args["src"] + " was not found"
+	}
+	if !c.inProject(srcPath) {
+		return false, notInProject
+	}
+	c.created[srcPath] = []byte(v + "\n")
+	f.Edits = append(f.Edits, c.rel(srcPath)+" (the file the task copies, replaced, encrypted with Ansible Vault)")
+	return true, ""
 }
 
 func notShownText(reason string) string {
@@ -1328,6 +1378,8 @@ type forgottenItem struct {
 	mode    string
 	data    []byte
 	secret  bool
+	// vaulted is the content encrypted with Vault, with --with-secrets.
+	vaulted string
 }
 
 // forgottenItem reads what a task needs to write a forgotten object, or
@@ -1359,6 +1411,11 @@ func (c *codifier) forgottenItem(f *Finding, hostIdx []int) (forgottenItem, stri
 			it.data = fc.Data
 		case fc.Reason == v1alpha1.ContentNotShownRestricted || fc.Reason == v1alpha1.ContentNotShownSensitive || files.HoldsSecrets(ident):
 			it.secret = true
+			if v, why := c.vaulted(hostIdx, ident); why != "" {
+				return it, why
+			} else if v != "" {
+				it.vaulted = v
+			}
 		default:
 			return it, notShownText(fc.Reason) + ": add it by hand"
 		}
@@ -1440,7 +1497,12 @@ func (c *codifier) placeForgotten(plan *CodifyPlan, items map[string][]forgotten
 		role := roleDir(target)
 		f := &plan.Findings[it.finding]
 		args := omap{}
-		if it.secret {
+		if it.vaulted != "" {
+			v := slug(roleNameOf(role)) + "_content_" + slug(it.id)
+			c.appendDefaultNode(role, v, node(vaultValue(it.vaulted)))
+			args = append(args, kv{"content", "{{ " + v + " }}"})
+			f.Notes = append(f.Notes, fmt.Sprintf("the content may hold secrets: %s holds it encrypted with Ansible Vault", v))
+		} else if it.secret {
 			v := slug(roleNameOf(role)) + "_content_" + slug(it.id)
 			c.appendDefault(role, v, fmt.Sprintf("{{ undef(hint='The content of %s: Lemano does not show it, as it may hold secrets') }}", it.id))
 			args = append(args, kv{"content", "{{ " + v + " }}"})

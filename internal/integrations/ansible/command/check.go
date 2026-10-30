@@ -255,6 +255,9 @@ type checkArgs struct {
 	limit, output                 string
 	allowUnsafe, noRefresh        bool
 	detailed                      bool
+	// withSecrets reads the content of the files the rules keep hidden,
+	// for codify --with-secrets.
+	withSecrets bool
 }
 
 // playbookValueFlags are the flags of ansible-playbook that take their
@@ -449,7 +452,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 		report.Unsafe = found.Findings
 	}
 	run := &checkRun{report: report, req: req, cwd: cwd}
-	if run.hosts, err = a.codifyHosts(ctx, report, req); err != nil {
+	if run.hosts, err = a.codifyHosts(ctx, report, req, ca.withSecrets); err != nil {
 		return nil, err
 	}
 	ansible.AttachContentDiffs(run.hosts, absPaths(ca.playbooks, cwd))

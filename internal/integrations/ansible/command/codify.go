@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -92,7 +93,7 @@ func contentShown(path string, st map[string]any) bool {
 // codifyHosts gathers, for each compared host, its objects, its tasks'
 // results and the content of its drifted and forgotten files under the
 // content rules of a diff.
-func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckRequest) ([]ansible.CodifyHost, error) {
+func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckRequest, withSecrets bool) ([]ansible.CodifyHost, error) {
 	tasks := map[string][]ansible.TaskResult{}
 	for _, h := range req.Hosts {
 		tasks[h.Host] = h.Tasks
@@ -113,16 +114,34 @@ func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckReq
 			ch.Objects = objs
 		}
 		var paths []string
+		forgotten := map[string]bool{}
 		for _, o := range hc.Objects {
 			if p, ok := strings.CutPrefix(o.ID, "File/"); ok && (o.State == ansible.StateDrifted || o.State == ansible.StateForgotten) {
 				paths = append(paths, p)
 			}
+			if o.State == ansible.StateForgotten {
+				forgotten[o.ID] = true
+			}
 		}
+		// The files the tasks of forgotten objects write.
+		paths = append(paths, ansible.ExportPaths(ch.Objects, ansible.ExportOptions{Only: forgotten})...)
 		if len(paths) > 0 {
 			gen := hc.Generation
 			got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: hc.Target, Generation: &gen, Paths: paths, Content: v1alpha1.ContentSafe})
 			if err == nil {
 				ch.Contents = got.Files
+			}
+			var hidden []string
+			for p, fc := range ch.Contents {
+				if fc.Data == nil && (fc.Reason == v1alpha1.ContentNotShownRestricted || fc.Reason == v1alpha1.ContentNotShownSensitive) {
+					hidden = append(hidden, p)
+				}
+			}
+			if withSecrets && len(hidden) > 0 {
+				sort.Strings(hidden)
+				if got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: hc.Target, Generation: &gen, Paths: hidden, Content: v1alpha1.ContentAll}); err == nil {
+					ch.Secrets = got.Files
+				}
 			}
 		}
 		out = append(out, ch)
@@ -147,6 +166,7 @@ type codifyArgs struct {
 	only, skip         []string
 	out                string
 	write, autoApprove bool
+	withSecrets        bool
 }
 
 func splitCodifyArgs(args []string) (codifyArgs, error) {
@@ -182,6 +202,8 @@ func splitCodifyArgs(args []string) (codifyArgs, error) {
 			}
 		case "--write":
 			c.write = true
+		case "--with-secrets":
+			c.withSecrets = true
 		case "--auto-approve":
 			c.autoApprove = true
 		case "-o", "--output", "--detailed-exitcode":
@@ -195,6 +217,7 @@ func splitCodifyArgs(args []string) (codifyArgs, error) {
 		return c, err
 	}
 	c.check = ca
+	c.check.withSecrets = c.withSecrets
 	if c.out != "" && c.write {
 		return c, usagef("give --out or --write, not both")
 	}
@@ -229,6 +252,9 @@ Flags:
       --out FILE             write the edits as a patch to FILE (which must not exist)
       --write                edit the files in place, after one approval
       --auto-approve         with --write, do not ask
+      --with-secrets         write the content of files Lemano does not show as
+                             Ansible Vault values (password from --vault-password-file,
+                             else asked without echo)
       --allow-unsafe-tasks   run the playbook even when tasks run for real in check mode
       --no-refresh           compare with each host's latest generation, without a new pass
 
@@ -259,12 +285,23 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 			return usagef("%s already exists: give a new file to --out", ca.out)
 		}
 	}
+	var vault func([]byte) (string, error)
+	if ca.withSecrets {
+		// The password that decrypts the project's Vault values encrypts
+		// the new ones.
+		pw, err := a.vaultPassword(vaultFileOf(ca.check.extra))
+		if err != nil {
+			return err
+		}
+		defer clear(pw)
+		vault = func(b []byte) (string, error) { return ansible.VaultEncrypt(pw, b) }
+	}
 	run, err := a.checkPlaybook(ctx, ca.check)
 	if err != nil {
 		return err
 	}
 	playbooks := absPaths(ca.check.playbooks, run.cwd)
-	opts := ansible.CodifyOptions{Root: filepath.Dir(playbooks[0]), Playbooks: playbooks, Only: ca.only, Skip: ca.skip}
+	opts := ansible.CodifyOptions{Root: filepath.Dir(playbooks[0]), Playbooks: playbooks, Only: ca.only, Skip: ca.skip, Vault: vault}
 	plan, err := ansible.Codify(run.hosts, opts)
 	if err != nil {
 		return err
@@ -316,6 +353,24 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 		_, _ = fmt.Fprintln(a.opts.Stdout, "nothing written: add --out FILE to write a patch, or --write to edit the files")
 	}
 	return partial()
+}
+
+// vaultFileOf returns the --vault-password-file the command line gives
+// ansible-playbook, if any.
+func vaultFileOf(extra []string) string {
+	for i, a := range extra {
+		name, v, has := strings.Cut(a, "=")
+		if name != "--vault-password-file" && name != "--vault-pass-file" {
+			continue
+		}
+		if has {
+			return v
+		}
+		if i+1 < len(extra) {
+			return extra[i+1]
+		}
+	}
+	return ""
 }
 
 // putBackCommand is the user's own command that puts the servers back to

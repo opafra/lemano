@@ -37,7 +37,20 @@ func (c *codifier) exportForgotten(plan *CodifyPlan, items []forgottenItem, byFi
 	}
 	var ehs []ExportHost
 	for _, h := range c.hosts {
-		ehs = append(ehs, ExportHost{Host: h.Host, Objects: h.Objects, Contents: h.Contents})
+		contents := h.Contents
+		if c.opts.Vault != nil && len(h.Secrets) > 0 {
+			// The export writes a secret file's content only encrypted.
+			contents = map[string]v1alpha1.FileContent{}
+			for k, v := range h.Secrets {
+				contents[k] = v
+			}
+			for k, v := range h.Contents {
+				if v.Data != nil {
+					contents[k] = v
+				}
+			}
+		}
+		ehs = append(ehs, ExportHost{Host: h.Host, Objects: h.Objects, Contents: contents})
 	}
 	p, err := Export(ehs, ExportOptions{Only: only, Vault: c.opts.Vault})
 	notPatched := func(id, why string) {
