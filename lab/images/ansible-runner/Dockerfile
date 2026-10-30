@@ -21,9 +21,10 @@ ARG DEBIAN_FRONTEND=noninteractive
 # and builds nothing (wheels only, dependencies named in the file).
 # ansible-lint is there for the test that lints an exported project; its
 # --version run imports it, so a dependency missing from the file fails
-# the build.
+# the build. patch applies the patches the codify tests write, beside
+# git apply.
 RUN apt-get update \
-    && apt-get install --yes --no-install-recommends python3-venv jq sshpass \
+    && apt-get install --yes --no-install-recommends python3-venv jq sshpass patch \
     && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt /tmp/requirements.txt
 RUN python3 -m venv /opt/ansible \
