@@ -5,6 +5,8 @@ package ansible
 
 import (
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/opafra/lemano/internal/linediff"
@@ -99,10 +101,96 @@ func Patch(plan *CodifyPlan) string {
 			from = "/dev/null"
 		}
 		fmt.Fprintf(&b, "--- %s\n+++ b/%s\n", from, p)
-		r := linediff.Unified(fe.Old, fe.New, linediff.Options{})
-		b.WriteString(r.Text)
+		b.WriteString(fileDiff(fe.Old, fe.New))
 	}
 	return b.String()
+}
+
+// noNewline is the line a unified diff writes after a last line that
+// has no line break, which git apply and patch read.
+const noNewline = `\ No newline at end of file`
+
+// fileDiff is the unified diff of a file's edit. A last line without a
+// line break is followed by noNewline; a context line that ends one
+// side's file without a break and the other's with one is written as
+// removed and added, since the two lines differ.
+func fileDiff(old, new []byte) string {
+	oldNL := len(old) == 0 || old[len(old)-1] == '\n'
+	newNL := len(new) == 0 || new[len(new)-1] == '\n'
+	if oldNL && newNL {
+		return linediff.Unified(old, new, linediff.Options{}).Text
+	}
+	a, b := slices.Clone(old), slices.Clone(new)
+	if !oldNL {
+		a = append(a, '\n')
+	}
+	if !newNL {
+		b = append(b, '\n')
+	}
+	na, nb := len(splitText(a)), len(splitText(b))
+	text := linediff.Unified(a, b, linediff.Options{}).Text
+	if text == "" {
+		// Only the final line break differs.
+		last := splitText(a)[na-1]
+		text = fmt.Sprintf("@@ -%d +%d @@\n-%s\n+%s\n", na, nb, last, last)
+	}
+	var out strings.Builder
+	ai, bi := 0, 0
+	for _, l := range strings.SplitAfter(text, "\n") {
+		if l == "" {
+			continue
+		}
+		if m := hunkHeader.FindStringSubmatch(l); m != nil {
+			s1, _ := strconv.Atoi(m[1])
+			s2, _ := strconv.Atoi(m[3])
+			ai, bi = max(s1-1, 0), max(s2-1, 0)
+			if m[2] == "0" {
+				ai = s1
+			}
+			if m[4] == "0" {
+				bi = s2
+			}
+			out.WriteString(l)
+			continue
+		}
+		body := strings.TrimSuffix(l[1:], "\n")
+		switch l[0] {
+		case ' ':
+			ai++
+			bi++
+			endA, endB := !oldNL && ai == na, !newNL && bi == nb
+			switch {
+			case endA && endB:
+				out.WriteString(l + noNewline + "\n")
+			case endA || endB:
+				out.WriteString("-" + body + "\n")
+				if endA {
+					out.WriteString(noNewline + "\n")
+				}
+				out.WriteString("+" + body + "\n")
+				if endB {
+					out.WriteString(noNewline + "\n")
+				}
+			default:
+				out.WriteString(l)
+			}
+		case '-':
+			ai++
+			out.WriteString(l)
+			if !oldNL && ai == na {
+				out.WriteString(noNewline + "\n")
+			}
+		case '+':
+			bi++
+			out.WriteString(l)
+			if !newNL && bi == nb {
+				out.WriteString(noNewline + "\n")
+			}
+		default:
+			out.WriteString(l)
+		}
+	}
+	return out.String()
 }
 
 // CodifyEnd is the line after the preview: what was written, and how to
