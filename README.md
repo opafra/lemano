@@ -276,6 +276,9 @@ is not supported there, which does not make the pass partial.
 - [Checking servers against your roles](docs/guides/checking-servers-against-your-roles.md):
   `lemano ansible check` shows what your playbook would change and what
   is on each host that no role manages ([reference](docs/reference/ansible-check.md))
+- [Bringing servers under Ansible](docs/guides/bringing-servers-under-ansible.md):
+  `lemano ansible export` writes what Lemano read on servers as a
+  ready-to-run Ansible project ([reference](docs/reference/ansible-export.md))
 - [`lemano ansible discover`](docs/reference/ansible-discover.md) and
   [`lemano ansible revert`](docs/reference/ansible-revert.md) (and
   [`end-trial`](docs/reference/ansible-end-trial.md)): discover and

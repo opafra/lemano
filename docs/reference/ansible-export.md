@@ -1,0 +1,133 @@
+# lemano ansible export
+
+```text
+lemano ansible export --out DIR [-i INVENTORY]... [--limit PATTERN]
+                      [--all] [--pin-versions]
+                      [--with-secrets [--vault-password-file FILE]]
+                      [-o json|yaml]
+```
+
+Writes a ready-to-run Ansible project into `DIR` from what Lemano last read
+on each host: roles, a playbook, an inventory and a README. The
+[guide](../guides/bringing-servers-under-ansible.md) walks through a first
+export.
+
+## Hosts
+
+The hosts are the inventory's, as Ansible reads it (`-i`, repeatable;
+without, Ansible's configured inventory), narrowed by `--limit` as
+`ansible-playbook --limit` takes it. Each host's latest generation is
+used: read the hosts first with [`lemano ansible discover`](ansible-discover.md).
+A host with no target is named on standard error and left out (exit 7).
+
+`--out` must name a new or empty folder: nothing is overwritten.
+
+## The project
+
+```text
+DIR/
+  README.md            how to run it, the secrets to provide, what was left out
+  site.yml             one play, every role, tagged role_NAME
+  inventory.yml        the hosts, with the address, port and user Ansible uses
+  group_vars/all.yml
+  host_vars/HOST.yml   what differs on HOST, its roles, its Vault values
+  host_files/HOST/     the files that differ on HOST, or describe it
+  roles/
+    packages/          packages installed by hand
+    users/             accounts, groups, authorized keys, sudo rules
+    NAME/              a service whose unit or drop-in was written on the host
+    system/            kernel settings files, cron files, fstab mounts
+    files/             other configuration files changed or added
+```
+
+Each role has `tasks/main.yml`, and `defaults/main.yml`, `files/` and
+`handlers/main.yml` when it needs them. Files are written as plain files
+(`ansible.builtin.copy`), never as templates. The project uses
+`ansible.builtin` modules alone, except `ansible.posix.mount` for fstab
+mounts: `requirements.yml` then lists `ansible.posix`.
+
+| Object | Task |
+|---|---|
+| Package | `ansible.builtin.package`, one loop item each, `state: present`; with `--pin-versions`, `name=VERSION` (apt) or `name-VERSION` (dnf) |
+| File | `ansible.builtin.copy` with the owner, group and mode Lemano read; the folders Lemano read first, with `ansible.builtin.file` |
+| Service | `ansible.builtin.systemd_service` with its enabled and running state, its package, its unit or drop-ins, and a handler that restarts it |
+| User, Group | `ansible.builtin.user` and `ansible.builtin.group` with the UID, GID, groups, home and shell; never a password |
+| SshAuthorizedKey | the `authorized_keys` file, in a folder of mode 0700 |
+| SudoRule | the file of `/etc/sudoers.d`, checked with `visudo -cf` before it is put in place |
+| Cron | the cron file |
+| Sysctl | the file of `/etc/sysctl.d`, loaded with `sysctl -p` when it changes |
+| Mount | `ansible.posix.mount` for an fstab entry, always per host |
+
+## What is exported
+
+By default, what matters on each host: the objects
+[`lemano ansible check`](ansible-check.md#what-counts-as-forgotten) would
+list as forgotten if no task managed them. `--all` exports every object,
+except the files the system writes for itself, which are never exported.
+
+Not exported, and listed in the project's README:
+
+- packages installed from a local file (`dpkg -i`, `rpm -i`): no
+  repository can install them;
+- files whose content Lemano does not keep (larger than the content limit,
+  binary, or excluded by the target): copy them by hand;
+- firewall rules: the configuration files of ufw and firewalld are
+  exported as files when they changed;
+- mounts whose options hold a password.
+
+## Several hosts
+
+Roles are shared. A file, a package or a setting identical on every host
+of a role stays in the role. A list item only some hosts have goes to
+`host_vars/HOST.yml` (as `ROLE_LIST_host`), a value that differs goes
+there too, and a file that differs goes to `host_files/HOST/`, which the
+role reads through `playbook_dir`. A role only some hosts need runs where
+`host_roles` (in `host_vars/HOST.yml`) names it.
+
+Files that describe one machine always stay per host, even when they are
+identical: `/etc/hostname`, `/etc/hosts`, `/etc/fstab`, and the network
+configuration (`/etc/network/`, `/etc/netplan/`, NetworkManager
+connections, `/etc/sysconfig/network-scripts/`, `/etc/systemd/network/`).
+
+## Secrets
+
+The content of a file that may hold secrets is never written in plain
+text. Such a file is one that only some users can read, or one whose
+content Lemano keeps sealed elsewhere: crontabs, sudo rules, `fstab`,
+authorized keys, `sshd_config`.
+
+- **By default**, the task reads the content from a variable that the
+  role's defaults define with Ansible's `undef()` and a hint: until you
+  define it, the play stops at that task with the hint. The README lists
+  each variable with its file and hosts.
+- **With `--with-secrets`**, the content is written in
+  `host_vars/HOST.yml` as an Ansible Vault value (`!vault`, as
+  `ansible-vault encrypt_string` writes it), encrypted with a password
+  read from `--vault-password-file` or asked twice without echo. Run the
+  playbook with `--ask-vault-pass` or `--vault-password-file`.
+
+Account passwords are never exported: Lemano holds only keyed hashes of
+sensitive values. A `user` task without `password` leaves an account's
+password as it is.
+
+## Output
+
+```text
+lemano ansible: exported 2 hosts into ./ansible-web
+  roles: packages, users, nginx, system, files
+  shared: 14 files, 6 packages; per host: 3 files (host_files/), 4 values (host_vars/)
+  not exported: 2 packages installed from local files, 1 file whose content is not kept (see README.md)
+  secrets: 2 files left as variables (see README.md, or rerun with --with-secrets)
+next: ansible-playbook -i ./ansible-web/inventory.yml ./ansible-web/site.yml --check
+```
+
+`-o json` and `-o yaml` print the same summary as data.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | the project was written |
+| 1 | an error, such as a store that cannot be opened |
+| 2 | a usage error, such as an `--out` folder that is not empty |
+| 7 | a host could not be exported; the others were |
