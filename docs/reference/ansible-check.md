@@ -102,7 +102,7 @@ Modules of `ansible.builtin`, `ansible.legacy`, `ansible.posix` and
 
 | Modules | Objects |
 |---|---|
-| `apt`, `dnf`, `dnf5`, `yum`, `package`, `apk`, `pacman`, `zypper` | Package, by each name (a version suffix is dropped; package files, URLs and groups name no object) |
+| `apt`, `dnf`, `dnf5`, `yum`, `package`, `apk`, `pacman`, `zypper` | Package, by each name (a version suffix, `=VERSION` or `-VERSION`, is dropped; package files, URLs and groups name no object) |
 | `copy`, `template` | File `dest`; also the SudoRule of a file of `/etc/sudoers.d` |
 | `file` | File `path` |
 | `lineinfile`, `blockinfile`, `ini_file`, `replace` | File `path`, managed in part |
@@ -110,7 +110,7 @@ Modules of `ansible.builtin`, `ansible.legacy`, `ansible.posix` and
 | `user`, `group` | User, Group `name` |
 | `authorized_key` | SshAuthorizedKey of `user`, by the key's SHA-256 fingerprint |
 | `cron` | the Cron entries of `/etc/cron.d/<cron_file>`, else of the user's crontab, managed in part |
-| `ufw`, `firewalld`, `iptables` | the FirewallRule whose comment is the task's `comment`; a rule without one names no object |
+| `ufw`, `firewalld`, `iptables` | the FirewallRule whose comment is the task's `comment`; without one, for `ufw` the rules with the task's rule, direction, protocol, port, source and destination (both address families), for `firewalld` the entry of the task's zone (default `public`) for its service, port or rich rule; an `iptables` task without a comment names no object |
 | `sysctl` | Sysctl `name`, and its `sysctl_file`, managed in part |
 | `mount` | Mount `path` |
 

@@ -43,12 +43,17 @@ DIR/
 Each role has `tasks/main.yml`, and `defaults/main.yml`, `files/` and
 `handlers/main.yml` when it needs them. Files are written as plain files
 (`ansible.builtin.copy`), never as templates. The project uses
-`ansible.builtin` modules alone, except `ansible.posix.mount` for fstab
-mounts: `requirements.yml` then lists `ansible.posix`.
+`ansible.builtin` modules, and `community.general.ufw`,
+`ansible.posix.firewalld` and `ansible.posix.mount` when it has ufw rules,
+firewalld rules or fstab mounts: `requirements.yml` then lists their
+collections.
 
 | Object | Task |
 |---|---|
-| Package | `ansible.builtin.package`, one loop item each, `state: present`; with `--pin-versions`, `name=VERSION` (apt) or `name-VERSION` (dnf) |
+| Package | one `ansible.builtin.package` task with the list of names, `state: present`; with `--pin-versions`, `name=VERSION` (apt) or `name-VERSION` (dnf) |
+| FirewallRule (ufw) | `community.general.ufw` with the rule, direction, protocol, port, source, destination and comment |
+| FirewallRule (firewalld) | `ansible.posix.firewalld` with the zone and the service, port or rich rule, `permanent` and `immediate` |
+| nftables rule set | `/etc/nftables.conf` (or `/etc/sysconfig/nftables.conf`), as a whole file in the system role, when it changed |
 | File | `ansible.builtin.copy` with the owner, group and mode Lemano read; the folders Lemano read first, with `ansible.builtin.file` |
 | Service | `ansible.builtin.systemd_service` with its enabled and running state, its package, its unit or drop-ins, and a handler that restarts it |
 | User, Group | `ansible.builtin.user` and `ansible.builtin.group` with the UID, GID, groups, home and shell; never a password |
@@ -71,8 +76,10 @@ Not exported, and listed in the project's README:
   repository can install them;
 - files whose content Lemano does not keep (larger than the content limit,
   binary, or excluded by the target): copy them by hand;
-- firewall rules: the configuration files of ufw and firewalld are
-  exported as files when they changed;
+- firewall rules other than ufw's plain rules (an application profile,
+  a route) and firewalld's services, ports and rich rules; the kernel's
+  live rules, which programs such as container engines load, are not
+  configuration: with `--all` they are listed;
 - mounts whose options hold a password.
 
 ## Several hosts
