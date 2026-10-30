@@ -50,13 +50,13 @@ func vaultEncrypt(random io.Reader, password, plain []byte) (string, error) {
 	padded := make([]byte, len(plain)+pad)
 	copy(padded, plain)
 	for i := len(plain); i < len(padded); i++ {
-		padded[i] = byte(pad)
+		padded[i] = byte(pad) //nolint:gosec // G115: pad is 1 to 16
 	}
 	defer clear(padded)
 	ct := make([]byte, len(padded))
 	cipher.NewCTR(block, keys[64:80]).XORKeyStream(ct, padded)
 	mac := hmac.New(sha256.New, keys[32:64])
-	mac.Write(ct)
+	_, _ = mac.Write(ct)
 	inner := hex.EncodeToString(salt) + "\n" + hex.EncodeToString(mac.Sum(nil)) + "\n" + hex.EncodeToString(ct)
 	body := hex.EncodeToString([]byte(inner))
 	var b strings.Builder

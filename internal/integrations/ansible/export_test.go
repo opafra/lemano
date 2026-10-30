@@ -388,7 +388,7 @@ func vaultDecrypt(t *testing.T, password []byte, text string) []byte {
 	ct, _ := hex.DecodeString(parts[2])
 	keys, _ := pbkdf2.Key(sha256.New, string(password), salt, 10000, 80)
 	m := hmac.New(sha256.New, keys[32:64])
-	m.Write(ct)
+	_, _ = m.Write(ct)
 	if !hmac.Equal(m.Sum(nil), mac) {
 		t.Fatal("HMAC does not match")
 	}
