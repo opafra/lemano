@@ -68,6 +68,9 @@ type Options struct {
 	// ConfiguredCallbacks returns the callbacks ansible.cfg enables;
 	// nil means [ansible.ConfiguredCallbacks].
 	ConfiguredCallbacks func(ctx context.Context, dir string) []string
+	// ReadPassword reads a value from the terminal without echo; nil
+	// means the controlling terminal.
+	ReadPassword func(prompt string) ([]byte, error)
 }
 
 // Main runs the command line with the process's arguments and returns the
@@ -151,7 +154,7 @@ interrupted.`,
 			return usagef("ansible needs a subcommand: import")
 		},
 	}
-	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand(), a.checkCommand(), a.checkResultsCommand())
+	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand(), a.checkCommand(), a.checkResultsCommand(), a.exportCommand())
 	ansible.AddCommand(a.wrapCommands()...)
 	root.AddCommand(ansible)
 	return root
