@@ -139,7 +139,7 @@ var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "moun
 // hostOnlyLists are the lists whose items always stay per host.
 var hostOnlyLists = map[string]bool{"mounts": true}
 
-func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Project, error) {
+func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	p := &Project{Files: map[string][]byte{}, Tasks: map[string][]TaskResult{}, Exported: map[string][]string{}}
 	roleHosts := map[string][]*hostExport{}
 	for _, h := range plans {

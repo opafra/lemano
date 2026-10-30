@@ -77,7 +77,7 @@ type ExportSummary struct {
 const (
 	NotExportedLocalPackage = "installed from a local file: no repository can install it"
 	NotExportedFirewall     = "firewall rules are not exported: their configuration files are exported as files when changed"
-	NotExportedMountSecret  = "the mount's options hold a password"
+	NotExportedMountSecret  = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
 	NotExportedNoFile       = "the file that holds it is not in Lemano's records"
 )
 
@@ -650,5 +650,5 @@ func Export(hosts []ExportHost, opts ExportOptions) (*Project, error) {
 		sum.Hosts = append(sum.Hosts, eh.Host)
 		plans = append(plans, planHost(eh, opts, &sum))
 	}
-	return render(plans, opts, sum)
+	return render(plans, sum)
 }

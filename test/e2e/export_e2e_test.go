@@ -182,7 +182,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	}
 
 	// ansible-lint, offline.
-	lint := exec.CommandContext(t.Context(), "ansible-lint", "--offline", "--nocolor") //nolint:gosec // the test's own tool
+	lint := exec.CommandContext(t.Context(), "ansible-lint", "--offline", "--nocolor")
 	lint.Dir = out
 	lint.Env = append(os.Environ(), "HOME="+e.home, "ANSIBLE_CONFIG="+filepath.Join(w.dir, "ansible.cfg"))
 	lintOut, err := lint.CombinedOutput()

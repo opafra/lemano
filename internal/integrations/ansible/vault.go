@@ -50,7 +50,7 @@ func vaultEncrypt(random io.Reader, password, plain []byte) (string, error) {
 	padded := make([]byte, len(plain)+pad)
 	copy(padded, plain)
 	for i := len(plain); i < len(padded); i++ {
-		padded[i] = byte(pad) //nolint:gosec // G115: pad is 1 to 16
+		padded[i] = byte(pad)
 	}
 	defer clear(padded)
 	ct := make([]byte, len(padded))

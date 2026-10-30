@@ -35,5 +35,6 @@ type FileContent struct {
 	Data []byte `json:"data,omitempty"`
 }
 
-// ContentNotAFile: the generation holds no regular file at that path.
+// ContentNotAFile is the reason given when the generation holds no regular
+// file at that path.
 const ContentNotAFile = "notAFile"

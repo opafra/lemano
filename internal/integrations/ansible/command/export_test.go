@@ -8,6 +8,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -95,7 +96,7 @@ func TestExportWithSecrets(t *testing.T) {
 	if f.asked != v1alpha1.ContentAll {
 		t.Errorf("content asked = %q, want all", f.asked)
 	}
-	hv, err := os.ReadFile(filepath.Join(dir, "host_vars", "web1.yml"))
+	hv, err := os.ReadFile(filepath.Join(dir, "host_vars", "web1.yml")) //nolint:gosec // a file of the test's own folder
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestVaultPasswordFile(t *testing.T) {
 	asks := 0
 	a.opts.ReadPassword = func(string) ([]byte, error) {
 		asks++
-		return []byte{byte('a' + asks)}, nil
+		return []byte(strconv.Itoa(asks)), nil
 	}
 	if _, err := a.vaultPassword(""); exitCode(err) != ExitUsage {
 		t.Errorf("passwords that differ gave %v", err)
