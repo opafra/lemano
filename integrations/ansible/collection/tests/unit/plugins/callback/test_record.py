@@ -292,9 +292,7 @@ class CheckModeTest(unittest.TestCase):
     def test_check_keeps_a_template_content_only_for_allowed_files(self):
         c = record.TaskCollector(check=True)
         c.content_paths = {"/etc/app.conf"}
-        diff = {"diff": {"before": "old
-", "after": "new
-"}, "changed": True}
+        diff = {"diff": {"before": "old\n", "after": "new\n"}, "changed": True}
         c.add_result(FakeResult("web1", CheckTask("T", "ansible.builtin.template",
                                                   {"src": "app.conf.j2", "dest": "/etc/app.conf", "mode": "0644"}), diff), "ok")
         c.add_result(FakeResult("web1", CheckTask("S", "ansible.builtin.template",
@@ -302,8 +300,8 @@ class CheckModeTest(unittest.TestCase):
         c.add_result(FakeResult("web1", CheckTask("C", "ansible.builtin.copy",
                                                   {"content": "x", "dest": "/etc/app.conf"}), diff), "ok")
         a, b, d = c.hosts["web1"]
-        self.assertEqual(a["after"], "new
-")
+        self.assertEqual(a["after"], "new\n")
+        self.assertEqual(record.kept_args({"mode": 0o640}, True)["mode"], "0640")
         self.assertEqual(a["args"]["src"], "app.conf.j2")
         self.assertEqual(a["args"]["mode"], "0644")
         self.assertNotIn("after", b)
