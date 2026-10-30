@@ -447,6 +447,8 @@ class CallbackModule(CallbackBase):
             self.playbooks.append(self.playbook)
         self.check = bool((context.CLIARGS or {}).get("check"))
         self.collector.check = self.check
+        if self.check:
+            self.collector.content_paths = content_paths()
 
     def v2_playbook_on_play_start(self, play):
         self.plays.append(play.get_name())
