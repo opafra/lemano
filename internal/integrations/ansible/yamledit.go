@@ -187,7 +187,7 @@ func mutate(v any, e yamlEdit) (any, error) {
 		case editAppend:
 			var doc yaml.Node
 			if err := yaml.Unmarshal([]byte(e.Text), &doc); err != nil || len(doc.Content) != 1 {
-				return nil, fmt.Errorf("the text to add does not parse: %v", err)
+				return nil, fmt.Errorf("the text to add does not parse: %w", err)
 			}
 			add := project(doc.Content[0])
 			switch cur := v.(type) {

@@ -143,9 +143,9 @@ func absPaths(ps []string, cwd string) []string {
 
 // codifyArgs is a command line of lemano ansible codify.
 type codifyArgs struct {
-	check             checkArgs
-	only, skip        []string
-	out               string
+	check              checkArgs
+	only, skip         []string
+	out                string
 	write, autoApprove bool
 }
 
@@ -435,7 +435,7 @@ func copyProject(root, dst string) error {
 			if err != nil {
 				return err
 			}
-			return os.Symlink(l, target)
+			return os.Symlink(l, target) //nolint:gosec // target is under this command's own new temporary folder
 		case !d.Type().IsRegular():
 			return nil
 		}
@@ -443,6 +443,6 @@ func copyProject(root, dst string) error {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(target, b, 0o600)
+		return os.WriteFile(target, b, 0o600) //nolint:gosec // target is under this command's own new temporary folder
 	})
 }

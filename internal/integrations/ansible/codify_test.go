@@ -39,11 +39,11 @@ func codifyProject(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
 	for p, s := range map[string]string{
-		"site.yml":                       "---\n- hosts: all\n  roles:\n    - app\n",
-		"roles/app/tasks/main.yml":       codifyTasks,
-		"roles/app/defaults/main.yml":    "---\napp_port: 8080  # the port\n",
+		"site.yml":                        "---\n- hosts: all\n  roles:\n    - app\n",
+		"roles/app/tasks/main.yml":        codifyTasks,
+		"roles/app/defaults/main.yml":     "---\napp_port: 8080  # the port\n",
 		"roles/app/templates/app.conf.j2": "# managed\nlisten {{ app_port }}\nworkers 4\n",
-		"roles/app/files/motd":           "Hello\n",
+		"roles/app/files/motd":            "Hello\n",
 	} {
 		full := filepath.Join(root, filepath.FromSlash(p))
 		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
@@ -126,9 +126,9 @@ func TestCodifyEditsInPlace(t *testing.T) {
 	}
 	tasks := got["roles/app/tasks/main.yml"]
 	for _, s := range []string{
-		"    name:\n      - curl\n    state: present\n",       // telnet removed
-		"    mode: 0600   # everyone reads it\n",              // the motd's mode, comment kept
-		"- name: Install the packages kept on the server\n",   // htop added
+		"    name:\n      - curl\n    state: present\n",     // telnet removed
+		"    mode: 0600   # everyone reads it\n",            // the motd's mode, comment kept
+		"- name: Install the packages kept on the server\n", // htop added
 		"      - htop\n",
 		"    src: extra.conf\n    dest: /etc/app/extra.conf\n", // the forgotten file
 	} {

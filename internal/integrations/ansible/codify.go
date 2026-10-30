@@ -111,14 +111,12 @@ type codifier struct {
 	newRoles  []string
 	// hostVars holds the values to set per host.
 	hostVars map[string][]kv
-	readErr  map[string]error
 }
 
 // lineEdit replaces a line of a text file (a template) by lines; an
 // empty list removes it.
 type lineEdit struct {
 	lines []string
-	after bool // insert after the line instead of replacing it
 }
 
 // Codify plans the edits that make the roles describe the servers.
@@ -454,7 +452,7 @@ func (c *codifier) drifted(f *Finding, hostIdx []int) {
 			continue
 		}
 		f.Changes = append(f.Changes, fmt.Sprintf("%s: %s -> %s", fa[0], want, firstValue(ae.values)))
-		where, note, why := c.editArg(t, ae, f)
+		where, note, why := c.editArg(t, ae)
 		if why != "" {
 			whyNot = append(whyNot, why)
 			continue
@@ -551,7 +549,7 @@ func (c *codifier) uniform(t *TaskResult, values map[string]string) bool {
 // editArg plans the change of one argument of a task: where it is
 // written, a literal in the task or a variable, and returns where the
 // edit goes, a note, or why it is not patched.
-func (c *codifier) editArg(t *TaskResult, ae argEdit, f *Finding) (where, note, why string) {
+func (c *codifier) editArg(t *TaskResult, ae argEdit) (where, note, why string) {
 	file, line, ok := splitPlace(t.Path)
 	if !ok {
 		return "", "", "the task's place is not known"
@@ -1453,7 +1451,7 @@ func (c *codifier) render(plan *CodifyPlan) error {
 			cur = applyLineEdits(cur, le)
 		}
 		if ed := c.yamlEdits[p]; len(ed) > 0 {
-			if old == nil && !bytes.Contains(cur, []byte("\n-")) && !bytes.Contains(cur, []byte(":")) {
+			if old == nil && c.isNewTasksFile(p) {
 				// A new tasks file: its tasks are its whole list.
 				var b strings.Builder
 				b.Write(cur)
