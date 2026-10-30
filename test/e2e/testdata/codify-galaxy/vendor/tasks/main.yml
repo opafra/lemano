@@ -1,0 +1,6 @@
+---
+- name: Write the vendor config
+  ansible.builtin.copy:
+    content: "vendor\n"
+    dest: /etc/lemano-e2e-codify/vendor.conf
+    mode: "0644"

@@ -1,0 +1,36 @@
+---
+- name: Make the app folder
+  ansible.builtin.file:
+    path: /etc/lemano-e2e-codify
+    state: directory
+    mode: "0755"
+
+- name: Write the app config
+  ansible.builtin.template:
+    src: app.conf.j2
+    dest: /etc/lemano-e2e-codify/app.conf
+    mode: "0644"
+
+- name: Copy the banner
+  ansible.builtin.copy:
+    src: banner.txt
+    dest: /etc/lemano-e2e-codify/banner.txt
+    mode: "0644"
+
+- name: Write the notes
+  ansible.builtin.copy:
+    content: "notes\n"
+    dest: /etc/lemano-e2e-codify/notes.txt
+    mode: '0644' # read by every user
+
+- name: Write the extra config
+  ansible.builtin.copy:
+    content: "extra\n"
+    dest: /etc/lemano-e2e-codify/extra.conf
+    mode: "0644"
+
+- name: Write the computed config
+  ansible.builtin.copy:
+    content: "computed\n"
+    dest: /etc/lemano-e2e-codify/computed.conf
+    mode: "{{ app_base_mode | default('0644') }}"
