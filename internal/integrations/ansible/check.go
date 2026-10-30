@@ -51,6 +51,9 @@ type Claim struct {
 	// Optional is set for the objects a whole file holds: when the host
 	// has none, nothing is missing beyond the file itself.
 	Optional bool
+	// Fields matches every object of Kind whose status has these values
+	// (an absent field counts as empty): a firewall rule by its tuple.
+	Fields map[string]string
 }
 
 // fileKinds returns the kinds whose objects a file at p holds, matched
@@ -63,6 +66,8 @@ func fileKinds(p string) []string {
 		return []string{"SshAuthorizedKey"}
 	case p == "/etc/sysctl.conf" || strings.HasPrefix(p, "/etc/sysctl.d/"):
 		return []string{"Sysctl"}
+	case p == "/etc/nftables.conf" || p == "/etc/sysconfig/nftables.conf":
+		return []string{"FirewallRule"}
 	}
 	return nil
 }
@@ -181,8 +186,13 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 	case short == "cron":
 		claims = cronClaims(a)
 	case short == "ufw" || short == "firewalld" || short == "iptables":
-		if c := a["comment"]; c != "" {
+		switch c := a["comment"]; {
+		case c != "":
 			claims = []Claim{{Kind: "FirewallRule", Comment: c, Absent: absent}}
+		case short == "ufw":
+			claims = ufwClaims(a)
+		case short == "firewalld":
+			claims = firewalldClaims(a)
 		}
 	case short == "sysctl":
 		if n := a["name"]; n != "" {
@@ -202,6 +212,72 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 		return nil, NotTrackedNoName
 	}
 	return claims, ""
+}
+
+// ufwActions maps the rule argument of a ufw task to the action Lemano
+// records.
+var ufwActions = map[string]string{"allow": "accept", "deny": "drop", "reject": "reject", "limit": "limit"}
+
+// ufwClaims maps a ufw task that adds a rule to the rules of ufw with
+// the same tuple: direction, protocol, port, source and destination. ufw
+// adds a rule to both address families, so the claim matches both.
+func ufwClaims(a map[string]string) []Claim {
+	action, ok := ufwActions[a["rule"]]
+	if !ok {
+		return nil
+	}
+	dir := "in"
+	switch a["direction"] {
+	case "out", "outgoing":
+		dir = "out"
+	case "routed":
+		dir = "forward"
+	}
+	proto := a["proto"]
+	if proto == "" {
+		proto = "any"
+	}
+	port := strings.ReplaceAll(firstOf(a, "to_port", "port"), ":", "-")
+	if proto == "any" && port == "" {
+		proto = ""
+	}
+	anyAddr := func(s string) string {
+		if s == "any" || s == "0.0.0.0/0" || s == "::/0" {
+			return ""
+		}
+		return s
+	}
+	absent := a["delete"] == "true" || a["delete"] == "yes"
+	return []Claim{{Kind: "FirewallRule", Absent: absent, Fields: map[string]string{
+		"backend": "ufw", "entry": "rule", "action": action, "direction": dir, "protocol": proto, "port": port,
+		"source": anyAddr(firstOf(a, "from_ip", "src")), "destination": anyAddr(a["to_ip"]),
+	}}}
+}
+
+// firewalldClaims maps a firewalld task to the entry of its zone it
+// manages: a service, a port or a rich rule, as firewall-cmd lists them.
+// A task without a zone uses the default zone, public unless the host
+// changed it.
+func firewalldClaims(a map[string]string) []Claim {
+	zone := a["zone"]
+	if zone == "" {
+		zone = "public"
+	}
+	var expr string
+	switch {
+	case a["service"] != "":
+		expr = "service " + a["service"]
+	case a["port"] != "":
+		expr = "port " + a["port"]
+	case a["rich_rule"] != "":
+		expr = "rich-rule " + a["rich_rule"]
+	default:
+		return nil
+	}
+	absent := a["state"] == "disabled" || a["state"] == "absent"
+	return []Claim{{Kind: "FirewallRule", Absent: absent, Fields: map[string]string{
+		"backend": "firewalld", "entry": "rule", "zone": zone, "expression": expr,
+	}}}
 }
 
 // conditionFalse is the skip reason Ansible gives a task whose when

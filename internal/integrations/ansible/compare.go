@@ -156,6 +156,9 @@ func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v
 					if c.File != "" {
 						ids = []string{c.Kind + "/" + c.File}
 					}
+					if c.Fields != nil {
+						ids = []string{c.Kind + "/" + fieldsID(c.Fields)}
+					}
 				} else {
 					continue
 				}
@@ -271,12 +274,21 @@ func matchClaim(c Claim, items []v1alpha1.ObjectItem, byID map[string]*v1alpha1.
 		if c.Kind == "Service" && byID[id] == nil && byID[id+".service"] != nil {
 			id += ".service"
 		}
+		if c.Kind == "Package" && byID[id] == nil {
+			id = c.Kind + "/" + unpinned(c.ID, byID)
+		}
 		return []string{id}
 	}
 	var out []string
 	for i := range items {
 		it := &items[i]
 		if it.Kind != c.Kind {
+			continue
+		}
+		if c.Fields != nil {
+			if fieldsMatch(it, c.Fields) {
+				out = append(out, it.Kind+"/"+it.ID)
+			}
 			continue
 		}
 		fileKey := "file"
@@ -288,6 +300,37 @@ func matchClaim(c Claim, items []v1alpha1.ObjectItem, byID map[string]*v1alpha1.
 		}
 	}
 	return out
+}
+
+// unpinned returns the package a name pinned to a version names
+// ("nginx-1.24.0-1.el9", as dnf takes it), when the generation holds a
+// package of that name without the version; else name itself.
+func unpinned(name string, byID map[string]*v1alpha1.ObjectItem) string {
+	for i := len(name) - 1; i > 0; i-- {
+		if name[i] == '-' && i+1 < len(name) && name[i+1] >= '0' && name[i+1] <= '9' && byID["Package/"+name[:i]] != nil {
+			return name[:i]
+		}
+	}
+	return name
+}
+
+// fieldsMatch reports whether an object's status has the values of
+// fields, an absent field counting as empty.
+func fieldsMatch(it *v1alpha1.ObjectItem, fields map[string]string) bool {
+	for k, v := range fields {
+		if statusString(it, k) != v {
+			return false
+		}
+	}
+	return true
+}
+
+// fieldsID names a firewall rule a task wants and the host lacks.
+func fieldsID(f map[string]string) string {
+	if f["backend"] == "firewalld" {
+		return "firewalld/" + f["zone"] + "/" + f["expression"]
+	}
+	return f["direction"] + "/" + f["protocol"] + "/" + f["port"] + "/" + f["source"]
 }
 
 func statusString(it *v1alpha1.ObjectItem, key string) string {

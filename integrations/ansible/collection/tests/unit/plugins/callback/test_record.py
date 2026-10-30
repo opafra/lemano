@@ -48,6 +48,12 @@ class KeptArgsTest(unittest.TestCase):
         self.assertEqual(got, {"dest": "/etc/app.conf", "name": "nginx,curl"})
         self.assertNotIn("hunter2", json.dumps(got))
 
+    def test_check_keeps_the_rule_of_a_firewall_task(self):
+        got = record.kept_args({"rule": "allow", "to_port": 22, "proto": "tcp", "from_ip": "10.0.0.0/8",
+                                "zone": "public", "rich_rule": "rule service name=ssh accept", "enabled": True}, check=True)
+        self.assertEqual(got, {"rule": "allow", "to_port": "22", "proto": "tcp", "from_ip": "10.0.0.0/8",
+                               "zone": "public", "rich_rule": "rule service name=ssh accept"})
+
     def test_ignores_what_is_not_text(self):
         self.assertEqual(record.kept_args({"path": 3, "name": [1, 2]}), {})
         self.assertEqual(record.kept_args(None), {})

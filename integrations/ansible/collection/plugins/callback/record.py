@@ -126,7 +126,11 @@ KEPT_ARGS = ("path", "dest", "file", "sysctl_file", "name")
 # The arguments a check also keeps: they say what state a task wants and
 # where, and hold no secret. A public key's own value is never kept, only
 # its fingerprint.
-CHECK_ARGS = ("state", "user", "cron_file", "comment")
+CHECK_ARGS = ("state", "user", "cron_file", "comment",
+              # The rule a firewall task manages: ufw's tuple, firewalld's
+              # zone and entry.
+              "rule", "direction", "proto", "port", "to_port", "from_ip", "src", "to_ip",
+              "zone", "service", "source", "rich_rule")
 
 # The environment variable naming the file lemano ansible check reads the
 # results from.
@@ -171,6 +175,8 @@ def kept_args(args, check=False):
             out[key] = value
         elif isinstance(value, (list, tuple)) and value and all(isinstance(v, str) for v in value):
             out[key] = ",".join(value)
+        elif isinstance(value, int) and not isinstance(value, bool) and key in ("port", "to_port"):
+            out[key] = str(value)
     return out
 
 
