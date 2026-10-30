@@ -19,6 +19,9 @@ ARG DEBIAN_FRONTEND=noninteractive
 # ansible-core is installed into its own virtual environment, from the
 # hashed requirements only: pip refuses any file whose hash is not listed,
 # and builds nothing (wheels only, dependencies named in the file).
+# ansible-lint is there for the test that lints an exported project; its
+# --version run imports it, so a dependency missing from the file fails
+# the build.
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends python3-venv jq sshpass \
     && rm -rf /var/lib/apt/lists/*
@@ -27,7 +30,8 @@ RUN python3 -m venv /opt/ansible \
     && /opt/ansible/bin/pip install --no-cache-dir --require-hashes \
         --only-binary=:all: --no-deps -r /tmp/requirements.txt \
     && rm /tmp/requirements.txt \
-    && /opt/ansible/bin/ansible --version
+    && /opt/ansible/bin/ansible --version \
+    && /opt/ansible/bin/ansible-lint --version
 
 # Ansible wants a UTF-8 locale, and a home it can write to (the tests set
 # their own).
