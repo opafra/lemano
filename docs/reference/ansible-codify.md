@@ -54,12 +54,13 @@ last line says how to put the servers back for them.
 |---|---|
 | A task argument, written as a literal: a file's `owner`, `group` or `mode`; a service's `enabled` or `state`; an account's `shell`, `home` or `groups`; a kernel setting's `value` | The value in the task, at its file and line, written as the task writes its own (`yes`/`no` or `true`/`false`, `0644` or `644`) |
 | The same, written as `{{ variable }}` | The variable where it is defined (see below) |
+| A package version the task pins (`nginx=1.24.0-1` or `nginx-1.24.0-1.el9`, as a name or an item of the list of names, or a variable holding it) | The pin, set to the version the server runs |
 | The content of a `copy` task with `src:` | The file in the role's `files/`, replaced by the server's |
 | The content of a `template` task | The template's changed lines, when they are literal text; a line `text {{ variable }} text` changes the variable |
 | A missing object, on every checked host | The task is removed, or its item from the task's list of names or its `loop:` |
 | A forgotten package | A task added to the role that already installs packages, else to a new role `packages` added to the first playbook |
 | A forgotten file in `/etc` | A `copy` task, and the file in `files/`, added to the role that manages files in the same folder or the service named after it (an sshd drop-in goes to the role that manages sshd), else to a new role `files` |
-| A forgotten service, account, group, authorized key, sudo rule, cron entry, kernel setting, mount or firewall rule | The tasks [`lemano ansible export`](ansible-export.md) writes for it, with their values written into the tasks, added to the role that already manages that kind of object (a service's to the role that manages the service), else to a new role named as the export names it; handlers and files come with them. ufw is enabled by a task only when every ufw rule of the host is in your roles |
+| A forgotten service, account, group, authorized key, sudo rule, cron entry, kernel setting, mount or firewall rule | The tasks [`lemano ansible export`](ansible-export.md) writes for it, with their values written into the tasks, added to the role that already manages that kind of object (a service's to the role that manages the service), else to a new role named as the export names it; handlers and files come with them. ufw is enabled by a task only when every ufw rule and default policy of the host is in your roles |
 
 A variable is looked for where Ansible would find it, from the highest
 precedence down: the role's `vars/main.yml`, the project's
@@ -98,14 +99,14 @@ edited for them:
 - a literal value that differs between the hosts that run the task;
 - an object missing on some of the hosts that run the task only, or a
   task hosts outside the check also run;
-- a forgotten object, when hosts outside the check also run the roles;
+- a forgotten object, when hosts outside the check also run the plays of the role it would go to; a new role goes to the first play that lists roles and whose hosts were all checked, written in that play's style (`- users` or `- role: users`);
 - a forgotten object on some of the checked hosts only, or whose content
   differs between them;
 - a template whose lines do not render one for one (control blocks,
   comments), or a changed line holding an expression;
 - a file whose content Lemano does not show (see below), for a drifted
   `copy` or `template`;
-- a drifted package version, cron entry or mount, and the arguments not
+- a drifted cron entry or mount, a package version given by a `version` argument, and the arguments not
   listed above: change them by hand. Cron commands and mount options can
   hold secrets that Lemano keeps only as keyed hashes.
 
