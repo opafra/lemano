@@ -44,6 +44,9 @@ type Interface interface {
 	// GetObjects returns the objects of a generation of a target, with the
 	// conditions and notes their kinds declare.
 	GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error)
+	// GetContents returns the stored content of files of a generation of
+	// a target, with the rules of a diff's content.
+	GetContents(ctx context.Context, req v1alpha1.ContentsRequest) (*v1alpha1.Contents, error)
 	// Summary says what changed on targets in a period, who did it and
 	// what needs attention, from the store alone.
 	Summary(ctx context.Context, req v1alpha1.SummaryRequest) (*v1alpha1.Summary, error)

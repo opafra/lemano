@@ -107,6 +107,10 @@ func (f *fakeClient) GetObjects(_ context.Context, r v1alpha1.ObjectsRequest) (*
 	return f.objects(r)
 }
 
+func (f *fakeClient) GetContents(context.Context, v1alpha1.ContentsRequest) (*v1alpha1.Contents, error) {
+	return nil, f.unexpected("GetContents")
+}
+
 func (f *fakeClient) Baseline(_ context.Context, r v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error) {
 	if f.baseline == nil {
 		return nil, f.unexpected("Baseline")
