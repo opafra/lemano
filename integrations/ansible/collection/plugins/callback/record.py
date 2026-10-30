@@ -130,7 +130,16 @@ CHECK_ARGS = ("state", "user", "cron_file", "comment",
               # The rule a firewall task manages: ufw's tuple, firewalld's
               # zone and entry.
               "rule", "direction", "proto", "port", "to_port", "from_ip", "src", "to_ip",
-              "delete", "route", "default", "policy", "zone", "service", "source", "rich_rule")
+              "delete", "route", "default", "policy", "zone", "service", "source", "rich_rule",
+              # What a file task writes, but not its content: where it
+              # comes from on the controller, and its owner and mode.
+              "src", "owner", "group", "mode")
+
+# The environment variable naming a file that lists, as JSON, the files
+# whose content Lemano shows in a diff: the content a template task would
+# write to one of them is kept for lemano ansible codify. Other content
+# never leaves the plugin.
+CONTENT_PATHS_ENV = "LEMANO_ANSIBLE_CONTENT_PATHS"
 
 # The environment variable naming the file lemano ansible check reads the
 # results from.
@@ -177,9 +186,61 @@ def kept_args(args, check=False):
             out[key] = ",".join(value)
         elif isinstance(value, int) and not isinstance(value, bool) and key in ("port", "to_port"):
             out[key] = str(value)
+        elif isinstance(value, int) and not isinstance(value, bool) and key == "mode":
+            # YAML reads 0644 as a number: the file modules take it as
+            # the octal mode it was written as.
+            out[key] = "0%o" % value
         elif isinstance(value, bool) and key in ("delete", "route"):
             out[key] = "true" if value else "false"
     return out
+
+
+def arg_origins(args, keys):
+    """Return where Ansible says each value of keys came from, as
+    "path:line", when it says it (ansible-core 2.19 and later). It is a
+    hint: Lemano reads the file at that line before it trusts it."""
+    out = {}
+    try:
+        from ansible._internal._datatag._tags import Origin
+    except Exception:  # older Ansible: no provenance
+        return out
+    for key in keys:
+        try:
+            tag = Origin.get_tag(args.get(key))
+        except Exception:
+            continue
+        if tag is not None and getattr(tag, "path", None) and getattr(tag, "line_num", None):
+            out[key] = "%s:%d" % (tag.path, tag.line_num)
+    return out
+
+
+def content_paths():
+    """Return the files whose content a template task's diff may keep."""
+    name = os.environ.get(CONTENT_PATHS_ENV, "")
+    if not name:
+        return set()
+    try:
+        with open(name, encoding="utf-8") as f:
+            return set(p for p in json.load(f) if isinstance(p, str))
+    except (OSError, ValueError, TypeError):
+        return set()
+
+
+def rendered_after(task, args, res, allowed):
+    """Return what a template task would write, from its check-mode diff,
+    when its destination is one of allowed."""
+    action = getattr(task, "action", "") or ""
+    if action.rsplit(".", 1)[-1] != "template" or not isinstance(args, dict):
+        return None
+    dest = args.get("dest")
+    if not isinstance(dest, str) or dest not in allowed:
+        return None
+    diff = res.get("diff")
+    if isinstance(diff, list):
+        diff = diff[0] if diff else None
+    if isinstance(diff, dict) and isinstance(diff.get("after"), str):
+        return diff["after"]
+    return None
 
 
 class TaskCollector:
@@ -192,8 +253,9 @@ class TaskCollector:
         self.failed = set()
         self.unreachable = set()
         self.check = check
+        self.content_paths = content_paths() if check else set()
 
-    def add(self, host, task, args, status, skip_reason=""):
+    def add(self, host, task, args, status, skip_reason="", res=None):
         """Add one result. status is ok, changed, failed or skipped."""
         entry = {
             "name": task.get_name() if hasattr(task, "get_name") else str(task),
@@ -214,6 +276,12 @@ class TaskCollector:
                 entry["runsForReal"] = True
             if skip_reason:
                 entry["skipReason"] = skip_reason
+            origins = arg_origins(args, list(entry["args"])) if isinstance(args, dict) else {}
+            if origins:
+                entry["origins"] = origins
+            after = rendered_after(task, args, res or {}, self.content_paths)
+            if after is not None:
+                entry["after"] = after
         self.hosts.setdefault(host, []).append(entry)
 
     def add_result(self, result, status):
@@ -226,7 +294,7 @@ class TaskCollector:
         if status == "skipped":
             reason = res.get("skip_reason") or res.get("msg") or ""
             reason = reason if isinstance(reason, str) else ""
-        self.add(result_host(result), result._task, getattr(result._task, "args", {}), status, reason)
+        self.add(result_host(result), result._task, getattr(result._task, "args", {}), status, reason, res)
 
     def host_results(self, hosts):
         """Return the request entries of hosts, with their tasks."""

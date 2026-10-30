@@ -119,6 +119,14 @@ type TaskResult struct {
 	// RunsForReal is set for a task that runs even in check mode
 	// (check_mode: false).
 	RunsForReal bool `json:"runsForReal,omitempty"`
+	// Origins holds, for some arguments, where Ansible says the value
+	// came from, as file:line. It is a hint: a value is changed there
+	// only after the file is read and the key at that line holds it.
+	Origins map[string]string `json:"origins,omitempty"`
+	// After is the content a template task would write, from its
+	// check-mode diff, given only for the files whose content a diff
+	// shows. It is kept in memory, for the comparison, and never stored.
+	After string `json:"after,omitempty"`
 }
 
 // pathArgs are the arguments that name a path on the managed host, in

@@ -289,6 +289,30 @@ class CheckModeTest(unittest.TestCase):
                          ("Deploy", "nginx", "roles/nginx/tasks/main.yml:3", True, True))
         self.assertEqual(b["skipReason"], "Conditional result was False")
 
+    def test_check_keeps_a_template_content_only_for_allowed_files(self):
+        c = record.TaskCollector(check=True)
+        c.content_paths = {"/etc/app.conf"}
+        diff = {"diff": {"before": "old
+", "after": "new
+"}, "changed": True}
+        c.add_result(FakeResult("web1", CheckTask("T", "ansible.builtin.template",
+                                                  {"src": "app.conf.j2", "dest": "/etc/app.conf", "mode": "0644"}), diff), "ok")
+        c.add_result(FakeResult("web1", CheckTask("S", "ansible.builtin.template",
+                                                  {"src": "secret.j2", "dest": "/etc/secret.conf"}), diff), "ok")
+        c.add_result(FakeResult("web1", CheckTask("C", "ansible.builtin.copy",
+                                                  {"content": "x", "dest": "/etc/app.conf"}), diff), "ok")
+        a, b, d = c.hosts["web1"]
+        self.assertEqual(a["after"], "new
+")
+        self.assertEqual(a["args"]["src"], "app.conf.j2")
+        self.assertEqual(a["args"]["mode"], "0644")
+        self.assertNotIn("after", b)
+        self.assertNotIn("after", d)
+        self.assertNotIn("content", d["args"])
+
+    def test_origins_without_provenance(self):
+        self.assertEqual(record.arg_origins({"mode": "0644"}, ["mode"]), {})
+
     def test_check_end_writes_the_results_for_the_wrapper(self):
         import tempfile
         cb = record.CallbackModule.__new__(record.CallbackModule)
