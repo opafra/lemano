@@ -108,7 +108,8 @@ func newRecordWorld(t *testing.T, e *env, inventory string) *recordWorld {
 // installed collection or, with single, from callback_plugins/.
 func (w *recordWorld) config(callback string, single bool) {
 	w.t.Helper()
-	extra := "collections_path = " + w.collections + "\n"
+	// The collections the image installs for every user stay reachable.
+	extra := "collections_path = " + w.collections + ":/usr/share/ansible/collections\n"
 	if single {
 		extra = "callback_plugins = " + w.plugins + "\n"
 	}

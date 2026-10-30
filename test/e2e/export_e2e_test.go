@@ -42,7 +42,12 @@ var exportUndo = fmt.Sprintf(`rm -rf %[1]s %[2]s %[3]s %[4]s %[5]s
 rmdir /etc/systemd/system/crond.service.d /etc/sysctl.d 2>/dev/null || true
 systemctl daemon-reload
 userdel -r %[6]s 2>/dev/null || true
-sysctl -w net.ipv4.tcp_keepalive_time=7200 >/dev/null`, exportDir, exportDropIn, exportSudoers, exportCron, exportSysctl, exportUser)
+sysctl -w net.ipv4.tcp_keepalive_time=7200 >/dev/null
+rm -f /etc/firewalld/zones/public.xml /etc/firewalld/zones/public.xml.old
+firewall-cmd -q --reload`, exportDir, exportDropIn, exportSudoers, exportCron, exportSysctl, exportUser)
+
+// exportPort is the port of the firewalld rule the hand changes add.
+const exportPort = "8443/tcp"
 
 // handChanges makes one hand change of each kind on h and undoes them all
 // when the test ends.
@@ -57,8 +62,9 @@ useradd -m -u 1777 -s /bin/bash %[3]s && install -d -m 0700 -o %[3]s -g %[3]s /h
 printf '%%s\n' '%[7]s' >/home/%[3]s/.ssh/authorized_keys && chown %[3]s:%[3]s /home/%[3]s/.ssh/authorized_keys && chmod 0600 /home/%[3]s/.ssh/authorized_keys
 printf '%[3]s ALL=(root) %[8]s: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s
 printf '17 3 * * * root /bin/true\n' >%[5]s
-mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_time = 600\n' >%[6]s && sysctl -p %[6]s >/dev/null`,
-		exportDir, exportDropIn, exportUser, exportSudoers, exportCron, exportSysctl, exportKey, exportKeyword, exportPackage))
+mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_time = 600\n' >%[6]s && sysctl -p %[6]s >/dev/null
+firewall-cmd -q --permanent --zone=public --add-port=%[10]s && firewall-cmd -q --reload`,
+		exportDir, exportDropIn, exportUser, exportSudoers, exportCron, exportSysctl, exportKey, exportKeyword, exportPackage, exportPort))
 }
 
 // reposAside sets the host's repositories aside until the test ends. The
@@ -174,7 +180,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	}
 	noPlainSecret(t, out)
 	t.Logf("the project:\n%s", strings.Join(tree(t, out), "\n"))
-	for _, f := range []string{"roles/users/tasks/main.yml", "roles/crond/tasks/main.yml", "roles/packages/tasks/main.yml", "roles/system/tasks/main.yml", "host_vars/rec.yml"} {
+	for _, f := range []string{"roles/users/tasks/main.yml", "roles/crond/tasks/main.yml", "roles/packages/tasks/main.yml", "roles/system/tasks/main.yml", "roles/system/defaults/main.yml", "host_vars/rec.yml"} {
 		t.Logf("%s:\n%s", f, readFile(t, filepath.Join(out, f)))
 	}
 	if !strings.Contains(readFile(t, filepath.Join(out, "host_vars", "rec.yml")), "!vault |") {
@@ -189,6 +195,26 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	t.Logf("ansible-lint --offline:\n%s", lintOut)
 	if err != nil {
 		t.Errorf("ansible-lint: %v", err)
+	}
+
+	// A project pinned to the installed versions checks in sync on the
+	// host it came from.
+	pinned := filepath.Join(w.dir, "pinned")
+	e.expect(0, "ansible", "export", "-i", inv, "--limit", "rec", "--out", pinned, "--pin-versions",
+		"--with-secrets", "--vault-password-file", pw)
+	if d := readFile(t, filepath.Join(pinned, "roles", "packages", "defaults", "main.yml")); !strings.Contains(d, exportPackage+"-") {
+		t.Errorf("no pinned version:\n%s", d)
+	}
+	reposAside(src)
+	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
+	pc := e.expect(0, "ansible", "check", filepath.Join(pinned, "site.yml"), "-i", inv, "--limit", "rec",
+		"--vault-password-file", pw, "--no-refresh", "-o", "json")
+	var pr command.CheckReport
+	if err := json.Unmarshal([]byte(pc.Stdout), &pr); err != nil {
+		t.Fatalf("%v:\n%s", err, pc.Stdout)
+	}
+	if st := objectStates(t, pr)["Package/"+exportPackage]; st != "inSync" {
+		t.Errorf("the pinned package is %q on its own host, want inSync", st)
 	}
 
 	// The apply to the clean host, named rec in its own inventory.
@@ -228,13 +254,18 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	if t.Failed() {
 		t.Logf("objects compared: %+v", hc.Objects)
 	}
-	keys, cron := false, false
+	keys, cron, fw := false, false, false
 	for id, s := range states {
 		keys = keys || strings.HasPrefix(id, "SshAuthorizedKey/"+exportUser+"/") && s == "inSync"
 		cron = cron || strings.HasPrefix(id, "Cron/"+exportCron) && s == "inSync"
+		fw = fw || strings.HasPrefix(id, "FirewallRule/firewalld/public/") && s == "inSync"
 	}
-	if !keys || !cron {
-		t.Errorf("the key (%v) or the cron entry (%v) is not in sync: %v", keys, cron, states)
+	if !keys || !cron || !fw {
+		t.Errorf("the key (%v), the cron entry (%v) or the firewalld rule (%v) is not in sync: %v", keys, cron, fw, states)
+	}
+	sys := readFile(t, filepath.Join(out, "roles", "system", "defaults", "main.yml"))
+	if !strings.Contains(sys, "port: "+exportPort) {
+		t.Errorf("the firewalld rule is not exported:\n%s", sys)
 	}
 }
 
