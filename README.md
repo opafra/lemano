@@ -276,6 +276,9 @@ is not supported there, which does not make the pass partial.
 - [Checking servers against your roles](docs/guides/checking-servers-against-your-roles.md):
   `lemano ansible check` shows what your playbook would change and what
   is on each host that no role manages ([reference](docs/reference/ansible-check.md))
+- [Keeping your roles true to your servers](docs/guides/keeping-your-roles-true-to-your-servers.md):
+  `lemano ansible codify` proposes the edits of your roles that keep a
+  change made on the server ([reference](docs/reference/ansible-codify.md))
 - [Bringing servers under Ansible](docs/guides/bringing-servers-under-ansible.md):
   `lemano ansible export` writes what Lemano read on servers as a
   ready-to-run Ansible project ([reference](docs/reference/ansible-export.md))

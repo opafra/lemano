@@ -8,12 +8,12 @@ script can tell an unreachable host from a held lock or a broken history.
 |---|---|
 | 0 | Success: the command did what it was asked. |
 | 1 | Any failure without a code of its own; also a `revert` that was cancelled, or a trial that was not kept. |
-| 2 | Usage: an unknown command or flag, a missing argument, an invalid selector. Also `lemano ansible check`, when the playbook has tasks that run for real in check mode and `--allow-unsafe-tasks` was not given. |
+| 2 | Usage: an unknown command or flag, a missing argument, an invalid selector. Also `lemano ansible check` and `codify`, when the playbook has tasks that run for real in check mode and `--allow-unsafe-tasks` was not given; `codify`, when its `--out` file exists or the edits are not approved. |
 | 3 | Connection: a target could not be reached (network, authentication, credential, connect timeout); also the fresh login after a `revert` trial's write. |
 | 4 | Host identity: an unknown or changed host key, a fingerprint mismatch, or a changed machine identity. |
 | 5 | Lock held: another command holds a target's lock. |
 | 6 | Integrity: the recorded history does not verify, or is corrupt. |
-| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. Also `lemano ansible import`, when at least one host could not be imported (a host that is not reached over SSH does not count), after the targets were printed or written. Also `revert`, when at least one change was not applied (a file changed since the preview, a failed check). Also `lemano ansible check`, when a host could not be read or compared. |
+| 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. Also `lemano ansible import`, when at least one host could not be imported (a host that is not reached over SSH does not count), after the targets were printed or written. Also `revert`, when at least one change was not applied (a file changed since the preview, a failed check). Also `lemano ansible check` and `codify`, when a host could not be read or compared. |
 | 8 | Changed: only with `--detailed-exitcode`. `discover`: at least one generation was written and nothing failed. `summary`: at least one target needs attention (a condition, not read as expected, or changed; see [summary](summary.md)). `lemano ansible check`: something is drifted, missing or forgotten (see [ansible check](ansible-check.md)). |
 | 130 | Interrupted (Ctrl-C). |
 

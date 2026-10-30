@@ -101,3 +101,6 @@ There, you started the run: Ansible runs `check_mode: false` tasks for
 real and the plugin cannot stop them. It warns about each one and lists it
 as not tracked. Such a run compares with its own playbooks only, so its
 forgotten list is only as complete as they are; the report says so.
+
+When the server is right and the role should say so, see
+[Keeping your roles true to your servers](keeping-your-roles-true-to-your-servers.md).

@@ -164,12 +164,27 @@ role base: 5 of 6 tasks map to objects (83%)
 
 `-o json` and `-o yaml` carry every object with its state, task, role,
 place, changed fields and attribution, the counts by reason, the tasks not
-tracked and each role's coverage. The comparison never shows file
-content, and sensitive fields are shown as changed without their values.
-Of a task's arguments, only those that name what it manages and the state
-it wants are kept (`path`, `dest`, `file`, `sysctl_file`, `name`, `state`,
-`user`, `cron_file`, `comment`, and a key's fingerprint, never the key):
-other arguments never leave Ansible.
+tracked and each role's coverage. Sensitive fields are shown as changed
+without their values.
+
+For a drifted file a `copy` or `template` task writes, the report shows
+the content diff from what the task would write to what the host holds,
+as `lemano diff` shows it: only for a text file every user on the host
+can read that is not a file of secrets (crontabs, sudoers files, `fstab`,
+authorized keys); otherwise "content changed (not shown: ...)". The
+task's side is the role's file for a `copy` with `src:`, and for a
+`template` the content in Ansible's check-mode diff, which the callback
+plugin keeps only for such files; it is compared in memory and never
+stored.
+
+Of a task's other arguments, only those that name what it manages, the
+state it wants and what a file task sets are kept (`path`, `dest`,
+`file`, `sysctl_file`, `name`, `state`, `user`, `cron_file`, `comment`,
+`src`, `owner`, `group`, `mode`, and a key's fingerprint, never the key):
+other arguments never leave Ansible. With ansible-core 2.19 or later, the
+plugin also keeps where Ansible says each of those values came from
+(file and line), which [`lemano ansible codify`](ansible-codify.md) uses
+as a hint.
 
 ## Exit codes
 
