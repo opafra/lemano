@@ -366,7 +366,7 @@ func replaceSplice(src []byte, lines []int, n *yaml.Node, value string) (splice,
 	repl := value
 	// A plain boolean replaced by a boolean stays plain: quoting it would
 	// make it text.
-	if !plainSafe(value) && !(boolWord(n.Value) && boolWord(value)) {
+	if !plainSafe(value) && (!boolWord(n.Value) || !boolWord(value)) {
 		repl = `"` + escapeDouble(value) + `"`
 	}
 	return splice{start, start + span, repl}, nil

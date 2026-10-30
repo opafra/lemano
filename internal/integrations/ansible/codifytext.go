@@ -114,13 +114,13 @@ const noNewline = `\ No newline at end of file`
 // line break is followed by noNewline; a context line that ends one
 // side's file without a break and the other's with one is written as
 // removed and added, since the two lines differ.
-func fileDiff(old, new []byte) string {
+func fileDiff(old, next []byte) string {
 	oldNL := len(old) == 0 || old[len(old)-1] == '\n'
-	newNL := len(new) == 0 || new[len(new)-1] == '\n'
+	newNL := len(next) == 0 || next[len(next)-1] == '\n'
 	if oldNL && newNL {
-		return linediff.Unified(old, new, linediff.Options{}).Text
+		return linediff.Unified(old, next, linediff.Options{}).Text
 	}
-	a, b := slices.Clone(old), slices.Clone(new)
+	a, b := slices.Clone(old), slices.Clone(next)
 	if !oldNL {
 		a = append(a, '\n')
 	}
