@@ -151,7 +151,7 @@ func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v
 			if len(ids) == 0 && c.ID == "" {
 				// A Cron file or a firewall comment with no object: the
 				// task's entry is missing when it would change.
-				if t.Changed && !c.Absent {
+				if t.Changed && !c.Absent && !c.Optional {
 					ids = []string{c.Kind + "/" + strings.TrimPrefix(c.File+c.Comment, "/")}
 					if c.File != "" {
 						ids = []string{c.Kind + "/" + c.File}
@@ -279,7 +279,11 @@ func matchClaim(c Claim, items []v1alpha1.ObjectItem, byID map[string]*v1alpha1.
 		if it.Kind != c.Kind {
 			continue
 		}
-		if c.File != "" && statusString(it, "file") == c.File || c.Comment != "" && statusString(it, "comment") == c.Comment {
+		fileKey := "file"
+		if it.Kind == "Sysctl" {
+			fileKey = "source"
+		}
+		if c.File != "" && statusString(it, fileKey) == c.File || c.Comment != "" && statusString(it, "comment") == c.Comment {
 			out = append(out, it.Kind+"/"+it.ID)
 		}
 	}

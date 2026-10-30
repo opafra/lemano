@@ -48,6 +48,23 @@ type Claim struct {
 	Part bool
 	// Absent is set when the task wants the object gone.
 	Absent bool
+	// Optional is set for the objects a whole file holds: when the host
+	// has none, nothing is missing beyond the file itself.
+	Optional bool
+}
+
+// fileKinds returns the kinds whose objects a file at p holds, matched
+// by their file (Sysctl: by their source).
+func fileKinds(p string) []string {
+	switch {
+	case strings.HasPrefix(p, "/etc/cron.d/") || strings.HasPrefix(p, "/var/spool/cron/"):
+		return []string{"Cron"}
+	case strings.HasPrefix(path.Base(p), "authorized_keys"):
+		return []string{"SshAuthorizedKey"}
+	case p == "/etc/sysctl.conf" || strings.HasPrefix(p, "/etc/sysctl.d/"):
+		return []string{"Sysctl"}
+	}
+	return nil
 }
 
 // informational are the modules that manage nothing on the host: they
@@ -115,6 +132,14 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 		c := []Claim{{Kind: "File", ID: p, Part: part, Absent: absent && !part}}
 		if strings.HasPrefix(p, "/etc/sudoers.d/") || p == "/etc/sudoers" {
 			c = append(c, Claim{Kind: "SudoRule", ID: p, Part: part, Absent: absent && !part})
+		}
+		if !part {
+			// A task that writes a whole file manages what the file
+			// holds: the entries of a cron file, the keys of an
+			// authorized_keys file, the settings of a sysctl file.
+			for _, k := range fileKinds(p) {
+				c = append(c, Claim{Kind: k, File: p, Absent: absent, Optional: true})
+			}
 		}
 		return c
 	}
