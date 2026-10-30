@@ -1,0 +1,676 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ansible
+
+import (
+	"bytes"
+	"fmt"
+	"sort"
+	"strings"
+
+	"go.yaml.in/yaml/v3"
+)
+
+// omap is a YAML mapping that keeps its order.
+type omap []kv
+
+type kv struct {
+	K string
+	V any
+}
+
+// vaultValue is an Ansible Vault value, written with the !vault tag.
+type vaultValue string
+
+// node converts a value to a YAML node.
+func node(v any) *yaml.Node {
+	switch x := v.(type) {
+	case omap:
+		n := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		for _, e := range x {
+			n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: e.K}, node(e.V))
+		}
+		return n
+	case map[string]any:
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			ri, rj := keyRank(keys[i]), keyRank(keys[j])
+			if ri != rj {
+				return ri < rj
+			}
+			return keys[i] < keys[j]
+		})
+		m := omap{}
+		for _, k := range keys {
+			m = append(m, kv{k, x[k]})
+		}
+		return node(m)
+	case []any:
+		n := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		if len(x) == 0 {
+			n.Style = yaml.FlowStyle
+		}
+		for _, e := range x {
+			n.Content = append(n.Content, node(e))
+		}
+		return n
+	case []string:
+		a := make([]any, len(x))
+		for i, s := range x {
+			a[i] = s
+		}
+		return node(a)
+	case vaultValue:
+		return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!vault", Style: yaml.LiteralStyle, Value: string(x)}
+	case string:
+		n := &yaml.Node{}
+		_ = n.Encode(x)
+		return n
+	default:
+		n := &yaml.Node{}
+		_ = n.Encode(x)
+		return n
+	}
+}
+
+// keyRank puts the naming keys of an item first.
+func keyRank(k string) int {
+	switch k {
+	case "name", "path":
+		return 0
+	}
+	return 1
+}
+
+// yamlDoc writes v as a YAML document.
+func yamlDoc(comment string, v any) []byte {
+	var b bytes.Buffer
+	b.WriteString("---\n")
+	if comment != "" {
+		for _, l := range strings.Split(strings.TrimRight(comment, "\n"), "\n") {
+			b.WriteString(strings.TrimRight("# "+l, " ") + "\n")
+		}
+	}
+	enc := yaml.NewEncoder(&b)
+	enc.SetIndent(2)
+	_ = enc.Encode(node(v))
+	_ = enc.Close()
+	return b.Bytes()
+}
+
+// roleOrder sorts roles: packages and users first, then the services,
+// then system and files.
+func roleOrder(names []string) []string {
+	rank := func(n string) int {
+		switch n {
+		case rolePackages:
+			return 0
+		case roleUsers:
+			return 1
+		case roleSystem:
+			return 3
+		case roleFiles:
+			return 4
+		}
+		return 2
+	}
+	sort.Slice(names, func(i, j int) bool {
+		if rank(names[i]) != rank(names[j]) {
+			return rank(names[i]) < rank(names[j])
+		}
+		return names[i] < names[j]
+	})
+	return names
+}
+
+// exportVars collects each host's variables.
+type exportVars map[string]omap
+
+func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k, v}) }
+
+// listVars are the list variables of each role, in their order in the
+// tasks.
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts"}
+
+// hostOnlyLists are the lists whose items always stay per host.
+var hostOnlyLists = map[string]bool{"mounts": true}
+
+func render(plans []*hostExport, opts ExportOptions, sum ExportSummary) (*Project, error) {
+	p := &Project{Files: map[string][]byte{}, Tasks: map[string][]TaskResult{}, Exported: map[string][]string{}}
+	roleHosts := map[string][]*hostExport{}
+	for _, h := range plans {
+		for name, r := range h.roles {
+			if len(r.lists) == 0 && len(r.files) == 0 && r.service == nil {
+				continue
+			}
+			roleHosts[name] = append(roleHosts[name], h)
+		}
+		p.Exported[h.host.Host] = h.exported
+	}
+	var roles []string
+	for name := range roleHosts {
+		roles = append(roles, name)
+	}
+	roles = roleOrder(roles)
+	sum.Roles = roles
+	hv := exportVars{}
+	secrets := map[string]*SecretVar{}
+	needPosix := false
+
+	for _, role := range roles {
+		hs := roleHosts[role]
+		defaults := omap{}
+		var tasks, handlers []any
+		// Folders become a list like the others.
+		for _, h := range hs {
+			r := h.roles[role]
+			for _, d := range r.dirs {
+				r.lists["dirs"] = append(r.lists["dirs"], map[string]any{"path": d.Path, "owner": d.Owner, "group": d.Group, "mode": d.Mode})
+			}
+		}
+		// listRef is the expression of a list: its shared items and the
+		// host's own.
+		listRef := map[string]string{}
+		for _, v := range listVars {
+			name := role + "_" + v
+			present := false
+			for _, h := range hs {
+				if len(h.roles[role].lists[v]) > 0 {
+					present = true
+				}
+			}
+			if !present {
+				continue
+			}
+			shared := []any{}
+			if !hostOnlyLists[v] {
+				first := hs[0].roles[role].lists[v]
+				for _, it := range first {
+					in := true
+					for _, h := range hs[1:] {
+						if !containsItem(h.roles[role].lists[v], it) {
+							in = false
+							break
+						}
+					}
+					if in {
+						shared = append(shared, it)
+					}
+				}
+			}
+			extra := false
+			for _, h := range hs {
+				var own []any
+				for _, it := range h.roles[role].lists[v] {
+					if !containsItem(shared, it) {
+						own = append(own, it)
+					}
+				}
+				if len(own) > 0 {
+					extra = true
+					hv.set(h.host.Host, name+"_host", own)
+					sum.HostValues++
+				}
+			}
+			ref := name
+			if len(shared) > 0 || !extra {
+				defaults = append(defaults, kv{name, shared})
+				if role == rolePackages || v == "packages" {
+					sum.SharedPackages += len(shared)
+				}
+			} else {
+				ref = ""
+			}
+			if extra {
+				defaults = append(defaults, kv{name + "_host", []any{}})
+				if ref == "" {
+					ref = name + "_host"
+				} else {
+					ref += " + " + name + "_host"
+				}
+			}
+			listRef[v] = "{{ " + ref + " }}"
+		}
+
+		// Files: shared when every host of the role has the same.
+		type pathFiles struct {
+			path  string
+			files map[string]fileItem
+		}
+		var paths []string
+		byPath := map[string]*pathFiles{}
+		for _, h := range hs {
+			for _, f := range h.roles[role].files {
+				pf := byPath[f.Path]
+				if pf == nil {
+					pf = &pathFiles{path: f.Path, files: map[string]fileItem{}}
+					byPath[f.Path] = pf
+					paths = append(paths, f.Path)
+				}
+				pf.files[h.host.Host] = f
+			}
+		}
+		sort.Strings(paths)
+		var sharedFiles []fileItem
+		hostFiles := map[string][]any{}
+		hostSecrets := map[string][]any{}
+		for _, path := range paths {
+			pf := byPath[path]
+			first := pf.files[hs[0].host.Host]
+			shared := !first.HostOnly && len(pf.files) == len(hs)
+			for _, f := range pf.files {
+				if !f.same(first) {
+					shared = false
+				}
+			}
+			varName := role + "_content_" + slug(path)
+			if first.Secret {
+				defaults = append(defaults, kv{varName, fmt.Sprintf("{{ undef(hint='Define %s: the content of %s, see README.md') }}", varName, path)})
+				s := secrets[varName]
+				if s == nil {
+					s = &SecretVar{Name: varName, Path: path}
+					secrets[varName] = s
+				}
+				for _, h := range hs {
+					if f, ok := pf.files[h.host.Host]; ok {
+						s.Hosts = append(s.Hosts, h.host.Host)
+						if f.Vaulted != "" {
+							hv.set(h.host.Host, varName, vaultValue(f.Vaulted))
+						}
+					}
+				}
+			}
+			if shared {
+				sharedFiles = append(sharedFiles, first)
+				if !first.Secret {
+					p.Files["roles/"+role+"/files"+path] = first.Data
+					sum.SharedFiles++
+				}
+				continue
+			}
+			for _, h := range hs {
+				f, ok := pf.files[h.host.Host]
+				if !ok {
+					continue
+				}
+				item := map[string]any{"path": f.Path, "owner": f.Owner, "group": f.Group, "mode": f.Mode}
+				if f.Validate != "" {
+					item["validate"] = f.Validate
+				}
+				if f.Secret {
+					item["var"] = varName
+					hostSecrets[h.host.Host] = append(hostSecrets[h.host.Host], item)
+					continue
+				}
+				p.Files["host_files/"+h.host.Host+f.Path] = f.Data
+				hostFiles[h.host.Host] = append(hostFiles[h.host.Host], item)
+				sum.HostFiles++
+			}
+		}
+		for _, h := range hs {
+			if l := hostFiles[h.host.Host]; len(l) > 0 {
+				hv.set(h.host.Host, role+"_host_files", l)
+			}
+			if l := hostSecrets[h.host.Host]; len(l) > 0 {
+				hv.set(h.host.Host, role+"_host_secret_files", l)
+			}
+		}
+		anyHostFiles, anyHostSecrets := len(hostFiles) > 0, len(hostSecrets) > 0
+		if anyHostFiles {
+			defaults = append(defaults, kv{role + "_host_files", []any{}})
+		}
+		if anyHostSecrets {
+			defaults = append(defaults, kv{role + "_host_secret_files", []any{}})
+		}
+
+		// The handler a file of the role notifies.
+		var svc *serviceItem
+		for _, h := range hs {
+			if s := h.roles[role].service; s != nil {
+				svc = s
+				break
+			}
+		}
+		notify := ""
+		if svc != nil {
+			notify = "Restart " + strings.TrimSuffix(svc.Unit, ".service")
+		}
+		sysctlNotify := false
+
+		// Tasks.
+		if ref, ok := listRef["names"]; ok {
+			tasks = append(tasks, omap{{"name", "Install the packages installed by hand"},
+				{"ansible.builtin.package", omap{{"name", ref}, {"state", "present"}}}})
+		}
+		if ref, ok := listRef["packages"]; ok {
+			tasks = append(tasks, omap{{"name", "Install the packages of " + role},
+				{"ansible.builtin.package", omap{{"name", ref}, {"state", "present"}}}})
+		}
+		if ref, ok := listRef["groups"]; ok {
+			tasks = append(tasks, omap{{"name", "Create the groups"},
+				{"ansible.builtin.group", omap{{"name", "{{ item.name }}"}, {"gid", "{{ item.gid | default(omit) }}"}}},
+				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.name }}"}}}})
+		}
+		if ref, ok := listRef["accounts"]; ok {
+			tasks = append(tasks, omap{{"name", "Create the accounts"},
+				{"ansible.builtin.user", omap{
+					{"name", "{{ item.name }}"}, {"uid", "{{ item.uid | default(omit) }}"},
+					{"group", "{{ item.group | default(omit) }}"}, {"groups", "{{ item.groups | default(omit) }}"},
+					{"append", true}, {"home", "{{ item.home | default(omit) }}"}, {"shell", "{{ item.shell | default(omit) }}"}}},
+				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.name }}"}}}})
+		}
+		if ref, ok := listRef["dirs"]; ok {
+			tasks = append(tasks, omap{{"name", "Create the folders of the files"},
+				{"ansible.builtin.file", omap{{"path", "{{ item.path }}"}, {"state", "directory"},
+					{"owner", "{{ item.owner }}"}, {"group", "{{ item.group }}"}, {"mode", "{{ item.mode }}"}}},
+				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.path }}"}}}})
+		}
+		fileNotify := func(f fileItem) string {
+			if f.Notify == "Apply the kernel settings" {
+				sysctlNotify = true
+			}
+			return f.Notify
+		}
+		for _, f := range sharedFiles {
+			args := omap{}
+			if f.Secret {
+				args = append(args, kv{"content", "{{ " + role + "_content_" + slug(f.Path) + " }}"})
+			} else {
+				args = append(args, kv{"src", strings.TrimPrefix(f.Path, "/")})
+			}
+			args = append(args, kv{"dest", f.Path}, kv{"owner", f.Owner}, kv{"group", f.Group}, kv{"mode", f.Mode})
+			if f.Validate != "" {
+				args = append(args, kv{"validate", f.Validate})
+			}
+			t := omap{{"name", "Write " + f.Path}, {"ansible.builtin.copy", args}}
+			if n := fileNotify(f); n != "" {
+				t = append(t, kv{"notify", n})
+			}
+			tasks = append(tasks, t)
+		}
+		loopNotify := notify
+		for _, h := range hs {
+			for _, f := range h.roles[role].files {
+				if f.Notify == "Apply the kernel settings" {
+					sysctlNotify = true
+					if loopNotify == "" {
+						loopNotify = f.Notify
+					}
+				}
+			}
+		}
+		if anyHostFiles {
+			t := omap{{"name", "Write the files that differ between hosts or describe this host"},
+				{"ansible.builtin.copy", omap{{"src", "{{ playbook_dir }}/host_files/{{ inventory_hostname }}{{ item.path }}"},
+					{"dest", "{{ item.path }}"}, {"owner", "{{ item.owner }}"}, {"group", "{{ item.group }}"}, {"mode", "{{ item.mode }}"},
+					{"validate", "{{ item.validate | default(omit) }}"}}},
+				{"loop", "{{ " + role + "_host_files }}"}, {"loop_control", omap{{"label", "{{ item.path }}"}}}}
+			if loopNotify != "" {
+				t = append(t, kv{"notify", loopNotify})
+			}
+			tasks = append(tasks, t)
+		}
+		if anyHostSecrets {
+			t := omap{{"name", "Write the files that may hold secrets and differ between hosts"},
+				{"ansible.builtin.copy", omap{{"content", "{{ lookup('ansible.builtin.vars', item.var) }}"},
+					{"dest", "{{ item.path }}"}, {"owner", "{{ item.owner }}"}, {"group", "{{ item.group }}"}, {"mode", "{{ item.mode }}"},
+					{"validate", "{{ item.validate | default(omit) }}"}}},
+				{"loop", "{{ " + role + "_host_secret_files }}"}, {"loop_control", omap{{"label", "{{ item.path }}"}}}}
+			if loopNotify != "" {
+				t = append(t, kv{"notify", loopNotify})
+			}
+			tasks = append(tasks, t)
+		}
+		if ref, ok := listRef["mounts"]; ok {
+			needPosix = true
+			tasks = append(tasks, omap{{"name", "Mount the file systems of /etc/fstab"},
+				{"ansible.posix.mount", omap{{"path", "{{ item.path }}"}, {"src", "{{ item.src }}"}, {"fstype", "{{ item.fstype }}"},
+					{"opts", "{{ item.opts | default(omit) }}"}, {"dump", "{{ item.dump | default(omit) }}"},
+					{"passno", "{{ item.passno | default(omit) }}"}, {"state", "{{ item.state }}"}}},
+				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.path }}"}}}})
+		}
+		if svc != nil {
+			unit := strings.TrimSuffix(svc.Unit, ".service")
+			enabledSet, enabledAll, stateAll := 0, true, true
+			var firstEnabled *bool
+			reload := false
+			for _, h := range hs {
+				s := h.roles[role].service
+				if s == nil {
+					continue
+				}
+				reload = reload || s.Reload
+				if s.Enabled != nil {
+					enabledSet++
+					if firstEnabled == nil {
+						firstEnabled = s.Enabled
+					} else if *firstEnabled != *s.Enabled {
+						enabledAll = false
+					}
+				}
+				if s.State != svc.State {
+					stateAll = false
+				}
+			}
+			args := omap{{"name", unit}}
+			if enabledSet > 0 {
+				ref := "{{ " + role + "_enabled }}"
+				if enabledSet < len(hs) {
+					ref = "{{ " + role + "_enabled | default(omit) }}"
+				}
+				if enabledAll && enabledSet == len(hs) {
+					defaults = append(defaults, kv{role + "_enabled", *firstEnabled})
+				} else {
+					for _, h := range hs {
+						if s := h.roles[role].service; s != nil && s.Enabled != nil {
+							hv.set(h.host.Host, role+"_enabled", *s.Enabled)
+							sum.HostValues++
+						}
+					}
+				}
+				args = append(args, kv{"enabled", ref})
+			}
+			if stateAll {
+				defaults = append(defaults, kv{role + "_state", svc.State})
+			} else {
+				for _, h := range hs {
+					if s := h.roles[role].service; s != nil {
+						hv.set(h.host.Host, role+"_state", s.State)
+						sum.HostValues++
+					}
+				}
+			}
+			args = append(args, kv{"state", "{{ " + role + "_state }}"})
+			if reload {
+				args = append(args, kv{"daemon_reload", true})
+			}
+			tasks = append(tasks, omap{{"name", "Set the state of " + unit}, {"ansible.builtin.systemd_service", args}})
+			handlers = append(handlers, omap{{"name", notify},
+				{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}}})
+		}
+		if sysctlNotify {
+			handlers = append(handlers, omap{{"name", "Apply the kernel settings"},
+				{"ansible.builtin.command", omap{{"cmd", "sysctl --system"}}}, {"changed_when", true}})
+		}
+		dir := "roles/" + role + "/"
+		comment := roleComment(role)
+		p.Files[dir+"tasks/main.yml"] = yamlDoc(comment, tasks)
+		if len(handlers) > 0 {
+			p.Files[dir+"handlers/main.yml"] = yamlDoc("", handlers)
+		}
+		if len(defaults) > 0 {
+			p.Files[dir+"defaults/main.yml"] = yamlDoc("Values every host of this role shares. A host's own values are in\nhost_vars/HOST.yml.", defaults)
+		}
+		p.Files[dir+"meta/main.yml"] = yamlDoc("", omap{
+			{"galaxy_info", omap{{"author", "lemano ansible export"}, {"description", roleDescription(role)},
+				{"license", "license (GPL-2.0-or-later, MIT, etc)"}, {"min_ansible_version", "2.15"}}},
+			{"dependencies", []any{}},
+		})
+		// The tasks each host runs, as a check sees them.
+		for _, h := range hs {
+			p.Tasks[h.host.Host] = append(p.Tasks[h.host.Host], hostTasks(role, h, sharedFiles, hostFiles[h.host.Host], hostSecrets[h.host.Host], h.roles[role].lists)...)
+		}
+	}
+
+	// Roles some hosts lack run only where host_roles names them.
+	var play []any
+	partial := false
+	for _, role := range roles {
+		e := omap{{"role", role}, {"tags", "role_" + role}}
+		if len(roleHosts[role]) < len(plans) {
+			e = append(e, kv{"when", "'" + role + "' in host_roles"})
+			partial = true
+		}
+		play = append(play, e)
+	}
+	if partial {
+		for _, h := range plans {
+			var mine []any
+			for _, role := range roles {
+				for _, x := range roleHosts[role] {
+					if x == h {
+						mine = append(mine, role)
+					}
+				}
+			}
+			hv[h.host.Host] = append(omap{{"host_roles", mine}}, hv[h.host.Host]...)
+		}
+	}
+	p.Files["site.yml"] = yamlDoc("Applies the configuration exported from the hosts of inventory.yml.",
+		[]any{omap{{"name", "Apply the exported configuration"}, {"hosts", "all"}, {"become", true}, {"roles", play}}})
+	inv := omap{}
+	for _, h := range plans {
+		vars := omap{}
+		if h.host.Address != "" && h.host.Address != h.host.Host {
+			vars = append(vars, kv{"ansible_host", h.host.Address})
+		}
+		if h.host.Port != 0 && h.host.Port != 22 {
+			vars = append(vars, kv{"ansible_port", h.host.Port})
+		}
+		if h.host.User != "" {
+			vars = append(vars, kv{"ansible_user", h.host.User})
+		}
+		if len(vars) == 0 {
+			inv = append(inv, kv{h.host.Host, nil})
+		} else {
+			inv = append(inv, kv{h.host.Host, vars})
+		}
+	}
+	p.Files["inventory.yml"] = yamlDoc("", omap{{"all", omap{{"hosts", inv}}}})
+	p.Files["group_vars/all.yml"] = yamlDoc("Values for every host. The roles' own defaults are in\nroles/ROLE/defaults/main.yml.", omap{})
+	for _, h := range plans {
+		vars := hv[h.host.Host]
+		p.Files["host_vars/"+h.host.Host+".yml"] = yamlDoc("Values of "+h.host.Host+" that differ from the other hosts, or describe it.", vars)
+	}
+	if needPosix {
+		p.Files["requirements.yml"] = yamlDoc("Install with: ansible-galaxy collection install -r requirements.yml",
+			omap{{"collections", []any{omap{{"name", "ansible.posix"}}}}})
+	}
+	names := make([]string, 0, len(secrets))
+	for n := range secrets {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		sum.Secrets = append(sum.Secrets, *secrets[n])
+	}
+	sort.SliceStable(sum.NotExported, func(i, j int) bool {
+		a, b := sum.NotExported[i], sum.NotExported[j]
+		if a.Host != b.Host {
+			return a.Host < b.Host
+		}
+		return a.ID < b.ID
+	})
+	p.Summary = sum
+	p.Files["README.md"] = readme(plans, roleHosts, sum, needPosix)
+	return p, nil
+}
+
+func containsItem(list []any, it any) bool {
+	c := canonicalJSON(it)
+	for _, x := range list {
+		if canonicalJSON(x) == c {
+			return true
+		}
+	}
+	return false
+}
+
+func roleDescription(role string) string {
+	switch role {
+	case rolePackages:
+		return "Packages installed by hand"
+	case roleUsers:
+		return "Accounts, groups, authorized keys and sudo rules"
+	case roleSystem:
+		return "Kernel settings, cron files and mounts"
+	case roleFiles:
+		return "Configuration files changed or added on the hosts"
+	}
+	return "The " + role + " service: its package, files and state"
+}
+
+func roleComment(role string) string {
+	c := roleDescription(role) + ", as Lemano last saw them."
+	if role == roleSystem || role == roleFiles {
+		c += "\nFiles that describe one machine (host name, network, fstab) are\nnever shared: they are written per host from host_files/."
+	}
+	return c
+}
+
+// hostTasks returns the tasks a host runs in a role, one per item, with
+// the arguments a check reads.
+func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSecrets []any, lists map[string][]any) []TaskResult {
+	var out []TaskResult
+	add := func(action string, args map[string]string) {
+		out = append(out, TaskResult{Name: role, Action: action, Args: args, Role: role})
+	}
+	if l := lists["names"]; len(l) > 0 {
+		add("ansible.builtin.package", map[string]string{"name": joinItems(l)})
+	}
+	if l := lists["packages"]; len(l) > 0 {
+		add("ansible.builtin.package", map[string]string{"name": joinItems(l)})
+	}
+	for _, g := range lists["groups"] {
+		add("ansible.builtin.group", map[string]string{"name": fmt.Sprint(g.(map[string]any)["name"])})
+	}
+	for _, u := range lists["accounts"] {
+		add("ansible.builtin.user", map[string]string{"name": fmt.Sprint(u.(map[string]any)["name"])})
+	}
+	for _, d := range lists["dirs"] {
+		add("ansible.builtin.file", map[string]string{"path": fmt.Sprint(d.(map[string]any)["path"])})
+	}
+	mine := map[string]bool{}
+	for _, f := range h.roles[role].files {
+		mine[f.Path] = true
+	}
+	for _, f := range shared {
+		if mine[f.Path] {
+			add("ansible.builtin.copy", map[string]string{"dest": f.Path})
+		}
+	}
+	for _, l := range [][]any{hostFiles, hostSecrets} {
+		for _, f := range l {
+			add("ansible.builtin.copy", map[string]string{"dest": fmt.Sprint(f.(map[string]any)["path"])})
+		}
+	}
+	for _, m := range lists["mounts"] {
+		add("ansible.posix.mount", map[string]string{"path": fmt.Sprint(m.(map[string]any)["path"])})
+	}
+	if s := h.roles[role].service; s != nil {
+		add("ansible.builtin.systemd_service", map[string]string{"name": strings.TrimSuffix(s.Unit, ".service")})
+	}
+	return out
+}
+
+func joinItems(l []any) string {
+	s := make([]string, len(l))
+	for i, x := range l {
+		s[i] = fmt.Sprint(x)
+	}
+	return strings.Join(s, ",")
+}

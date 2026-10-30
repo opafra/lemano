@@ -1,0 +1,637 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ansible
+
+import (
+	"encoding/json"
+	"fmt"
+	"path"
+	"slices"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/files"
+)
+
+// ExportOptions say what an export writes.
+type ExportOptions struct {
+	// All exports every object, not only the meaningful ones.
+	All bool
+	// PinVersions writes each package's installed version.
+	PinVersions bool
+	// Vault encrypts a secret file's content as an Ansible Vault value;
+	// nil leaves each secret as a variable the user must define.
+	Vault func(plain []byte) (string, error)
+}
+
+// ExportHost is one host to export: its latest objects, the content of
+// the files ExportPaths names, and how to reach it.
+type ExportHost struct {
+	// Host is the host's inventory name.
+	Host    string
+	Objects *v1alpha1.ObjectList
+	// Contents holds the content of files, by path, as the store gives
+	// it. With a Vault, it also holds the content of secret files.
+	Contents map[string]v1alpha1.FileContent
+	// Address, Port and User are the inventory's connection settings.
+	Address string
+	Port    int
+	User    string
+}
+
+// Project is an exported Ansible project: its files by relative path,
+// what it holds, and for each host the tasks it runs, as the check sees
+// them.
+type Project struct {
+	Files   map[string][]byte
+	Summary ExportSummary
+	Tasks   map[string][]TaskResult
+	// Exported lists, for each host, the objects the project manages.
+	Exported map[string][]string
+}
+
+// ExportSummary says what an export holds and what it left out.
+type ExportSummary struct {
+	Hosts []string `json:"hosts"`
+	Roles []string `json:"roles"`
+	// SharedFiles and SharedPackages are written once in the roles;
+	// HostFiles (host_files/) and HostValues (host_vars/) per host.
+	SharedFiles    int `json:"sharedFiles"`
+	SharedPackages int `json:"sharedPackages"`
+	HostFiles      int `json:"hostFiles"`
+	HostValues     int `json:"hostValues"`
+	// NotExported lists what was left out, and why.
+	NotExported []NotExported `json:"notExported,omitempty"`
+	// Secrets lists the variables that hold a secret file's content.
+	Secrets []SecretVar `json:"secrets,omitempty"`
+	// Vaulted is set when the secrets are written as Vault values.
+	Vaulted bool `json:"vaulted,omitempty"`
+}
+
+// The reasons an object is not exported.
+const (
+	NotExportedLocalPackage = "installed from a local file: no repository can install it"
+	NotExportedFirewall     = "firewall rules are not exported: their configuration files are exported as files when changed"
+	NotExportedMountSecret  = "the mount's options hold a password"
+	NotExportedNoFile       = "the file that holds it is not in Lemano's records"
+)
+
+// NotExported is an object left out of an export.
+type NotExported struct {
+	Host string `json:"host"`
+	ID   string `json:"id"`
+	// Why says why; for a file whose content Lemano does not keep, the
+	// reason the content is not kept.
+	Why string `json:"why"`
+	// Copy is set for a file to copy by hand.
+	Copy bool `json:"copy,omitempty"`
+}
+
+// SecretVar is a variable that holds the content of a file that may hold
+// secrets.
+type SecretVar struct {
+	Name  string   `json:"name"`
+	Path  string   `json:"path"`
+	Hosts []string `json:"hosts"`
+}
+
+// Role names of an export.
+const (
+	rolePackages = "packages"
+	roleUsers    = "users"
+	roleSystem   = "system"
+	roleFiles    = "files"
+)
+
+// hostSpecific are the files that describe one machine: they always stay
+// per host, whatever the other hosts hold.
+var hostSpecific = []string{
+	"/etc/hostname", "/etc/hosts", "/etc/fstab", "/etc/network/", "/etc/netplan/",
+	"/etc/NetworkManager/system-connections/", "/etc/sysconfig/network-scripts/", "/etc/systemd/network/",
+}
+
+func isHostSpecific(p string) bool {
+	for _, h := range hostSpecific {
+		if p == h || strings.HasSuffix(h, "/") && strings.HasPrefix(p, h) {
+			return true
+		}
+	}
+	return false
+}
+
+// fileItem is a file a role writes.
+type fileItem struct {
+	Path, Owner, Group, Mode string
+	// Data is the content to write; nil for a secret.
+	Data []byte
+	// Secret is set when the content may hold secrets: it comes from a
+	// variable.
+	Secret bool
+	// Vaulted is the Vault value of a secret's content.
+	Vaulted string
+	// Validate is a command that checks the file before it is put in
+	// place; Notify the handler to run when it changes.
+	Validate, Notify string
+	// HostOnly is set for a file that describes the machine.
+	HostOnly bool
+}
+
+func (f fileItem) same(g fileItem) bool {
+	return f.Path == g.Path && f.Owner == g.Owner && f.Group == g.Group && f.Mode == g.Mode &&
+		string(f.Data) == string(g.Data) && f.Secret == g.Secret
+}
+
+// dirItem is a folder a role makes before writing files in it.
+type dirItem struct{ Path, Owner, Group, Mode string }
+
+// serviceItem is the unit a service role manages.
+type serviceItem struct {
+	Unit    string
+	Enabled *bool
+	State   string
+	Reload  bool
+}
+
+// roleHost is what one role holds for one host.
+type roleHost struct {
+	// lists are the role's list variables, by name.
+	lists   map[string][]any
+	files   []fileItem
+	dirs    []dirItem
+	service *serviceItem
+}
+
+func newRoleHost() *roleHost { return &roleHost{lists: map[string][]any{}} }
+
+func (r *roleHost) addFile(f fileItem) {
+	for _, g := range r.files {
+		if g.Path == f.Path {
+			return
+		}
+	}
+	r.files = append(r.files, f)
+}
+
+func (r *roleHost) addDir(d dirItem) {
+	for _, e := range r.dirs {
+		if e.Path == d.Path {
+			return
+		}
+	}
+	r.dirs = append(r.dirs, d)
+}
+
+// hostExport is what one host exports, by role.
+type hostExport struct {
+	host     ExportHost
+	roles    map[string]*roleHost
+	exported []string
+	byID     map[string]*v1alpha1.ObjectItem
+}
+
+func (h *hostExport) role(name string) *roleHost {
+	r := h.roles[name]
+	if r == nil {
+		r = newRoleHost()
+		h.roles[name] = r
+	}
+	return r
+}
+
+// ExportPaths returns the files of a host whose content an export needs.
+func ExportPaths(objs *v1alpha1.ObjectList, opts ExportOptions) []string {
+	h := planHost(ExportHost{Objects: objs}, opts, &ExportSummary{})
+	var out []string
+	for _, r := range h.roles {
+		for _, f := range r.files {
+			out = append(out, f.Path)
+		}
+	}
+	sort.Strings(out)
+	return slices.Compact(out)
+}
+
+// selected reports whether an object is part of the export.
+func selected(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem, opts ExportOptions) bool {
+	m, _ := Meaningful(it, byID)
+	return m || opts.All
+}
+
+// planHost sorts a host's objects into roles.
+func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport {
+	h := &hostExport{host: eh, roles: map[string]*roleHost{}, byID: map[string]*v1alpha1.ObjectItem{}}
+	items := eh.Objects.Items
+	for i := range items {
+		h.byID[items[i].Kind+"/"+items[i].ID] = &items[i]
+	}
+	notExported := func(id, why string, copyByHand bool) {
+		sum.NotExported = append(sum.NotExported, NotExported{Host: eh.Host, ID: id, Why: why, Copy: copyByHand})
+	}
+	// fileOf makes the file item of a File object, or says why it is not
+	// exported. owner and mode, when not empty, replace the record's.
+	fileOf := func(p string) (fileItem, bool) {
+		it := h.byID["File/"+p]
+		if it == nil || statusString(it, "type") != "file" {
+			return fileItem{}, false
+		}
+		f := fileItem{Path: p, Owner: statusString(it, "owner"), Group: statusString(it, "group"), Mode: statusString(it, "mode"),
+			HostOnly: isHostSpecific(p)}
+		f.Secret = !worldReadableMode(f.Mode) || files.HoldsSecrets(p)
+		c, ok := eh.Contents[p]
+		switch {
+		case eh.Contents == nil:
+			// Planning which contents to read.
+		case f.Secret && opts.Vault != nil && ok && c.Data != nil:
+			v, err := opts.Vault(c.Data)
+			if err != nil {
+				notExported("File/"+p, "could not encrypt: "+err.Error(), true)
+				return fileItem{}, false
+			}
+			f.Vaulted = v
+		case f.Secret && (!ok || c.Data == nil) && (c.Reason == "" || c.Reason == v1alpha1.ContentNotShownRestricted || c.Reason == v1alpha1.ContentNotShownSensitive):
+			// A variable the user defines.
+		case !f.Secret && ok && c.Data != nil:
+			f.Data = c.Data
+		default:
+			reason := c.Reason
+			if !ok {
+				reason = v1alpha1.ContentNotShownNotStored
+			}
+			notExported("File/"+p, "content not kept: "+v1alpha1.ContentReasonText(reason), true)
+			return fileItem{}, false
+		}
+		h.exported = append(h.exported, "File/"+p)
+		return f, true
+	}
+	dirOf := func(r *roleHost, p string) {
+		d := path.Dir(p)
+		if d == "/etc" || d == "/" || d == "." {
+			return
+		}
+		// Only a folder Lemano read is made, as it was: one it did not
+		// read is left to the system (the package that owns it).
+		it := h.byID["File/"+d]
+		if it == nil || statusString(it, "type") != "dir" {
+			return
+		}
+		h.exported = append(h.exported, "File/"+d)
+		r.addDir(dirItem{Path: d, Owner: statusString(it, "owner"), Group: statusString(it, "group"), Mode: statusString(it, "mode")})
+	}
+	addFile := func(role, p, validate, notify string) bool {
+		f, ok := fileOf(p)
+		if !ok {
+			return false
+		}
+		f.Validate, f.Notify = validate, notify
+		r := h.role(role)
+		dirOf(r, p)
+		r.addFile(f)
+		return true
+	}
+
+	// Services first: the files of a service's package go to its role.
+	ownerRole := map[string]string{}
+	for i := range items {
+		it := &items[i]
+		if it.Kind != "Service" || !selected(it, h.byID, opts) {
+			continue
+		}
+		role := roleName(strings.TrimSuffix(it.ID, ".service"))
+		r := h.role(role)
+		svc := &serviceItem{Unit: it.ID}
+		switch statusString(it, "unitFileState") {
+		case "enabled":
+			t := true
+			svc.Enabled = &t
+		case "disabled":
+			f := false
+			svc.Enabled = &f
+		}
+		svc.State = "stopped"
+		if statusString(it, "activeState") == "active" {
+			svc.State = "started"
+		}
+		notify := "Restart " + strings.TrimSuffix(it.ID, ".service")
+		frag := statusString(it, "fragmentPath")
+		if strings.HasPrefix(frag, localUnits) {
+			if addFile(role, frag, "", notify) {
+				svc.Reload = true
+			}
+		} else if f := h.byID["File/"+frag]; f != nil {
+			if pkg := statusString(f, "packageOwner"); pkg != "" {
+				if p := h.byID["Package/"+pkg]; p != nil && !localOrigin(p) {
+					r.lists["packages"] = appendUnique(r.lists["packages"], pkg)
+					ownerRole[pkg] = role
+				}
+			}
+		}
+		if d, ok := it.Status["dropIns"].([]any); ok {
+			for _, x := range d {
+				if s, _ := x.(string); strings.HasPrefix(s, localUnits) && addFile(role, s, "", notify) {
+					svc.Reload = true
+				}
+			}
+		}
+		r.service = svc
+		h.exported = append(h.exported, it.Kind+"/"+it.ID)
+	}
+
+	pinned := func(it *v1alpha1.ObjectItem) string {
+		v := statusString(it, "version")
+		if !opts.PinVersions || v == "" {
+			return it.ID
+		}
+		if h.byID["Package/rpm"] != nil && h.byID["Package/dpkg"] == nil {
+			return it.ID + "-" + v
+		}
+		return it.ID + "=" + v
+	}
+	groupsWanted := map[string]bool{}
+	for i := range items {
+		it := &items[i]
+		id := it.Kind + "/" + it.ID
+		switch it.Kind {
+		case "Package":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			if localOrigin(it) {
+				notExported(id, NotExportedLocalPackage, false)
+				continue
+			}
+			if role, ok := ownerRole[it.ID]; ok {
+				r := h.role(role)
+				r.lists["packages"] = replaceItem(r.lists["packages"], it.ID, pinned(it))
+			} else {
+				r := h.role(rolePackages)
+				r.lists["names"] = appendUnique(r.lists["names"], pinned(it))
+			}
+			h.exported = append(h.exported, id)
+		case "File":
+			if !selected(it, h.byID, opts) || statusString(it, "type") != "file" {
+				continue
+			}
+			if ok, _ := meaningfulFile(it); !ok && !exportableFile(it) {
+				continue
+			}
+			role := roleFiles
+			if r, ok := ownerRole[statusString(it, "packageOwner")]; ok {
+				role = r
+			}
+			notify := ""
+			if role != roleFiles {
+				notify = "Restart " + role
+				if s := h.roles[role].service; s != nil {
+					notify = "Restart " + strings.TrimSuffix(s.Unit, ".service")
+				}
+			}
+			addFile(role, it.ID, "", notify)
+		case "User":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			u := map[string]any{"name": it.ID}
+			if n, ok := statusNumber(it, "uid"); ok {
+				u["uid"] = int(n)
+			}
+			if gid, ok := statusNumber(it, "gid"); ok {
+				if g := groupByGID(items, int(gid)); g != "" {
+					u["group"] = g
+					groupsWanted[g] = true
+				}
+			}
+			if gs, ok := it.Status["groups"].([]any); ok && len(gs) > 0 {
+				var names []any
+				for _, g := range gs {
+					if s, _ := g.(string); s != "" {
+						names = append(names, s)
+						groupsWanted[s] = true
+					}
+				}
+				u["groups"] = names
+			}
+			u["home"] = statusString(it, "home")
+			if s := statusString(it, "shell"); s != "" {
+				u["shell"] = s
+			}
+			r := h.role(roleUsers)
+			r.lists["accounts"] = append(r.lists["accounts"], u)
+			h.exported = append(h.exported, id)
+		case "Group":
+			if selected(it, h.byID, opts) {
+				groupsWanted[it.ID] = true
+			}
+		case "SshAuthorizedKey":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			f := statusString(it, "file")
+			if f == "" || h.byID["File/"+f] == nil {
+				notExported(id, NotExportedNoFile, false)
+				continue
+			}
+			if addFile(roleUsers, f, "", "") {
+				h.exported = append(h.exported, id)
+			}
+		case "SudoRule":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			if addFile(roleUsers, it.ID, "/usr/sbin/visudo -cf %s", "") {
+				h.exported = append(h.exported, id)
+			}
+		case "Cron":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			f := statusString(it, "file")
+			if f == "" || h.byID["File/"+f] == nil {
+				notExported(id, NotExportedNoFile, false)
+				continue
+			}
+			if addFile(roleSystem, f, "", "") {
+				h.exported = append(h.exported, id)
+			}
+		case "Sysctl":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			s := statusString(it, "source")
+			if s == "" || h.byID["File/"+s] == nil {
+				notExported(id, NotExportedNoFile, false)
+				continue
+			}
+			if addFile(roleSystem, s, "", "Apply the kernel settings") {
+				h.exported = append(h.exported, id)
+			}
+		case "Mount":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			fs, _ := it.Status["fstab"].(map[string]any)
+			if fs == nil {
+				continue
+			}
+			if _, secret := fs["password"]; secret {
+				notExported(id, NotExportedMountSecret, false)
+				continue
+			}
+			m := map[string]any{"path": it.ID, "src": fs["device"], "fstype": fs["fstype"]}
+			if o, _ := fs["options"].(string); o != "" {
+				m["opts"] = o
+			}
+			if d, ok := fs["dump"]; ok {
+				m["dump"] = d
+			}
+			if p, ok := fs["pass"]; ok {
+				m["passno"] = p
+			}
+			m["state"] = "present"
+			if b, _ := statusBool(it, "mounted"); b {
+				m["state"] = "mounted"
+			}
+			r := h.role(roleSystem)
+			r.lists["mounts"] = append(r.lists["mounts"], m)
+			h.exported = append(h.exported, id)
+		case "FirewallRule":
+			if selected(it, h.byID, opts) {
+				notExported(id, NotExportedFirewall, false)
+			}
+		}
+	}
+	for i := range items {
+		it := &items[i]
+		if it.Kind != "Group" || !groupsWanted[it.ID] {
+			continue
+		}
+		g := map[string]any{"name": it.ID}
+		if n, ok := statusNumber(it, "gid"); ok {
+			g["gid"] = int(n)
+		}
+		r := h.role(roleUsers)
+		r.lists["groups"] = append(r.lists["groups"], g)
+		h.exported = append(h.exported, "Group/"+it.ID)
+	}
+	sort.Strings(h.exported)
+	h.exported = slices.Compact(h.exported)
+	return h
+}
+
+// exportableFile reports whether --all exports a file the forgotten
+// rules leave out: never the files the system writes for itself.
+func exportableFile(it *v1alpha1.ObjectItem) bool {
+	p := it.ID
+	if !strings.HasPrefix(p, "/etc/") || slices.Contains(systemFiles, p) {
+		return false
+	}
+	for _, d := range systemDirs {
+		if strings.HasPrefix(p, d) {
+			return false
+		}
+	}
+	return statusString(it, "ownership") != "unknown"
+}
+
+// localOrigin reports whether a package came from a local file.
+func localOrigin(it *v1alpha1.ObjectItem) bool {
+	o := statusString(it, "origin")
+	return o == "local" || o == "@commandline"
+}
+
+func groupByGID(items []v1alpha1.ObjectItem, gid int) string {
+	for i := range items {
+		if items[i].Kind == "Group" {
+			if n, ok := statusNumber(&items[i], "gid"); ok && int(n) == gid {
+				return items[i].ID
+			}
+		}
+	}
+	return ""
+}
+
+func worldReadableMode(mode string) bool {
+	bits, err := strconv.ParseUint(mode, 8, 32)
+	return err == nil && bits&0o004 != 0
+}
+
+func appendUnique(list []any, v string) []any {
+	for _, x := range list {
+		if x == v {
+			return list
+		}
+	}
+	return append(list, v)
+}
+
+// replaceItem puts v in place of name (the unpinned name) in list.
+func replaceItem(list []any, name, v string) []any {
+	for i, x := range list {
+		if x == name {
+			list[i] = v
+			return list
+		}
+	}
+	return append(list, v)
+}
+
+// roleName makes a role name of a unit name: lower case letters, digits
+// and underscores, starting with a letter; never one of the export's own
+// roles.
+func roleName(unit string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(unit) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('_')
+		}
+	}
+	n := strings.Trim(b.String(), "_")
+	if n == "" || n[0] < 'a' || n[0] > 'z' {
+		n = "svc_" + n
+	}
+	if slices.Contains([]string{rolePackages, roleUsers, roleSystem, roleFiles}, n) {
+		n += "_service"
+	}
+	return n
+}
+
+// slug makes a variable name part of a path.
+func slug(p string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(p) {
+		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		} else {
+			b.WriteRune('_')
+		}
+	}
+	s := strings.Trim(b.String(), "_")
+	for strings.Contains(s, "__") {
+		s = strings.ReplaceAll(s, "__", "_")
+	}
+	return s
+}
+
+func canonicalJSON(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
+}
+
+// Export writes the project of the hosts.
+func Export(hosts []ExportHost, opts ExportOptions) (*Project, error) {
+	if len(hosts) == 0 {
+		return nil, fmt.Errorf("no host to export")
+	}
+	sum := ExportSummary{Vaulted: opts.Vault != nil}
+	var plans []*hostExport
+	for _, eh := range hosts {
+		sum.Hosts = append(sum.Hosts, eh.Host)
+		plans = append(plans, planHost(eh, opts, &sum))
+	}
+	return render(plans, opts, sum)
+}
