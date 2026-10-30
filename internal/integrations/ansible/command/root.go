@@ -154,7 +154,7 @@ interrupted.`,
 			return usagef("ansible needs a subcommand: import")
 		},
 	}
-	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand(), a.checkCommand(), a.checkResultsCommand(), a.exportCommand())
+	ansible.AddCommand(a.importCommand(), a.credentialCommand(), a.recordCommand(), a.checkCommand(), a.checkResultsCommand(), a.exportCommand(), a.codifyCommand())
 	ansible.AddCommand(a.wrapCommands()...)
 	root.AddCommand(ansible)
 	return root

@@ -64,6 +64,11 @@ type CheckedObject struct {
 	// that changed since then.
 	Fields      []v1alpha1.FieldChange `json:"fields,omitempty"`
 	Attribution *v1alpha1.Attribution  `json:"attribution,omitempty"`
+	// Diff is, for a drifted file, the content diff from what the task
+	// would write to what the host holds, under the content rules of
+	// lemano diff; NotShown says why it is not shown.
+	Diff     string `json:"diff,omitempty"`
+	NotShown string `json:"notShown,omitempty"`
 }
 
 // TaskRef names a task: its name, module, role and place.

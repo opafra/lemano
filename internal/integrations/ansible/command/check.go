@@ -332,6 +332,35 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
+	run, err := a.checkPlaybook(ctx, ca)
+	if err != nil {
+		return err
+	}
+	report := run.report
+	if err := a.printReport(a.opts.Stdout, ca.output, report); err != nil {
+		return err
+	}
+	switch {
+	case len(report.NotRead) > 0:
+		return &exitError{code: ExitPartial}
+	case ca.detailed && report.findings():
+		return &exitError{code: ExitChanged}
+	}
+	return nil
+}
+
+// checkRun is a check's run: its report, and what codify needs besides.
+type checkRun struct {
+	report *CheckReport
+	req    CheckRequest
+	hosts  []ansible.CodifyHost
+	cwd    string
+}
+
+// checkPlaybook runs a check: the safety scan, a fresh pass of the hosts,
+// the playbook in check mode, the comparison and the content diffs of
+// drifted files.
+func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error) {
 	cwd, _ := os.Getwd()
 	scan := a.opts.Scan
 	if scan == nil {
@@ -339,13 +368,13 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 	}
 	found, err := scan(ctx, ansible.ScanRequest{Playbooks: ca.playbooks, Inventories: ca.inventories, Limit: ca.limit}, cwd)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(found.Findings) > 0 && !ca.allowUnsafe {
 		for _, f := range found.Findings {
 			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: %s: task %q (%s) %s\n", f.Path, f.Name, f.Action, unsafeText(f.Why))
 		}
-		return usagef("the playbook has %d task(s) that run for real in check mode or cannot be inspected before the run; "+
+		return nil, usagef("the playbook has %d task(s) that run for real in check mode or cannot be inspected before the run; "+
 			"nothing was run: add --allow-unsafe-tasks to run it all the same", len(found.Findings))
 	}
 
@@ -354,7 +383,7 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 	if !ca.noRefresh && len(found.Hosts) > 0 {
 		resp, err := a.recordPass(ctx, RecordRun{}, src, "", found.Hosts, nil, false)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if resp.StoreCreated != nil {
 			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: created your Lemano store (%s) and its key (%s). Back up the key: without it this history cannot be read.\n",
@@ -368,7 +397,7 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 
 	dir, err := os.MkdirTemp("", "lemano-ansible-check-")
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	results := filepath.Join(dir, "results.json")
@@ -386,44 +415,48 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 	}
 	env := []string{EnvCheckResults + "=" + results,
 		"ANSIBLE_CALLBACKS_ENABLED=" + callbacksEnabled(os.Getenv("ANSIBLE_CALLBACKS_ENABLED"), configured(ctx, cwd))}
+	if p := a.writeContentPaths(ctx, dir, read); p != "" {
+		env = append(env, EnvContentPaths+"="+p)
+	}
 	runPlaybook := a.opts.RunPlaybook
 	if runPlaybook == nil {
 		runPlaybook = a.runPlaybook
 	}
 	status, err := runPlaybook(ctx, pargs, env)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var req CheckRequest
 	b, err := os.ReadFile(results) //nolint:gosec // the file of this command's own folder
 	if err != nil {
-		return fmt.Errorf("%s exited with status %d and the lemano.lemano.record callback plugin left no results: "+
+		return nil, fmt.Errorf("%s exited with status %d and the lemano.lemano.record callback plugin left no results: "+
 			"is the lemano.lemano collection installed? (ansible-galaxy collection install lemano.lemano)", ansible.PlaybookCommand, status)
 	}
-	if err := json.Unmarshal(b, &req); err != nil {
-		return fmt.Errorf("read the results of the run: %w", err)
+	err = json.Unmarshal(b, &req)
+	clear(b)
+	if err != nil {
+		return nil, fmt.Errorf("read the results of the run: %w", err)
 	}
 	if len(req.Playbooks) == 0 {
 		req.Playbooks = ca.playbooks
 	}
 	report, err := a.compareRun(ctx, req, read)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	report.Warnings = append(report.Warnings, req.Warnings...)
 	if ca.allowUnsafe {
 		report.Unsafe = found.Findings
 	}
-	if err := a.printReport(a.opts.Stdout, ca.output, report); err != nil {
-		return err
+	run := &checkRun{report: report, req: req, cwd: cwd}
+	if run.hosts, err = a.codifyHosts(ctx, report, req); err != nil {
+		return nil, err
 	}
-	switch {
-	case len(report.NotRead) > 0:
-		return &exitError{code: ExitPartial}
-	case ca.detailed && report.findings():
-		return &exitError{code: ExitChanged}
+	ansible.AttachContentDiffs(run.hosts, absPaths(ca.playbooks, cwd))
+	for i := range report.Hosts {
+		report.Hosts[i] = run.hosts[i].Check
 	}
-	return nil
+	return run, nil
 }
 
 // callbacksEnabled returns the callbacks the run enables: the effective

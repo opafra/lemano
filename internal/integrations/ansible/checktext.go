@@ -63,6 +63,14 @@ func CheckText(playbooks []string, selection string, hosts []HostCheck, roles []
 			for _, s := range fieldsText(o.Fields) {
 				fmt.Fprintf(&b, "      %s\n", s)
 			}
+			if o.NotShown != "" {
+				fmt.Fprintf(&b, "      %s\n", o.NotShown)
+			}
+			for _, l := range strings.Split(strings.TrimSuffix(o.Diff, "\n"), "\n") {
+				if l != "" {
+					fmt.Fprintf(&b, "      %s\n", l)
+				}
+			}
 		}
 		if len(h.NotTracked) > 0 {
 			b.WriteString("  not tracked:\n")
