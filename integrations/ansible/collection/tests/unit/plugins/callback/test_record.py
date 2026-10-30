@@ -252,6 +252,25 @@ class SelectionTest(unittest.TestCase):
         self.assertNotIn(record.HINT, cb._display.lines)
 
 
+class ValueArgTest(unittest.TestCase):
+    """A task's value argument is kept for the sysctl module alone: other
+    modules' values (debconf answers, ini settings) can hold secrets."""
+
+    def test_value_kept_for_sysctl_only(self):
+        c = record.TaskCollector(check=True)
+        for action, args in (("ansible.posix.sysctl", {"name": "vm.swappiness", "value": 10}),
+                             ("ansible.builtin.debconf", {"name": "mysql-server", "question": "root_password",
+                                                          "value": "hunter2-not-kept", "vtype": "password"}),
+                             ("community.general.ini_file", {"path": "/etc/app.ini", "option": "password",
+                                                             "value": "hunter2-not-kept"})):
+            c.add_result(FakeResult("web1", CheckTask("T", action, args), {"changed": True}), "ok")
+        sysctl, debconf, ini = c.hosts["web1"]
+        self.assertEqual(sysctl["args"]["value"], "10")
+        self.assertNotIn("value", debconf["args"])
+        self.assertNotIn("value", ini["args"])
+        self.assertNotIn("hunter2-not-kept", json.dumps(c.hosts))
+
+
 class GitStateTest(unittest.TestCase):
     """git_state records nothing, silently, without git or outside a
     repository, and keeps the commit when the tree's state fails."""
