@@ -37,6 +37,9 @@ when the `lemano.lemano.record` callback plugin is enabled (see
    callbacks your environment or `ansible.cfg` already enable, as
    `ansible-config dump` reports them: they still run. Ansible's output
    goes to standard error, so standard output carries the report alone.
+   Ansible prints each task's diff there, except for tasks marked
+   `diff: false` (or `no_log: true`): mark the tasks that write secrets
+   that way. Lemano's own report follows its content rules.
 4. Compares and prints the report.
 
 ## Several playbooks, and the scope

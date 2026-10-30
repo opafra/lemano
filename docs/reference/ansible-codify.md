@@ -122,6 +122,11 @@ scalars and flow lists (`[a, b]`) are not edited.
 
 ## Secrets
 
+Codify runs `ansible-playbook --check --diff`, whose output goes to
+standard error. Ansible prints each task's diff, except for tasks marked
+`diff: false` (or `no_log: true`): mark the tasks that write secrets that
+way. Lemano's own output and the patch follow the rules below.
+
 The content rules are those of `lemano diff` (see
 [security](../security.md)): the content of a file is shown, and written, only when every user on the
 host can read it, it is not a file of secrets (crontabs, sudoers files,

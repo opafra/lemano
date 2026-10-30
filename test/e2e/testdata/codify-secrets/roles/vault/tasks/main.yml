@@ -10,3 +10,5 @@
     src: token.conf
     dest: /etc/lemano-e2e-codify-secrets/token.conf
     mode: "0600"
+  # The file holds a secret: Ansible prints no diff of it.
+  diff: false

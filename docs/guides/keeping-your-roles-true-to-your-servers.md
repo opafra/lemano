@@ -89,6 +89,10 @@ lemano ansible codify site.yml -i inventory/production --limit web1 \
 The findings you leave out are those where the role is right: the last
 line prints your playbook command that puts the servers back.
 
+Ansible prints its own check-mode diff of each task while codify runs,
+except for tasks marked `diff: false` (or `no_log: true`): mark the
+tasks that write secrets that way.
+
 ## Applying the edits
 
 `--out web1.patch` writes a patch. The findings come first, as plain
