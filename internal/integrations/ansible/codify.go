@@ -381,7 +381,127 @@ type argEdit struct {
 
 // fileArgs are the arguments of a file task codify can set from the
 // server, and the status field each one compares with.
-var fileArgs = [][2]string{{"mode", "mode"}, {"owner", "owner"}, {"group", "group"}}
+// driftSpec is an argument of a task codify can set from the server: how
+// to read the server's value, compare it with the task's and write it as
+// the task writes its own.
+type driftSpec struct {
+	arg    string
+	server func(it *v1alpha1.ObjectItem) (string, bool)
+	same   func(task, server string) bool
+	write  func(form, server string) string
+}
+
+func statusField(key string) func(*v1alpha1.ObjectItem) (string, bool) {
+	return func(it *v1alpha1.ObjectItem) (string, bool) {
+		switch v := it.Status[key].(type) {
+		case string:
+			return v, v != ""
+		case float64:
+			return strconv.FormatFloat(v, 'f', -1, 64), true
+		case []any:
+			var parts []string
+			for _, x := range v {
+				if s, ok := x.(string); ok {
+					parts = append(parts, s)
+				}
+			}
+			return strings.Join(parts, ","), true
+		}
+		return "", false
+	}
+}
+
+func equalText(a, b string) bool {
+	return strings.Join(strings.Fields(a), " ") == strings.Join(strings.Fields(b), " ")
+}
+
+func asIs(_, server string) string { return server }
+
+// sameSet compares two comma lists as sets.
+func sameSet(a, b string) bool {
+	x, y := splitNames(a), splitNames(b)
+	slices.Sort(x)
+	slices.Sort(y)
+	return slices.Equal(x, y)
+}
+
+// boolLike writes a boolean the way the task writes its own (yes/no or
+// true/false).
+func boolLike(form, server string) string {
+	b := server == "true"
+	switch strings.ToLower(form) {
+	case "yes", "no":
+		if b {
+			return "yes"
+		}
+		return "no"
+	}
+	return strconv.FormatBool(b)
+}
+
+func sameBool(task, server string) bool {
+	t := isTrue(task) || task == "on" || task == "1"
+	return t == (server == "true")
+}
+
+// unitEnabled and unitState read a service's state as the service
+// module's enabled and state arguments say it.
+func unitEnabled(it *v1alpha1.ObjectItem) (string, bool) {
+	switch statusString(it, "unitFileState") {
+	case "enabled":
+		return "true", true
+	case "disabled":
+		return "false", true
+	}
+	return "", false
+}
+
+func unitState(it *v1alpha1.ObjectItem) (string, bool) {
+	switch statusString(it, "activeState") {
+	case "active":
+		return "started", true
+	case "inactive", "failed":
+		return "stopped", true
+	}
+	return "", false
+}
+
+func sameState(task, server string) bool {
+	return task == server || server == "started" && (task == "restarted" || task == "reloaded")
+}
+
+func sameModeText(task, server string) bool { return task == server || sameMode(task, server) }
+
+// driftFields are, by kind, the arguments codify sets from the server.
+// Cron commands and mount options can hold secrets, which Lemano keeps
+// only as keyed hashes: they are never written.
+var driftFields = map[string][]driftSpec{
+	"File": {
+		{"mode", statusField("mode"), sameModeText, modeLike},
+		{"owner", statusField("owner"), equalText, asIs},
+		{"group", statusField("group"), equalText, asIs},
+	},
+	"Service": {
+		{"enabled", unitEnabled, sameBool, boolLike},
+		{"state", unitState, sameState, asIs},
+	},
+	"User": {
+		{"shell", statusField("shell"), equalText, asIs},
+		{"home", statusField("home"), equalText, asIs},
+		{"groups", statusField("groups"), sameSet, asIs},
+	},
+	"Sysctl": {
+		{"value", statusField("persisted"), equalText, asIs},
+	},
+}
+
+func specNames(specs []driftSpec) string {
+	var out []string
+	for _, s := range specs {
+		out = append(out, s.arg)
+	}
+	return strings.Join(out, ", ")
+}
 
 func sameMode(a, b string) bool {
 	x, err1 := strconv.ParseUint(a, 8, 32)
@@ -404,8 +524,9 @@ func modeLike(task, server string) string {
 // drifted plans the edits of a drifted object.
 func (c *codifier) drifted(f *Finding, hostIdx []int) {
 	kind, ident, _ := strings.Cut(f.ID, "/")
-	if kind != "File" {
-		f.NotPatched = "codify edits the owner, group, mode and content of file tasks; change this task by hand"
+	specs := driftFields[kind]
+	if specs == nil {
+		f.NotPatched = "codify does not edit " + kind + " tasks: change this task by hand"
 		return
 	}
 	h0 := &c.hosts[hostIdx[0]]
@@ -416,7 +537,8 @@ func (c *codifier) drifted(f *Finding, hostIdx []int) {
 	}
 	edited := false
 	var whyNot []string
-	for _, fa := range fileArgs {
+	for _, sp := range specs {
+		fa := [1]string{sp.arg}
 		// The value as the task's file writes it: the resolved value
 		// when the task writes a variable.
 		form := c.sourceArg(t, fa[0])
@@ -438,19 +560,15 @@ func (c *codifier) drifted(f *Finding, hostIdx []int) {
 			if it == nil {
 				continue
 			}
-			got := statusString(it, fa[1])
+			got, ok := sp.server(it)
 			ht := taskFor(h, checked(&h.Check, f.ID))
 			w := want
 			if ht != nil && ht.Args[fa[0]] != "" {
 				w = ht.Args[fa[0]]
 			}
-			same := got == w || fa[0] == "mode" && sameMode(got, w)
-			if !same && got != "" {
+			if ok && !sp.same(w, got) {
 				differ = true
-				if fa[0] == "mode" {
-					got = modeLike(form, got)
-				}
-				ae.values[h.Host] = got
+				ae.values[h.Host] = sp.write(form, got)
 			}
 		}
 		if !differ {
@@ -468,14 +586,16 @@ func (c *codifier) drifted(f *Finding, hostIdx []int) {
 		}
 		edited = true
 	}
-	if done, why := c.driftedContent(f, hostIdx, t, ident); done {
-		edited = true
-	} else if why != "" {
-		whyNot = append(whyNot, why)
+	if kind == "File" {
+		if done, why := c.driftedContent(f, hostIdx, t, ident); done {
+			edited = true
+		} else if why != "" {
+			whyNot = append(whyNot, why)
+		}
 	}
 	if !edited {
 		if len(whyNot) == 0 {
-			whyNot = append(whyNot, "codify found no owner, group, mode or content to change in the task")
+			whyNot = append(whyNot, "codify found nothing it edits in the task (for this kind: "+specNames(specs)+")")
 		}
 		f.NotPatched = strings.Join(whyNot, "; ")
 	} else if len(whyNot) > 0 {

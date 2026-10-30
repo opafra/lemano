@@ -133,7 +133,9 @@ CHECK_ARGS = ("state", "user", "cron_file", "comment",
               "delete", "route", "default", "policy", "zone", "service", "source", "rich_rule",
               # What a file task writes, but not its content: where it
               # comes from on the controller, and its owner and mode.
-              "src", "owner", "group", "mode")
+              "src", "owner", "group", "mode",
+              # What a service or account task sets.
+              "enabled", "shell", "home", "groups")
 
 # The environment variable naming a file that lists, as JSON, the files
 # whose content Lemano shows in a diff: the content a template task would
@@ -190,7 +192,7 @@ def kept_args(args, check=False):
             # YAML reads 0644 as a number: the file modules take it as
             # the octal mode it was written as.
             out[key] = "0%o" % value
-        elif isinstance(value, bool) and key in ("delete", "route"):
+        elif isinstance(value, bool) and key in ("delete", "route", "enabled"):
             out[key] = "true" if value else "false"
     return out
 
@@ -267,6 +269,12 @@ class TaskCollector:
         }
         if self.check:
             entry.update(task_place(task))
+            # A kernel setting's value: kept for the sysctl module alone,
+            # since other modules' value arguments can hold secrets.
+            value = args.get("value") if isinstance(args, dict) else None
+            if entry["action"].rsplit(".", 1)[-1] == "sysctl" and isinstance(value, (str, int)) \
+                    and not isinstance(value, bool):
+                entry["args"]["value"] = str(value)
             # The role is a field of its own: the name drops the
             # "role : " that Ansible puts before it.
             prefix = entry.get("role", "") + " : "

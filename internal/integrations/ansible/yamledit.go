@@ -364,7 +364,9 @@ func replaceSplice(src []byte, lines []int, n *yaml.Node, value string) (splice,
 		return splice{}, fmt.Errorf("%w: a plain value spread on several lines", errNotEditable)
 	}
 	repl := value
-	if !plainSafe(value) {
+	// A plain boolean replaced by a boolean stays plain: quoting it would
+	// make it text.
+	if !plainSafe(value) && !(boolWord(n.Value) && boolWord(value)) {
 		repl = `"` + escapeDouble(value) + `"`
 	}
 	return splice{start, start + span, repl}, nil
@@ -391,6 +393,15 @@ func quotedEnd(text string, q byte) int {
 func escapeDouble(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\t", `\t`)
 	return r.Replace(s)
+}
+
+// boolWord reports whether s is a boolean as Ansible's YAML reads it.
+func boolWord(s string) bool {
+	switch strings.ToLower(s) {
+	case "true", "false", "yes", "no", "on", "off":
+		return true
+	}
+	return false
 }
 
 // plainSafe reports whether s can be written as a plain scalar and read
