@@ -19,7 +19,7 @@ import (
 
 // The files the secrets codify test changes on its host.
 const (
-	codifySecretDir = "/etc/lemano-e2e-codify-secrets"
+	codifySecretDir = "/etc/lemano-e2e-codify-secrets" //nolint:gosec // G101: a folder, not a credential
 	// codifyDropIn changes nothing in sshd: it holds a comment alone, so
 	// sshd is never reloaded or restarted.
 	codifyDropIn = "/etc/ssh/sshd_config.d/99-lemano-codify.conf"
@@ -107,7 +107,7 @@ func TestAnsibleCodifySecretsAndSshd(t *testing.T) {
 			t.Errorf("%s is %q after the patch, want inSync", id, states[id])
 		}
 	}
-	if b, err := os.ReadFile(filepath.Join(w.dir, "roles", "ssh", "files", "99-lemano-codify.conf")); err != nil || !strings.HasPrefix(string(b), "# lemano e2e") { //nolint:gosec // the test's own file
+	if b, err := os.ReadFile(filepath.Join(w.dir, "roles", "ssh", "files", "99-lemano-codify.conf")); err != nil || !strings.HasPrefix(string(b), "# lemano e2e") {
 		t.Errorf("the drop-in is not in the ssh role: %v", err)
 	}
 }
