@@ -353,16 +353,25 @@ def result_host(result):
 
 def git_state(path):
     """Return the commit of the repository that holds path and whether its
-    tree is clean, as text, or empty strings outside a repository."""
+    tree is clean, as text, or empty strings outside a repository or
+    without git. When the tree's state cannot be read in time, the commit
+    is kept and the clean flag left out."""
     folder = os.path.dirname(os.path.abspath(path)) if path else os.getcwd()
     try:
         commit = subprocess.run(["git", "-C", folder, "rev-parse", "HEAD"], capture_output=True,
-                                text=True, timeout=10, check=True).stdout.strip()
-        status = subprocess.run(["git", "-C", folder, "status", "--porcelain"], capture_output=True,
-                                text=True, timeout=10, check=True).stdout
+                                text=True, timeout=GIT_TIMEOUT, check=True).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return "", ""
+    try:
+        status = subprocess.run(["git", "-C", folder, "status", "--porcelain"], capture_output=True,
+                                text=True, timeout=GIT_TIMEOUT, check=True).stdout
+    except (OSError, subprocess.SubprocessError):
+        return commit, ""
     return commit, "true" if status.strip() == "" else "false"
+
+
+# The time each git command may take, in seconds.
+GIT_TIMEOUT = 5
 
 
 # What a native check-mode run says once after its comparison, when it

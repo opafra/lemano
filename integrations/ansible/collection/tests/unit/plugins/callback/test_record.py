@@ -52,7 +52,7 @@ class KeptArgsTest(unittest.TestCase):
         got = record.kept_args({"rule": "allow", "to_port": 22, "proto": "tcp", "from_ip": "10.0.0.0/8",
                                 "zone": "public", "rich_rule": "rule service name=ssh accept", "enabled": True}, check=True)
         self.assertEqual(got, {"rule": "allow", "to_port": "22", "proto": "tcp", "from_ip": "10.0.0.0/8",
-                               "zone": "public", "rich_rule": "rule service name=ssh accept"})
+                               "zone": "public", "rich_rule": "rule service name=ssh accept", "enabled": "true"})
 
     def test_check_keeps_whether_a_ufw_task_deletes(self):
         got = record.kept_args({"rule": "deny", "to_port": "23", "delete": True}, check=True)
@@ -250,6 +250,50 @@ class SelectionTest(unittest.TestCase):
         cb.call = lambda phase, req, command="record", raw=False: "web1: 1 in sync\n"
         cb.v2_playbook_on_stats(None)
         self.assertNotIn(record.HINT, cb._display.lines)
+
+
+class GitStateTest(unittest.TestCase):
+    """git_state records nothing, silently, without git or outside a
+    repository, and keeps the commit when the tree's state fails."""
+
+    def run_with(self, results):
+        calls = []
+
+        def fake_run(args, **kwargs):
+            calls.append((args, kwargs.get("timeout")))
+            r = results[len(calls) - 1]
+            if isinstance(r, BaseException):
+                raise r
+            return r
+
+        saved = record.subprocess.run
+        record.subprocess.run = fake_run
+        try:
+            return record.git_state("/project/site.yml"), calls
+        finally:
+            record.subprocess.run = saved
+
+    class Done:
+        def __init__(self, stdout):
+            self.stdout = stdout
+
+    def test_no_git(self):
+        got, _ = self.run_with([FileNotFoundError("git")])
+        self.assertEqual(got, ("", ""))
+
+    def test_outside_a_repository(self):
+        got, _ = self.run_with([record.subprocess.CalledProcessError(128, "git")])
+        self.assertEqual(got, ("", ""))
+
+    def test_status_fails_or_times_out(self):
+        for err in (record.subprocess.TimeoutExpired("git", 5), record.subprocess.CalledProcessError(1, "git")):
+            got, calls = self.run_with([self.Done("abc123\n"), err])
+            self.assertEqual(got, ("abc123", ""))
+            self.assertEqual([t for _, t in calls], [5, 5])
+
+    def test_clean_and_dirty(self):
+        self.assertEqual(self.run_with([self.Done("abc\n"), self.Done("")])[0], ("abc", "true"))
+        self.assertEqual(self.run_with([self.Done("abc\n"), self.Done(" M a\n")])[0], ("abc", "false"))
 
 
 class DocumentationTest(unittest.TestCase):
