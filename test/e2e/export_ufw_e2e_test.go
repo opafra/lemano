@@ -1,0 +1,110 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//go:build e2e
+
+package e2e
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/opafra/lemano/internal/integrations/ansible/command"
+)
+
+// TestAnsibleExportUfw adds ufw rules by hand on the Ubuntu revert host
+// and enables ufw, exports the host, resets ufw to a clean state, applies
+// the system role of the project and checks the host against it: the
+// rules are in sync, nothing drifted or missing.
+//
+// Enabling ufw loads kernel modules that change the nf_log settings of
+// every network namespace, so the test holds every lab host and forgets
+// the shared first discoveries, as TestUfwEnabled does.
+func TestAnsibleExportUfw(t *testing.T) {
+	requirePlaybook(t)
+	lab := newRevertLab(t)
+	all := []string{hostRevertUbuntu}
+	for _, l := range labHosts(t) {
+		all = append(all, l.name)
+	}
+	leaseExclusive(t, all...)
+	t.Cleanup(forgetBaselines)
+	h := lab.host(t, hostRevertUbuntu, nil)
+
+	const saved, tables, sysctls = "/var/tmp/lemano-export-ufw.tar", "/var/tmp/lemano-export-tables", "/var/tmp/lemano-export-sysctl"
+	h.cleanup("if [ -f " + saved + " ]; then\n" +
+		"ufw --force disable >/dev/null\nrm -rf /etc/ufw\ntar -C /etc -xpf " + saved + "\nrm -f " + saved + "\n" +
+		"for t in 'ip filter' 'ip6 filter'; do\n" +
+		"if nft list tables | grep -qx \"table $t\" && ! grep -qx \"table $t\" " + tables + "; then nft delete table $t; fi\n" +
+		"done\nrm -f " + tables + "\n" +
+		"sysctl -q -p " + sysctls + "\nrm -f " + sysctls + "\nfi")
+	h.root("nft list tables > " + tables + "\n" +
+		"sed -n 's/^\\([a-z][^= ]*\\) *=.*/\\1/p' /etc/ufw/sysctl.conf | while read -r key; do\n" +
+		"printf '%s=%s\\n' \"$key\" \"$(sysctl -n \"$key\")\"\ndone > " + sysctls + "\n" +
+		"tar -C /etc -cpf " + saved + " ufw\n" +
+		// SSH, which the test itself uses, is allowed first.
+		"ufw allow 22/tcp >/dev/null && ufw allow 8080/tcp >/dev/null && ufw deny 2323/tcp >/dev/null && ufw --force enable >/dev/null")
+
+	e := newEnv(t)
+	key := credentialPath(t, h.target.Credential)
+	w := newRecordWorld(t, e, fmt.Sprintf("all:\n  vars:\n    ansible_user: lemano\n    ansible_ssh_private_key_file: %s\n  hosts:\n    rec:\n      ansible_host: %s\n",
+		key, h.target.Host))
+	inv := filepath.Join(w.dir, "hosts.yml")
+	e.expect(0, "ansible", "discover", "-i", inv, "rec")
+	w.write("vault-pass", "correct horse battery staple\n")
+	pw := filepath.Join(w.dir, "vault-pass")
+	out := filepath.Join(w.dir, "exported")
+	r := e.expect(0, "ansible", "export", "-i", inv, "--out", out, "--with-secrets", "--vault-password-file", pw)
+	t.Logf("lemano ansible export:\n%s", r.Stdout)
+	for _, f := range []string{"roles/system/tasks/main.yml", "roles/system/defaults/main.yml"} {
+		t.Logf("%s:\n%s", f, readFile(t, filepath.Join(out, f)))
+	}
+	d := readFile(t, filepath.Join(out, "roles", "system", "defaults", "main.yml"))
+	for _, s := range []string{"port: \"8080\"", "port: \"2323\"", "rule: deny", "rule: allow"} {
+		if !strings.Contains(d, s) {
+			t.Errorf("the system role lacks %q", s)
+		}
+	}
+
+	// The clean state: ufw reset, its rules gone and ufw off.
+	h.root("ufw --force reset >/dev/null")
+	w.write("apply.cfg", "[defaults]\nhost_key_checking = False\n")
+	applied := w.run([]string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg")}, 0, "ansible-playbook", "-i", inv,
+		filepath.Join(out, "site.yml"), "--tags", "role_system", "--vault-password-file", pw)
+	t.Logf("ansible-playbook --tags role_system:\n%s", applied)
+	if got := h.root("ufw status | head -1"); !strings.Contains(got, "Status: active") {
+		t.Errorf("ufw after the apply: %q, want active", got)
+	}
+
+	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
+	rc := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_system",
+		"--vault-password-file", pw, "-o", "json")
+	var report command.CheckReport
+	if err := json.Unmarshal([]byte(rc.Stdout), &report); err != nil {
+		t.Fatalf("%v:\n%s", err, rc.Stdout)
+	}
+	text := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_system",
+		"--vault-password-file", pw, "--no-refresh")
+	t.Logf("lemano ansible check --tags role_system:\n%s", text.Stdout)
+	hc := report.Hosts[0]
+	if hc.Counts.Drifted != 0 || hc.Counts.Missing != 0 {
+		t.Errorf("drifted %d, missing %d: %+v", hc.Counts.Drifted, hc.Counts.Missing, hc.Objects)
+	}
+	for _, port := range []string{"8080", "2323"} {
+		n := 0
+		for _, o := range hc.Objects {
+			if strings.HasPrefix(o.ID, "FirewallRule/in/tcp/"+port+"/") {
+				n++
+				if o.State != "inSync" {
+					t.Errorf("%s is %s, want inSync", o.ID, o.State)
+				}
+			}
+		}
+		if n == 0 {
+			t.Errorf("no ufw rule for port %s compared: %+v", port, hc.Objects)
+		}
+	}
+}
