@@ -180,7 +180,8 @@ stored.
 Of a task's other arguments, only those that name what it manages, the
 state it wants and what a file task sets are kept (`path`, `dest`,
 `file`, `sysctl_file`, `name`, `state`, `user`, `cron_file`, `comment`,
-`src`, `owner`, `group`, `mode`, and a key's fingerprint, never the key):
+`src`, `owner`, `group`, `mode`, `enabled`, `shell`, `home`, `groups`, a
+sysctl task's `value`, and a key's fingerprint, never the key):
 other arguments never leave Ansible. With ansible-core 2.19 or later, the
 plugin also keeps where Ansible says each of those values came from
 (file and line), which [`lemano ansible codify`](ansible-codify.md) uses

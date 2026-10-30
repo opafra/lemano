@@ -3,7 +3,7 @@
 ```text
 lemano ansible codify PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                       [--only NAME]... [--skip NAME]...
-                      [--out FILE | --write [--auto-approve]]
+                      [--out FILE | --write [--auto-approve]] [--with-secrets]
                       [--allow-unsafe-tasks] [--no-refresh] [ansible-playbook flags]
 ```
 
@@ -18,7 +18,9 @@ through a first run.
 Use it when the server is right: a fix made by hand during an incident, a
 package installed and kept, a tuned setting. When the role is right, put
 the server back instead: the last line prints your own
-`ansible-playbook` command for that.
+`ansible-playbook` command for that, and, for each host whose history has
+a recorded Ansible run, `lemano revert TARGET --to N` to the generation
+that run wrote.
 
 ## Output
 
@@ -50,26 +52,35 @@ last line says how to put the servers back for them.
 
 | Finding | Edit |
 |---|---|
-| A file task's `owner`, `group` or `mode`, written as a literal | The value in the task, at its file and line |
+| A task argument, written as a literal: a file's `owner`, `group` or `mode`; a service's `enabled` or `state`; an account's `shell`, `home` or `groups`; a kernel setting's `value` | The value in the task, at its file and line, written as the task writes its own (`yes`/`no` or `true`/`false`, `0644` or `644`) |
 | The same, written as `{{ variable }}` | The variable where it is defined (see below) |
 | The content of a `copy` task with `src:` | The file in the role's `files/`, replaced by the server's |
 | The content of a `template` task | The template's changed lines, when they are literal text; a line `text {{ variable }} text` changes the variable |
 | A missing object, on every checked host | The task is removed, or its item from the task's list of names or its `loop:` |
 | A forgotten package | A task added to the role that already installs packages, else to a new role `packages` added to the first playbook |
-| A forgotten file in `/etc` | A `copy` task, and the file in `files/`, added to the role that manages files in the same folder, else to a new role `files` |
+| A forgotten file in `/etc` | A `copy` task, and the file in `files/`, added to the role that manages files in the same folder or the service named after it (an sshd drop-in goes to the role that manages sshd), else to a new role `files` |
+| A forgotten service, account, group, authorized key, sudo rule, cron entry, kernel setting, mount or firewall rule | The tasks [`lemano ansible export`](ansible-export.md) writes for it, with their values written into the tasks, added to the role that already manages that kind of object (a service's to the role that manages the service), else to a new role named as the export names it; handlers and files come with them. ufw is enabled by a task only when every ufw rule of the host is in your roles |
 
 A variable is looked for where Ansible would find it, from the highest
 precedence down: the role's `vars/main.yml`, the project's
 `host_vars/HOST.yml`, the project's `group_vars/*.yml` (`all` last), the
-role's `defaults/main.yml`. With ansible-core 2.19 or later, the callback
-plugin also sends where Ansible says the value came from; Lemano reads the
-file at that line and uses it only when the key there holds the value the
-task used. A value is changed where it is found only when that
-definition holds the value the task used.
+role's `defaults/main.yml`. With ansible-core 2.19 or later, Ansible tags
+a task's resolved arguments with the file and line of the variable they
+came from; the callback plugin sends that place, and Lemano reads the file
+at that line and uses it only when the key there holds the value the task
+used ("where Ansible says it was defined, confirmed"). A value is changed
+where it is found only when that definition holds the value the task
+used. A value set per host keeps the type of the value it overrides: a
+number stays a number, a boolean a boolean.
 
 A value is set per host, in `host_vars/HOST.yml`, when:
 
 - it differs between the checked hosts that run the task;
+- hosts outside the check also run the task: a run with `--limit`, or
+  hosts of the play the run did not reach. Every host each play targets,
+  whatever the limit, is read from the inventory with Ansible's own
+  loader; the preview names the hosts left alone ("also used by web2:
+  not changed there");
 - it is defined nowhere Lemano looks (`set_fact`, extra vars, an
   inventory plugin), in several `group_vars` files, or the definition
   found is not the value the task used: the preview says so with a note.
@@ -85,16 +96,18 @@ edited for them:
 - the task belongs to a role installed outside the project's folder (from
   Galaxy or a collection): the next install would overwrite the edit;
 - a literal value that differs between the hosts that run the task;
-- an object missing on some of the hosts that run the task only;
+- an object missing on some of the hosts that run the task only, or a
+  task hosts outside the check also run;
+- a forgotten object, when hosts outside the check also run the roles;
 - a forgotten object on some of the checked hosts only, or whose content
   differs between them;
 - a template whose lines do not render one for one (control blocks,
   comments), or a changed line holding an expression;
 - a file whose content Lemano does not show (see below), for a drifted
   `copy` or `template`;
-- other kinds: services, users, groups, keys, sudo rules, cron entries,
-  kernel settings, mounts and firewall rules are listed for an edit by
-  hand.
+- a drifted package version, cron entry or mount, and the arguments not
+  listed above: change them by hand. Cron commands and mount options can
+  hold secrets that Lemano keeps only as keyed hashes.
 
 ## Editing your files
 
@@ -114,7 +127,11 @@ host can read it, it is not a file of secrets (crontabs, sudoers files,
 `fstab`, authorized keys), it is text and it is stored. A forgotten file
 whose content is not shown is added with its content as a variable left
 undefined (`{{ undef(hint=...) }}`) in the role's `defaults/main.yml`:
-set it yourself. Values Lemano holds only as keyed hashes are never
+set it yourself. With `--with-secrets`, it is written as an Ansible Vault
+value instead, and the file a drifted `copy` task copies is replaced by a
+Vault-encrypted file (the copy module decrypts it). The Vault password is
+the one given to ansible-playbook with `--vault-password-file`, else asked
+twice without echo. Values Lemano holds only as keyed hashes are never
 written. Nothing secret is printed, written to the patch or logged.
 
 For a `template` task, the content Ansible would write comes from its
