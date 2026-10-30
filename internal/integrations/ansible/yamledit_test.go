@@ -148,6 +148,17 @@ func TestYAMLEditRefuses(t *testing.T) {
 	}
 }
 
+// An edit whose splice lands elsewhere than the parse after the edit
+// expects is refused: with a key written twice, the splice changes one
+// and the check reads the change at the other.
+func TestYAMLEditRefusedByTheCheck(t *testing.T) {
+	src := "a: 1\nb: 2\na: 3\n"
+	out, err := applyYAMLEdits([]byte(src), []yamlEdit{{Kind: editReplace, Path: []any{"a"}, Value: "9"}})
+	if err == nil {
+		t.Errorf("the edit passed the check:\n%s", out)
+	}
+}
+
 // A splice that changes more than its value is caught by the parse
 // after the edit.
 func TestYAMLEditVerifies(t *testing.T) {
