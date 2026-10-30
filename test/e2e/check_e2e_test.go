@@ -108,6 +108,10 @@ func TestAnsibleCheck(t *testing.T) {
 	// The apply, recorded: its generation becomes the baseline.
 	out := w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
 	t.Logf("ansible-playbook --limit rec site.yml:\n%s", out)
+	// The first recorded run starts a full package check in the
+	// background; it holds the target's lock, so the checks below wait
+	// for it to end first.
+	waitBackgroundFullCheck(t, e, "rec")
 
 	// In sync. ansible.cfg enables a callback of the user's own and not
 	// the plugin: the check adds the plugin and keeps the user's.
