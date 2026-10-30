@@ -233,6 +233,15 @@ class TaskCollector:
         return out
 
 
+def is_loop(result):
+    """Report whether a result is the summary of a loop, whose items were
+    collected one by one. A module's own result can hold a "results" key
+    too (the package modules list their messages there), so the task
+    says it, not the result."""
+    task = getattr(result, "_task", None)
+    return bool(getattr(task, "loop", None) or getattr(task, "loop_with", None))
+
+
 def task_place(task):
     """Return the role and the place (file:line) of a task, as far as
     Ansible knows them."""
@@ -524,7 +533,7 @@ class CallbackModule(CallbackBase):
     # The tasks.
 
     def v2_runner_on_ok(self, result):
-        if "results" in (result._result or {}):
+        if is_loop(result):
             return  # a loop: its items were collected one by one
         self.collector.add_result(result, "ok")
 
@@ -534,7 +543,7 @@ class CallbackModule(CallbackBase):
     def v2_runner_on_failed(self, result, ignore_errors=False):
         if not ignore_errors:
             self.collector.failed.add(result_host(result))
-        if "results" in (result._result or {}):
+        if is_loop(result):
             return
         self.collector.add_result(result, "failed")
 
@@ -546,7 +555,7 @@ class CallbackModule(CallbackBase):
             self.collector.add_result(result, "skipped")
 
     def v2_runner_on_skipped(self, result):
-        if "results" in (result._result or {}):
+        if is_loop(result):
             return
         self.collector.add_result(result, "skipped")
 

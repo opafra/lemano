@@ -68,6 +68,20 @@ class CollectorTest(unittest.TestCase):
         self.assertTrue(got[1]["failed"])
         self.assertEqual(got[2]["tasks"], [])
 
+    def test_a_module_result_with_results_is_not_a_loop(self):
+        # The package modules return their messages in "results", without
+        # a loop: such a task must be collected; a loop's summary must not.
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb.collector = record.TaskCollector(check=True)
+        pkg = CheckTask("Install", "ansible.builtin.package", {"name": ["cronie", "sudo"]})
+        cb.v2_runner_on_ok(FakeResult("web1", pkg, {"changed": False, "results": []}))
+        looped = CheckTask("Install each", "ansible.builtin.package", {"name": "{{ item }}"})
+        looped.loop = ["cronie"]
+        cb.v2_runner_on_ok(FakeResult("web1", looped, {"changed": False, "results": [{"item": "cronie"}]}))
+        tasks = cb.collector.hosts["web1"]
+        self.assertEqual([t["name"] for t in tasks], ["Install"])
+        self.assertEqual(tasks[0]["args"]["name"], "cronie,sudo")
+
     def test_delegated_task_counts_for_the_host_it_ran_on(self):
         c = record.TaskCollector()
         t = FakeTask("Add to balancer", "ansible.builtin.lineinfile", {"path": "/etc/lb.conf"})
