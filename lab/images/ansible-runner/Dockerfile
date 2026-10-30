@@ -33,6 +33,23 @@ RUN python3 -m venv /opt/ansible \
     && /opt/ansible/bin/ansible --version \
     && /opt/ansible/bin/ansible-lint --version
 
+# The collections whose modules an exported project uses (ufw, firewalld,
+# mount), each refused unless its hash matches, then installed offline
+# from the file.
+ARG GENERAL_VERSION=13.5.0
+ARG GENERAL_SHA256=54598287e0ea0504aee2d32c884208ddf26f3ac41e0b4e773ff514af210787c4
+ARG POSIX_VERSION=2.2.2
+ARG POSIX_SHA256=00a58c5d804c9adc99c3c3dc1b9f2246f4bb5f7337941440e0956f0e31c3b82b
+RUN set -eu; cd /tmp; \
+    base=https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/artifacts; \
+    curl -fsSLo general.tar.gz "$base/community-general-${GENERAL_VERSION}.tar.gz"; \
+    curl -fsSLo posix.tar.gz "$base/ansible-posix-${POSIX_VERSION}.tar.gz"; \
+    printf '%s  general.tar.gz\n%s  posix.tar.gz\n' "$GENERAL_SHA256" "$POSIX_SHA256" | sha256sum -c -; \
+    /opt/ansible/bin/ansible-galaxy collection install --offline --no-deps \
+        -p /usr/share/ansible/collections general.tar.gz posix.tar.gz; \
+    rm general.tar.gz posix.tar.gz; \
+    /opt/ansible/bin/ansible-doc -t module community.general.ufw ansible.posix.firewalld >/dev/null
+
 # Ansible wants a UTF-8 locale, and a home it can write to (the tests set
 # their own).
 ENV PATH=/opt/ansible/bin:${PATH} \
