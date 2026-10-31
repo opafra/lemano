@@ -15,7 +15,8 @@
 #
 #   full  the package manager's own check (dpkg --verify, rpm -Va), which
 #         reads every file of every package, at a low priority and in
-#         its own time budget (the default);
+#         its own time budget (the default), split by package over up
+#         to four processors;
 #   fast  only the files listed on the step's standard input (one path
 #         per line; the list may be long, and so is never passed in the
 #         environment or as an argument), whose digest is compared with the package database's:
@@ -221,12 +222,63 @@ verified=
 # The full check reads every package file: it runs at a low
 # priority, so as not to slow the host's own work.
 low=$(lemano_low_priority)
+
+# full_split ALL VERIFY...: the full check, in its time budget and at a
+# low priority. VERIFY (dpkg --verify, rpm -V) runs on the installed
+# packages, 64 at a time and as many runs at once as the host has
+# processors, up to 4: the same tool making the same checks, split by
+# package. Each run's output is line buffered (stdbuf), so the lines of
+# runs at the same time never mix. A run that fails (an exit status
+# beyond the one for differences found) fails the check (exit 2).
+# Without xargs -P or stdbuf, VERIFY runs once with ALL, its option for
+# every package (rpm's -a; empty for dpkg), as before.
+full_split() {
+	fs_all=$1
+	shift
+	fs_jobs=1
+	if command -v nproc >/dev/null 2>&1; then
+		fs_jobs=$(nproc 2>/dev/null) || fs_jobs=1
+	fi
+	case $fs_jobs in '' | *[!0-9]*) fs_jobs=1 ;; esac
+	[ "$fs_jobs" -le 4 ] || fs_jobs=4
+	if [ "$fs_jobs" -lt 2 ] || ! command -v stdbuf >/dev/null 2>&1 || ! stdbuf -oL true 2>/dev/null ||
+		! printf 'x\n' | xargs -r -P 2 -n 1 true >/dev/null 2>&1; then
+		# shellcheck disable=SC2086 # low and ALL are lists of words
+		lemano_with_timeout "$verify_time" $low "$@" $fs_all
+		return
+	fi
+	case $1 in
+	dpkg)
+		# Every package dpkg knows but those not installed, which have no
+		# file to check.
+		fs_pkgs=$(dpkg-query -W -f '${db:Status-Status}\t${binary:Package}\n' 2>/dev/null |
+			awk -F '\t' '$1 != "not-installed" { print $2 }') || return 2
+		;;
+	*) fs_pkgs=$(rpm -qa 2>/dev/null) || return 2 ;;
+	esac
+	# dpkg exits 1 when it found differences; rpm -V exits with the number
+	# of packages that differ, at most the 64 of one run.
+	case $1 in
+	dpkg) fs_max=1 ;;
+	*) fs_max=64 ;;
+	esac
+	fs_rc=0
+	# shellcheck disable=SC2016,SC2086 # expanded by the shell xargs runs; low is a list of words
+	printf '%s\n' "$fs_pkgs" | awk 'NF' |
+		LEMANO_VERIFY_MAX=$fs_max lemano_with_timeout "$verify_time" $low xargs -r -n 64 -P "$fs_jobs" \
+			sh -c '"$@"; r=$?; [ "$r" -le "$LEMANO_VERIFY_MAX" ] || exit 2' lemano-verify stdbuf -oL "$@" || fs_rc=$?
+	case $fs_rc in
+	0 | 124 | 137) return "$fs_rc" ;;
+	*) return 2 ;;
+	esac
+}
+
 case $adapter in
 debian)
 	rc=0
 	# shellcheck disable=SC2086 # low is a list of words
 	case $check in
-	full) out=$(lemano_with_timeout "$verify_time" $low dpkg --verify --verify-format rpm 2>/dev/null) || rc=$? ;;
+	full) out=$(full_split "" dpkg --verify --verify-format rpm 2>/dev/null) || rc=$? ;;
 	fast) out=$(fast_verify) || rc=$? ;;
 	*) out= ;;
 	esac
@@ -255,7 +307,7 @@ rhel)
 	rc=0
 	# shellcheck disable=SC2086 # low is a list of words
 	case $check in
-	full) out=$(lemano_with_timeout "$verify_time" $low rpm -Va 2>/dev/null) || rc=$? ;;
+	full) out=$(full_split -a rpm -V 2>/dev/null) || rc=$? ;;
 	fast) out=$(fast_verify) || rc=$? ;;
 	*) out= ;;
 	esac

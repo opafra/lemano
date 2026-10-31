@@ -81,6 +81,24 @@ func TestPackageFastMatchesFull(t *testing.T) {
 					t.Errorf("%s: %s reported changed after useradd", host, p)
 				}
 			}
+			// The full check, split by package over the processors, sees
+			// the watched files as the fast check did: nothing about them
+			// changes in its pass.
+			full2 := e.discover(0, host, "--full-package-check")
+			if full2.PackageCheck == nil || full2.PackageCheck.Mode != "full" {
+				t.Fatalf("--full-package-check: package check %+v, want full", full2.PackageCheck)
+			}
+			if o := full2.Objects; o != nil {
+				for _, p := range watched {
+					id := "File/" + p
+					if slices.Contains(o.Added, id) || slices.Contains(o.Removed, id) || slices.Contains(o.Changed, id) {
+						t.Errorf("%s: the full check sees %s otherwise than the fast check: %+v", host, p, o)
+					}
+				}
+			}
+			if st := e.records("File/" + edited)["File/"+edited]; st["packageModified"] != true {
+				t.Errorf("%s: after the full check, %s: %v; want packageModified", host, edited, st)
+			}
 		})
 	}
 }

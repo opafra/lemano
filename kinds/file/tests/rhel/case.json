@@ -1,7 +1,7 @@
 {
   "description": "RHEL family: owners from rpm's file lists, a changed configuration file, a mode change that is not a change of content, a missing configuration file, a file rpm could not check for lack of privilege, lines of rpm -Va that are not checks, a parked copy (kept as a file here: the engine attaches it), and the cronie spool",
   "tools": {
-    "rpm": { "args": { "-Va": { "stdout": "va.txt", "exit": 1 }, "-qa *": { "stdout": "files.txt" } }, "exit": 1 }
+    "rpm": { "args": { "-V -a": { "stdout": "va.txt", "exit": 1 }, "-qa *": { "stdout": "files.txt" } }, "exit": 1 }
   },
   "normalize": ["owner", "group", "mtime", "atime", "birthTime"]
 }
