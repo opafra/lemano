@@ -159,54 +159,15 @@ fi
 
 app_specific bootAppId bootIdRaw boot-id /proc/sys/kernel/random/boot_id
 
-# The first boot: the earliest time that marks it, with where it came
-# from. systemd writes /etc/machine-id at the first boot (empty or
-# "uninitialized" until then); cloud-init makes /var/lib/cloud/instance
-# and boot-finished for each instance it starts; the Debian installer
-# leaves /var/log/installer. A file's birth time is used, its
-# modification time only where the file system keeps no birth time. With
-# none of them, the fact is not sent and no object is taken for part of
-# the system image.
-first_boot=
-first_boot_source=
-# birth PATH: the birth time of PATH (not following a link), else its
-# modification time, in seconds; empty when neither can be read.
-birth() {
-	b_t=$(stat -c %W -- "${LEMANO_ROOT:-}$1" 2>/dev/null) || b_t=
-	case $b_t in
-	'' | 0 | -* | *[!0-9]*) b_t=$(stat -c %Y -- "${LEMANO_ROOT:-}$1" 2>/dev/null) || b_t= ;;
-	esac
-	case $b_t in
-	'' | 0 | *[!0-9]*) ;;
-	*) printf '%s' "$b_t" ;;
-	esac
-}
-# consider TIME SOURCE: keeps the earliest.
-consider() {
-	[ -n "$1" ] || return 0
-	if [ -z "$first_boot" ] || [ "$1" -lt "$first_boot" ]; then
-		first_boot=$1
-		first_boot_source=$2
-	fi
-}
-mid=$(head -n 1 "${LEMANO_ROOT:-}/etc/machine-id" 2>/dev/null) || mid=
-case $mid in
-'' | uninitialized) ;;
-*) consider "$(birth /etc/machine-id)" machine-id ;;
-esac
-unset mid
-for p in /var/lib/cloud/instance /var/lib/cloud/instance/boot-finished; do
-	if [ -e "${LEMANO_ROOT:-}$p" ] || [ -h "${LEMANO_ROOT:-}$p" ]; then
-		consider "$(birth "$p")" cloud-init
-	fi
-done
-if [ -d "${LEMANO_ROOT:-}/var/log/installer" ]; then
-	consider "$(birth /var/log/installer)" installer
+# The first boot (lemano_first_boot in the helper library). Without
+# anything that marks it, the fact is not sent and no object is taken for
+# part of the system image.
+fb=$(lemano_first_boot)
+if [ -n "$fb" ]; then
+	fact firstBoot "${fb%%	*}"
+	fact firstBootSource "${fb#*	}"
 fi
-if [ -n "$first_boot" ]; then
-	fact firstBoot "$first_boot"
-	fact firstBootSource "$first_boot_source"
-fi
+unset fb
 
 up=
 if [ -r /proc/uptime ]; then

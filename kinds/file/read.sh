@@ -585,11 +585,15 @@ tracked=$(
 )
 
 # The birth time of each file and link, where the file system keeps one
-# (stat prints 0 otherwise). find cannot print it.
+# (stat prints 0 otherwise; find cannot print it), and whether it was
+# made and last changed (content, or owner and mode) before the host's
+# first boot: such a file came with the system image. The modification
+# and change times are volatile or not kept; this says it once.
 births=
+first_boot=$(lemano_first_boot | cut -f 1)
 if [ -n "$paths" ]; then
 	births=$(printf '%s\n' "$paths" | awk -v root="$root" 'NF { print root $0 }' | tr '\n' '\0' |
-		xargs -0 stat -c 'B	%W	%n' -- 2>/dev/null) || :
+		xargs -0 stat -c 'B	%W	%Y	%Z	%n' -- 2>/dev/null) || :
 fi
 
 # 4. One object per path.
@@ -600,7 +604,7 @@ fi
 	printf '%s\n' "$owners"
 	printf '%s\n' "$hashes"
 	printf '%s\n' "$inventory"
-} | awk -F '\t' -v root="$root" -v adapter="$adapter" -v verify_ok="$verify_ok" "$lemano_awk"'
+} | awk -F '\t' -v root="$root" -v adapter="$adapter" -v verify_ok="$verify_ok" -v first_boot="$first_boot" "$lemano_awk"'
 	function after(s, n,   i) {
 		for (i = 0; i < n; i++) s = substr(s, index(s, "\t") + 1)
 		return s
@@ -642,7 +646,13 @@ fi
 		next
 	}
 	$1 == "X" { tracked[after($0, 1)] = 1; next }
-	$1 == "B" { if ($2 ~ /^[1-9][0-9]*$/) btime[substr(after($0, 2), length(root) + 1)] = $2; next }
+	$1 == "B" {
+		if ($2 !~ /^[1-9][0-9]*$/) next
+		p = substr(after($0, 4), length(root) + 1)
+		btime[p] = $2
+		if (first_boot != "" && $2 + 0 < first_boot + 0 && $3 + 0 < first_boot + 0 && $4 + 0 < first_boot + 0) image[p] = 1
+		next
+	}
 	$1 == "H" { hash[substr(after($0, 2), length(root) + 1)] = $2; next }
 	$1 == "N" { newline_names++; next }
 	$1 == "T" { if (last != "") lemano_o("File", last, "target", after($0, 1)); last = ""; next }
@@ -661,6 +671,7 @@ fi
 		lemano_o("File", p, "mtime", int($8))
 		lemano_o("File", p, "atime", int($9))
 		if (p in btime) lemano_o("File", p, "birthTime", btime[p])
+		if (p in image) lemano_o("File", p, "beforeFirstBoot", "true")
 		if (type == "file") {
 			lemano_o("File", p, "size", $7)
 			if (p in hash) lemano_o("File", p, "sha256", hash[p])

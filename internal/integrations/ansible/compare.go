@@ -476,13 +476,13 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 	case it.Kind == "File" && why == reasonUnowned:
 		unexplained := ""
 		if firstBoot > 0 {
-			b, ok := statusNumber(it, "birthTime")
-			mt, okM := statusNumber(it, "mtime")
-			switch {
-			case !ok || b <= 0:
-				unexplained = unexplainedFile
-			case int64(b) < firstBoot && okM && int64(mt) < firstBoot:
+			// The File kind compares the birth, modification and change
+			// times with the first boot on the host.
+			if before, _ := statusBool(it, "beforeFirstBoot"); before {
 				return false, reasonImageFile
+			}
+			if b, ok := statusNumber(it, "birthTime"); !ok || b <= 0 {
+				unexplained = unexplainedFile
 			}
 		}
 		if pkg := ex.scriptOf(it.ID); pkg != "" {

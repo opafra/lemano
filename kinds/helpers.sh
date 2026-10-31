@@ -18,6 +18,7 @@
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
 #   lemano_dnf_run ARG...                        run dnf from its cache, never as root
+#   lemano_first_boot                            the time of the first boot, and its source
 #   lemano_checkouts PLACE...                    version-control checkouts under PLACEs
 #   lemano_git_index FILE                        the entries of a git index
 #
@@ -205,6 +206,40 @@ lemano_dnf_run() {
 	[ "$lemano_dnf_uid" != 0 ] || return 125
 	lemano_dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$lemano_dnf_uid" --regid="$lemano_dnf_gid" --init-groups -- dnf -C -q --setopt=logfilelevel=0 "$@" 2>&1) || lemano_dnf_rc=$?
 	return "$lemano_dnf_rc"
+}
+
+# lemano_first_boot: prints the time of the host's first boot, in
+# seconds, a tab and what marks it, or nothing. The earliest of: the
+# birth of /etc/machine-id, which systemd writes at the first boot (empty
+# or "uninitialized" until then); cloud-init's /var/lib/cloud/instance
+# and its boot-finished, made for each instance it starts; the Debian
+# installer's /var/log/installer. A file's birth time is used, its
+# modification time only where the file system keeps no birth time.
+lemano_first_boot() {
+	lemano_fb=
+	lemano_fb_from=
+	lemano_fb_mid=$(head -n 1 "${LEMANO_ROOT:-}/etc/machine-id" 2>/dev/null) || lemano_fb_mid=
+	for lemano_fb_p in machine-id:/etc/machine-id cloud-init:/var/lib/cloud/instance \
+		cloud-init:/var/lib/cloud/instance/boot-finished installer:/var/log/installer; do
+		lemano_fb_src=${lemano_fb_p%%:*}
+		lemano_fb_path=${LEMANO_ROOT:-}${lemano_fb_p#*:}
+		if [ "$lemano_fb_src" = machine-id ]; then
+			case $lemano_fb_mid in '' | uninitialized) continue ;; esac
+		fi
+		[ -e "$lemano_fb_path" ] || [ -h "$lemano_fb_path" ] || continue
+		lemano_fb_t=$(stat -c %W -- "$lemano_fb_path" 2>/dev/null) || lemano_fb_t=
+		case $lemano_fb_t in
+		'' | 0 | -* | *[!0-9]*) lemano_fb_t=$(stat -c %Y -- "$lemano_fb_path" 2>/dev/null) || lemano_fb_t= ;;
+		esac
+		case $lemano_fb_t in '' | 0 | *[!0-9]*) continue ;; esac
+		if [ -z "$lemano_fb" ] || [ "$lemano_fb_t" -lt "$lemano_fb" ]; then
+			lemano_fb=$lemano_fb_t
+			lemano_fb_from=$lemano_fb_src
+		fi
+	done
+	if [ -n "$lemano_fb" ]; then
+		printf '%s\t%s\n' "$lemano_fb" "$lemano_fb_from"
+	fi
 }
 
 # lemano_checkouts PLACE...: prints one line per version-control checkout
