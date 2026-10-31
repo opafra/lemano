@@ -28,8 +28,8 @@ type ForgottenFolder struct {
 const reasonUnowned = "owned by no package"
 
 // minFolderFiles is the fewest files a folder needs to be shown as one
-// entry: a folder of one file is shown as that file.
-const minFolderFiles = 2
+// entry: a smaller folder is short enough to read file by file.
+const minFolderFiles = 10
 
 // groupFolders finds the folders of hc in which every object is a file
 // forgotten for being owned by no package, sets each such file's Folder
@@ -109,7 +109,7 @@ func groupFolders(hc *HostCheck, items []v1alpha1.ObjectItem) {
 		f.Size += sizeOf[p]
 	}
 	for i := range hc.Objects {
-		// A folder left with one file is shown as that file.
+		// A folder left with too few files is listed file by file.
 		if o := &hc.Objects[i]; o.Folder != "" && byFolder[o.Folder].Files < minFolderFiles {
 			o.Folder = ""
 		}

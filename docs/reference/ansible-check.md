@@ -140,7 +140,7 @@ the `not listed` line.
 | Sysctl | set in `/etc/sysctl.conf` or `/etc/sysctl.d` |
 | Mount | in `/etc/fstab` |
 
-A folder in which every file is owned by no package, and that holds
+A folder of at least 10 files in which every file is owned by no package, and that holds
 nothing else Lemano read (no file a package owns, the system writes or a
 task manages), is listed as one entry with its file count and total
 size, its highest such folder below the top level:
@@ -152,7 +152,7 @@ size, its highest such folder below the top level:
 Its files still count as forgotten. `--all-files` lists each of them,
 and the JSON then carries them with `folder` set; the JSON always lists
 the folders under `forgottenFolders` (`path`, `files`, `size` in bytes).
-A folder of a single file is listed as that file, and a file named like
+A folder of fewer than 10 such files is listed file by file, and a file named like
 a file of secrets (`.env`, a key file) is always listed on its own.
 
 ## Coverage

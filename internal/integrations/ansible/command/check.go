@@ -322,7 +322,7 @@ Flags:
       --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
       --all-files            list each file of a forgotten folder, not one entry for it
 
-A folder in which every file is owned by no package, and that holds
+A folder of at least 10 files, every one owned by no package, that holds
 nothing else Lemano read, is shown as one forgotten entry with its file
 count and size; --all-files lists its files.
 
