@@ -116,7 +116,10 @@ Codify replaces only the text of the value it changes, removes only the
 lines of the item it removes, and adds tasks or keys after the last entry
 of a list or mapping, at its indentation. It never writes a file back from
 its parsed form: comments, quoting, indentation and key order stay as you
-wrote them. Each edited YAML file is parsed again and must differ from the
+wrote them. A comment next to an edited value keeps its old words, so
+review the comments next to the values codify changed (for example
+`mode: '0600' # read by every user` keeps its comment). Each edited YAML
+file is parsed again and must differ from the
 original by the intended changes alone. Values on several lines, block
 scalars and flow lists (`[a, b]`) are not edited.
 
@@ -130,7 +133,12 @@ way. Lemano's own output and the patch follow the rules below.
 The content rules are those of `lemano diff` (see
 [security](../security.md)): the content of a file is shown, and written, only when every user on the
 host can read it, it is not a file of secrets (crontabs, sudoers files,
-`fstab`, authorized keys), it is text and it is stored. A forgotten file
+`fstab`, authorized keys), it is text and it is stored. The content of a
+drifted file that is not shown is still compared in memory with the
+role's side: the finding says "content changed (not shown: ...)" when it
+differs, "content not compared (not shown: ...)" when one side is not
+known, and nothing when it is the same (`contentChanged` in JSON is
+`true`, absent or `false`). A forgotten file
 whose content is not shown is added with its content as a variable left
 undefined (`{{ undef(hint=...) }}`) in the role's `defaults/main.yml`:
 set it yourself. With `--with-secrets`, it is written as an Ansible Vault

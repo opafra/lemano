@@ -174,11 +174,19 @@ For a drifted file a `copy` or `template` task writes, the report shows
 the content diff from what the task would write to what the host holds,
 as `lemano diff` shows it: only for a text file every user on the host
 can read that is not a file of secrets (crontabs, sudoers files, `fstab`,
-authorized keys); otherwise "content changed (not shown: ...)". The
-task's side is the role's file for a `copy` with `src:`, and for a
-`template` the content in Ansible's check-mode diff, which the callback
-plugin keeps only for such files; it is compared in memory and never
-stored.
+authorized keys). The content of any other file is not shown, but it is
+compared in memory with the task's side, and the report says
+"content changed (not shown: ...)" when it differs, "content not compared
+(not shown: ...)" when one side is not known, and nothing about content
+when it is the one the task writes (a file whose mode alone changed). The
+task's side is the role's file for a `copy` with `src:` (not one
+encrypted with Vault), and for a `template` the content in Ansible's
+check-mode diff, which the callback plugin keeps only for files whose
+content a diff shows, so a template of a hidden file is not compared; it
+is compared in memory and never stored, logged or written. In JSON,
+`contentChanged` is `true` or `false` when the two sides were compared
+and absent when they were not; `notShown` is set only when the content
+differs or was not compared.
 
 Of a task's other arguments, only those that name what it manages, the
 state it wants and what a file task sets are kept (`path`, `dest`,
