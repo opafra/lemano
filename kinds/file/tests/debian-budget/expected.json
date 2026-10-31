@@ -35,7 +35,6 @@
       "id": "/etc/default/ssh",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -115,7 +114,6 @@
       "id": "/etc/ld.so.conf.d/x86_64-linux-gnu.conf",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -172,7 +170,6 @@
       "id": "/etc/ssh/sshd_config",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -189,7 +186,6 @@
       "id": "/etc/sudoers",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0440",
         "mtime": "*",
@@ -220,7 +216,6 @@
       "id": "/usr/lib/tmpfiles.d/x.conf",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",

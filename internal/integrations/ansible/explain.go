@@ -117,6 +117,15 @@ func LoadExplainRules(dir string) ([]ExplainRule, error) {
 type Explain struct {
 	FirstBoot int64
 	Rules     []ExplainRule
+	// TimesRead is set when a fresh pass read the files' times for this
+	// comparison: ImageFiles are then the files no package owns that it
+	// found made and last changed before the first boot, and BirthTimes
+	// says whether the file system gave birth times at all. The times are
+	// volatile, never stored: without a fresh pass no file is taken for
+	// part of the image.
+	TimesRead  bool
+	ImageFiles map[string]bool
+	BirthTimes bool
 }
 
 // ExplainFrom returns the Explain of a host's facts and rules.

@@ -443,6 +443,7 @@ const (
 	// could not explain for lack of evidence: it stays listed.
 	unexplainedPackage = "; could not be explained: no first-install time an upgrade keeps"
 	unexplainedFile    = "; could not be explained: the file system keeps no birth time"
+	unexplainedNotRead = "; could not be explained: a file's times are read only when the check reads the host first (run without --no-refresh)"
 )
 
 // meaningfulAt is Meaningful with what explains more objects, the first
@@ -477,11 +478,14 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 		unexplained := ""
 		if firstBoot > 0 {
 			// The File kind compares the birth, modification and change
-			// times with the first boot on the host.
-			if before, _ := statusBool(it, "beforeFirstBoot"); before {
+			// times with the first boot on the host, in the check's own
+			// fresh pass: the times are volatile.
+			switch {
+			case !ex.TimesRead:
+				unexplained = unexplainedNotRead
+			case ex.ImageFiles[it.ID]:
 				return false, reasonImageFile
-			}
-			if b, ok := statusNumber(it, "birthTime"); !ok || b <= 0 {
+			case !ex.BirthTimes:
 				unexplained = unexplainedFile
 			}
 		}

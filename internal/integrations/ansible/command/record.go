@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -159,6 +160,13 @@ type RecordHostResult struct {
 	// package files' metadata, so the plugin starts that first full
 	// check in the background once the playbook ends.
 	FullCheckNeeded bool `json:"fullCheckNeeded,omitempty"`
+	// ImageFiles are the files no package owns that the pass found made
+	// and last changed before the host's first boot, and BirthTimes says
+	// whether the host's file system gave birth times at all. Both come
+	// from the pass's volatile values, which are never stored: a check
+	// reads them from its own fresh pass.
+	ImageFiles []string `json:"imageFiles,omitempty"`
+	BirthTimes bool     `json:"birthTimes,omitempty"`
 	// Reason says why the host was not recorded, or what went wrong;
 	// Fix what to do about it, when there is something to do.
 	Reason string `json:"reason,omitempty"`
@@ -461,6 +469,21 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 	}
 	out.NothingChanged = r.Result == v1alpha1.PassUnchanged
 	out.FullCheckNeeded = out.Recorded && r.PackageCheck != nil && r.PackageCheck.LastFull == nil
+	if out.Recorded && r.Volatile != nil {
+		for id, v := range r.Volatile.Objects {
+			p, ok := strings.CutPrefix(id, "File/")
+			if !ok {
+				continue
+			}
+			if _, has := v["birthTime"]; has {
+				out.BirthTimes = true
+			}
+			if b, _ := v["beforeFirstBoot"].(bool); b {
+				out.ImageFiles = append(out.ImageFiles, p)
+			}
+		}
+		sort.Strings(out.ImageFiles)
+	}
 	if r.Error != nil {
 		out.Reason, out.Fix = passFailure(r.Target, r.Error)
 	}

@@ -37,7 +37,6 @@
       "id": "/etc/app/code/.env",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -52,7 +51,6 @@
       "id": "/etc/app/code/new.txt",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -78,7 +76,6 @@
       "id": "/etc/app/meta/HEAD",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -93,7 +90,6 @@
       "id": "/etc/app/meta/config",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -108,7 +104,6 @@
       "id": "/etc/app/meta/index",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -123,7 +118,6 @@
       "id": "/etc/app/meta/packed-refs",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -182,7 +176,6 @@
       "id": "/etc/app4/meta/HEAD",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -197,7 +190,6 @@
       "id": "/etc/app4/meta/config",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -212,7 +204,6 @@
       "id": "/etc/app4/meta/index",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -227,7 +218,6 @@
       "id": "/etc/app4/meta/packed-refs",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",

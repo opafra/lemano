@@ -52,6 +52,10 @@ type stepCase struct {
 	// Modes maps a path under root/ to the permission bits it gets, in
 	// octal; other files get 0644 and directories 0755.
 	Modes map[string]string `json:"modes"`
+	// Times maps a path under root/ to the access and modification time
+	// it gets (RFC 3339); a file's birth and change times are when the
+	// test made it.
+	Times map[string]string `json:"times"`
 	// Hide lists basic tools left out of PATH, to test a host without
 	// them.
 	Hide []string `json:"hide"`
@@ -220,6 +224,15 @@ func execStepCase(t *testing.T, set *Set, k *Kind, dir string) (stepCase, []byte
 			}
 		}
 		if err := os.Chmod(filepath.Join(root, filepath.FromSlash(p)), fm); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for p, ts := range c.Times {
+		tm, err := time.Parse(time.RFC3339, ts)
+		if err != nil {
+			t.Fatalf("time of %s: %v", p, err)
+		}
+		if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(p)), tm, tm); err != nil {
 			t.Fatal(err)
 		}
 	}

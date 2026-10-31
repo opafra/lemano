@@ -102,6 +102,21 @@ func explainRules() ([]ansible.ExplainRule, string) {
 	return append(rules, mine...), ""
 }
 
+// explainFor is what explains a host's objects: its facts, the rules of
+// package scripts, and the files its fresh pass found from the image.
+func explainFor(facts *v1alpha1.Facts, rules []ansible.ExplainRule, read map[string]RecordHostResult, host string) ansible.Explain {
+	ex := ansible.ExplainFrom(facts, rules)
+	if r, ok := read[host]; ok && r.Recorded {
+		ex.TimesRead = true
+		ex.BirthTimes = r.BirthTimes
+		ex.ImageFiles = map[string]bool{}
+		for _, p := range r.ImageFiles {
+			ex.ImageFiles[p] = true
+		}
+	}
+	return ex
+}
+
 // targetFacts returns the facts of the latest generation of the target
 // named, or nil.
 func targetFacts(targets []v1alpha1.Target, name string) *v1alpha1.Facts {
@@ -319,7 +334,7 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 			diff = d
 		}
 		byHost[h.Host] = h.Tasks
-		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, ansible.ExplainFrom(targetFacts(list.Items, target), rules)))
+		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, explainFor(targetFacts(list.Items, target), rules, read, h.Host)))
 	}
 	if req.Selection == "" {
 		report.Roles = ansible.RolesCoverage(byHost)

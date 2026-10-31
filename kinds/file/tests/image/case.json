@@ -1,0 +1,12 @@
+{
+  "description": "The first boot, from the time systemd wrote /etc/machine-id (here in the future, so that files made by the test are older): a file no package owns that was made and last changed before it is beforeFirstBoot; one changed after it is not; a file a package owns carries no time evidence",
+  "tools": {
+    "dpkg": { "args": { "--verify*": { "stdout": "verify.txt" } }, "exit": 2 },
+    "dpkg-query": { "stdout": "owners.txt" }
+  },
+  "times": {
+    "etc/machine-id": "2099-01-01T00:00:00Z",
+    "etc/app/changed.conf": "2100-01-01T00:00:00Z"
+  },
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"]
+}

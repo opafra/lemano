@@ -26,7 +26,6 @@
       "id": "/etc/app/app.conf",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -52,7 +51,6 @@
       "id": "/etc/app/passwd",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -69,7 +67,6 @@
       "id": "/usr/bin/link",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0777",
         "mtime": "*",
@@ -85,7 +82,6 @@
       "id": "/usr/lib/app/data",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",

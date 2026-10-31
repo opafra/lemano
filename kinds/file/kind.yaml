@@ -15,8 +15,11 @@ readFrom: path
 
 fields:
   # Reading a file changes its access time, and saving it unchanged
-  # changes its modification time: neither says the file changed.
-  volatile: [mtime, atime]
+  # changes its modification time: neither says the file changed. Writing
+  # a file again with the same content (as useradd does with /etc/passwd)
+  # gives it a new birth time and makes it newer than the first boot:
+  # neither is a change of the file either.
+  volatile: [mtime, atime, birthTime, beforeFirstBoot]
 
 adapters:
   any:

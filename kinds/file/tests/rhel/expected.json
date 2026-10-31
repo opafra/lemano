@@ -26,7 +26,6 @@
       "id": "/etc/dnf/dnf.conf",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -43,7 +42,6 @@
       "id": "/etc/machine-id",
       "status": {
         "atime": "*",
-        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",

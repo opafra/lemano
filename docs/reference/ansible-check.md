@@ -142,15 +142,20 @@ the `not listed` line.
 | Checkout | always; an `ansible.builtin.git` task with the same `dest` manages it. The files its index tracks belong to it and are not listed; its untracked and ignored files are files like any other |
 
 **Part of the system image.** When the host's first boot is known (the
-`firstBoot` fact: the birth of `/etc/machine-id`, cloud-init's instance
-folder or the Debian installer's log folder, the earliest of them), a
+`firstBoot` fact, the earliest of: when systemd wrote the ID into
+`/etc/machine-id`, its modification time, since an image ships the file
+empty; the creation of cloud-init's instance folder or its
+`boot-finished`; the creation of the Debian installer's log folder), a
 package installed by hand whose first install is before it, and a file
-owned by no package that was created and last changed before it, came
-with the image: they are counted, not listed. The first install comes
-only from evidence an upgrade keeps (dpkg's logs, the birth of the
-package's folder in `/usr/share/doc`, dnf's history), the creation from
-the file's birth time. Without such evidence the object stays listed,
-with "could not be explained" and the reason.
+owned by no package that was created and last changed (content, owner or
+mode) before it, came with the image: they are counted, not listed. The
+first install comes only from evidence an upgrade keeps (dpkg's logs,
+the birth of the package's folder in `/usr/share/doc`, dnf's history).
+A file's times are compared on the host by the check's own fresh pass;
+they are not stored, since writing a file again with the same content
+changes them. Without such evidence (no birth times on the file system,
+or a check with `--no-refresh`) the object stays listed, with "could
+not be explained" and the reason.
 
 **Made by a package's scripts.** Some files no package owns are written
 by a package's own scripts (the console font cache of console-setup, the

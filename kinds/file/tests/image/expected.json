@@ -1,0 +1,89 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app/changed.conf",
+      "status": {
+        "atime": "*",
+        "birthTime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "8145ffb7ae49189a29786d78eb695e736fcb0834b0d93195ad8137160ca8b4a9",
+        "size": 6,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/old.conf",
+      "status": {
+        "atime": "*",
+        "beforeFirstBoot": true,
+        "birthTime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "cb78bd8a17f7b751fe0d4663366dcbc257204033ef7ddd64b1f2969573b5b2e2",
+        "size": 6,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/owned.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "package",
+        "packageModified": false,
+        "packageOwner": "tool",
+        "sha256": "167711498f821de1acfe86ca5b350d0b09124a0049f8d980d92522d4077bbf98",
+        "size": 6,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/machine-id",
+      "status": {
+        "atime": "*",
+        "birthTime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "none",
+        "sha256": "6ed6653dba3d6aee8110c6e23de37f15c609b8a6e29aa164d1acace604e5cb7e",
+        "size": 33,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

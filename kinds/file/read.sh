@@ -670,8 +670,9 @@ fi
 		lemano_o("File", p, "mode", mode)
 		lemano_o("File", p, "mtime", int($8))
 		lemano_o("File", p, "atime", int($9))
-		if (p in btime) lemano_o("File", p, "birthTime", btime[p])
-		if (p in image) lemano_o("File", p, "beforeFirstBoot", "true")
+		# Only for a file no package owns, the one the image rule reads.
+		if (adapter != "none" && !(p in owner) && (p in btime)) lemano_o("File", p, "birthTime", btime[p])
+		if (adapter != "none" && !(p in owner) && (p in image)) lemano_o("File", p, "beforeFirstBoot", "true")
 		if (type == "file") {
 			lemano_o("File", p, "size", $7)
 			if (p in hash) lemano_o("File", p, "sha256", hash[p])

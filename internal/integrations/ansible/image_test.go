@@ -22,18 +22,6 @@ func TestSystemImage(t *testing.T) {
 		}
 		return obj("Package", "p", st)
 	}
-	// The File kind says on the host whether the file was made and last
-	// changed before the first boot.
-	file := func(birth float64, before bool) v1alpha1.ObjectItem {
-		st := map[string]any{"type": "file", "ownership": "none"}
-		if birth > 0 {
-			st["birthTime"] = birth
-		}
-		if before {
-			st["beforeFirstBoot"] = true
-		}
-		return obj("File", "/etc/x.conf", st)
-	}
 	tests := []struct {
 		name      string
 		it        v1alpha1.ObjectItem
@@ -45,10 +33,6 @@ func TestSystemImage(t *testing.T) {
 		{"package after the first boot", pkg(boot + 600), boot, true, reasonManual},
 		{"package with no first-install time", pkg(0), boot, true, reasonManual + unexplainedPackage},
 		{"package with no first boot", pkg(boot - 86400), 0, true, reasonManual},
-		{"file from the image", file(boot-86400, true), boot, false, reasonImageFile},
-		{"file changed or made after the first boot", file(boot-86400, false), boot, true, reasonUnowned},
-		{"file with no birth time", file(0, false), boot, true, reasonUnowned + unexplainedFile},
-		{"file with no first boot", file(boot-86400, true), 0, true, reasonUnowned},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,6 +41,27 @@ func TestSystemImage(t *testing.T) {
 				t.Errorf("meaningfulAt = %v %q, want %v %q", listed, reason, tt.listed, tt.reason)
 			}
 		})
+	}
+	// A file: the check's fresh pass says, from the volatile times read on
+	// the host, which files no package owns came with the image.
+	file := obj("File", "/etc/x.conf", map[string]any{"type": "file", "ownership": "none"})
+	image := map[string]bool{"/etc/x.conf": true}
+	for _, tt := range []struct {
+		name   string
+		ex     Explain
+		listed bool
+		reason string
+	}{
+		{"file from the image", Explain{FirstBoot: boot, TimesRead: true, BirthTimes: true, ImageFiles: image}, false, reasonImageFile},
+		{"file changed or made after the first boot", Explain{FirstBoot: boot, TimesRead: true, BirthTimes: true}, true, reasonUnowned},
+		{"file system with no birth time", Explain{FirstBoot: boot, TimesRead: true}, true, reasonUnowned + unexplainedFile},
+		{"no fresh pass", Explain{FirstBoot: boot, ImageFiles: image}, true, reasonUnowned + unexplainedNotRead},
+		{"no first boot", Explain{TimesRead: true, BirthTimes: true, ImageFiles: image}, true, reasonUnowned},
+	} {
+		listed, reason := meaningfulAt(&file, nil, newExplainer(tt.ex, nil))
+		if listed != tt.listed || reason != tt.reason {
+			t.Errorf("%s: meaningfulAt = %v %q, want %v %q", tt.name, listed, reason, tt.listed, tt.reason)
+		}
 	}
 	// Compare counts them by reason, and the folder rule still sees an
 	// unexplained file as owned by no package.
