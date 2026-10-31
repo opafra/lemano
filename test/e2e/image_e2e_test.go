@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/integrations/ansible/command"
 )
 
@@ -55,12 +56,35 @@ esac
 EOF
 chmod 0755 /usr/local/bin/docker
 apt-mark showmanual | grep -qx %[1]s`, imagePackage, imageDir))
-	r.discover()
-
-	facts := r.e.target(r.name)
-	t.Logf("first boot: %+v", facts)
-
-	req := fmt.Sprintf(`{"playbooks":["site.yml"],"hosts":[{"host":%q,"tasks":[{"name":"Write the host name","action":"ansible.builtin.copy","args":{"dest":"/etc/hostname"}}]}]}`, r.name)
+	// The pass a check takes first: its volatile values say which files
+	// came with the image, as the plugin hands them back to the check.
+	out := decode[v1alpha1.DiscoverResponse](t, r.e.expect(0, "discover", r.name, "-f", r.e.targetsDir, "-o", "json"))
+	if len(out.Results) != 1 || out.Results[0].Volatile == nil {
+		t.Fatalf("discover: %+v", out.Results)
+	}
+	var image []string
+	birth := false
+	for id, v := range out.Results[0].Volatile.Objects {
+		p, ok := strings.CutPrefix(id, "File/")
+		if !ok {
+			continue
+		}
+		if _, has := v["birthTime"]; has {
+			birth = true
+		}
+		if b, _ := v["beforeFirstBoot"].(bool); b {
+			image = append(image, p)
+		}
+	}
+	// Times are never stored: the record of a file holds none.
+	if recs := r.e.records("File//etc/environment"); recs["File//etc/environment"]["birthTime"] != nil {
+		t.Errorf("a file's birth time is stored: %v", recs["File//etc/environment"])
+	}
+	read, err := json.Marshal([]command.RecordHostResult{{Host: r.name, Target: r.name, Recorded: true, ImageFiles: image, BirthTimes: birth}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := fmt.Sprintf(`{"playbooks":["site.yml"],"read":%s,"hosts":[{"host":%q,"tasks":[{"name":"Write the host name","action":"ansible.builtin.copy","args":{"dest":"/etc/hostname"}}]}]}`, read, r.name)
 	end := func(format ...string) string {
 		t.Helper()
 		args := append([]string{"ansible", "check-results", "end"}, format...)
