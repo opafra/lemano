@@ -80,7 +80,15 @@ apt-mark showmanual | grep -qx %[1]s`, imagePackage, imageDir))
 	if recs := r.e.records("File//etc/environment"); recs["File//etc/environment"]["birthTime"] != nil {
 		t.Errorf("a file's birth time is stored: %v", recs["File//etc/environment"])
 	}
-	read, err := json.Marshal([]command.RecordHostResult{{Host: r.name, Target: r.name, Recorded: true, ImageFiles: image, BirthTimes: birth}})
+	// The first boot comes with the pass too, never stored.
+	fb, _ := out.Results[0].Volatile.Facts["firstBoot"].(float64)
+	if fb <= 0 {
+		t.Fatalf("the pass reports no first boot: %v", out.Results[0].Volatile.Facts)
+	}
+	if facts := r.e.target(r.name); strings.Contains(fmt.Sprint(facts), "firstBoot") {
+		t.Errorf("the target's stored facts hold the first boot: %+v", facts)
+	}
+	read, err := json.Marshal([]command.RecordHostResult{{Host: r.name, Target: r.name, Recorded: true, ImageFiles: image, BirthTimes: birth, FirstBoot: int64(fb)}})
 	if err != nil {
 		t.Fatal(err)
 	}
