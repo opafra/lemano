@@ -34,6 +34,9 @@ type yamlEditKind int
 const (
 	// editReplace replaces a scalar's value.
 	editReplace yamlEditKind = iota
+	// editVault replaces a one-line scalar by an Ansible Vault value,
+	// given as the encrypted text.
+	editVault
 	// editDelete removes an item of a block list.
 	editDelete
 	// editAppend adds items to the end of a block list, or keys to the
@@ -55,6 +58,10 @@ type yamlEdit struct {
 type splice struct {
 	start, end int
 	text       string
+	// want, when set, is the value the edited node holds once the text is
+	// parsed again, if it is not the edit's own value: a block scalar
+	// takes the trailing line breaks its chomping indicator allows.
+	want *string
 }
 
 // applyYAMLEdits applies edits to src and returns the new file, or an
@@ -71,7 +78,8 @@ func applyYAMLEdits(src []byte, edits []yamlEdit) ([]byte, error) {
 	root := doc.Content[0]
 	lines := lineStarts(src)
 	var sps []splice
-	for _, e := range edits {
+	eff := slices.Clone(edits) // the edits as they read back
+	for i, e := range edits {
 		n, parent, err := nodeAt(root, e.Path)
 		if err != nil {
 			return nil, err
@@ -80,6 +88,8 @@ func applyYAMLEdits(src []byte, edits []yamlEdit) ([]byte, error) {
 		switch e.Kind {
 		case editReplace:
 			sp, err = replaceSplice(src, lines, n, e.Value)
+		case editVault:
+			sp, err = vaultSplice(src, lines, n, parent, e.Value)
 		case editDelete:
 			sp, err = deleteSplice(src, lines, parent, n)
 		case editAppend:
@@ -87,6 +97,9 @@ func applyYAMLEdits(src []byte, edits []yamlEdit) ([]byte, error) {
 		}
 		if err != nil {
 			return nil, err
+		}
+		if sp.want != nil {
+			eff[i].Value = *sp.want
 		}
 		sps = append(sps, sp)
 	}
@@ -104,7 +117,7 @@ func applyYAMLEdits(src []byte, edits []yamlEdit) ([]byte, error) {
 	for _, sp := range sps {
 		out = slices.Concat(out[:sp.start], []byte(sp.text), out[sp.end:])
 	}
-	if err := verifyYAMLEdits(root, out, edits); err != nil {
+	if err := verifyYAMLEdits(root, out, eff); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -186,7 +199,7 @@ func project(n *yaml.Node) any {
 func mutate(v any, e yamlEdit) (any, error) {
 	if len(e.Path) == 0 {
 		switch e.Kind {
-		case editReplace:
+		case editReplace, editVault:
 			return e.Value, nil
 		case editAppend:
 			var doc yaml.Node
@@ -315,7 +328,10 @@ func lineEnd(src []byte, off int) int {
 // replaceSplice replaces a scalar's text by value, in the scalar's own
 // style.
 func replaceSplice(src []byte, lines []int, n *yaml.Node, value string) (splice, error) {
-	if n.Kind != yaml.ScalarNode || n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 || n.Tag == "!vault" {
+	if n.Kind == yaml.ScalarNode && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 && n.Tag != "!vault" {
+		return blockSplice(src, lines, n, value)
+	}
+	if n.Kind != yaml.ScalarNode || n.Tag == "!vault" {
 		return splice{}, fmt.Errorf("%w: the value is not a one-line scalar", errNotEditable)
 	}
 	if strings.ContainsAny(value, "\n\r") || strings.ContainsFunc(value, func(r rune) bool { return r < 0x20 && r != '\t' }) {
@@ -334,13 +350,13 @@ func replaceSplice(src []byte, lines []int, n *yaml.Node, value string) (splice,
 		if span < 0 {
 			return splice{}, fmt.Errorf("%w: a quoted value spread on several lines", errNotEditable)
 		}
-		return splice{start, start + span, `"` + escapeDouble(value) + `"`}, nil
+		return splice{start: start, end: start + span, text: `"` + escapeDouble(value) + `"`}, nil
 	case n.Style&yaml.SingleQuotedStyle != 0:
 		span = quotedEnd(text, '\'')
 		if span < 0 {
 			return splice{}, fmt.Errorf("%w: a quoted value spread on several lines", errNotEditable)
 		}
-		return splice{start, start + span, "'" + strings.ReplaceAll(value, "'", "''") + "'"}, nil
+		return splice{start: start, end: start + span, text: "'" + strings.ReplaceAll(value, "'", "''") + "'"}, nil
 	}
 	// A plain scalar ends at a comment, at the end of the line, or in a
 	// flow collection at a comma or a closing bracket.
@@ -369,7 +385,7 @@ func replaceSplice(src []byte, lines []int, n *yaml.Node, value string) (splice,
 	if !plainSafe(value) && (!boolWord(n.Value) || !boolWord(value)) {
 		repl = `"` + escapeDouble(value) + `"`
 	}
-	return splice{start, start + span, repl}, nil
+	return splice{start: start, end: start + span, text: repl}, nil
 }
 
 // quotedEnd returns the length of the quoted scalar text starts with,
@@ -444,7 +460,7 @@ func deleteSplice(src []byte, lines []int, seq, item *yaml.Node) (splice, error)
 			end = min(le+1, len(src))
 		}
 	}
-	return splice{start, end, ""}, nil
+	return splice{start: start, end: end}, nil
 }
 
 // itemEnd returns the offset just after the last line of the item of a
@@ -514,5 +530,5 @@ func appendSplice(src []byte, lines []int, n *yaml.Node, text string) (splice, e
 		}
 		b.WriteString(l)
 	}
-	return splice{end, end, b.String()}, nil
+	return splice{start: end, end: end, text: b.String()}, nil
 }

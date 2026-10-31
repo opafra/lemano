@@ -136,9 +136,10 @@ func TestYAMLEditRefuses(t *testing.T) {
 		src  string
 		edit yamlEdit
 	}{
-		"a block scalar":     {"msg: |\n  hello\n", yamlEdit{Kind: editReplace, Path: []any{"msg"}, Value: "x"}},
-		"a flow list item":   {"name: [a, b]\n", yamlEdit{Kind: editDelete, Path: []any{"name", 0}}},
-		"a value on 2 lines": {"msg: hello\n  world\n", yamlEdit{Kind: editReplace, Path: []any{"msg"}, Value: "x"}},
+		"an indented block":             {"msg: |2\n  hello\n", yamlEdit{Kind: editReplace, Path: []any{"msg"}, Value: "x"}},
+		"two lines in a one-line value": {"msg: hello\n", yamlEdit{Kind: editReplace, Path: []any{"msg"}, Value: "x\ny"}},
+		"a flow list item":              {"name: [a, b]\n", yamlEdit{Kind: editDelete, Path: []any{"name", 0}}},
+		"a value on 2 lines":            {"msg: hello\n  world\n", yamlEdit{Kind: editReplace, Path: []any{"msg"}, Value: "x"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := applyYAMLEdits([]byte(c.src), []yamlEdit{c.edit}); !errors.Is(err, errNotEditable) {
