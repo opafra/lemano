@@ -83,6 +83,25 @@ func readByHost(hs []RecordHostResult) map[string]RecordHostResult {
 	return m
 }
 
+// explainRules returns the rules of package scripts: Lemano's own, then
+// the user's, from lemano/explain/*.yaml in the user's configuration
+// folder. User rules that cannot be read are left out, with a warning.
+func explainRules() ([]ansible.ExplainRule, string) {
+	rules, err := ansible.BuiltinExplainRules()
+	if err != nil {
+		return nil, "the rules of package scripts could not be read: " + err.Error()
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return rules, ""
+	}
+	mine, err := ansible.LoadExplainRules(filepath.Join(dir, "lemano", "explain"))
+	if err != nil {
+		return rules, "your rules of package scripts are left out: " + err.Error()
+	}
+	return append(rules, mine...), ""
+}
+
 // targetFacts returns the facts of the latest generation of the target
 // named, or nil.
 func targetFacts(targets []v1alpha1.Target, name string) *v1alpha1.Facts {
@@ -256,6 +275,10 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 		return nil, storeError(err)
 	}
 	report := &CheckReport{Playbooks: req.Playbooks, Selection: req.Selection, Hosts: []ansible.HostCheck{}}
+	rules, warning := explainRules()
+	if warning != "" {
+		report.Warnings = append(report.Warnings, warning)
+	}
 	if report.Playbooks == nil {
 		report.Playbooks = []string{}
 	}
@@ -296,7 +319,7 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 			diff = d
 		}
 		byHost[h.Host] = h.Tasks
-		report.Hosts = append(report.Hosts, ansible.CompareWithFacts(h.Host, objs, h.Tasks, diff, req.Selection, targetFacts(list.Items, target)))
+		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, ansible.ExplainFrom(targetFacts(list.Items, target), rules)))
 	}
 	if req.Selection == "" {
 		report.Roles = ansible.RolesCoverage(byHost)

@@ -50,7 +50,7 @@ func TestSystemImage(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			listed, reason := meaningfulAt(&tt.it, nil, tt.firstBoot)
+			listed, reason := meaningfulAt(&tt.it, nil, newExplainer(Explain{FirstBoot: tt.firstBoot}, nil))
 			if listed != tt.listed || reason != tt.reason {
 				t.Errorf("meaningfulAt = %v %q, want %v %q", listed, reason, tt.listed, tt.reason)
 			}
@@ -60,7 +60,7 @@ func TestSystemImage(t *testing.T) {
 	// unexplained file as owned by no package.
 	objs := &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{pkg(boot - 86400), pkg(boot + 600)}}
 	objs.Items[1].ID = "q"
-	hc := CompareWithFacts("web1", objs, nil, nil, "", &v1alpha1.Facts{FirstBoot: &v1alpha1.FirstBoot{Time: boot, Source: "machine-id"}})
+	hc := CompareExplained("web1", objs, nil, nil, "", ExplainFrom(&v1alpha1.Facts{FirstBoot: &v1alpha1.FirstBoot{Time: boot, Source: "machine-id"}}, nil))
 	if hc.Counts.Forgotten != 1 || len(hc.NotListed) != 1 || hc.NotListed[0].Reason != reasonImagePackage {
 		t.Errorf("forgotten %d, not listed %+v", hc.Counts.Forgotten, hc.NotListed)
 	}

@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Files that packages' own scripts write, which no package owns. Each rule
+# names a package and the files its scripts generate; it applies only on
+# a host where that package is installed. A file it explains is counted,
+# not listed, as made by that package. Globs follow path.Match: "*"
+# matches within one path segment.
+#
+# More rules can be added in files of the user's configuration folder
+# (lemano/explain/*.yaml under $XDG_CONFIG_HOME, ~/.config by default), in
+# the same format. A rule names a package, never a server.
+
+format: 1
+rules:
+  # AppArmor's local overrides: the empty stub of each profile, which the
+  # scripts of the packages that ship profiles create.
+  - package: apparmor
+    files: [/etc/apparmor.d/local/*]
+  # The console font and keyboard map setupcon caches.
+  - package: console-setup
+    files: [/etc/console-setup/cached_*]
+  # The list of enabled certificates, written from the debconf answers.
+  - package: ca-certificates
+    files: [/etc/ca-certificates.conf]
+  # The keyboard settings, written from the debconf answers.
+  - package: keyboard-configuration
+    files: [/etc/default/keyboard]
+  # cloud-init's settings from the debconf answers (its data sources).
+  - package: cloud-init
+    files: [/etc/cloud/cloud.cfg.d/90_dpkg.cfg]
+  # The copy of resolv.conf systemd-resolved keeps when it replaces it.
+  - package: systemd-resolved
+    files: [/etc/.resolv.conf.systemd-resolved.bak]

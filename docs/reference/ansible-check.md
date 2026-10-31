@@ -152,6 +152,26 @@ package's folder in `/usr/share/doc`, dnf's history), the creation from
 the file's birth time. Without such evidence the object stays listed,
 with "could not be explained" and the reason.
 
+**Made by a package's scripts.** Some files no package owns are written
+by a package's own scripts (the console font cache of console-setup, the
+keyboard settings of keyboard-configuration). Lemano ships rules that
+name a package and the globs of such files; a rule applies only when its
+package is installed, and a file it matches is counted as made by that
+package. Add your own rules in `lemano/explain/*.yaml` under your
+configuration folder (`$XDG_CONFIG_HOME`, `~/.config` by default):
+
+```yaml
+format: 1
+rules:
+  - package: myagent
+    files: [/etc/myagent/state-*]
+```
+
+**Added next to a package's files.** A file no package owns, in a folder
+whose other files one package owns (`/etc/nginx/conf.d/site.conf`), is
+still listed, as added next to the files of that package; with several
+packages owning files there, no package is named.
+
 A folder of at least 10 files in which every file is owned by no package, and that holds
 nothing else Lemano read (no file a package owns, the system writes or a
 task manages), is listed as one entry with its file count and total

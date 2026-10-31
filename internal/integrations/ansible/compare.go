@@ -144,18 +144,18 @@ var stateRank = map[string]int{StateInSync: 0, StateDrifted: 1, StateMissing: 2}
 // (SelectionTags, SelectionStart): objects no task names are then only
 // counted, with that reason, and coverage is not computed.
 func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff, selection string) HostCheck {
-	return CompareWithFacts(host, objs, tasks, diff, selection, nil)
+	return CompareExplained(host, objs, tasks, diff, selection, Explain{})
 }
 
-// CompareWithFacts is Compare with the host's facts, which explain more
-// objects: with the time of its first boot, a package first installed
-// and a file created and last changed before it are part of the system
-// image, counted and not listed.
-func CompareWithFacts(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff, selection string, facts *v1alpha1.Facts) HostCheck {
-	var firstBoot int64
-	if facts != nil && facts.FirstBoot != nil {
-		firstBoot = facts.FirstBoot.Time
-	}
+// CompareExplained is Compare with what explains more objects, in the
+// order of the chain: with the time of the host's first boot, a package
+// first installed and a file created and last changed before it are part
+// of the system image; a file a rule says a package's scripts make is
+// that package's; an unowned file in a folder of one package's files is
+// still listed, as added next to them. What is explained is counted, not
+// listed.
+func CompareExplained(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff, selection string, explain Explain) HostCheck {
+	ex := newExplainer(explain, objs.Items)
 	hc := HostCheck{Host: host, Target: objs.Target, Generation: objs.Generation, Objects: []CheckedObject{}}
 	byID := map[string]*v1alpha1.ObjectItem{}
 	for i := range objs.Items {
@@ -242,7 +242,7 @@ func CompareWithFacts(host string, objs *v1alpha1.ObjectList, tasks []TaskResult
 	for i := range objs.Items {
 		it := &objs.Items[i]
 		id := it.Kind + "/" + it.ID
-		meaningful, reason := meaningfulAt(it, byID, firstBoot)
+		meaningful, reason := meaningfulAt(it, byID, ex)
 		if o, ok := got[id]; ok {
 			if meaningful || o.Part {
 				hc.Meaningful++
@@ -432,7 +432,7 @@ var noLoginShells = []string{"", "/usr/sbin/nologin", "/sbin/nologin", "/bin/fal
 // forgotten, and why; or, when it is not, the reason it is only counted.
 // byID holds the generation's objects, by "Kind/identity".
 func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (bool, string) {
-	return meaningfulAt(it, byID, 0)
+	return meaningfulAt(it, byID, newExplainer(Explain{}, nil))
 }
 
 // Reasons of the system-image rule.
@@ -445,18 +445,27 @@ const (
 	unexplainedFile    = "; could not be explained: the file system keeps no birth time"
 )
 
-// meaningfulAt is Meaningful with the time of the host's first boot, in
-// seconds; 0 when it is not known, which turns the system-image rule
-// off. Only evidence an upgrade or a copy does not move counts: a
-// package's first install (dpkg's logs, its documentation folder, dnf's
-// history), a file's birth time. Without it the object stays listed.
-func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem, firstBoot int64) (bool, string) {
+// meaningfulAt is Meaningful with what explains more objects, the first
+// rule that explains one winning:
+//
+//   - the system image, with the time of the host's first boot (0 when
+//     not known turns it off). Only evidence an upgrade or a copy does
+//     not move counts: a package's first install (dpkg's logs, its
+//     documentation folder, dnf's history), a file's birth time. Without
+//     it the object says it could not be explained, if no later rule
+//     explains it;
+//   - a package's scripts, for a file a rule names and whose package is
+//     installed;
+//   - a file added next to the files of one package is still listed,
+//     with that package named.
+func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem, ex *explainer) (bool, string) {
 	m, why := meaningfulKind(it, byID)
-	if !m || firstBoot <= 0 {
+	if !m {
 		return m, why
 	}
+	firstBoot := ex.FirstBoot
 	switch {
-	case it.Kind == "Package" && why == reasonManual:
+	case it.Kind == "Package" && why == reasonManual && firstBoot > 0:
 		t, ok := statusNumber(it, "firstInstalled")
 		if !ok || t <= 0 {
 			return true, why + unexplainedPackage
@@ -465,17 +474,34 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 			return false, reasonImagePackage
 		}
 	case it.Kind == "File" && why == reasonUnowned:
-		b, ok := statusNumber(it, "birthTime")
-		if !ok || b <= 0 {
-			return true, why + unexplainedFile
+		unexplained := ""
+		if firstBoot > 0 {
+			b, ok := statusNumber(it, "birthTime")
+			mt, okM := statusNumber(it, "mtime")
+			switch {
+			case !ok || b <= 0:
+				unexplained = unexplainedFile
+			case int64(b) < firstBoot && okM && int64(mt) < firstBoot:
+				return false, reasonImageFile
+			}
 		}
-		mt, okM := statusNumber(it, "mtime")
-		if int64(b) < firstBoot && okM && int64(mt) < firstBoot {
-			return false, reasonImageFile
+		if pkg := ex.scriptOf(it.ID); pkg != "" {
+			return false, reasonScriptOf + pkg
 		}
+		if pkg := ex.addedTo(it.ID); pkg != "" {
+			why += reasonAddedTo + pkg
+		}
+		return true, why + unexplained
 	}
 	return m, why
 }
+
+// Reasons of the package-script rule and of a file added next to a
+// package's files.
+const (
+	reasonScriptOf = "made by the scripts of the package "
+	reasonAddedTo  = ", added next to the files of the package "
+)
 
 // reasonManual is the reason a package installed by hand is listed.
 const reasonManual = "installed by hand (not as a dependency)"
