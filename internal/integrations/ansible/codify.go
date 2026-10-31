@@ -135,6 +135,9 @@ type codifier struct {
 	hostVars map[string][]kv
 	// varTags holds the YAML type of each variable's definition.
 	varTags map[string]string
+	// editKind is the edit a value is written with: a replacement, or a
+	// Vault value for the lines of a file that may hold secrets.
+	editKind yamlEditKind
 }
 
 // lineEdit replaces a line of a text file (a template) by lines; an
@@ -615,6 +618,11 @@ func (c *codifier) drifted(f *Finding, hostIdx []int) {
 		} else if why != "" {
 			whyNot = append(whyNot, why)
 		}
+		if done, why := c.driftedLines(f, hostIdx, ident); done {
+			edited = true
+		} else if why != "" {
+			whyNot = append(whyNot, why)
+		}
 	}
 	if !edited {
 		if len(whyNot) == 0 {
@@ -754,7 +762,7 @@ func (c *codifier) editArg(t *TaskResult, ae argEdit) (where, note, why string) 
 			return "", "", fmt.Sprintf("%s differs between the hosts that run the task, and the task writes it as a literal: "+
 				"make it a variable, then run codify again", ae.arg)
 		}
-		c.yamlEdits[file] = append(c.yamlEdits[file], yamlEdit{Kind: editReplace, Path: append(slices.Clone(tpath), key, ae.arg), Value: firstValue(ae.values)})
+		c.yamlEdits[file] = append(c.yamlEdits[file], yamlEdit{Kind: c.editKind, Path: append(slices.Clone(tpath), key, ae.arg), Value: firstValue(ae.values)})
 		return fmt.Sprintf("%s:%d %s (a literal)", c.rel(file), n.Line, ae.arg), "", ""
 	}
 	m := simpleVar.FindStringSubmatch(n.Value)
@@ -796,7 +804,7 @@ func (c *codifier) editVar(name, old, hint, role string, values map[string]strin
 		if !c.inProject(p.file) {
 			return c.override(name, values, "defined in a role installed outside the project")
 		}
-		c.yamlEdits[p.file] = append(c.yamlEdits[p.file], yamlEdit{Kind: editReplace, Path: p.path, Value: value})
+		c.yamlEdits[p.file] = append(c.yamlEdits[p.file], yamlEdit{Kind: c.editKind, Path: p.path, Value: value})
 		return fmt.Sprintf("%s:%d %s (where Ansible says it was defined, confirmed)", c.rel(p.file), p.line, name), "", ""
 	}
 	places := c.standardPlaces(role)
@@ -820,7 +828,7 @@ func (c *codifier) editVar(name, old, hint, role string, values map[string]strin
 		return c.override(name, values, "defined in a role installed outside the project")
 	}
 	p := found[0]
-	c.yamlEdits[p.file] = append(c.yamlEdits[p.file], yamlEdit{Kind: editReplace, Path: p.path, Value: value})
+	c.yamlEdits[p.file] = append(c.yamlEdits[p.file], yamlEdit{Kind: c.editKind, Path: p.path, Value: value})
 	return fmt.Sprintf("%s:%d %s (defined there, confirmed)", c.rel(p.file), p.line, name), "", ""
 }
 
