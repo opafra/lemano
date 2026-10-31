@@ -456,7 +456,7 @@ func printRevertContent(out io.Writer, indent, path string, to int64, c v1alpha1
 	case cc == nil:
 		_, _ = fmt.Fprintf(out, "%s~ content changes\n", indent)
 	case cc.Reason != "":
-		_, _ = fmt.Fprintf(out, "%s~ content changes (not shown: %s)\n", indent, v1alpha1.ContentReasonText(cc.Reason))
+		_, _ = fmt.Fprintf(out, "%s~ content changes (not shown: %s)\n", indent, v1alpha1.ContentNotShownText(cc.Reason, cc.SecretRule))
 	default:
 		_, _ = fmt.Fprintf(out, "%s~ content changes\n", indent)
 		in := indent + "  "

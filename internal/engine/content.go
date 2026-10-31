@@ -136,6 +136,9 @@ func (e *Engine) contentChange(ctx context.Context, mode v1alpha1.ContentMode, p
 		if files.HoldsSecrets(path) {
 			return notShown(v1alpha1.ContentNotShownSensitive)
 		}
+		if r := files.SecretName(path); r != "" {
+			return secretChange(r), nil
+		}
 	}
 	oldContent, err := e.store.Blob(ctx, idA)
 	if errors.Is(err, store.ErrNotFound) {
@@ -158,8 +161,31 @@ func (e *Engine) contentChange(ctx context.Context, mode v1alpha1.ContentMode, p
 	if files.Binary(oldContent) || files.Binary(newContent) {
 		return notShown(v1alpha1.ContentNotShownBinary)
 	}
+	if mode != v1alpha1.ContentAll {
+		if r := secretInContent(oldContent, newContent); r != "" {
+			return secretChange(r), nil
+		}
+	}
 	r := linediff.Unified(oldContent, newContent, linediff.Options{MaxLines: contentDiffLines})
 	return v1alpha1.ContentChange{Unified: r.Text, Added: r.Added, Removed: r.Removed, OmittedLines: r.Omitted}, nil
+}
+
+// secretChange is a content change not shown because the file looks like
+// it holds secrets, by the rule named.
+func secretChange(rule string) v1alpha1.ContentChange {
+	return v1alpha1.ContentChange{Reason: v1alpha1.ContentNotShownSecret, SecretRule: rule}
+}
+
+// secretInContent returns the rule by which one of the contents looks
+// like it holds secrets, or "": a secret removed is as secret as one
+// added.
+func secretInContent(contents ...[]byte) string {
+	for _, c := range contents {
+		if r := files.SecretContent(c); r != "" {
+			return r
+		}
+	}
+	return ""
 }
 
 // statusOf returns the status of a stored record.

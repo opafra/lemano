@@ -31,6 +31,11 @@ type FileContent struct {
 	// Reason is one of the ContentNotShown values, or ContentNotAFile,
 	// set when the content is not given.
 	Reason string `json:"reason,omitempty"`
+	// SecretRule names the rule by which the file looks like it holds
+	// secrets. It is set with the reason ContentNotShownSecret, and also
+	// with Data when the request asked for every content (ContentAll), so
+	// that a caller writing the content out knows to encrypt it.
+	SecretRule string `json:"secretRule,omitempty"`
 	// Data is the content, in clear: it holds whatever the file holds.
 	Data []byte `json:"data,omitempty"`
 }

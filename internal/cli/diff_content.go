@@ -54,7 +54,7 @@ func printChangedObject(out io.Writer, d *v1alpha1.Diff, id string) {
 	case !carried:
 		_, _ = fmt.Fprintf(out, "%s~ content changed\n", indent)
 	case c.Reason != "":
-		_, _ = fmt.Fprintf(out, "%s~ content changed (not shown: %s)\n", indent, v1alpha1.ContentReasonText(c.Reason))
+		_, _ = fmt.Fprintf(out, "%s~ content changed (not shown: %s)\n", indent, v1alpha1.ContentNotShownText(c.Reason, c.SecretRule))
 	default:
 		_, _ = fmt.Fprintf(out, "%s~ content changed\n", indent)
 		in := indent + "  "

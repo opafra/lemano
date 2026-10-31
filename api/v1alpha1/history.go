@@ -247,6 +247,10 @@ type ContentChange struct {
 	// Reason is one of the ContentNotShown values, set when the content
 	// is not shown.
 	Reason string `json:"reason,omitempty"`
+	// SecretRule names the rule by which the content looks like it holds
+	// secrets, set with the reason ContentNotShownSecret. It names a kind
+	// of secret and quotes nothing of the file.
+	SecretRule string `json:"secretRule,omitempty"`
 	// Unified holds the changed lines as unified hunks ("@@ -1,3 +1,4
 	// @@", then lines starting with a space, "-" or "+"). A long diff is
 	// cut: OmittedLines counts the lines left out. It is the content of
@@ -270,6 +274,10 @@ const (
 	// file or sshd's configuration, mount options, authorized keys),
 	// whoever can read it.
 	ContentNotShownSensitive = "sensitive"
+	// ContentNotShownSecret: the file's name or content looks like it
+	// holds secrets (a key, a password, a token), whoever can read it.
+	// SecretRule names the rule.
+	ContentNotShownSecret = "secret"
 	// ContentNotShownExcluded: the target keeps the file's content out of
 	// the store (contentExcludePaths).
 	ContentNotShownExcluded = "excluded"
@@ -289,6 +297,8 @@ func ContentReasonText(reason string) string {
 		return "the file may hold secrets, it is not world-readable"
 	case ContentNotShownSensitive:
 		return "the file may hold secrets, it holds commands, keys or mount options that Lemano keeps sealed"
+	case ContentNotShownSecret:
+		return "it looks like it holds secrets"
 	case ContentNotShownExcluded:
 		return "excluded by the target"
 	case ContentNotShownBinary:
@@ -297,6 +307,24 @@ func ContentReasonText(reason string) string {
 		return "content not stored (oversize or not read)"
 	}
 	return reason
+}
+
+// ContentNotShownText says in words why a content is not shown, with the
+// rule that found a secret when there is one.
+func ContentNotShownText(reason, secretRule string) string {
+	t := ContentReasonText(reason)
+	if reason == ContentNotShownSecret && secretRule != "" {
+		t += ": " + secretRule
+	}
+	return t
+}
+
+// ContentHidden reports whether the reason a content is not given is one
+// of the rules that keep secrets out of outputs: the file is not
+// world-readable, holds what Lemano seals elsewhere, or looks like it
+// holds secrets.
+func ContentHidden(reason string) bool {
+	return reason == ContentNotShownRestricted || reason == ContentNotShownSensitive || reason == ContentNotShownSecret
 }
 
 // KindUpdate says that a kind's version changed between two generations

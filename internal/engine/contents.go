@@ -90,6 +90,9 @@ func (e *Engine) fileContent(ctx context.Context, mode v1alpha1.ContentMode, pat
 		if files.HoldsSecrets(path) {
 			return notShown(v1alpha1.ContentNotShownSensitive)
 		}
+		if r := files.SecretName(path); r != "" {
+			return v1alpha1.FileContent{Reason: v1alpha1.ContentNotShownSecret, SecretRule: r}, nil
+		}
 	}
 	data, err := e.store.Blob(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -101,6 +104,15 @@ func (e *Engine) fileContent(ctx context.Context, mode v1alpha1.ContentMode, pat
 	if files.Binary(data) {
 		clear(data)
 		return notShown(v1alpha1.ContentNotShownBinary)
+	}
+	// Given every content, the rule is still named, for a caller that
+	// writes it out to encrypt it.
+	if r := files.Secret(path, data); r != "" {
+		if mode != v1alpha1.ContentAll {
+			clear(data)
+			return v1alpha1.FileContent{Reason: v1alpha1.ContentNotShownSecret, SecretRule: r}, nil
+		}
+		return v1alpha1.FileContent{Data: data, SecretRule: r}, nil
 	}
 	return v1alpha1.FileContent{Data: data}, nil
 }

@@ -446,6 +446,9 @@ func (e *Engine) revertContent(ctx context.Context, mode v1alpha1.ContentMode, f
 		if files.HoldsSecrets(fp) {
 			return notShown(v1alpha1.ContentNotShownSensitive)
 		}
+		if r := files.SecretName(fp); r != "" {
+			return secretChange(r), nil
+		}
 	}
 	content, err := e.store.Blob(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
@@ -457,6 +460,11 @@ func (e *Engine) revertContent(ctx context.Context, mode v1alpha1.ContentMode, f
 	defer clear(content)
 	if files.Binary(content) {
 		return notShown(v1alpha1.ContentNotShownBinary)
+	}
+	if mode != v1alpha1.ContentAll {
+		if r := secretInContent(content); r != "" {
+			return secretChange(r), nil
+		}
 	}
 	r := linediff.Unified(nil, content, linediff.Options{MaxLines: contentDiffLines})
 	return v1alpha1.ContentChange{Unified: r.Text, Added: r.Added, Removed: r.Removed, OmittedLines: r.Omitted}, nil
