@@ -207,6 +207,16 @@
             }
           }
         },
+        "firstBoot": {
+          "description": "When the host first booted, in seconds since the epoch, and what marks it: the birth of /etc/machine-id, cloud-init's instance folder, or the Debian installer's log folder. Absent when nothing marks it.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["time", "source"],
+          "properties": {
+            "time": { "type": "integer", "minimum": 1 },
+            "source": { "enum": ["machine-id", "cloud-init", "installer"] }
+          }
+        },
         "bootAppId": {
           "description": "Lemano's application-specific ID of the current boot ID. Volatile: it changes at every reboot.",
           "$ref": "#/$defs/appSpecificId"

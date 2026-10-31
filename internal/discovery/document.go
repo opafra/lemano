@@ -110,12 +110,35 @@ type Facts struct {
 	CPUs           *int64   `json:"cpus,omitempty"`
 	MemoryBytes    *int64   `json:"memoryBytes,omitempty"`
 	SSH            *SSH     `json:"ssh,omitempty"`
+	// FirstBoot is when the host first booted, as what marks it says;
+	// nil when nothing does.
+	FirstBoot *FirstBoot `json:"firstBoot,omitempty"`
 	// UnfinishedTrials lists the IDs of the trials of a revert whose
 	// folder is still on the host with nothing left to finish them: no
 	// timer, no confirmation (a reboot during the window). Volatile: it
 	// is reported with the pass and turned into a condition of the target.
 	UnfinishedTrials []string `json:"unfinishedTrials,omitempty"`
 }
+
+// FirstBoot is the time of a host's first boot, in seconds since the
+// epoch, and what marks it.
+type FirstBoot struct {
+	Time   int64  `json:"time"`
+	Source string `json:"source"`
+}
+
+// The sources of the first boot's time.
+const (
+	// FirstBootMachineID: the birth time of /etc/machine-id, which
+	// systemd writes at the first boot.
+	FirstBootMachineID = "machine-id"
+	// FirstBootCloudInit: the birth time of cloud-init's folder of the
+	// instance, or of its boot-finished file.
+	FirstBootCloudInit = "cloud-init"
+	// FirstBootInstaller: the birth time of the Debian installer's log
+	// folder.
+	FirstBootInstaller = "installer"
+)
 
 // Updates counts the package updates the host's package cache knows of;
 // a count is nil when it cannot be known.

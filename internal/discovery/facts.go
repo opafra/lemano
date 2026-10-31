@@ -32,6 +32,10 @@ const (
 	FactMemoryBytes        = "memoryBytes"
 	FactSSHPermitRootLogin = "ssh.permitRootLogin"
 	FactSSHEffective       = "ssh.effective"
+	// FactFirstBoot and FactFirstBootSource are sent only when something
+	// on the host marks its first boot.
+	FactFirstBoot       = "firstBoot"
+	FactFirstBootSource = "firstBootSource"
 	// FactUnfinishedTrials is sent only when there is such a trial.
 	FactUnfinishedTrials = "lemano.unfinishedTrials"
 )

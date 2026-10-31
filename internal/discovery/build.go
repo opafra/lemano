@@ -366,6 +366,20 @@ func (b *builder) fact(name string, value []byte) {
 				f.Updates.Security = &n
 			}
 		}
+	case FactFirstBoot:
+		n, err := strconv.ParseInt(string(value), 10, 64)
+		if err != nil || n <= 0 {
+			b.addError("fact", name, "not a time in seconds")
+			return
+		}
+		b.firstBoot().Time = n
+	case FactFirstBootSource:
+		switch s := string(value); s {
+		case FirstBootMachineID, FirstBootCloudInit, FirstBootInstaller:
+			b.firstBoot().Source = s
+		default:
+			b.addError("fact", name, "not a known source")
+		}
 	case FactUnfinishedTrials:
 		for _, id := range strings.Fields(string(value)) {
 			if len(id) < 8 || len(id) > 32 || strings.ContainsFunc(id, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') }) {
@@ -398,6 +412,13 @@ func (b *builder) ssh() *SSH {
 		b.doc.Facts.SSH = &SSH{}
 	}
 	return b.doc.Facts.SSH
+}
+
+func (b *builder) firstBoot() *FirstBoot {
+	if b.doc.Facts.FirstBoot == nil {
+		b.doc.Facts.FirstBoot = &FirstBoot{}
+	}
+	return b.doc.Facts.FirstBoot
 }
 
 func (b *builder) setID(name string, id ID128) {
@@ -435,6 +456,11 @@ func requiredFacts() []string {
 
 func (b *builder) finish() *Document {
 	d := b.doc
+	if fb := d.Facts.FirstBoot; fb != nil && (fb.Time == 0 || fb.Source == "") {
+		// A time without its source, or a source without its time, says
+		// nothing.
+		d.Facts.FirstBoot = nil
+	}
 	if len(b.os) > 0 {
 		// os-release's documented defaults for keys that are not set.
 		o := &OS{
