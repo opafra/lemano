@@ -1,0 +1,7 @@
+---
+- name: Configure the app
+  hosts: all
+  become: true
+  gather_facts: false
+  roles:
+    - app

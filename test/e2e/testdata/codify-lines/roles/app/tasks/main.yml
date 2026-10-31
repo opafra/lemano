@@ -1,0 +1,36 @@
+---
+- name: Make the app folder
+  ansible.builtin.file:
+    path: /etc/lemano-e2e-lines
+    state: directory
+    mode: "0755"
+
+- name: Set the port
+  ansible.builtin.lineinfile:
+    path: /etc/lemano-e2e-lines/app.conf
+    regexp: '^port'
+    line: port 8080   # the port the app listens on
+    create: true
+    mode: "0644"
+
+- name: Set the settings block
+  ansible.builtin.blockinfile:
+    path: /etc/lemano-e2e-lines/app.conf
+    marker: "# {mark} settings"
+    block: |
+      workers = 4
+      timeout = 30
+    mode: "0644"
+
+- name: Create the legacy file
+  ansible.builtin.lineinfile:
+    path: /etc/lemano-e2e-lines/legacy.conf
+    line: "# legacy settings"
+    create: true
+    mode: "0644"
+
+- name: Drop the legacy flag
+  ansible.builtin.lineinfile:
+    path: /etc/lemano-e2e-lines/legacy.conf
+    regexp: '^legacy'
+    state: absent
