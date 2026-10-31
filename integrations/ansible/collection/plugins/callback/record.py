@@ -138,6 +138,10 @@ CHECK_ARGS = ("state", "user", "cron_file", "comment",
               # What a service or account task sets.
               "enabled", "shell", "home", "groups")
 
+# The arguments of a lineinfile or blockinfile task that say which lines it
+# manages: kept for the files whose content Lemano shows only.
+LINE_EDIT_ARGS = ("line", "regexp", "block", "marker", "marker_begin", "marker_end")
+
 # The environment variable naming a file that lists, as JSON, the files
 # whose content Lemano shows in a diff: the content a template task would
 # write to one of them is kept for lemano ansible codify. Other content
@@ -248,6 +252,20 @@ def content_key():
     return key or None
 
 
+def line_edit_args(action, args, allowed):
+    """Return the arguments that say which lines a lineinfile or blockinfile
+    task manages (the line, its pattern, the block and its markers), when
+    the file is one of allowed. They can hold secrets, so, like the content
+    a template writes, they are kept only for a file whose content Lemano
+    shows."""
+    if action.rsplit(".", 1)[-1] not in ("lineinfile", "blockinfile") or not isinstance(args, dict):
+        return {}
+    dest = args.get("path") or args.get("dest") or args.get("name")
+    if not isinstance(dest, str) or dest not in allowed:
+        return {}
+    return {k: args[k] for k in LINE_EDIT_ARGS if isinstance(args.get(k), str) and args[k]}
+
+
 def rendered_after(task, args, res, allowed):
     """Return what a template task would write, from its check-mode diff,
     when its destination is one of allowed."""
@@ -296,6 +314,7 @@ class TaskCollector:
             if entry["action"].rsplit(".", 1)[-1] == "sysctl" and isinstance(value, (str, int)) \
                     and not isinstance(value, bool):
                 entry["args"]["value"] = str(value)
+            entry["args"].update(line_edit_args(entry["action"], args, self.content_paths))
             # The role is a field of its own: the name drops the
             # "role : " that Ansible puts before it.
             prefix = entry.get("role", "") + " : "

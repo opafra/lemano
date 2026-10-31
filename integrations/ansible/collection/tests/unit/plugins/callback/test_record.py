@@ -376,6 +376,34 @@ class CheckModeTest(unittest.TestCase):
         self.assertNotIn("contentHmac", d)
         self.assertNotIn("contentSha256", d)
 
+    def test_check_keeps_the_lines_a_task_manages_only_for_allowed_files(self):
+        c = record.TaskCollector(check=True)
+        c.content_paths = {"/etc/app.conf"}
+        shown = {"path": "/etc/app.conf", "regexp": "^port", "line": "port 80", "state": "present", "mode": "0644"}
+        hidden = {"path": "/etc/ssh/sshd_config", "regexp": "^Banner", "line": "Banner s3cret-line"}
+        block = {"path": "/etc/app.conf", "block": "a = 1\nb = 2", "marker": "# {mark} app", "marker_begin": "START"}
+        c.add_result(FakeResult("web1", CheckTask("L", "ansible.builtin.lineinfile", shown), {}), "ok")
+        c.add_result(FakeResult("web1", CheckTask("H", "ansible.builtin.lineinfile", hidden), {}), "ok")
+        c.add_result(FakeResult("web1", CheckTask("B", "ansible.builtin.blockinfile", block), {}), "ok")
+        c.add_result(FakeResult("web1", CheckTask("T", "ansible.builtin.template",
+                                                  {"src": "a.j2", "dest": "/etc/app.conf", "line": "x"}), {}), "ok")
+        a, h, b, t = c.hosts["web1"]
+        self.assertEqual(a["args"]["line"], "port 80")
+        self.assertEqual(a["args"]["regexp"], "^port")
+        self.assertEqual(b["args"]["block"], "a = 1\nb = 2")
+        self.assertEqual((b["args"]["marker"], b["args"]["marker_begin"]), ("# {mark} app", "START"))
+        # A file whose content is not shown keeps none of its lines.
+        self.assertNotIn("line", h["args"])
+        self.assertNotIn("regexp", h["args"])
+        self.assertNotIn("s3cret-line", json.dumps(h))
+        # Another module keeps none.
+        self.assertNotIn("line", t["args"])
+        # Outside check mode, none either.
+        c = record.TaskCollector(check=False)
+        c.content_paths = {"/etc/app.conf"}
+        c.add_result(FakeResult("web1", CheckTask("L", "ansible.builtin.lineinfile", shown), {}), "ok")
+        self.assertNotIn("line", c.hosts["web1"][0]["args"])
+
     def test_check_keeps_inline_content_as_a_keyed_hash_only(self):
         key = bytes(range(32))
         c = record.TaskCollector(check=True)
