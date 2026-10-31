@@ -59,7 +59,7 @@ last line says how to put the servers back for them.
 | The content of a `template` task | The template's changed lines, when they are literal text; a line `text {{ variable }} text` changes the variable |
 | The managed line of a `lineinfile` task (state `present`) | The task's `line:`, set to the line the task's `regexp` matches on the server (the line itself when the task has no `regexp`), where `line` is defined: in the task, or the variable it names |
 | A `lineinfile` task with `state: absent` whose line is on the server | `state: present` and the server's line (`line:` is added when the task has none); the preview offers removing the task as the alternative |
-| The managed block of a `blockinfile` task | The task's `block:`, set to the lines between the markers on the server (`marker`, `marker_begin` and `marker_end`, with Ansible's defaults), in its own block scalar or in the variable it names |
+| The managed block of a `blockinfile` task | The task's `block:`, set to the lines between the markers on the server (`marker`, `marker_begin` and `marker_end`, with Ansible's defaults), in its own block scalar or in the variable it names. When the hosts hold different blocks, or hosts outside the check run the task, each checked host's block goes to its `host_vars/HOST.yml` as a block scalar with the server's text, as for any other value |
 | A missing object, on every checked host | The task is removed, or its item from the task's list of names or its `loop:` |
 | A forgotten package | A task added to the role that already installs packages, else to a new role `packages` added to the first playbook |
 | A forgotten file in `/etc` | A `copy` task, and the file in `files/`, added to the role that manages files in the same folder or the service named after it (an sshd drop-in goes to the role that manages sshd), else to a new role `files` |
@@ -112,12 +112,15 @@ edited for them:
 - a `lineinfile` task whose `regexp` matches no line of the server's file
   any more, or several lines, or that uses `backrefs`; a `blockinfile`
   task whose markers are not on the server exactly once each, whose block
-  is empty on the server, or whose block differs between the hosts; a
-  `regexp`, marker or `line` that is an expression other than one variable;
+  is empty on the server, or whose block is a literal of the task and
+  differs between the hosts (make it a variable, then run codify again);
+  a `regexp`, marker or `line` that is an expression other than one
+  variable; a `host_vars` file that already sets the variable as a value
+  on one line, or holds no YAML mapping to add to;
 - the lines of a file whose content is not shown: "the file may hold
   secrets: change it by hand". With `--with-secrets` the value is written
-  as an Ansible Vault value, in the task or in the variable it names, when
-  every host holds the same one;
+  as an Ansible Vault value, in the task or in the variable it names, and
+  for each host in `host_vars` when the hosts hold different values;
 - a drifted cron entry or mount, a package version given by a `version` argument, and the arguments not
   listed above: change them by hand. Cron commands and mount options can
   hold secrets that Lemano keeps only as keyed hashes.
