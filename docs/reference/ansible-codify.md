@@ -57,6 +57,9 @@ last line says how to put the servers back for them.
 | A package version the task pins (`nginx=1.24.0-1` or `nginx-1.24.0-1.el9`, as a name or an item of the list of names, or a variable holding it) | The pin, set to the version the server runs |
 | The content of a `copy` task with `src:` | The file in the role's `files/`, replaced by the server's |
 | The content of a `template` task | The template's changed lines, when they are literal text; a line `text {{ variable }} text` changes the variable |
+| The managed line of a `lineinfile` task (state `present`) | The task's `line:`, set to the line the task's `regexp` matches on the server (the line itself when the task has no `regexp`), where `line` is defined: in the task, or the variable it names |
+| A `lineinfile` task with `state: absent` whose line is on the server | `state: present` and the server's line (`line:` is added when the task has none); the preview offers removing the task as the alternative |
+| The managed block of a `blockinfile` task | The task's `block:`, set to the lines between the markers on the server (`marker`, `marker_begin` and `marker_end`, with Ansible's defaults), in its own block scalar or in the variable it names |
 | A missing object, on every checked host | The task is removed, or its item from the task's list of names or its `loop:` |
 | A forgotten package | A task added to the role that already installs packages, else to a new role `packages` added to the first playbook |
 | A forgotten file in `/etc` | A `copy` task, and the file in `files/`, added to the role that manages files in the same folder or the service named after it (an sshd drop-in goes to the role that manages sshd), else to a new role `files` |
@@ -106,6 +109,15 @@ edited for them:
   comments), or a changed line holding an expression;
 - a file whose content Lemano does not show (see below), for a drifted
   `copy` or `template`;
+- a `lineinfile` task whose `regexp` matches no line of the server's file
+  any more, or several lines, or that uses `backrefs`; a `blockinfile`
+  task whose markers are not on the server exactly once each, whose block
+  is empty on the server, or whose block differs between the hosts; a
+  `regexp`, marker or `line` that is an expression other than one variable;
+- the lines of a file whose content is not shown: "the file may hold
+  secrets: change it by hand". With `--with-secrets` the value is written
+  as an Ansible Vault value, in the task or in the variable it names, when
+  every host holds the same one;
 - a drifted cron entry or mount, a package version given by a `version` argument, and the arguments not
   listed above: change them by hand. Cron commands and mount options can
   hold secrets that Lemano keeps only as keyed hashes.
@@ -120,8 +132,10 @@ wrote them. A comment next to an edited value keeps its old words, so
 review the comments next to the values codify changed (for example
 `mode: '0600' # read by every user` keeps its comment). Each edited YAML
 file is parsed again and must differ from the
-original by the intended changes alone. Values on several lines, block
-scalars and flow lists (`[a, b]`) are not edited.
+original by the intended changes alone. A block scalar (`|` or `>`, with
+any chomping indicator) is replaced under its own header, indentation and
+comment; one with an indentation indicator, a value spread over several
+lines in another style, and flow lists (`[a, b]`) are not edited.
 
 ## Secrets
 
@@ -151,7 +165,10 @@ written. Nothing secret is printed, written to the patch or logged.
 For a `template` task, the content Ansible would write comes from its
 check-mode diff. The callback plugin keeps it only for files whose
 content the rules above let Lemano show, and Lemano compares it in memory;
-it is never stored.
+it is never stored. In the same way, for `lineinfile` and `blockinfile`
+tasks the plugin keeps `line`, `regexp`, `block` and the markers only for
+those files. Lines of the file that no task manages are neither compared
+nor reported.
 
 ## Exit codes
 
