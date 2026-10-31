@@ -149,9 +149,10 @@ $ bin/lemano diff web-01 1 2
 Content is shown only for a text file that every user can read, in both
 generations, that the target's `contentExcludePaths` do not name, and that
 is not a file of sealed text such as a crontab, a sudoers file or sshd's
-configuration.
-`--show-secrets` also shows the files that only some users can read and
-the files of sealed text; `--no-content` shows none. `-o json` and `-o yaml` carry the same
+configuration, and that does not look like it holds secrets (a `.env`
+file, a private key, an assigned password or token).
+`--show-secrets` also shows the files that only some users can read, the
+files of sealed text and the files that look like they hold secrets; `--no-content` shows none. `-o json` and `-o yaml` carry the same
 content diffs, under the same rules.
 
 To compare a server with a state you have checked, accept a generation as

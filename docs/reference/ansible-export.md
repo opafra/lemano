@@ -99,9 +99,12 @@ connections, `/etc/sysconfig/network-scripts/`, `/etc/systemd/network/`).
 ## Secrets
 
 The content of a file that may hold secrets is never written in plain
-text. Such a file is one that only some users can read, or one whose
-content Lemano keeps sealed elsewhere: crontabs, sudo rules, `fstab`,
-authorized keys, `sshd_config`.
+text. Such a file is one that only some users can read, one whose
+content Lemano keeps sealed elsewhere (crontabs, sudo rules, `fstab`,
+authorized keys, `sshd_config`), or one whose name or content looks like
+it holds secrets, however readable it is: a `.env` file, a private key,
+a password or token assigned in a configuration file (see
+[Secrets by pattern](../security.md#secrets-by-pattern)).
 
 - **By default**, the task reads the content from a variable that the
   role's defaults define with Ansible's `undef()` and a hint: until you

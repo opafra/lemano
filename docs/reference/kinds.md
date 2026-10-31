@@ -77,13 +77,17 @@ the tests.
   `contentExcludePaths`, is text, was stored, and is not a file whose text
   Lemano keeps sealed elsewhere (crontabs, sudoers files, `/etc/fstab`,
   sshd's configuration, `authorized_keys`: their hashes would otherwise be undone by the file's
-  content). Otherwise the line says `(not shown: ...)` with the reason.
+  content), and does not look like it holds secrets by its name or its
+  content (see [Secrets by pattern](../security.md#secrets-by-pattern)).
+  Otherwise the line says `(not shown: ...)` with the reason, and for a
+  secret found by pattern the name of the rule, never the text it matched.
   Directory permissions are not considered: a file with mode 0644 in a
   directory only root can enter counts as readable by every user, so keep
-  such files out with `contentExcludePaths`. Any other readable file can
-  hold a secret too (a password in an application's configuration): the
-  text shows it. `--show-secrets` shows the files that only some users
-  can read and the files of sealed text; `--no-content` shows none. With
+  such files out with `contentExcludePaths`. The patterns find common
+  secrets, not every secret: a readable file that holds one they miss is
+  shown. `--show-secrets` shows the files that only some users can read,
+  the files of sealed text and the files that look like they hold
+  secrets; `--no-content` shows none. With
   `-o json` or `-o yaml` the same diffs are under `objects.content`, with
   the same rules and the same cut; the field list stays as it is.
 - **A new version of a kind.** Every record names the version of the kind

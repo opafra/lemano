@@ -190,6 +190,48 @@ target files to name as `secret://<name>`:
 - Values are read from the terminal or standard input, never from the
   command line, held in memory only while needed, then overwritten.
 
+## Secrets by pattern
+
+File content is stored encrypted, and leaves the store only through a
+diff, a history, a revert preview, `lemano ansible check`, `codify` and
+`export`. In all of them a file's content is kept out, unless you ask for
+it with `--show-secrets` or `--with-secrets`, when the file is not
+readable by every user, when it is a file of sealed text (crontabs, sudo
+rules, `fstab`, `sshd_config`, `authorized_keys`), or when its name or
+content looks like it holds secrets, however readable it is. The output
+then says `not shown: it looks like it holds secrets: <rule>`; `export`
+and `codify` write the content as an undefined variable with a hint, or
+encrypted with Ansible Vault under `--with-secrets`.
+
+The rules by name:
+
+| Rule | Files |
+|---|---|
+| environment file | `.env`, `.env.*` |
+| key or keystore file | `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore` |
+| SSH private key file | `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` and their security-key forms, `ssh_host_*_key` |
+| credentials file | `.netrc`, `.pgpass`, `.htpasswd`, `.git-credentials`, any name holding `credentials` or `secret` |
+
+The rules by content, run in memory on the decrypted content of text
+files:
+
+| Rule | Finds |
+|---|---|
+| private key | a PEM, OpenSSH or OpenPGP private key header (a `.pem` file holding only certificates is shown) |
+| credential assignment | a key naming a password, passphrase, secret, token, API key, access key or private key, assigned a value with `=` or `:` (`DB_PASSWORD=...`, `password: ...`, `export API_TOKEN="..."`), also in a comment |
+| credentials in a URL | `scheme://user:password@host` |
+| authorization header | `Authorization:` (or `Proxy-Authorization:`) with a scheme and a value |
+| AWS access key, GitHub token, GitLab token, Slack token, Stripe live key, Google API key, npm token, Anthropic API key | the provider's documented token prefix and length |
+
+An assignment does not count when its value is empty, `yes`/`no`,
+`true`/`false`, a number 0 or 1, a placeholder in angle brackets, or a
+reference to a value held elsewhere (`${VAR}`, `$VAR`, `{{ var }}`), nor
+when the key only names something about the credential (`password_file`,
+`password_maps`, `PASS_MAX_DAYS`); `passwd:` alone is a name service
+database, not a password. The rules name what they found and never quote
+it. They find common secrets, not every secret; keep other files out with
+`contentExcludePaths`.
+
 ## On the servers
 
 Nothing is installed on a server, and discovery writes nothing there:
