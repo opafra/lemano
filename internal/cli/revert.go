@@ -52,8 +52,9 @@ The revert takes the target's lock and runs a fresh pass, recorded as
 discover records it: the preview is the difference between that live state
 and generation SEQ, in the direction of the revert ("-" what the host has
 now, "+" what it will have). It shows each file's content diff with the
-rules of lemano diff (a file that only some users can read, or one that
-holds sealed text, only with --show-secrets), its owner, group and mode,
+rules of lemano diff (a file that only some users can read, one that
+holds sealed text or one that looks like it holds secrets, only with
+--show-secrets), its owner, group and mode,
 and for a kernel parameter its live value and the value set at boot as two
 lines: the live value is set with sysctl -w, the value at boot by reverting
 the files that set it.
@@ -197,7 +198,7 @@ output.`,
 	f.BoolVar(&autoConfirm, "auto-confirm", false, "keep a trial's changes once the fresh login worked, without asking")
 	f.StringArrayVar(&req.Reloads, "reload", nil, "a service to reload after a successful write, such as sshd (repeatable)")
 	f.BoolVar(&noContent, "no-content", false, "do not show what changes in files, only that their content changes")
-	f.BoolVar(&showSecrets, "show-secrets", false, "also show the content of files that only some users can read, which can hold secrets")
+	f.BoolVar(&showSecrets, "show-secrets", false, "also show the content of files that only some users can read or that look like they hold secrets")
 	addOutputFlag(cmd, &output)
 	return cmd
 }

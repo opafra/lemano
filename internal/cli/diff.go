@@ -79,12 +79,15 @@ The content is shown only when it is safe: the file is readable by every
 user (its mode has the "other read" bit) in both generations, the target's
 contentExcludePaths do not name it, it is text, and it is not a file whose
 text Lemano keeps sealed elsewhere (a crontab, a sudoers file, /etc/fstab,
-sshd's configuration, an authorized_keys file). Otherwise the line says
-why, for example "~ content changed (not shown: the file may hold secrets,
-it is not world-readable)". A diff of more than 200 lines is cut and says
-how many lines it left out. --show-secrets also shows files that only some
-users can read and files of sealed text, which can hold passwords and
-keys; it never shows an
+sshd's configuration, an authorized_keys file), and its name or content
+does not look like it holds secrets (a .env file, a private key, an
+assigned password or token). Otherwise the line says why, for example
+"~ content changed (not shown: the file may hold secrets, it is not
+world-readable)" or "(not shown: it looks like it holds secrets: private
+key)". A diff of more than 200 lines is cut and says how many lines it
+left out. --show-secrets also shows files that only some users can read,
+files of sealed text and files that look like they hold secrets, which
+can hold passwords and keys; it never shows an
 excluded or binary file, or content that was not stored. --no-content
 shows no content, only "~ content changed", in every format. -o json and
 -o yaml give the same diffs under objects.content, as {unified, added,
@@ -155,7 +158,7 @@ shown as "(sensitive value)", never as text or as its keyed hash.`,
 	}
 	cmd.Flags().BoolVar(&baseline, "baseline", false, "compare the target's baseline with generation SEQ, or with the latest")
 	cmd.Flags().BoolVar(&noContent, "no-content", false, "do not show what changed in files, only that their content changed")
-	cmd.Flags().BoolVar(&showSecrets, "show-secrets", false, "also show the content of files that only some users can read, which can hold secrets")
+	cmd.Flags().BoolVar(&showSecrets, "show-secrets", false, "also show the content of files that only some users can read or that look like they hold secrets")
 	addOutputFlag(cmd, &output)
 	return cmd
 }
