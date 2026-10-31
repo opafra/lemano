@@ -29,6 +29,18 @@ rules:
   # cloud-init's settings from the debconf answers (its data sources).
   - package: cloud-init
     files: [/etc/cloud/cloud.cfg.d/90_dpkg.cfg]
+  # The root XML catalog, which xml-core's update-xmlcatalog writes as
+  # packages register their catalogs (its --root option names this file).
+  - package: xml-core
+    files: [/etc/xml/catalog, /etc/xml/catalog.old]
+  # polkitd's XML catalog, written by its own scripts through
+  # update-xmlcatalog and removed when it is purged.
+  - package: polkitd
+    files: [/etc/xml/polkitd.xml, /etc/xml/polkitd.xml.old]
+  # The list of locales to build, written from the debconf answers by the
+  # locales package's scripts and removed when it is purged.
+  - package: locales
+    files: [/etc/locale.gen]
   # The copy of resolv.conf systemd-resolved keeps when it replaces it.
   - package: systemd-resolved
     files: [/etc/.resolv.conf.systemd-resolved.bak]

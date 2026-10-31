@@ -61,6 +61,8 @@ func TestExplainChain(t *testing.T) {
 	}
 	items := []v1alpha1.ObjectItem{
 		obj("Package", "console-setup", map[string]any{}),
+		obj("Package", "xml-core", map[string]any{}), obj("Package", "locales", map[string]any{}),
+		unowned("/etc/xml/catalog"), unowned("/etc/locale.gen"), unowned("/etc/xml/polkitd.xml"),
 		unowned("/etc/console-setup/cached_UTF-8_del.kmap.gz"),
 		unowned("/etc/apparmor.d/local/usr.bin.man"),
 		owned("/etc/nginx/nginx.conf", "nginx"), owned("/etc/nginx/mime.types", "nginx"),
@@ -82,6 +84,9 @@ func TestExplainChain(t *testing.T) {
 	}{
 		"/etc/console-setup/cached_UTF-8_del.kmap.gz": {false, "made by the scripts of the package console-setup"},
 		"/etc/apparmor.d/local/usr.bin.man":           {true, reasonUnowned},
+		"/etc/xml/catalog":                            {false, "made by the scripts of the package xml-core"},
+		"/etc/locale.gen":                             {false, "made by the scripts of the package locales"},
+		"/etc/xml/polkitd.xml":                        {true, reasonUnowned},
 		"/etc/nginx/site.conf":                        {true, "owned by no package, added next to the files of the package nginx"},
 		"/etc/shared/c":                               {true, reasonUnowned},
 		"/etc/both/c":                                 {true, reasonUnowned},
