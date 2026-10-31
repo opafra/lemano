@@ -209,36 +209,63 @@ lemano_dnf_run() {
 }
 
 # lemano_first_boot: prints the time of the host's first boot, in
-# seconds, a tab and what marks it, or nothing. The earliest of: the
-# birth of /etc/machine-id, which systemd writes at the first boot (empty
-# or "uninitialized" until then); cloud-init's /var/lib/cloud/instance
-# and its boot-finished, made for each instance it starts; the Debian
-# installer's /var/log/installer. A file's birth time is used, its
-# modification time only where the file system keeps no birth time.
+# seconds, a tab and what marks it, or nothing. The earliest of:
+#
+#   machine-id  the modification time of /etc/machine-id when it holds a
+#               valid ID. An image ships it empty (or "uninitialized")
+#               and systemd writes the ID into it at the first boot: its
+#               birth is the image's build, never the first boot;
+#   cloud-init  the creation of the instance's folder
+#               (/var/lib/cloud/instances/ID, which /var/lib/cloud/instance
+#               names), and the time of its boot-finished file;
+#   installer   the creation of the Debian installer's /var/log/installer.
+#
+# A creation is the birth time, or the modification time where the file
+# system keeps no birth time.
 lemano_first_boot() {
 	lemano_fb=
 	lemano_fb_from=
-	lemano_fb_mid=$(head -n 1 "${LEMANO_ROOT:-}/etc/machine-id" 2>/dev/null) || lemano_fb_mid=
-	for lemano_fb_p in machine-id:/etc/machine-id cloud-init:/var/lib/cloud/instance \
-		cloud-init:/var/lib/cloud/instance/boot-finished installer:/var/log/installer; do
-		lemano_fb_src=${lemano_fb_p%%:*}
-		lemano_fb_path=${LEMANO_ROOT:-}${lemano_fb_p#*:}
-		if [ "$lemano_fb_src" = machine-id ]; then
-			case $lemano_fb_mid in '' | uninitialized) continue ;; esac
+	lemano_fb_root=${LEMANO_ROOT:-}
+	lemano_fb_mid=$(head -n 1 "$lemano_fb_root/etc/machine-id" 2>/dev/null) || lemano_fb_mid=
+	case $lemano_fb_mid in
+	*[!0-9a-f]* | '') ;;
+	*)
+		if [ "${#lemano_fb_mid}" -eq 32 ]; then
+			lemano_fb_consider "$(stat -c %Y -- "$lemano_fb_root/etc/machine-id" 2>/dev/null)" machine-id
 		fi
-		[ -e "$lemano_fb_path" ] || [ -h "$lemano_fb_path" ] || continue
-		lemano_fb_t=$(stat -c %W -- "$lemano_fb_path" 2>/dev/null) || lemano_fb_t=
-		case $lemano_fb_t in
-		'' | 0 | -* | *[!0-9]*) lemano_fb_t=$(stat -c %Y -- "$lemano_fb_path" 2>/dev/null) || lemano_fb_t= ;;
-		esac
-		case $lemano_fb_t in '' | 0 | *[!0-9]*) continue ;; esac
-		if [ -z "$lemano_fb" ] || [ "$lemano_fb_t" -lt "$lemano_fb" ]; then
-			lemano_fb=$lemano_fb_t
-			lemano_fb_from=$lemano_fb_src
-		fi
-	done
+		;;
+	esac
+	lemano_fb_inst=$(readlink -- "$lemano_fb_root/var/lib/cloud/instance" 2>/dev/null) || lemano_fb_inst=
+	case $lemano_fb_inst in
+	/*) lemano_fb_consider "$(lemano_created "$lemano_fb_root$lemano_fb_inst")" cloud-init ;;
+	?*) lemano_fb_consider "$(lemano_created "$lemano_fb_root/var/lib/cloud/$lemano_fb_inst")" cloud-init ;;
+	esac
+	if [ -e "$lemano_fb_root/var/lib/cloud/instance/boot-finished" ]; then
+		lemano_fb_consider "$(stat -c %Y -- "$lemano_fb_root/var/lib/cloud/instance/boot-finished" 2>/dev/null)" cloud-init
+	fi
+	if [ -d "$lemano_fb_root/var/log/installer" ]; then
+		lemano_fb_consider "$(lemano_created "$lemano_fb_root/var/log/installer")" installer
+	fi
 	if [ -n "$lemano_fb" ]; then
 		printf '%s\t%s\n' "$lemano_fb" "$lemano_fb_from"
+	fi
+}
+
+# lemano_created PATH: the birth time of PATH, else its modification time.
+lemano_created() {
+	lemano_c_t=$(stat -c %W -- "$1" 2>/dev/null) || lemano_c_t=
+	case $lemano_c_t in
+	'' | 0 | -* | *[!0-9]*) lemano_c_t=$(stat -c %Y -- "$1" 2>/dev/null) || lemano_c_t= ;;
+	esac
+	printf '%s' "$lemano_c_t"
+}
+
+# lemano_fb_consider TIME SOURCE: keeps the earliest valid time.
+lemano_fb_consider() {
+	case $1 in '' | 0 | *[!0-9]*) return 0 ;; esac
+	if [ -z "$lemano_fb" ] || [ "$1" -lt "$lemano_fb" ]; then
+		lemano_fb=$1
+		lemano_fb_from=$2
 	fi
 }
 

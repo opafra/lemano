@@ -208,7 +208,7 @@
           }
         },
         "firstBoot": {
-          "description": "When the host first booted, in seconds since the epoch, and what marks it: the birth of /etc/machine-id, cloud-init's instance folder, or the Debian installer's log folder. Absent when nothing marks it.",
+          "description": "When the host first booted, in seconds since the epoch, and what marks it: machine-id (when systemd wrote the ID into /etc/machine-id: its modification time, never its birth, which is the image's build), cloud-init (the creation of its instance folder, or its boot-finished file) or installer (the creation of the Debian installer's log folder), the earliest of them. Absent when nothing marks it.",
           "type": "object",
           "additionalProperties": false,
           "required": ["time", "source"],

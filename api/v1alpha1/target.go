@@ -278,9 +278,11 @@ type Facts struct {
 }
 
 // FirstBoot is the time of a host's first boot, in seconds since the
-// epoch, and what marks it: machine-id (the birth of /etc/machine-id),
-// cloud-init (its instance folder) or installer (the Debian installer's
-// log folder).
+// epoch, and what marks it: machine-id (when systemd wrote the ID into
+// /etc/machine-id, its modification time; the file's birth is the image's
+// build), cloud-init (the creation of its instance folder, or its
+// boot-finished file) or installer (the creation of the Debian
+// installer's log folder).
 type FirstBoot struct {
 	Time   int64  `json:"time"`
 	Source string `json:"source"`

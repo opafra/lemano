@@ -129,13 +129,14 @@ type FirstBoot struct {
 
 // The sources of the first boot's time.
 const (
-	// FirstBootMachineID: the birth time of /etc/machine-id, which
-	// systemd writes at the first boot.
+	// FirstBootMachineID: the modification time of /etc/machine-id: an
+	// image ships it empty and systemd writes the ID into it at the first
+	// boot, so its birth is the image's build.
 	FirstBootMachineID = "machine-id"
-	// FirstBootCloudInit: the birth time of cloud-init's folder of the
-	// instance, or of its boot-finished file.
+	// FirstBootCloudInit: the creation of cloud-init's folder of the
+	// instance, or the time of its boot-finished file.
 	FirstBootCloudInit = "cloud-init"
-	// FirstBootInstaller: the birth time of the Debian installer's log
+	// FirstBootInstaller: the creation of the Debian installer's log
 	// folder.
 	FirstBootInstaller = "installer"
 )
