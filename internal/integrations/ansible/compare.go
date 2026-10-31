@@ -66,9 +66,14 @@ type CheckedObject struct {
 	Attribution *v1alpha1.Attribution  `json:"attribution,omitempty"`
 	// Diff is, for a drifted file, the content diff from what the task
 	// would write to what the host holds, under the content rules of
-	// lemano diff; NotShown says why it is not shown.
-	Diff     string `json:"diff,omitempty"`
-	NotShown string `json:"notShown,omitempty"`
+	// lemano diff; NotShown says why it is not shown. ContentChanged
+	// says whether the content differs from what the task would write,
+	// compared in memory even when it is not shown; it is absent when
+	// one side is not known, and NotShown then says the content was not
+	// compared.
+	Diff           string `json:"diff,omitempty"`
+	NotShown       string `json:"notShown,omitempty"`
+	ContentChanged *bool  `json:"contentChanged,omitempty"`
 }
 
 // TaskRef names a task: its name, module, role and place.

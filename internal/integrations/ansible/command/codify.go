@@ -137,10 +137,16 @@ func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckReq
 					hidden = append(hidden, p)
 				}
 			}
-			if withSecrets && len(hidden) > 0 {
+			if len(hidden) > 0 {
+				// Read in memory, to tell whether a hidden file's content
+				// changed: it is never shown, and written only with
+				// --with-secrets, encrypted.
 				sort.Strings(hidden)
 				if got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: hc.Target, Generation: &gen, Paths: hidden, Content: v1alpha1.ContentAll}); err == nil {
-					ch.Secrets = got.Files
+					ch.Hidden = got.Files
+					if withSecrets {
+						ch.Secrets = got.Files
+					}
 				}
 			}
 		}

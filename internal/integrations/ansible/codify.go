@@ -36,6 +36,10 @@ type CodifyHost struct {
 	// Secrets holds, with --with-secrets only, the content of the files
 	// the rules keep hidden: it is written only encrypted with Vault.
 	Secrets map[string]v1alpha1.FileContent
+	// Hidden holds the content of the files the rules keep hidden, read
+	// in memory to tell whether it changed. It is never shown, logged
+	// or written.
+	Hidden map[string]v1alpha1.FileContent
 }
 
 // CodifyOptions say where the project is and which findings to codify.
@@ -74,6 +78,9 @@ type Finding struct {
 	// NotShown the reason it is not shown.
 	Diff     string `json:"diff,omitempty"`
 	NotShown string `json:"notShown,omitempty"`
+	// ContentChanged says whether the file's content differs from what
+	// the task writes: absent when it could not be compared.
+	ContentChanged *bool `json:"contentChanged,omitempty"`
 	// Edits says where each edit goes; NotPatched why the finding is
 	// listed and not patched.
 	Edits      []string `json:"edits,omitempty"`
@@ -938,7 +945,17 @@ func (c *codifier) driftedContent(f *Finding, hostIdx []int, t *TaskResult, path
 		return false, ""
 	}
 	if fc.Data == nil {
-		f.NotShown = notShownText(fc.Reason)
+		role := roleSide(t, short, filepath.Dir(c.opts.Playbooks[0]))
+		var verdicts []*bool
+		for _, i := range hostIdx {
+			h := &c.hosts[i]
+			verdicts = append(verdicts, hiddenVerdict(h, path, h.Contents[path], role))
+		}
+		f.ContentChanged = combineVerdicts(verdicts)
+		f.NotShown = notShownText(fc.Reason, f.ContentChanged)
+		if f.ContentChanged != nil && !*f.ContentChanged {
+			return false, ""
+		}
 		return c.vaultedCopy(f, hostIdx, t, path)
 	}
 	for _, i := range hostIdx[1:] {
@@ -1025,25 +1042,83 @@ func AttachContentDiffs(hosts []CodifyHost, playbooks []string) {
 			if !ok {
 				continue
 			}
+			role := roleSide(t, short, pbDir)
 			if fc.Data == nil {
-				o.NotShown = notShownText(fc.Reason)
+				o.ContentChanged = hiddenVerdict(h, p, fc, role)
+				o.NotShown = notShownText(fc.Reason, o.ContentChanged)
 				continue
 			}
-			var role []byte
-			switch {
-			case short == "template" && t.After != "":
-				role = []byte(t.After)
-			case short == "copy" && t.Args["src"] != "":
-				file, _, _ := splitPlace(t.Path)
-				if src := resolveSrc(t.Args["src"], roleDir(file), "files", pbDir); src != "" {
-					role, _ = os.ReadFile(src) //nolint:gosec // a file of the user's own project
+			if role != nil {
+				changed := !bytes.Equal(role, fc.Data)
+				o.ContentChanged = &changed
+				if changed {
+					o.Diff = contentDiff(role, fc.Data)
 				}
-			}
-			if role != nil && !bytes.Equal(role, fc.Data) {
-				o.Diff = contentDiff(role, fc.Data)
 			}
 		}
 	}
+}
+
+// roleSide returns what a copy or template task would write: the role's
+// file for a copy with src:, the rendered content Ansible gave for a
+// template. It is nil when that is not known, as for a copy of inline
+// content.
+func roleSide(t *TaskResult, short, pbDir string) []byte {
+	switch {
+	case short == "template" && t.After != "":
+		return []byte(t.After)
+	case short == "copy" && t.Args["src"] != "":
+		file, _, _ := splitPlace(t.Path)
+		if src := resolveSrc(t.Args["src"], roleDir(file), "files", pbDir); src != "" {
+			b, err := os.ReadFile(src) //nolint:gosec // a file of the user's own project
+			if err != nil {
+				return nil
+			}
+			return b
+		}
+	}
+	return nil
+}
+
+// vaultMagic starts a file Ansible Vault encrypted: Ansible decrypts it
+// when it copies it, and Lemano does not, so it cannot be compared.
+const vaultMagic = "$ANSIBLE_VAULT;"
+
+// hiddenVerdict tells whether the content the rules keep hidden differs
+// from the role's side, comparing in memory. It is nil when one side is
+// not known: the host's was not read or is not text, the role's is not
+// given or is encrypted.
+func hiddenVerdict(h *CodifyHost, path string, fc v1alpha1.FileContent, role []byte) *bool {
+	if role == nil || bytes.HasPrefix(role, []byte(vaultMagic)) {
+		return nil
+	}
+	if fc.Reason != v1alpha1.ContentNotShownRestricted && fc.Reason != v1alpha1.ContentNotShownSensitive {
+		return nil
+	}
+	got, ok := h.Hidden[path]
+	if !ok || got.Reason != "" {
+		return nil
+	}
+	changed := !bytes.Equal(role, got.Data)
+	return &changed
+}
+
+// combineVerdicts is the verdict for several hosts: changed if any host
+// differs, not compared if any is unknown, else unchanged.
+func combineVerdicts(vs []*bool) *bool {
+	unknown := false
+	for _, v := range vs {
+		switch {
+		case v == nil:
+			unknown = true
+		case *v:
+			return v
+		}
+	}
+	if unknown || len(vs) == 0 {
+		return nil
+	}
+	return vs[0]
 }
 
 // vaulted returns a file's content encrypted with Vault, with
@@ -1093,16 +1168,30 @@ func (c *codifier) vaultedCopy(f *Finding, hostIdx []int, t *TaskResult, path st
 	return true, ""
 }
 
-func notShownText(reason string) string {
+// notShownWhy says why a file's content is not shown.
+func notShownWhy(reason string) string {
 	switch reason {
 	case v1alpha1.ContentNotShownRestricted:
-		return "content changed (not shown: only some users can read the file)"
+		return "only some users can read the file"
 	case v1alpha1.ContentNotShownSensitive:
-		return "content changed (not shown: the file may hold secrets)"
+		return "the file may hold secrets"
 	case v1alpha1.ContentNotShownBinary:
-		return "content changed (not shown: binary)"
+		return "binary"
 	}
-	return "content changed (not shown: " + reason + ")"
+	return reason
+}
+
+// notShownText is the line for a file whose content is hidden: what the
+// comparison found, and why the content is not shown. It is empty when
+// the content did not change: there is nothing to say about it.
+func notShownText(reason string, changed *bool) string {
+	switch {
+	case changed == nil:
+		return "content not compared (not shown: " + notShownWhy(reason) + ")"
+	case *changed:
+		return "content changed (not shown: " + notShownWhy(reason) + ")"
+	}
+	return ""
 }
 
 // contentDiff is the line diff from the role's side to the server's, with
@@ -1458,7 +1547,7 @@ func (c *codifier) forgottenItem(f *Finding, hostIdx []int) (forgottenItem, stri
 				it.vaulted = v
 			}
 		default:
-			return it, notShownText(fc.Reason) + ": add it by hand"
+			return it, "the content is not shown (" + notShownWhy(fc.Reason) + "): add it by hand"
 		}
 		return it, ""
 	}

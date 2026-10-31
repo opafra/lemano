@@ -100,7 +100,8 @@ func codifyHost(root, host string, port string) CodifyHost {
 			"/etc/app/app.conf":   {Data: []byte("# managed\nlisten " + port + "\nworkers 8\n")},
 			"/etc/motd":           {Reason: v1alpha1.ContentNotShownRestricted},
 			"/etc/app/extra.conf": {Data: []byte("debug = false\n")},
-		}}
+		},
+		Hidden: map[string]v1alpha1.FileContent{"/etc/motd": {Data: []byte("Hello again\n")}}}
 }
 
 func TestCodifyEditsInPlace(t *testing.T) {
