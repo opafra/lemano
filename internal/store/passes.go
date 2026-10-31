@@ -60,6 +60,10 @@ type Pass struct {
 	// PackageCheckFull or PackageCheckFast; empty when it ran none (no
 	// package manager, or the pass stopped before).
 	PackageCheck PackageCheck
+	// StepTimes is how long each step of the inventory took, by the
+	// step's kind ("fact" for the facts), stored to the millisecond; nil
+	// when the steps were not timed one by one.
+	StepTimes map[string]time.Duration
 }
 
 // PackageCheck names the check of the package files a pass ran.
@@ -193,17 +197,29 @@ func insertPass(ctx context.Context, db execer, p Pass) error {
 	if err != nil {
 		return fmt.Errorf("encode errors of pass %s: %w", p.ID, err)
 	}
+	var steps any
+	if len(p.StepTimes) > 0 {
+		ms := make(map[string]int64, len(p.StepTimes))
+		for k, d := range p.StepTimes {
+			ms[k] = d.Milliseconds()
+		}
+		b, err := json.Marshal(ms)
+		if err != nil {
+			return fmt.Errorf("encode step times of pass %s: %w", p.ID, err)
+		}
+		steps = string(b)
+	}
 	if _, err := db.ExecContext(ctx, `INSERT INTO passes
 		(id, target, run, started_at, duration_ms, result, rebooted, privilege, generation,
 		 boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase,
-		 outside_tool, outside_title, outside_unit, outside_by, package_check)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		 outside_tool, outside_title, outside_unit, outside_by, package_check, step_ms)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		p.ID, p.Target, nullString(p.Run), p.StartedAt.UnixMilli(), p.Duration.Milliseconds(),
 		string(p.Result), p.Rebooted, nullString(string(p.Privilege)), p.Generation,
 		nullString(p.BootAppID), p.UptimeSeconds,
 		string(kinds), string(errs), nullString(p.OutsideRun), nullString(string(p.OutsidePhase)),
 		nullString(p.OutsideTool), nullString(p.OutsideTitle), nullString(p.OutsideUnit), nullString(p.OutsideBy),
-		nullString(string(p.PackageCheck))); err != nil {
+		nullString(string(p.PackageCheck)), steps); err != nil {
 		return fmt.Errorf("insert pass %s: %w", p.ID, err)
 	}
 	return nil
@@ -214,7 +230,7 @@ func insertPass(ctx context.Context, db execer, p Pass) error {
 //nolint:gosec // G101: the name is about discovery passes, not passwords
 const passColumns = `id, target, run, started_at, duration_ms, result, rebooted, privilege,
 	generation, boot_app_id, uptime_seconds, kinds_failed, errors, outside_run, outside_phase,
-	outside_tool, outside_title, outside_unit, outside_by, package_check`
+	outside_tool, outside_title, outside_unit, outside_by, package_check, step_ms`
 
 // Passes returns the passes of target that started at or after since, in
 // the order they started. The zero time returns them all.
@@ -284,10 +300,21 @@ func scanPass(sc scanner) (Pass, error) {
 		oUnit    sql.NullString
 		oBy      sql.NullString
 		pkgCheck sql.NullString
+		stepMs   sql.NullString
 	)
 	if err := sc.Scan(&p.ID, &p.Target, &run, &started, &duration, &result, &p.Rebooted,
-		&priv, &gen, &boot, &uptime, &kinds, &errs, &oRun, &oPhase, &oTool, &oTitle, &oUnit, &oBy, &pkgCheck); err != nil {
+		&priv, &gen, &boot, &uptime, &kinds, &errs, &oRun, &oPhase, &oTool, &oTitle, &oUnit, &oBy, &pkgCheck, &stepMs); err != nil {
 		return Pass{}, err
+	}
+	if stepMs.Valid {
+		var ms map[string]int64
+		if err := json.Unmarshal([]byte(stepMs.String), &ms); err != nil {
+			return Pass{}, fmt.Errorf("step times of pass %s: %w", p.ID, ErrCorrupt)
+		}
+		p.StepTimes = make(map[string]time.Duration, len(ms))
+		for k, v := range ms {
+			p.StepTimes[k] = time.Duration(v) * time.Millisecond
+		}
 	}
 	p.PackageCheck = PackageCheck(pkgCheck.String)
 	p.Run = run.String

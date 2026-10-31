@@ -130,6 +130,28 @@ func (s *session) Run(ctx context.Context, req connector.Request) (connector.Res
 	return res, nil
 }
 
+var _ connector.ConcurrentSession = (*session)(nil)
+
+// Concurrency probes the target's privilege when not done yet, and allows
+// connector.MaxConcurrentScripts scripts at once, or one under sudo with
+// the password: "sudo -K" at the end of one script would remove the
+// authentication another has recorded but not yet used, and each script
+// would send the password again.
+func (s *session) Concurrency(ctx context.Context, mode connector.SudoMode) (int, error) {
+	ctx, cancelPass := connector.WithDeadline(ctx, connector.PhasePass, s.passDeadline, s.timeouts.Pass)
+	defer cancelPass()
+	ctx, cancel := connector.WithTimeout(ctx, connector.PhaseCommand, s.timeouts.Command)
+	defer cancel()
+	_, how, err := s.privilege(ctx, mode)
+	if err != nil {
+		return 0, err
+	}
+	if how == runSudoPassword {
+		return 1, nil
+	}
+	return connector.MaxConcurrentScripts, nil
+}
+
 // How a script is run.
 type runHow int
 

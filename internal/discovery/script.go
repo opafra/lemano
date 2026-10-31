@@ -55,8 +55,11 @@ type InventoryOptions struct {
 	// Helpers is the shell helper library placed in front of every step.
 	Helpers string
 	// Steps are the kinds' read steps, in the order they run. The facts
-	// step always runs first.
+	// step runs first, unless NoFacts is set.
 	Steps []Step
+	// NoFacts leaves the facts step out: a script that reads some kinds
+	// while another script of the same pass reads the facts.
+	NoFacts bool
 	// StepTimeout is the time limit of each step, rounded up to whole
 	// seconds; zero means DefaultStepTimeout.
 	StepTimeout time.Duration
@@ -115,7 +118,9 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 	b.WriteString("LEMANO_PACKAGE_CHECK=" + cmp.Or(o.PackageCheck, "full") + "\nexport LEMANO_PACKAGE_CHECK\n")
 	b.WriteString(frame)
 	b.WriteString("\nlemano_header\n{\n")
-	b.WriteString("lemano_run " + FactsKind + " " + shellQuote(factsStep) + "\n")
+	if !o.NoFacts {
+		b.WriteString("lemano_run " + FactsKind + " " + shellQuote(factsStep) + "\n")
+	}
 	seen := map[string]bool{FactsKind: true}
 	for _, s := range o.Steps {
 		if !validKindName(s.Kind) || seen[s.Kind] {

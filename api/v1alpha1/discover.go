@@ -173,6 +173,11 @@ type Pass struct {
 	// fast, or off when the files could not be listed; empty when it ran
 	// none (no package manager, or the pass stopped before).
 	PackageCheck string `json:"packageCheck,omitempty"`
+	// StepMs is how long each step of the inventory took, in
+	// milliseconds, by kind ("fact" for the facts); empty when the steps
+	// ran in one script, untimed one by one. The times vary from pass to
+	// pass and are never compared.
+	StepMs map[string]int64 `json:"stepMs,omitempty"`
 	// KindsFailed lists the kinds the pass could not read, in reading
 	// order.
 	KindsFailed []string    `json:"kindsFailed,omitempty"`

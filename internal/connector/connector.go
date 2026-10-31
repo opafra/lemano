@@ -54,6 +54,24 @@ type Session interface {
 	Close() error
 }
 
+// MaxConcurrentScripts bounds how many scripts a session runs at the
+// same time, each on a channel of its own over the one connection. sshd
+// accepts 10 channels on a connection by default (MaxSessions); four
+// leave room below that and keep a small host's CPUs and disks from
+// being taken by one pass.
+const MaxConcurrentScripts = 4
+
+// ConcurrentSession is a Session that can run several scripts at the
+// same time over its one connection.
+type ConcurrentSession interface {
+	Session
+	// Concurrency returns how many scripts run with mode may run at the
+	// same time: 1 when they must run one after another, as under sudo
+	// with a password, whose recorded authentication one script's end
+	// would remove from under another.
+	Concurrency(ctx context.Context, mode SudoMode) (int, error)
+}
+
 // Target holds what a connector needs to reach one target: the target
 // file's spec.connector, resolved to plain values. Credential is a
 // reference (see [ParseCredential]), never a secret value.

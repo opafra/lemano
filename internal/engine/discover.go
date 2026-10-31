@@ -417,7 +417,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		}
 	}
 	checkMode, checkPaths := p.pkg.inventoryEnv()
-	script, err := discovery.InventoryScript(discovery.InventoryOptions{
+	inv := discovery.InventoryOptions{
 		PassID:              p.rec.ID,
 		Helpers:             e.kinds.Helpers(),
 		Steps:               steps,
@@ -427,14 +427,14 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		PackageCheck:        checkMode,
 		PackageCheckPaths:   checkPaths,
 		PackageCheckTimeout: fullCheckBudget(timeouts),
-	})
+	}
+	// Each step has its own time limit inside its script; the scripts as
+	// a whole are bounded by the pass.
+	stream, res, runErr, err := p.runInventory(ctx, sess, inv, timeouts.Pass, log)
 	if err != nil {
 		return err
 	}
-	var out bytes.Buffer
-	// Each step has its own time limit inside the script; the script as a
-	// whole is bounded by the pass.
-	res, runErr := sess.Run(ctx, connector.Request{Script: script, Sudo: p.sudo(), Stdout: &out, Timeout: timeouts.Pass})
+	out := bytes.NewBuffer(stream)
 	if runErr != nil {
 		// Timed out, interrupted or cut: what was read is not a whole
 		// observation, so no generation is written from it.
@@ -449,7 +449,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	p.gapsExpected = p.target.Connector.Privilege == targets.PrivilegeUser && res.Privilege == connector.PrivilegeUser
 	log.Debug("script finished", "exit", res.ExitStatus, "stdout_bytes", out.Len(), "stderr_bytes", len(res.Stderr))
 
-	doc, err := discovery.Build(ctx, &out, discovery.Input{
+	doc, err := discovery.Build(ctx, out, discovery.Input{
 		Target:        name,
 		PassID:        p.rec.ID,
 		Privilege:     discovery.Privilege(res.Privilege),

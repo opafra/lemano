@@ -233,6 +233,8 @@ type historyOutput struct {
 		Errors     []passError `json:"errors"`
 		// PackageCheck is full, fast or off.
 		PackageCheck string `json:"packageCheck"`
+		// StepMs is each inventory step's time, by kind.
+		StepMs map[string]int64 `json:"stepMs"`
 	} `json:"passes"`
 	BlindWindows []struct {
 		From              string  `json:"from"`

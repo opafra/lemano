@@ -1,0 +1,149 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package engine
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/discovery"
+)
+
+// slowFirst are the kinds whose steps usually take longest: they start
+// first, so that the others run beside them rather than after them.
+var slowFirst = []string{discovery.ContentKind, "Checkout", "Package"}
+
+// inventoryRun is one script of the inventory: the facts step or one
+// kind's step.
+type inventoryRun struct {
+	kind   string
+	script []byte
+	out    bytes.Buffer
+	res    connector.Result
+	err    error
+	took   time.Duration
+}
+
+// runInventory runs the pass's inventory and returns its record stream.
+// When the session runs several scripts at once, the facts step and each
+// kind's step run in scripts of their own, at most as many at a time as
+// the session allows, and their streams are merged in the order one
+// script would have printed them; otherwise one script reads them all,
+// one after another. Each step keeps its own time limit and its own
+// errors either way. err is a script that could not be built; runErr a
+// script that did not finish.
+func (p *pass) runInventory(ctx context.Context, sess connector.Session, o discovery.InventoryOptions, timeout time.Duration, log *slog.Logger) (out []byte, res connector.Result, runErr, err error) {
+	n := 1
+	if cs, ok := sess.(connector.ConcurrentSession); ok && len(o.Steps) > 0 {
+		if n, runErr = cs.Concurrency(ctx, p.sudo()); runErr != nil {
+			return nil, connector.Result{}, runErr, nil
+		}
+	}
+	runs, err := inventoryRuns(o, n > 1)
+	if err != nil {
+		return nil, connector.Result{}, nil, err
+	}
+	runScripts(ctx, sess, runs, n, p.sudo(), timeout)
+
+	streams := make([][]byte, len(runs))
+	var errs []error
+	for i, r := range runs {
+		streams[i] = r.out.Bytes()
+		if r.kind != "" {
+			log.Debug("step finished", "kind", r.kind, "duration", r.took.Round(time.Millisecond), "exit", r.res.ExitStatus)
+		}
+		if r.err != nil {
+			errs = append(errs, r.err)
+		}
+	}
+	if len(errs) > 0 {
+		return nil, connector.Result{}, errors.Join(errs...), nil
+	}
+	res = runs[0].res
+	for _, r := range runs[1:] {
+		if res.ExitStatus == 0 && res.ExitSignal == "" {
+			res.ExitStatus, res.ExitSignal = r.res.ExitStatus, r.res.ExitSignal
+		}
+		res.Stderr = append(res.Stderr, r.res.Stderr...)
+	}
+	if len(runs) == 1 {
+		return streams[0], res, nil, nil
+	}
+	return discovery.MergeStreams(streams), res, nil, nil
+}
+
+// inventoryRuns builds the inventory's scripts: one reading everything,
+// or, split, one for the facts and one per kind.
+func inventoryRuns(o discovery.InventoryOptions, split bool) ([]*inventoryRun, error) {
+	if !split {
+		script, err := discovery.InventoryScript(o)
+		if err != nil {
+			return nil, err
+		}
+		return []*inventoryRun{{script: script}}, nil
+	}
+	facts := o
+	facts.Steps = nil
+	script, err := discovery.InventoryScript(facts)
+	if err != nil {
+		return nil, err
+	}
+	runs := []*inventoryRun{{kind: discovery.FactsKind, script: script}}
+	for _, s := range o.Steps {
+		one := o
+		one.Steps, one.NoFacts = []discovery.Step{s}, true
+		script, err := discovery.InventoryScript(one)
+		if err != nil {
+			return nil, err
+		}
+		runs = append(runs, &inventoryRun{kind: s.Kind, script: script})
+	}
+	return runs, nil
+}
+
+// runScripts runs each script on sess, at most n at a time, the slowest
+// kinds first. The first that does not finish stops the others: the
+// inventory is not whole either way.
+func runScripts(ctx context.Context, sess connector.Session, runs []*inventoryRun, n int, sudo connector.SudoMode, timeout time.Duration) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	order := slices.Clone(runs)
+	slices.SortStableFunc(order, func(a, b *inventoryRun) int {
+		return rank(a.kind) - rank(b.kind)
+	})
+	jobs := make(chan *inventoryRun)
+	var wg sync.WaitGroup
+	for range max(1, min(n, len(order))) {
+		wg.Go(func() {
+			for r := range jobs {
+				start := time.Now()
+				r.res, r.err = sess.Run(ctx, connector.Request{Script: r.script, Sudo: sudo, Stdout: &r.out, Timeout: timeout})
+				r.took = time.Since(start)
+				if r.err != nil {
+					cancel()
+				}
+			}
+		})
+	}
+	for _, r := range order {
+		jobs <- r
+	}
+	close(jobs)
+	wg.Wait()
+}
+
+// rank orders the slow kinds first, in slowFirst's order, then the rest
+// as they were.
+func rank(kind string) int {
+	if i := slices.Index(slowFirst, kind); i >= 0 {
+		return i
+	}
+	return len(slowFirst)
+}

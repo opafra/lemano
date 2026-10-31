@@ -77,6 +77,12 @@ func (e *Engine) History(ctx context.Context, name string, withPasses bool) (*v1
 		if errs := apiPassErrors(p.Errors); errs != nil {
 			ap.Errors = errs
 		}
+		if len(p.StepTimes) > 0 {
+			ap.StepMs = make(map[string]int64, len(p.StepTimes))
+			for k, d := range p.StepTimes {
+				ap.StepMs[k] = d.Milliseconds()
+			}
+		}
 		h.Passes = append(h.Passes, ap)
 	}
 	interval := storedInterval(spec)
