@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/opafra/lemano/api/v1alpha1"
 )
 
@@ -356,4 +358,112 @@ func TestCodifyLineinfileOutsideTheProject(t *testing.T) {
 	if f := appFinding(t, plan); !strings.Contains(f.NotPatched, "installed outside the project") || len(plan.Files) != 0 {
 		t.Errorf("finding = %+v", f)
 	}
+}
+
+const varBlockTasks = "---\n- name: Set the block\n  ansible.builtin.blockinfile:\n    path: /etc/app/app.conf\n    block: \"{{ app_block }}\"\n    marker: \"# {mark} app\"\n"
+
+func varBlockHosts(root string) (CodifyHost, CodifyHost) {
+	args := map[string]string{"path": appFile, "block": "a = 1\nb = 2", "marker": "# {mark} app"}
+	a := lineHost(root, varBlockTasks, "web1", blockServer, map[string]map[string]string{"Set the block": args})
+	b := lineHost(root, varBlockTasks, "web2", strings.Replace(blockServer, "c = 4", "c = 5\n  indented: yes", 1), map[string]map[string]string{"Set the block": args})
+	return a, b
+}
+
+// A block that differs between hosts, taken from a variable, goes to each
+// host's host_vars as a block scalar holding the server's text exactly;
+// the file parses back to those texts.
+func TestCodifyBlockinfileDifferingHostsGoToHostVars(t *testing.T) {
+	root := lineProject(t, varBlockTasks, "---\napp_block: |\n  a = 1\n  b = 2\n")
+	a, b := varBlockHosts(root)
+	plan, _ := codifyLines(t, root, nil, a, b)
+	for host, want := range map[string]string{
+		"web1": "a = 1\nb = 3\nc = 4\n",
+		"web2": "a = 1\nb = 3\nc = 5\n  indented: yes\n",
+	} {
+		src := string(plan.Files["host_vars/"+host+".yml"].New)
+		if !strings.Contains(src, "app_block: |\n") {
+			t.Errorf("host_vars/%s.yml:\n%s", host, src)
+		}
+		var vars map[string]string
+		if err := yaml.Unmarshal([]byte(src), &vars); err != nil {
+			t.Fatalf("host_vars/%s.yml does not parse: %v\n%s", host, err, src)
+		}
+		if vars["app_block"] != want {
+			t.Errorf("host_vars/%s.yml holds %q, want %q", host, vars["app_block"], want)
+		}
+	}
+	if _, ok := plan.Files["roles/app/defaults/main.yml"]; ok {
+		t.Error("the role's default was edited for values that differ between hosts")
+	}
+}
+
+// Hosts outside the check that run the task keep the role's value: the
+// checked host's block goes to its host_vars alone, and the preview names
+// the hosts left alone.
+func TestCodifyBlockinfileLimitProtectsOtherHosts(t *testing.T) {
+	root := lineProject(t, varBlockTasks, "---\napp_block: |\n  a = 1\n  b = 2\n")
+	a, _ := varBlockHosts(root)
+	plan, text := codifyLines(t, root, func(o *CodifyOptions) {
+		o.Plays = []ScanPlay{{Hosts: []string{"web1", "web9"}, Tasks: []string{a.Tasks[0].Path}}}
+	}, a)
+	if _, ok := plan.Files["roles/app/defaults/main.yml"]; ok {
+		t.Error("the default shared with web9 was edited")
+	}
+	if !strings.Contains(string(plan.Files["host_vars/web1.yml"].New), "app_block: |\n  a = 1\n  b = 3\n  c = 4\n") {
+		t.Errorf("host_vars/web1.yml:\n%s", plan.Files["host_vars/web1.yml"].New)
+	}
+	if !strings.Contains(text, "also used by web9: not changed there") {
+		t.Errorf("preview:\n%s", text)
+	}
+}
+
+// A literal block of a task that hosts with other blocks also run is not
+// turned into a variable: it is listed, with the reason.
+func TestCodifyBlockinfileSharedLiteralIsListed(t *testing.T) {
+	root := lineProject(t, blockTask, "")
+	a := lineHost(root, blockTask, "web1", blockServer, map[string]map[string]string{"Set the block": blockArgs})
+	b := lineHost(root, blockTask, "web2", strings.Replace(blockServer, "c = 4", "c = 5", 1), map[string]map[string]string{"Set the block": blockArgs})
+	plan, _ := codifyLines(t, root, nil, a, b)
+	if f := appFinding(t, plan); !strings.Contains(f.NotPatched, "make it a variable") || len(plan.Files) != 0 {
+		t.Errorf("finding = %+v, files %v", f, plan.Edited())
+	}
+}
+
+// A host_vars file that already sets the variable as a one-line value
+// cannot take a block: listed, nothing written.
+func TestCodifyBlockinfileHostVarsSetAsOneLine(t *testing.T) {
+	root := lineProject(t, varBlockTasks, "---\napp_block: |\n  a = 1\n  b = 2\n")
+	if err := os.MkdirAll(filepath.Join(root, "host_vars"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "host_vars", "web1.yml"), []byte("app_block: one line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	a, b := varBlockHosts(root)
+	plan, _ := codifyLines(t, root, nil, a, b)
+	if f := appFinding(t, plan); !strings.Contains(f.NotPatched, "already sets app_block as a value on one line") || len(plan.Files) != 0 {
+		t.Errorf("finding = %+v, files %v", f, plan.Edited())
+	}
+}
+
+// With --with-secrets, a value that differs between hosts is a Vault
+// value in each host's host_vars, never in plain text.
+func TestCodifyHiddenFileDifferingHostsGoToHostVarsAsVault(t *testing.T) {
+	tasks := "---\n- name: Set the port\n  ansible.builtin.lineinfile:\n    path: /etc/app/app.conf\n    regexp: '^port'\n    line: \"{{ app_port_line }}\"\n"
+	root := lineProject(t, tasks, "---\napp_port_line: port 80\n")
+	mk := func(host, secret string) CodifyHost {
+		h := lineHost(root, tasks, host, "", map[string]map[string]string{"Set the port": {"path": appFile, "regexp": "^port", "state": "present"}})
+		h.Contents[appFile] = v1alpha1.FileContent{Reason: v1alpha1.ContentNotShownRestricted}
+		h.Secrets = map[string]v1alpha1.FileContent{appFile: {Data: []byte("port " + secret + "\n")}}
+		return h
+	}
+	plan, text := codifyLines(t, root, func(o *CodifyOptions) {
+		o.Vault = func(b []byte) (string, error) { return VaultEncrypt([]byte("correct horse"), b) }
+	}, mk("web1", "s3cr3t-one"), mk("web2", "s3cr3t-two"))
+	for _, host := range []string{"web1", "web2"} {
+		if src := string(plan.Files["host_vars/"+host+".yml"].New); !strings.Contains(src, "app_port_line: !vault |\n") {
+			t.Errorf("host_vars/%s.yml:\n%s", host, src)
+		}
+	}
+	noHiddenLine(t, plan, text)
 }

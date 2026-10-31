@@ -790,7 +790,7 @@ func (c *codifier) editVar(name, old, hint, role string, values map[string]strin
 	if !c.uniform(t, values) {
 		var hs []string
 		for h, v := range values {
-			c.hostVars[h] = append(c.hostVars[h], kv{name, typed(v, tag)})
+			c.hostVars[h] = append(c.hostVars[h], kv{name, c.hostValue(v, tag)})
 			hs = append(hs, h)
 		}
 		sort.Strings(hs)
@@ -875,7 +875,7 @@ func (c *codifier) override(name string, values map[string]string, why string) (
 	var hs []string
 	tag := c.varTag(name, "")
 	for h, v := range values {
-		c.hostVars[h] = append(c.hostVars[h], kv{name, typed(v, tag)})
+		c.hostVars[h] = append(c.hostVars[h], kv{name, c.hostValue(v, tag)})
 		hs = append(hs, h)
 	}
 	sort.Strings(hs)

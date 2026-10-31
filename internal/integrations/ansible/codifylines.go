@@ -4,10 +4,12 @@
 package ansible
 
 import (
-	"bytes"
 	"fmt"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
+	"sort"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -241,7 +243,6 @@ func (c *codifier) lineTask(f *Finding, hostIdx []int, t *TaskResult, p string) 
 	}
 	// What the server holds, per host that ran the task and changed.
 	values := map[string]string{}
-	var plain []byte
 	for _, i := range hostIdx {
 		h := &c.hosts[i]
 		ht := hostTask(h, t)
@@ -262,17 +263,16 @@ func (c *codifier) lineTask(f *Finding, hostIdx []int, t *TaskResult, p string) 
 			}
 			return false, why
 		}
-		if hidden && plain != nil && !bytes.Equal(plain, []byte(v)) {
-			return false, "the value differs between the hosts: change it by hand"
+		if short == "blockinfile" {
+			v += "\n" // a block scalar ends in a line break, as blockinfile writes it
 		}
-		plain = []byte(v)
 		values[h.Host] = v
 	}
 	if len(values) == 0 {
 		return false, ""
 	}
 	if hidden {
-		return c.vaultLine(f, t, arg, plain, values)
+		return c.vaultLine(f, t, arg, values)
 	}
 	// A value the task already writes is nothing to change.
 	same := true
@@ -363,9 +363,14 @@ func (c *codifier) mark() editMark {
 // they are taken back and the reason is returned.
 func (c *codifier) settle(m editMark, allowHostVars bool) string {
 	var why string
-	for k, v := range c.hostVars {
-		if len(v) > m.hv[k] && !allowHostVars {
+	for _, k := range sortedKeys(c.hostVars) {
+		v := c.hostVars[k]
+		switch {
+		case len(v) <= m.hv[k]:
+		case !allowHostVars:
 			why = "the value is shared or differs between the hosts: change it by hand"
+		case why == "":
+			why = c.hostVarsWhy(k, v[m.hv[k]:])
 		}
 	}
 	if why == "" {
@@ -395,6 +400,70 @@ func (c *codifier) settle(m editMark, allowHostVars bool) string {
 	return why
 }
 
+func sortedKeys[V any](m map[string]V) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// hostValue is a value set for one host: a Vault value when the edit is
+// one, else the value typed as the variable it overrides.
+func (c *codifier) hostValue(v, tag string) any {
+	if c.editKind == editVault {
+		return vaultValue(v)
+	}
+	return typed(v, tag)
+}
+
+// hostVarsWhy says why the values planned for a host cannot be written to
+// its host_vars file as render would write them, or "" when they can: a
+// key the file already sets is replaced in place only by a one-line value
+// or, for text on several lines, into a block scalar; a Vault value is not
+// written over a key; a file that holds no block mapping cannot be added
+// to.
+func (c *codifier) hostVarsWhy(host string, entries []kv) string {
+	file := filepath.Join(c.opts.Root, "host_vars", host+".yml")
+	if _, err := os.Stat(file); err != nil && fileExists(filepath.Join(c.opts.Root, "host_vars", host+".yaml")) {
+		file = filepath.Join(c.opts.Root, "host_vars", host+".yaml")
+	}
+	var root *yaml.Node
+	if b, err := c.readFile(file); err == nil {
+		root, _ = parseYAML(b)
+	} else if !fileExists(file) && c.created[file] == nil {
+		return ""
+	}
+	if root == nil {
+		return fmt.Sprintf("%s holds no YAML mapping codify can add to: change it by hand", c.rel(file))
+	}
+	for _, e := range entries {
+		n := mapValue(root, e.K)
+		if n == nil {
+			if root.Kind != yaml.MappingNode || root.Style&yaml.FlowStyle != 0 || len(root.Content) == 0 {
+				return fmt.Sprintf("%s holds no YAML mapping codify can add to: change it by hand", c.rel(file))
+			}
+			continue
+		}
+		s, isText := e.V.(string)
+		blockNode := n.Kind == yaml.ScalarNode && n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 && n.Tag != "!vault"
+		switch {
+		case !isText && e.V != nil && !isScalarValue(e.V):
+			return fmt.Sprintf("%s already sets %s: change it by hand", c.rel(file), e.K)
+		case isText && strings.Contains(s, "\n") && !blockNode:
+			return fmt.Sprintf("%s already sets %s as a value on one line: change it by hand", c.rel(file), e.K)
+		}
+	}
+	return ""
+}
+
+// isScalarValue reports whether render replaces a key's value by v in place.
+func isScalarValue(v any) bool {
+	_, ok := scalarText(v)
+	return ok
+}
+
 // setArg sets an argument of a task to the server's values, where it is
 // defined.
 func (c *codifier) setArg(f *Finding, t *TaskResult, arg string, values map[string]string) (bool, string) {
@@ -404,7 +473,7 @@ func (c *codifier) setArg(f *Finding, t *TaskResult, arg string, values map[stri
 		return false, why
 	}
 	// A block spans lines: it goes where one value serves every host.
-	if why := c.settle(m, arg == "line"); why != "" {
+	if why := c.settle(m, true); why != "" {
 		return false, why
 	}
 	f.Edits = append(f.Edits, where)
@@ -484,26 +553,33 @@ func (c *codifier) rollbackAll(m editMark) {
 // vaultLine writes the value of a file that may hold secrets as an
 // Ansible Vault value, where the task or its variable defines it: never
 // in plain text, and only with --with-secrets.
-func (c *codifier) vaultLine(f *Finding, t *TaskResult, arg string, plain []byte, values map[string]string) (bool, string) {
+func (c *codifier) vaultLine(f *Finding, t *TaskResult, arg string, values map[string]string) (bool, string) {
 	if t.Args["state"] == "absent" {
 		return false, hiddenLines
 	}
-	enc, err := c.opts.Vault(plain)
-	if err != nil {
-		return false, "could not encrypt the value: " + err.Error()
-	}
-	same := map[string]string{}
-	for h := range values {
-		same[h] = enc
+	// One encrypted text per distinct value: hosts that hold the same value
+	// share a value, so that one edit of the role serves them.
+	encOf := map[string]string{}
+	enc := map[string]string{}
+	for _, h := range sortedKeys(values) {
+		e, ok := encOf[values[h]]
+		if !ok {
+			var err error
+			if e, err = c.opts.Vault([]byte(values[h])); err != nil {
+				return false, "could not encrypt the value: " + err.Error()
+			}
+			encOf[values[h]] = e
+		}
+		enc[h] = e
 	}
 	m := c.mark()
 	c.editKind = editVault
-	where, _, why := c.editArg(t, argEdit{arg: arg, values: same})
+	where, _, why := c.editArg(t, argEdit{arg: arg, values: enc})
 	c.editKind = editReplace
 	if why != "" {
 		return false, why
 	}
-	if why := c.settle(m, false); why != "" {
+	if why := c.settle(m, true); why != "" {
 		return false, why
 	}
 	f.Changes = append(f.Changes, arg+": changed (value not shown)")
