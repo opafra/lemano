@@ -1667,7 +1667,7 @@ func (c *codifier) placeForgotten(plan *CodifyPlan, items map[string][]forgotten
 			f.Notes = append(f.Notes, fmt.Sprintf("the content may hold secrets: %s holds it encrypted with Ansible Vault", v))
 		} else if it.secret {
 			v := slug(roleNameOf(role)) + "_content_" + slug(it.id)
-			c.appendDefault(role, v, fmt.Sprintf("{{ undef(hint='The content of %s: Lemano does not show it, as it may hold secrets') }}", it.id))
+			c.appendDefault(role, v, "{{ undef(hint='"+contentHint(it.id, "Lemano does not show it, as it may hold secrets")+"') }}")
 			args = append(args, kv{"content", "{{ " + v + " }}"})
 			f.Notes = append(f.Notes, fmt.Sprintf("the content may hold secrets: set %s yourself (it is left undefined in %s)", v, c.rel(filepath.Join(role, "defaults", "main.yml"))))
 		} else {

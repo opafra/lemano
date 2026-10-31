@@ -276,7 +276,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			}
 			varName := role + "_content_" + slug(path)
 			if first.Secret {
-				defaults = append(defaults, kv{varName, fmt.Sprintf("{{ undef(hint='The content of %s: see README.md') }}", path)})
+				defaults = append(defaults, kv{varName, "{{ undef(hint='" + contentHint(path, "see README.md") + "') }}"})
 				s := secrets[varName]
 				if s == nil {
 					s = &SecretVar{Name: varName, Path: path}

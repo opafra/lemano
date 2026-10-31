@@ -812,6 +812,21 @@ func roleName(unit string) string {
 }
 
 // slug makes a variable name part of a path.
+// maxHintPath is the longest path a variable's hint names: with a longer
+// one the line would pass the length a linter allows (160 characters), so
+// the hint names the file by the end of its path and the README gives it
+// whole.
+const maxHintPath = 30
+
+// contentHint is the hint of a content variable left undefined: the file
+// and what to do.
+func contentHint(p, what string) string {
+	if len(p) > maxHintPath {
+		p = "..." + p[len(p)-maxHintPath+3:]
+	}
+	return "The content of " + p + ": " + what
+}
+
 func slug(p string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(p) {
