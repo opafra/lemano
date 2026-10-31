@@ -190,7 +190,7 @@ in check mode; it is not meant to be run by hand.`,
 			for i := range report.Hosts {
 				report.Hosts[i] = hosts[i].Check
 			}
-			return a.printReport(cmd.OutOrStdout(), output, report)
+			return a.printReport(cmd.OutOrStdout(), output, report, false)
 		},
 	}
 	addOutputFlag(end, &output)
@@ -282,6 +282,11 @@ Flags:
       --no-refresh           compare with each host's latest generation, without a new pass
   -o, --output FORMAT        json or yaml (default: text for people)
       --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
+      --all-files            list each file of a forgotten folder, not one entry for it
+
+A folder in which every file is owned by no package, and that holds
+nothing else Lemano read, is shown as one forgotten entry with its file
+count and size; --all-files lists its files.
 
 Every other flag goes to ansible-playbook (-e, --vault-password-file,
 -u and the like). The lemano.lemano collection must be installed.
@@ -301,7 +306,7 @@ type checkArgs struct {
 	playbooks, inventories, extra []string
 	limit, output                 string
 	allowUnsafe, noRefresh        bool
-	detailed                      bool
+	detailed, allFiles            bool
 	// withSecrets reads the content of the files the rules keep hidden,
 	// for codify --with-secrets.
 	withSecrets bool
@@ -348,6 +353,8 @@ func splitCheckArgs(args []string) (checkArgs, error) {
 			c.allowUnsafe = true
 		case a == "--no-refresh":
 			c.noRefresh = true
+		case a == "--all-files":
+			c.allFiles = true
 		case a == "--detailed-exitcode":
 			c.detailed = true
 		case a == "--check" || a == "-C" || a == "--diff" || a == "-D":
@@ -387,7 +394,7 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	report := run.report
-	if err := a.printReport(a.opts.Stdout, ca.output, report); err != nil {
+	if err := a.printReport(a.opts.Stdout, ca.output, report, ca.allFiles); err != nil {
 		return err
 	}
 	switch {
@@ -571,7 +578,13 @@ func (a *app) runPlaybook(ctx context.Context, args, env []string) (int, error) 
 }
 
 // printReport prints a check's report as text, JSON or YAML.
-func (a *app) printReport(w io.Writer, format string, r *CheckReport) error {
+func (a *app) printReport(w io.Writer, format string, r *CheckReport, allFiles bool) error {
+	if !allFiles {
+		// Each forgotten folder stands for its files.
+		c := *r
+		c.Hosts = ansible.CollapseFolders(r.Hosts)
+		r = &c
+	}
 	if format != outputTable {
 		return printObject(w, format, r)
 	}

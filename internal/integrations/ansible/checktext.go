@@ -72,6 +72,9 @@ func CheckText(playbooks []string, selection string, hosts []HostCheck, roles []
 				}
 			}
 		}
+		for _, f := range h.Folders {
+			fmt.Fprintf(&b, "  %-9s %s/  %s, %s, all owned by no package\n", stateWords[StateForgotten], f.Path, plural(f.Files, "file"), sizeText(f.Size))
+		}
 		if len(h.NotTracked) > 0 {
 			b.WriteString("  not tracked:\n")
 			for _, t := range h.NotTracked {

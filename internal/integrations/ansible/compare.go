@@ -30,6 +30,10 @@ type HostCheck struct {
 	Managed    int `json:"managed"`
 	// Objects lists every object in sync, drifted, missing or forgotten.
 	Objects []CheckedObject `json:"objects"`
+	// Folders lists the folders in which every file is forgotten for
+	// being owned by no package. Each stands for its files, which the
+	// report leaves out of Objects unless every file is asked for.
+	Folders []ForgottenFolder `json:"forgottenFolders,omitempty"`
 	// NotListed counts the objects on the host that are not meaningful,
 	// by the reason they are left out.
 	NotListed []ReasonCount `json:"notListed,omitempty"`
@@ -59,6 +63,9 @@ type CheckedObject struct {
 	Task *TaskRef `json:"task,omitempty"`
 	// Reason says why a forgotten object is listed.
 	Reason string `json:"reason,omitempty"`
+	// Folder is the forgotten folder that stands for this file, when
+	// every file of the folder is owned by no package.
+	Folder string `json:"folder,omitempty"`
 	// Fields are the fields that changed since the baseline, and
 	// Attribution who changed them, for a drifted or forgotten object
 	// that changed since then.
@@ -243,6 +250,9 @@ func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v
 		o := CheckedObject{ID: id, State: StateForgotten, Reason: reason}
 		detail(&o)
 		hc.Objects = append(hc.Objects, o)
+	}
+	if selection == "" {
+		groupFolders(&hc, objs.Items)
 	}
 	hc.Managed = meaningfulManaged
 	if hc.Meaningful > 0 && selection == "" {

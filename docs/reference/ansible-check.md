@@ -3,7 +3,7 @@
 ```text
 lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                      [--allow-unsafe-tasks] [--no-refresh] [-o json|yaml]
-                     [--detailed-exitcode] [ansible-playbook flags]
+                     [--detailed-exitcode] [--all-files] [ansible-playbook flags]
 ```
 
 Compares each host with what a playbook would do to it. Ansible evaluates
@@ -139,6 +139,20 @@ the `not listed` line.
 | FirewallRule | a ufw rule, or a rule of a firewalld zone changed on the host (its file in `/etc/firewalld/zones`); the kernel's live rules are counted, and the configuration files that load them are compared as files |
 | Sysctl | set in `/etc/sysctl.conf` or `/etc/sysctl.d` |
 | Mount | in `/etc/fstab` |
+
+A folder in which every file is owned by no package, and that holds
+nothing else Lemano read (no file a package owns, the system writes or a
+task manages), is listed as one entry with its file count and total
+size, its highest such folder below the top level:
+
+```text
+  forgotten /etc/myapp/  2007 files, 91.0 MiB, all owned by no package
+```
+
+Its files still count as forgotten. `--all-files` lists each of them,
+and the JSON then carries them with `folder` set; the JSON always lists
+the folders under `forgottenFolders` (`path`, `files`, `size` in bytes).
+A folder of a single file is listed as that file.
 
 ## Coverage
 
