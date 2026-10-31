@@ -1,0 +1,4 @@
+{
+  "description": "A host without docker or podman: the kind is not supported",
+  "tools": {}
+}

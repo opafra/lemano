@@ -1,0 +1,6 @@
+{
+  "description": "Two containers, one in a compose project, with their bind mounts",
+  "tools": {
+    "docker": { "args": { "container ls*": { "stdout": "ids.txt" }, "container inspect*": { "stdout": "mounts.txt" } } }
+  }
+}

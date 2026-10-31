@@ -488,6 +488,9 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 		if pkg := ex.scriptOf(it.ID); pkg != "" {
 			return false, reasonScriptOf + pkg
 		}
+		if c := ex.mountOf(it.ID); c != "" {
+			return false, reasonMountOf + c
+		}
 		if pkg := ex.addedTo(it.ID); pkg != "" {
 			why += reasonAddedTo + pkg
 		}
@@ -500,6 +503,7 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 // package's files.
 const (
 	reasonScriptOf = "made by the scripts of the package "
+	reasonMountOf  = "used by the container "
 	reasonAddedTo  = ", added next to the files of the package "
 )
 

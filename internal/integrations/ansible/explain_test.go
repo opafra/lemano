@@ -68,6 +68,8 @@ func TestExplainChain(t *testing.T) {
 		owned("/etc/shared/a", "pkg-a"), owned("/etc/shared/b", "pkg-b"),
 		unowned("/etc/shared/c"),
 		owned("/etc/both/a", "pkg-a, pkg-b"), unowned("/etc/both/c"),
+		obj("ContainerMount", "web/etc/nginx/conf.d", map[string]any{"container": "web", "project": "shop", "source": "/etc/shop/nginx", "destination": "/etc/nginx/conf.d"}),
+		unowned("/etc/shop/nginx/site.conf"), unowned("/etc/shop/nginxold/x.conf"),
 	}
 	rules, err := BuiltinExplainRules()
 	if err != nil {
@@ -83,6 +85,8 @@ func TestExplainChain(t *testing.T) {
 		"/etc/nginx/site.conf":                        {true, "owned by no package, added next to the files of the package nginx"},
 		"/etc/shared/c":                               {true, reasonUnowned},
 		"/etc/both/c":                                 {true, reasonUnowned},
+		"/etc/shop/nginx/site.conf":                   {false, "used by the container web (compose project shop)"},
+		"/etc/shop/nginxold/x.conf":                   {true, reasonUnowned},
 	}
 	for i := range items {
 		it := &items[i]

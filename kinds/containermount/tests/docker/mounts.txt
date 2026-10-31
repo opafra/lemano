@@ -1,0 +1,3 @@
+/web	shop	/etc/shop/nginx	/etc/nginx/conf.d
+/web	shop	/srv/shop/data	/data
+/cron	<no value>	/etc/cron-jobs	/jobs

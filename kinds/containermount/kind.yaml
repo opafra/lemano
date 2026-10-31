@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: ContainerMount
+version: 1.0.0
+family: linux
+description: A bind mount of a container, the host path a container uses
+
+# The container's name followed by the path inside it:
+# web/etc/nginx/conf.d.
+identity: [mount]
+
+fields:
+  volatile: []
+
+adapters:
+  any:
+    needs: []
+
+safety:
+  heal: false
+  delete: false
+  needsVM: false

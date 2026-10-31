@@ -135,13 +135,37 @@ type explainer struct {
 	// dirOwners holds, per folder, the packages that own files in it;
 	// several is "" in the map.
 	dirOwners map[string]string
+	// mounts maps the host path of each container bind mount to the
+	// container that uses it (and its compose project).
+	mounts map[string]string
+}
+
+// mountOf returns the container whose bind mount holds p, the one with
+// the longest source when several do, or "".
+func (e *explainer) mountOf(p string) string {
+	best, who := "", ""
+	for src, c := range e.mounts {
+		if (p == src || strings.HasPrefix(p, strings.TrimSuffix(src, "/")+"/")) && len(src) > len(best) {
+			best, who = src, c
+		}
+	}
+	return who
 }
 
 func newExplainer(ex Explain, items []v1alpha1.ObjectItem) *explainer {
-	e := &explainer{Explain: ex, installed: map[string]bool{}, dirOwners: map[string]string{}}
+	e := &explainer{Explain: ex, installed: map[string]bool{}, dirOwners: map[string]string{}, mounts: map[string]string{}}
 	for i := range items {
 		it := &items[i]
 		switch it.Kind {
+		case "ContainerMount":
+			src, c := statusString(it, "source"), statusString(it, "container")
+			if src == "" || c == "" || src == "/" {
+				continue
+			}
+			if p := statusString(it, "project"); p != "" {
+				c += " (compose project " + p + ")"
+			}
+			e.mounts[path.Clean(src)] = c
 		case "Package":
 			name := it.ID
 			if j := strings.IndexByte(name, ':'); j > 0 {

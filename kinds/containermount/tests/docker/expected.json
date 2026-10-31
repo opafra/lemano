@@ -1,0 +1,34 @@
+{
+  "objects": [
+    {
+      "id": "cron/jobs",
+      "status": {
+        "container": "cron",
+        "destination": "/jobs",
+        "engine": "docker",
+        "source": "/etc/cron-jobs"
+      }
+    },
+    {
+      "id": "web/data",
+      "status": {
+        "container": "web",
+        "destination": "/data",
+        "engine": "docker",
+        "project": "shop",
+        "source": "/srv/shop/data"
+      }
+    },
+    {
+      "id": "web/etc/nginx/conf.d",
+      "status": {
+        "container": "web",
+        "destination": "/etc/nginx/conf.d",
+        "engine": "docker",
+        "project": "shop",
+        "source": "/etc/shop/nginx"
+      }
+    }
+  ],
+  "errors": []
+}

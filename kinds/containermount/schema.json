@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/containermount/schema.json",
+  "title": "ContainerMount",
+  "description": "A bind mount of a container, identified by the container's name followed by the path inside it (web/etc/nginx/conf.d).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "description": "The mount as the container engine lists it.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "container", "source", "destination"],
+      "properties": {
+        "engine": { "description": "The container engine.", "enum": ["docker", "podman"] },
+        "container": { "description": "The container's name.", "type": "string", "minLength": 1 },
+        "project": { "description": "The compose project, from the container's com.docker.compose.project label.", "type": "string", "minLength": 1 },
+        "source": { "description": "The host path the container uses.", "type": "string", "pattern": "^/" },
+        "destination": { "description": "The path inside the container.", "type": "string", "pattern": "^/" }
+      }
+    }
+  }
+}

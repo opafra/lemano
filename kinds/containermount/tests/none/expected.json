@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "",
+      "message": "not supported on this host"
+    }
+  ]
+}
