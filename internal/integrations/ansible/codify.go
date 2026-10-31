@@ -958,7 +958,7 @@ func (c *codifier) driftedContent(f *Finding, hostIdx []int, t *TaskResult, path
 			verdicts = append(verdicts, hiddenVerdict(h, path, h.Contents[path], role, t.ContentHMAC))
 		}
 		f.ContentChanged = combineVerdicts(verdicts)
-		f.NotShown = notShownText(fc.Reason, f.ContentChanged)
+		f.NotShown = notShownText(fc, f.ContentChanged)
 		if f.ContentChanged != nil && !*f.ContentChanged {
 			return false, ""
 		}
@@ -1051,7 +1051,7 @@ func AttachContentDiffs(hosts []CodifyHost, playbooks []string) {
 			role := roleSide(t, short, pbDir)
 			if fc.Data == nil {
 				o.ContentChanged = hiddenVerdict(h, p, fc, role, t.ContentHMAC)
-				o.NotShown = notShownText(fc.Reason, o.ContentChanged)
+				o.NotShown = notShownText(fc, o.ContentChanged)
 				continue
 			}
 			if role != nil {
@@ -1098,7 +1098,7 @@ func hiddenVerdict(h *CodifyHost, path string, fc v1alpha1.FileContent, role []b
 	if role == nil && (roleMAC == "" || len(h.ContentKey) == 0) || bytes.HasPrefix(role, []byte(vaultMagic)) {
 		return nil
 	}
-	if fc.Reason != v1alpha1.ContentNotShownRestricted && fc.Reason != v1alpha1.ContentNotShownSensitive {
+	if !v1alpha1.ContentHidden(fc.Reason) {
 		return nil
 	}
 	got, ok := h.Hidden[path]
@@ -1189,12 +1189,15 @@ func (c *codifier) vaultedCopy(f *Finding, hostIdx []int, t *TaskResult, path st
 }
 
 // notShownWhy says why a file's content is not shown.
-func notShownWhy(reason string) string {
+func notShownWhy(fc v1alpha1.FileContent) string {
+	reason := fc.Reason
 	switch reason {
 	case v1alpha1.ContentNotShownRestricted:
 		return "only some users can read the file"
 	case v1alpha1.ContentNotShownSensitive:
 		return "the file may hold secrets"
+	case v1alpha1.ContentNotShownSecret:
+		return v1alpha1.ContentNotShownText(reason, fc.SecretRule)
 	case v1alpha1.ContentNotShownBinary:
 		return "binary"
 	}
@@ -1204,12 +1207,12 @@ func notShownWhy(reason string) string {
 // notShownText is the line for a file whose content is hidden: what the
 // comparison found, and why the content is not shown. It is empty when
 // the content did not change: there is nothing to say about it.
-func notShownText(reason string, changed *bool) string {
+func notShownText(fc v1alpha1.FileContent, changed *bool) string {
 	switch {
 	case changed == nil:
-		return "content not compared (not shown: " + notShownWhy(reason) + ")"
+		return "content not compared (not shown: " + notShownWhy(fc) + ")"
 	case *changed:
-		return "content changed (not shown: " + notShownWhy(reason) + ")"
+		return "content changed (not shown: " + notShownWhy(fc) + ")"
 	}
 	return ""
 }
@@ -1559,7 +1562,7 @@ func (c *codifier) forgottenItem(f *Finding, hostIdx []int) (forgottenItem, stri
 		switch {
 		case fc.Data != nil:
 			it.data = fc.Data
-		case fc.Reason == v1alpha1.ContentNotShownRestricted || fc.Reason == v1alpha1.ContentNotShownSensitive || files.HoldsSecrets(ident):
+		case v1alpha1.ContentHidden(fc.Reason) || files.HoldsSecrets(ident) || files.SecretName(ident) != "" || fc.SecretRule != "":
 			it.secret = true
 			if v, why := c.vaulted(hostIdx, ident); why != "" {
 				return it, why
@@ -1567,7 +1570,7 @@ func (c *codifier) forgottenItem(f *Finding, hostIdx []int) (forgottenItem, stri
 				it.vaulted = v
 			}
 		default:
-			return it, "the content is not shown (" + notShownWhy(fc.Reason) + "): add it by hand"
+			return it, "the content is not shown (" + notShownWhy(fc) + "): add it by hand"
 		}
 		return it, ""
 	}

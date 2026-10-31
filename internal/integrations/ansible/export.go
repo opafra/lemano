@@ -252,8 +252,11 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		}
 		f := fileItem{Path: p, Owner: statusString(it, "owner"), Group: statusString(it, "group"), Mode: statusString(it, "mode"),
 			HostOnly: isHostSpecific(p)}
-		f.Secret = !worldReadableMode(f.Mode) || files.HoldsSecrets(p)
 		c, ok := eh.Contents[p]
+		// Secret by the rules of a diff, including a name or content
+		// that looks like it holds secrets (SecretRule is set even when
+		// every content was asked for).
+		f.Secret = !worldReadableMode(f.Mode) || files.HoldsSecrets(p) || files.SecretName(p) != "" || c.SecretRule != ""
 		switch {
 		case eh.Contents == nil:
 			// Planning which contents to read.
@@ -264,7 +267,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				return fileItem{}, false
 			}
 			f.Vaulted = v
-		case f.Secret && (!ok || c.Data == nil) && (c.Reason == "" || c.Reason == v1alpha1.ContentNotShownRestricted || c.Reason == v1alpha1.ContentNotShownSensitive):
+		case f.Secret && (!ok || c.Data == nil) && (c.Reason == "" || v1alpha1.ContentHidden(c.Reason)):
 			// A variable the user defines.
 		case !f.Secret && ok && c.Data != nil:
 			f.Data = c.Data
@@ -273,7 +276,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			if !ok {
 				reason = v1alpha1.ContentNotShownNotStored
 			}
-			notExported("File/"+p, "content not kept: "+v1alpha1.ContentReasonText(reason), true)
+			notExported("File/"+p, "content not kept: "+v1alpha1.ContentNotShownText(reason, c.SecretRule), true)
 			return fileItem{}, false
 		}
 		h.exported = append(h.exported, "File/"+p)

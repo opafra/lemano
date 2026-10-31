@@ -86,10 +86,30 @@ func (a *app) contentPathList(ctx context.Context, hosts []string, read map[stri
 		if err != nil {
 			continue
 		}
+		var cands []string
 		for _, it := range objs.Items {
 			if it.Kind == "File" && contentShown(it.ID, it.Status) {
-				paths = append(paths, it.ID)
+				cands = append(cands, it.ID)
 			}
+		}
+		if len(cands) == 0 {
+			continue
+		}
+		// The content rules have the last word: a file whose content
+		// looks like it holds secrets is not listed. The content is read
+		// in memory and dropped.
+		gen := objs.Generation
+		got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: target, Generation: &gen, Paths: cands, Content: v1alpha1.ContentSafe})
+		if err != nil {
+			continue
+		}
+		for _, p := range cands {
+			if fc := got.Files[p]; fc.Data != nil {
+				paths = append(paths, p)
+			}
+		}
+		for _, fc := range got.Files {
+			clear(fc.Data)
 		}
 	}
 	return paths
@@ -120,7 +140,7 @@ func contentShown(path string, st map[string]any) bool {
 	}
 	mode, _ := st["mode"].(string)
 	bits, err := strconv.ParseUint(mode, 8, 32)
-	return err == nil && bits&0o004 != 0 && !files.HoldsSecrets(path)
+	return err == nil && bits&0o004 != 0 && !files.HoldsSecrets(path) && files.SecretName(path) == ""
 }
 
 // codifyHosts gathers, for each compared host, its objects, its tasks'
@@ -166,7 +186,7 @@ func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckReq
 			}
 			var hidden []string
 			for p, fc := range ch.Contents {
-				if fc.Data == nil && (fc.Reason == v1alpha1.ContentNotShownRestricted || fc.Reason == v1alpha1.ContentNotShownSensitive) {
+				if fc.Data == nil && v1alpha1.ContentHidden(fc.Reason) {
 					hidden = append(hidden, p)
 				}
 			}
