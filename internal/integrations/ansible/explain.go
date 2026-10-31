@@ -112,29 +112,26 @@ func LoadExplainRules(dir string) ([]ExplainRule, error) {
 	return out, nil
 }
 
-// Explain is what explains objects beyond their kind: the time of the
-// host's first boot (0 when not known) and the rules of package scripts.
+// Explain is what explains objects beyond their kind: the rules of
+// package scripts, and what a fresh pass read for this comparison.
 type Explain struct {
-	FirstBoot int64
-	Rules     []ExplainRule
-	// TimesRead is set when a fresh pass read the files' times for this
-	// comparison: ImageFiles are then the files no package owns that it
-	// found made and last changed before the first boot, and BirthTimes
-	// says whether the file system gave birth times at all. The times are
-	// volatile, never stored: without a fresh pass no file is taken for
-	// part of the image.
+	Rules []ExplainRule
+	// Image asks for the system-image rule. It needs a fresh pass: with
+	// Image and no TimesRead, the objects it would explain stay listed
+	// and say they could not be explained.
+	Image bool
+	// TimesRead is set when a fresh pass read the host for this
+	// comparison. FirstBoot is then the time of the host's first boot (0
+	// when nothing marks it), ImageFiles the files no package owns that
+	// the pass found made and last changed before it, and BirthTimes says
+	// whether the file system gave birth times at all. These come from
+	// times that a rewrite of a file moves: they are volatile, never
+	// stored, and without a fresh pass nothing is taken for part of the
+	// image.
 	TimesRead  bool
+	FirstBoot  int64
 	ImageFiles map[string]bool
 	BirthTimes bool
-}
-
-// ExplainFrom returns the Explain of a host's facts and rules.
-func ExplainFrom(facts *v1alpha1.Facts, rules []ExplainRule) Explain {
-	ex := Explain{Rules: rules}
-	if facts != nil && facts.FirstBoot != nil {
-		ex.FirstBoot = facts.FirstBoot.Time
-	}
-	return ex
 }
 
 // explainer is an Explain applied to one generation.

@@ -167,6 +167,9 @@ type RecordHostResult struct {
 	// reads them from its own fresh pass.
 	ImageFiles []string `json:"imageFiles,omitempty"`
 	BirthTimes bool     `json:"birthTimes,omitempty"`
+	// FirstBoot is the time of the host's first boot the pass read, in
+	// seconds; 0 when nothing marks it. Volatile too.
+	FirstBoot int64 `json:"firstBoot,omitempty"`
 	// Reason says why the host was not recorded, or what went wrong;
 	// Fix what to do about it, when there is something to do.
 	Reason string `json:"reason,omitempty"`
@@ -470,6 +473,12 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 	out.NothingChanged = r.Result == v1alpha1.PassUnchanged
 	out.FullCheckNeeded = out.Recorded && r.PackageCheck != nil && r.PackageCheck.LastFull == nil
 	if out.Recorded && r.Volatile != nil {
+		switch t := r.Volatile.Facts["firstBoot"].(type) {
+		case int64:
+			out.FirstBoot = t
+		case float64:
+			out.FirstBoot = int64(t)
+		}
 		for id, v := range r.Volatile.Objects {
 			p, ok := strings.CutPrefix(id, "File/")
 			if !ok {

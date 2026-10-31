@@ -181,6 +181,10 @@ func apiVolatile(f discovery.Facts, objects map[string]map[string]any) *v1alpha1
 			v.Facts["updates.unavailable."+count] = reason
 		}
 	}
+	if f.FirstBoot != nil && f.FirstBoot.Time > 0 && f.FirstBoot.Source != "" {
+		v.Facts[discovery.FactFirstBoot] = f.FirstBoot.Time
+		v.Facts[discovery.FactFirstBootSource] = f.FirstBoot.Source
+	}
 	if len(objects) > 0 {
 		v.Objects = objects
 	}

@@ -123,11 +123,13 @@ func CountedFacts() []string {
 
 // VolatileFacts returns the facts that change without the target's
 // configuration changing: the uptime grows by itself, the boot ID changes
-// at every reboot, and pending updates and a pending reboot follow the
-// package archives. They are reported with each pass, never a reason for
+// at every reboot, pending updates and a pending reboot follow the
+// package archives, and the first boot is read from file times that a
+// rewrite of /etc/machine-id moves. They are reported with each pass, never a reason for
 // a generation; a changed boot ID tells the engine the host rebooted.
 func VolatileFacts() []string {
-	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials}
+	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
+		FactFirstBoot, FactFirstBootSource}
 }
 
 // IsVolatile reports whether the named fact is volatile.
@@ -144,6 +146,7 @@ func (f Facts) Counted() Facts {
 	c.RebootRequired = nil
 	c.Updates = nil
 	c.UnfinishedTrials = nil
+	c.FirstBoot = nil
 	if f.OS != nil {
 		o := *f.OS
 		o.IDLike = append([]string{}, f.OS.IDLike...)

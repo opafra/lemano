@@ -102,12 +102,14 @@ func explainRules() ([]ansible.ExplainRule, string) {
 	return append(rules, mine...), ""
 }
 
-// explainFor is what explains a host's objects: its facts, the rules of
-// package scripts, and the files its fresh pass found from the image.
-func explainFor(facts *v1alpha1.Facts, rules []ansible.ExplainRule, read map[string]RecordHostResult, host string) ansible.Explain {
-	ex := ansible.ExplainFrom(facts, rules)
+// explainFor is what explains a host's objects: the rules of package
+// scripts, and what its fresh pass read (the first boot, the files from
+// the image).
+func explainFor(rules []ansible.ExplainRule, read map[string]RecordHostResult, host string) ansible.Explain {
+	ex := ansible.Explain{Rules: rules, Image: true}
 	if r, ok := read[host]; ok && r.Recorded {
 		ex.TimesRead = true
+		ex.FirstBoot = r.FirstBoot
 		ex.BirthTimes = r.BirthTimes
 		ex.ImageFiles = map[string]bool{}
 		for _, p := range r.ImageFiles {
@@ -115,17 +117,6 @@ func explainFor(facts *v1alpha1.Facts, rules []ansible.ExplainRule, read map[str
 		}
 	}
 	return ex
-}
-
-// targetFacts returns the facts of the latest generation of the target
-// named, or nil.
-func targetFacts(targets []v1alpha1.Target, name string) *v1alpha1.Facts {
-	for i := range targets {
-		if targets[i].Metadata.Name == name && targets[i].Status != nil {
-			return targets[i].Status.Facts
-		}
-	}
-	return nil
 }
 
 // readHosts names the hosts begin read: those the run targets.
@@ -334,7 +325,7 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 			diff = d
 		}
 		byHost[h.Host] = h.Tasks
-		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, explainFor(targetFacts(list.Items, target), rules, read, h.Host)))
+		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, explainFor(rules, read, h.Host)))
 	}
 	if req.Selection == "" {
 		report.Roles = ansible.RolesCoverage(byHost)

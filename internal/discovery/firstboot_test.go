@@ -20,6 +20,11 @@ func TestBuildFirstBoot(t *testing.T) {
 	if err := validateDocument(t, compileSchema(t), d); err != nil {
 		t.Errorf("document does not match the schema: %v", err)
 	}
+	// A rewrite of /etc/machine-id moves it: it is reported with the
+	// pass, never a reason for a generation.
+	if d.Facts.Counted().FirstBoot != nil || !IsVolatile(FactFirstBoot) || !IsVolatile(FactFirstBootSource) {
+		t.Error("the first boot is counted")
+	}
 	// Without its source, or with an unknown one, the time says nothing.
 	for _, fs := range [][]fact{
 		{{FactFirstBoot, "1757275620"}},

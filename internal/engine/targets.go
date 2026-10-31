@@ -367,9 +367,6 @@ func apiFacts(f discovery.Facts) *v1alpha1.Facts {
 	if f.Kernel != nil {
 		out.Kernel = &v1alpha1.Kernel{Running: f.Kernel.Running, Installed: slices.Clone(f.Kernel.Installed)}
 	}
-	if f.FirstBoot != nil && f.FirstBoot.Time > 0 && f.FirstBoot.Source != "" {
-		out.FirstBoot = &v1alpha1.FirstBoot{Time: f.FirstBoot.Time, Source: f.FirstBoot.Source}
-	}
 	return out
 }
 
