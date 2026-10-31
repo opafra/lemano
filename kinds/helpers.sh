@@ -18,6 +18,8 @@
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
 #   lemano_dnf_run ARG...                        run dnf from its cache, never as root
+#   lemano_checkouts PLACE...                    version-control checkouts under PLACEs
+#   lemano_git_index FILE                        the entries of a git index
 #
 # Field names are plain ASCII without spaces. A dot nests fields and a
 # number indexes an array: "sources.0.file". The engine types each value
@@ -203,6 +205,98 @@ lemano_dnf_run() {
 	[ "$lemano_dnf_uid" != 0 ] || return 125
 	lemano_dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$lemano_dnf_uid" --regid="$lemano_dnf_gid" --init-groups -- dnf -C -q --setopt=logfilelevel=0 "$@" 2>&1) || lemano_dnf_rc=$?
 	return "$lemano_dnf_rc"
+}
+
+# lemano_checkouts PLACE...: prints one line per version-control checkout
+# found under the PLACEs (paths under LEMANO_ROOT): the system, the
+# checkout's folder and its metadata folder, tab-separated, without
+# LEMANO_ROOT. A git checkout's .git may be a file naming the metadata
+# folder ("gitdir: PATH"), as git writes for a worktree or a submodule. A
+# PLACE that is itself a checkout (/etc kept in git as a whole) is left
+# out: its files are the configuration itself. No version-control tool
+# runs: a repository's own configuration can make one run commands.
+lemano_checkouts() {
+	for lemano_place in "$@"; do
+		[ -d "${LEMANO_ROOT:-}$lemano_place" ] || continue
+		find "${LEMANO_ROOT:-}$lemano_place" -mindepth 2 \( -name .git -o -name .hg -o -name .svn \) -prune -print 2>/dev/null
+	done | while IFS= read -r lemano_meta; do
+		lemano_dir=${lemano_meta%/*}
+		lemano_rel=${lemano_dir#"${LEMANO_ROOT:-}"}
+		case ${lemano_meta##*/} in
+		.git)
+			if [ -f "$lemano_meta" ]; then
+				lemano_gd=$(sed -n 's/^gitdir: //p' "$lemano_meta" 2>/dev/null | head -n 1)
+				case $lemano_gd in
+				'') continue ;;
+				/*) lemano_meta=${LEMANO_ROOT:-}$lemano_gd ;;
+				*) lemano_meta=$lemano_dir/$lemano_gd ;;
+				esac
+			fi
+			printf 'git\t%s\t%s\n' "$lemano_rel" "${lemano_meta#"${LEMANO_ROOT:-}"}"
+			;;
+		.hg) printf 'hg\t%s\t%s\n' "$lemano_rel" "${lemano_meta#"${LEMANO_ROOT:-}"}" ;;
+		.svn) printf 'svn\t%s\t%s\n' "$lemano_rel" "${lemano_meta#"${LEMANO_ROOT:-}"}" ;;
+		esac
+	done
+}
+
+# lemano_git_index FILE: reads a git index (versions 2, 3 and 4, the
+# format git documents in gitformat-index) and prints "V<TAB>version",
+# then per entry "I<TAB>mode<TAB>size<TAB>mtime seconds<TAB>mtime
+# nanoseconds<TAB>blob id<TAB>stage<TAB>path", mode in octal. A file it
+# cannot read prints "X<TAB>reason" instead.
+lemano_git_index() {
+	od -An -v -tu1 "$1" 2>/dev/null | awk '
+	{ for (i = 1; i <= NF; i++) b[n++] = $i + 0 }
+	function u32(o) { return ((b[o] * 256 + b[o + 1]) * 256 + b[o + 2]) * 256 + b[o + 3] }
+	function u16(o) { return b[o] * 256 + b[o + 1] }
+	function hex(o, len,   s, i) {
+		s = ""
+		for (i = 0; i < len; i++) s = s sprintf("%02x", b[o + i])
+		return s
+	}
+	function str(from, to,   s, i) {
+		s = ""
+		for (i = from; i < to; i++) s = s sprintf("%c", b[i])
+		return s
+	}
+	END {
+		if (n < 12 || b[0] != 68 || b[1] != 73 || b[2] != 82 || b[3] != 67) { print "X\tnot a git index"; exit }
+		v = u32(4)
+		count = u32(8)
+		if (v < 2 || v > 4) { print "X\tindex version " v " is not read"; exit }
+		print "V\t" v
+		o = 12
+		prev = ""
+		for (e = 0; e < count; e++) {
+			if (o + 62 > n) { print "X\tthe index ends early"; exit }
+			flags = u16(o + 60)
+			p = o + 62
+			if (int(flags / 16384) % 2) {
+				if (v < 3) { print "X\tthe index is not valid"; exit }
+				p += 2
+			}
+			if (v == 4) {
+				c = b[p++]
+				strip = c % 128
+				while (c >= 128) { c = b[p++]; strip = (strip + 1) * 128 + c % 128 }
+				if (strip > length(prev)) { print "X\tthe index is not valid"; exit }
+				end = p
+				while (end < n && b[end] != 0) end++
+				name = substr(prev, 1, length(prev) - strip) str(p, end)
+				next_o = end + 1
+			} else {
+				end = p
+				while (end < n && b[end] != 0) end++
+				name = str(p, end)
+				next_o = o + int((end - o + 8) / 8) * 8
+			}
+			if (end >= n) { print "X\tthe index ends early"; exit }
+			printf "I\t%o\t%d\t%d\t%d\t%s\t%d\t%s\n", u32(o + 24), u32(o + 36), u32(o + 8), u32(o + 12), hex(o + 40, 20), int(flags / 4096) % 4, name
+			prev = name
+			o = next_o
+		}
+	}'
 }
 
 # The awk helpers. The base64 table maps each byte to its value; the

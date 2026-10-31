@@ -1,0 +1,29 @@
+{
+  "objects": [
+    {
+      "id": "/etc/broken/code",
+      "status": {
+        "commit": "4d25fea48a6ccb9ca9835cf0475e5c0f90fe4e8a",
+        "localChanges": "not read: not a git index",
+        "vcs": "git"
+      }
+    },
+    {
+      "id": "/etc/hgapp",
+      "status": {
+        "branch": "stable",
+        "localChanges": "not read: Mercurial's working state is not read",
+        "remote": "ssh://hg.example.com/app",
+        "vcs": "hg"
+      }
+    },
+    {
+      "id": "/etc/svnapp",
+      "status": {
+        "localChanges": "not read: Subversion's working state is not read",
+        "vcs": "svn"
+      }
+    }
+  ],
+  "errors": []
+}

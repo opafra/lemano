@@ -98,7 +98,7 @@ type stepError struct {
 var basicTools = []string{
 	"sh", "awk", "sed", "grep", "base64", "tr", "sort", "cut", "uniq", "readlink", "cat",
 	"wc", "head", "tail", "date", "find", "stat", "sha256sum", "md5sum", "id", "uname", "timeout",
-	"env", "ls", "basename", "dirname", "xargs", "od", "printf",
+	"env", "ls", "basename", "dirname", "xargs", "od", "printf", "sha1sum",
 }
 
 func TestKindSteps(t *testing.T) {

@@ -1,0 +1,4 @@
+{
+  "description": "A git checkout at a commit with no branch whose index is not one, a Mercurial checkout and a Subversion one: what is not read says so.",
+  "links": { "etc/broken/code/.git": "../meta" }
+}

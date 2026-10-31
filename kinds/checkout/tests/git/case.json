@@ -1,0 +1,9 @@
+{
+  "description": "Two git checkouts whose .git links to the metadata folder: one with a tracked file changed, one gone, an untracked .env and another untracked file (index version 2); one unchanged (index version 4). The remote's login is never printed.",
+  "links": {
+    "etc/app/code/.git": "../meta",
+    "etc/app/code/link.conf": "a.conf",
+    "etc/app4/code/.git": "../meta",
+    "etc/app4/code/link.conf": "a.conf"
+  }
+}

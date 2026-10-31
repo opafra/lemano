@@ -1,0 +1,233 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app/code",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app/code/.env",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "927c35a9f36a4d1c06be0005fa7339c801693a70896a0756e044ee241b9361fc",
+        "size": 8,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/code/new.txt",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "7aa7a5359173d05b63cfd682e3c38487f3cb4f7f1d60659fe59fab1505977d4c",
+        "size": 4,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/meta",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app/meta/HEAD",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "28d25bf82af4c0e2b72f50959b2beb859e3e60b9630a5e8c603dad4ddb2b6e80",
+        "size": 21,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/meta/config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "a29ac6555f32d1c30efbcf18cf8ba3f4cd2c1d982b45fe826e4191cc0cab6172",
+        "size": 232,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/meta/index",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "c8c8a1b5fd20c1d32cfe81789ad537c623b885e434e6c0d259003d45cace278b",
+        "size": 381,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app/meta/packed-refs",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "4e76db59bfbe0beeb8a9266c310aa18e74fdeefa3bacf5da446bb894433103c3",
+        "size": 103,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app4",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app4/code",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app4/code/sub",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app4/meta",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/app4/meta/HEAD",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "28d25bf82af4c0e2b72f50959b2beb859e3e60b9630a5e8c603dad4ddb2b6e80",
+        "size": 21,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app4/meta/config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "6fb530fb65c1a1654791fe3896aa93a50d66203e842b0ae29fe3273a5e5af279",
+        "size": 234,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app4/meta/index",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "9f336e43bad2377e3b2ba71576ec19ca4ae6085137a2feba4777c28052a9fca8",
+        "size": 379,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/etc/app4/meta/packed-refs",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "4e76db59bfbe0beeb8a9266c310aa18e74fdeefa3bacf5da446bb894433103c3",
+        "size": 103,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

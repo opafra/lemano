@@ -111,6 +111,7 @@ the tests.
 |---|---|---|---|
 | [Package](#package) | package name | nothing | `candidate` |
 | [File](#file) | absolute path | files and directories only root may read; the package check | `mtime`, `atime` |
+| [Checkout](#checkout) | folder | checkouts only root may read | none |
 | [Service](#service) | unit name | nothing | `subState`, `nRestarts`, `execMainStartTimestamp` |
 | [Cron](#cron) | scope and a keyed hash of the entry | the users' crontabs | none |
 | [Mount](#mount) | mount point | an unreadable `/etc/fstab` | `usage` |
@@ -222,7 +223,31 @@ in the configuration locations, with its content stored encrypted.
   owner, group or mode counts.
 - **Limits:** `/run`, data under `/var` and `/home` (except the cron spool
   and `authorized_keys`), `/opt` and `/srv` are not read unless the target
-  includes them. Sockets, pipes and device files are not recorded.
+  includes them. Sockets, pipes and device files are not recorded. The
+  files a git checkout's index tracks belong to the
+  [Checkout](#checkout) and are left out.
+
+## Checkout
+
+[Details](../../kinds/checkout/README.md). A version-control checkout in
+the configuration locations (a folder holding `.git`, `.hg` or `.svn`),
+such as an application deployed as a git clone: one object, not one per
+file.
+
+- **Reads:** the metadata files themselves, never with a version-control
+  tool (a repository's own configuration can make one run commands): for
+  git, `HEAD`, the refs and `packed-refs`, the remote in `config`, and the
+  index (versions 2, 3 and 4), from which it counts the tracked files and
+  those changed in place (a file whose size or time differs from the index
+  is hashed as git hashes a blob). Mercurial gives its branch, revision
+  and default path; Subversion only that it is a checkout.
+- **Identity:** the checkout's folder.
+- **Hidden:** the user and password of a remote URL.
+- **The files of a checkout:** those the index tracks belong to it, and
+  the File kind leaves them out; untracked and ignored files stay files,
+  with the content rules. When the index is not read (`localChanges: not
+  read: ...`), every file stays a file.
+- **Volatile:** none.
 
 ## Service
 

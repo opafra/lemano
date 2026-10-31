@@ -1,0 +1,9 @@
+[core]
+	repositoryformatversion = 0
+	filemode = true
+	bare = false
+	logallrefupdates = true
+	fsmonitor = false
+[remote "origin"]
+	url = https://deploy:pw-app4@git.example.com/team/app4.git
+	fetch = +refs/heads/*:refs/remotes/origin/*

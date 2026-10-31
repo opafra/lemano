@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/checkout/schema.json",
+  "title": "Checkout",
+  "description": "A version-control checkout, identified by its folder (/etc/myapp/code).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "description": "The checkout as read on the host, from its metadata files.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["vcs"],
+      "properties": {
+        "vcs": {
+          "description": "The version-control system.",
+          "enum": ["git", "hg", "svn"]
+        },
+        "branch": {
+          "description": "The branch checked out; absent when the checkout is at a commit without a branch.",
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "description": "The commit (git) or revision (Mercurial) the checkout is at.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{40,64}$"
+        },
+        "remote": {
+          "description": "The URL of the remote the checkout came from (git's origin, else its first remote; Mercurial's default path), without any user or password.",
+          "type": "string",
+          "minLength": 1
+        },
+        "trackedFiles": {
+          "description": "How many regular files and links the index tracks.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "changedFiles": {
+          "description": "How many tracked files differ from the index: changed in place, or gone.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "localChanges": {
+          "description": "read when trackedFiles and changedFiles were read; otherwise not read, with the reason.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}

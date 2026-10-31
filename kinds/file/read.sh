@@ -37,7 +37,8 @@
 #
 # Paths the target excludes (LEMANO_EXCLUDE_PATHS) are not walked when
 # they are plain paths; the engine applies patterns and the shipped
-# exclusion list. Version-control folders in /etc are not walked.
+# exclusion list. Version-control folders in /etc are not walked, and
+# the files a git checkout's index tracks are left to the Checkout kind.
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library
@@ -468,7 +469,7 @@ walk() {
 	w_mode=$3
 	w_depth=$4
 	if [ "$w_etc" = 1 ]; then
-		set -- \( -name .git -o -name .hg -o -name .bzr -o -name .etckeeper \)
+		set -- \( -name .git -o -name .hg -o -name .svn -o -name .bzr -o -name .etckeeper \)
 	else
 		set -- -false
 	fi
@@ -565,8 +566,27 @@ rhel)
 	;;
 esac
 
+# The files a git checkout's index tracks belong to the checkout (the
+# Checkout kind) and are not printed here. Untracked and ignored files
+# are. A checkout whose index cannot be read keeps all its files here.
+tracked=$(
+	set -f
+	IFS=$nl
+	# shellcheck disable=SC2086 # one place per line
+	lemano_checkouts $places | while IFS="$(printf '\t')" read -r t_vcs t_dir t_meta; do
+		[ "$t_vcs" = git ] && [ -f "$root$t_meta/index" ] || continue
+		lemano_git_index "$root$t_meta/index" | awk -F '\t' -v d="$t_dir" '
+			$1 == "I" && $7 == 0 && ($2 == "100644" || $2 == "100755" || $2 == "120000") {
+				p = $0
+				for (i = 0; i < 7; i++) p = substr(p, index(p, "\t") + 1)
+				print "X\t" d "/" p
+			}'
+	done
+)
+
 # 4. One object per path.
 {
+	printf '%s\n' "$tracked"
 	printf '%s\n' "$verified"
 	printf '%s\n' "$owners"
 	printf '%s\n' "$hashes"
@@ -612,13 +632,14 @@ esac
 		}
 		next
 	}
+	$1 == "X" { tracked[after($0, 1)] = 1; next }
 	$1 == "H" { hash[substr(after($0, 2), length(root) + 1)] = $2; next }
 	$1 == "N" { newline_names++; next }
 	$1 == "T" { if (last != "") lemano_o("File", last, "target", after($0, 1)); last = ""; next }
 	$1 == "S" {
 		last = ""
 		p = substr(after($0, 9), length(root) + 1)
-		if (p == "" || p in seen) next
+		if (p == "" || p in seen || p in tracked) next
 		seen[p] = 1
 		type = ($3 == "f") ? "file" : ($3 == "d") ? "dir" : "symlink"
 		mode = $6

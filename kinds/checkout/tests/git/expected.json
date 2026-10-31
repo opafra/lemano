@@ -1,0 +1,29 @@
+{
+  "objects": [
+    {
+      "id": "/etc/app/code",
+      "status": {
+        "branch": "main",
+        "changedFiles": 2,
+        "commit": "ccddf9bd82cfebdbd4e491e34ab6eaf1eb0a4ded",
+        "localChanges": "read",
+        "remote": "https://git.example.com/team/app.git",
+        "trackedFiles": 4,
+        "vcs": "git"
+      }
+    },
+    {
+      "id": "/etc/app4/code",
+      "status": {
+        "branch": "main",
+        "changedFiles": 0,
+        "commit": "ccddf9bd82cfebdbd4e491e34ab6eaf1eb0a4ded",
+        "localChanges": "read",
+        "remote": "https://git.example.com/team/app4.git",
+        "trackedFiles": 4,
+        "vcs": "git"
+      }
+    }
+  ],
+  "errors": []
+}

@@ -31,7 +31,7 @@ const HelpersFile = "helpers.sh"
 // Order lists the kinds in the order a pass reads them. A built-in kind
 // must be named here.
 var Order = []string{
-	"Package", "File", "Service", "User", "Group", "SshAuthorizedKey",
+	"Package", "File", "Checkout", "Service", "User", "Group", "SshAuthorizedKey",
 	"SudoRule", "Cron", "FirewallRule", "Sysctl", "Mount",
 }
 

@@ -51,8 +51,12 @@ true: it says whether the content differs from the package's.
 
 ## What is left out
 
-- Version-control folders in `/etc` (`.git`, `.hg`, `.bzr`, `.etckeeper`)
-  are not walked.
+- Version-control folders in `/etc` (`.git`, `.hg`, `.svn`, `.bzr`,
+  `.etckeeper`) are not walked.
+- The files a git checkout's index tracks belong to the
+  [Checkout](../checkout/README.md) kind and are left out; its untracked
+  and ignored files are read. A checkout whose index cannot be read keeps
+  all its files here.
 - The engine leaves out the generated files of its shipped exclusion list
   (`internal/files`) and the target's `excludePaths`; plain paths of
   `excludePaths` are not walked at all.

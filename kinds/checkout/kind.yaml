@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Checkout
+version: 1.0.0
+family: linux
+description: A version-control checkout in the configuration locations
+
+# The checkout's folder, an absolute path.
+identity: [path]
+
+fields:
+  volatile: []
+
+adapters:
+  any:
+    needs: [find, od, sha1sum]
+
+safety:
+  heal: false
+  delete: false
+  needsVM: false
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown.
+conditions:
+  # Tracked files differ from the commit the checkout is at.
+  - name: LocalChanges
+    when: 'has(status.changedFiles) && status.changedFiles > 0'
+
+notes:
+  - when: 'has(status.changedFiles) && status.changedFiles > 0'
+    text: '{status.changedFiles} tracked files changed in place'
