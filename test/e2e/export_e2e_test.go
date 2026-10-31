@@ -190,7 +190,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	}
 	noPlainSecret(t, out)
 	t.Logf("the project:\n%s", strings.Join(tree(t, out), "\n"))
-	for _, f := range []string{"roles/users/tasks/main.yml", "roles/crond/tasks/main.yml", "roles/packages/tasks/main.yml", "roles/system/tasks/main.yml", "roles/system/defaults/main.yml", "host_vars/rec.yml"} {
+	for _, f := range []string{"roles/users/tasks/main.yml", "roles/crond/tasks/main.yml", "roles/system/tasks/main.yml", "roles/system/defaults/main.yml", "host_vars/rec.yml"} {
 		t.Logf("%s:\n%s", f, readFile(t, filepath.Join(out, f)))
 	}
 	if !strings.Contains(readFile(t, filepath.Join(out, "host_vars", "rec.yml")), "!vault |") {
