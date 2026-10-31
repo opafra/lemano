@@ -8,7 +8,6 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -91,7 +90,7 @@ func TestAnsibleCodifySecretsAndSshd(t *testing.T) {
 	}
 
 	// The real run with the password: the copy module decrypts the file.
-	applied := w.run([]string{"ANSIBLE_CALLBACKS_ENABLED="}, 0, "ansible-playbook", "--limit", "rec", "--vault-password-file", pw, "site.yml")
+	applied := w.run(nil, 0, "ansible-playbook", "--limit", "rec", "--vault-password-file", pw, "site.yml")
 	t.Logf("ansible-playbook site.yml after the patch:\n%s", applied)
 	if got := strings.TrimSpace(h.root("cat " + codifySecretDir + "/token.conf")); got != codifySecret {
 		t.Errorf("the host's file holds %d bytes of other content after the run", len(got))
@@ -107,7 +106,11 @@ func TestAnsibleCodifySecretsAndSshd(t *testing.T) {
 			t.Errorf("%s is %q after the patch, want inSync", id, states[id])
 		}
 	}
-	if b, err := os.ReadFile(filepath.Join(w.dir, "roles", "ssh", "files", "99-lemano-codify.conf")); err != nil || !strings.HasPrefix(string(b), "# lemano e2e") {
-		t.Errorf("the drop-in is not in the ssh role: %v", err)
+	// sshd's configuration may hold secrets: the drop-in's content is a
+	// Vault value in the ssh role.
+	tasks := readFile(t, filepath.Join(w.dir, "roles", "ssh", "tasks", "main.yml"))
+	defaults := readFile(t, filepath.Join(w.dir, "roles", "ssh", "defaults", "main.yml"))
+	if !strings.Contains(tasks, "dest: "+codifyDropIn) || !strings.Contains(defaults, "!vault |") {
+		t.Errorf("the drop-in is not in the ssh role:\n%s\n%s", tasks, defaults)
 	}
 }
