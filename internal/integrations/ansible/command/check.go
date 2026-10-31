@@ -83,6 +83,17 @@ func readByHost(hs []RecordHostResult) map[string]RecordHostResult {
 	return m
 }
 
+// targetFacts returns the facts of the latest generation of the target
+// named, or nil.
+func targetFacts(targets []v1alpha1.Target, name string) *v1alpha1.Facts {
+	for i := range targets {
+		if targets[i].Metadata.Name == name && targets[i].Status != nil {
+			return targets[i].Status.Facts
+		}
+	}
+	return nil
+}
+
 // readHosts names the hosts begin read: those the run targets.
 func readHosts(hs []RecordHostResult) []string {
 	out := make([]string, 0, len(hs))
@@ -285,7 +296,7 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 			diff = d
 		}
 		byHost[h.Host] = h.Tasks
-		report.Hosts = append(report.Hosts, ansible.Compare(h.Host, objs, h.Tasks, diff, req.Selection))
+		report.Hosts = append(report.Hosts, ansible.CompareWithFacts(h.Host, objs, h.Tasks, diff, req.Selection, targetFacts(list.Items, target)))
 	}
 	if req.Selection == "" {
 		report.Roles = ansible.RolesCoverage(byHost)

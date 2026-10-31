@@ -141,6 +141,17 @@ the `not listed` line.
 | Mount | in `/etc/fstab` |
 | Checkout | always; an `ansible.builtin.git` task with the same `dest` manages it. The files its index tracks belong to it and are not listed; its untracked and ignored files are files like any other |
 
+**Part of the system image.** When the host's first boot is known (the
+`firstBoot` fact: the birth of `/etc/machine-id`, cloud-init's instance
+folder or the Debian installer's log folder, the earliest of them), a
+package installed by hand whose first install is before it, and a file
+owned by no package that was created and last changed before it, came
+with the image: they are counted, not listed. The first install comes
+only from evidence an upgrade keeps (dpkg's logs, the birth of the
+package's folder in `/usr/share/doc`, dnf's history), the creation from
+the file's birth time. Without such evidence the object stays listed,
+with "could not be explained" and the reason.
+
 A folder of at least 10 files in which every file is owned by no package, and that holds
 nothing else Lemano read (no file a package owns, the system writes or a
 task manages), is listed as one entry with its file count and total

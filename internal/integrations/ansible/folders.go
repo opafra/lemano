@@ -41,7 +41,7 @@ const minFolderFiles = 10
 func groupFolders(hc *HostCheck, items []v1alpha1.ObjectItem) {
 	unowned := map[string]bool{}
 	for _, o := range hc.Objects {
-		if o.State == StateForgotten && o.Reason == reasonUnowned && strings.HasPrefix(o.ID, "File/") {
+		if o.State == StateForgotten && strings.HasPrefix(o.Reason, reasonUnowned) && strings.HasPrefix(o.ID, "File/") {
 			unowned[strings.TrimPrefix(o.ID, "File/")] = true
 		}
 	}

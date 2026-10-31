@@ -144,6 +144,18 @@ var stateRank = map[string]int{StateInSync: 0, StateDrifted: 1, StateMissing: 2}
 // (SelectionTags, SelectionStart): objects no task names are then only
 // counted, with that reason, and coverage is not computed.
 func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff, selection string) HostCheck {
+	return CompareWithFacts(host, objs, tasks, diff, selection, nil)
+}
+
+// CompareWithFacts is Compare with the host's facts, which explain more
+// objects: with the time of its first boot, a package first installed
+// and a file created and last changed before it are part of the system
+// image, counted and not listed.
+func CompareWithFacts(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v1alpha1.Diff, selection string, facts *v1alpha1.Facts) HostCheck {
+	var firstBoot int64
+	if facts != nil && facts.FirstBoot != nil {
+		firstBoot = facts.FirstBoot.Time
+	}
 	hc := HostCheck{Host: host, Target: objs.Target, Generation: objs.Generation, Objects: []CheckedObject{}}
 	byID := map[string]*v1alpha1.ObjectItem{}
 	for i := range objs.Items {
@@ -230,7 +242,7 @@ func Compare(host string, objs *v1alpha1.ObjectList, tasks []TaskResult, diff *v
 	for i := range objs.Items {
 		it := &objs.Items[i]
 		id := it.Kind + "/" + it.ID
-		meaningful, reason := Meaningful(it, byID)
+		meaningful, reason := meaningfulAt(it, byID, firstBoot)
 		if o, ok := got[id]; ok {
 			if meaningful || o.Part {
 				hc.Meaningful++
@@ -420,6 +432,55 @@ var noLoginShells = []string{"", "/usr/sbin/nologin", "/sbin/nologin", "/bin/fal
 // forgotten, and why; or, when it is not, the reason it is only counted.
 // byID holds the generation's objects, by "Kind/identity".
 func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (bool, string) {
+	return meaningfulAt(it, byID, 0)
+}
+
+// Reasons of the system-image rule.
+const (
+	reasonImagePackage = "part of the system image (first installed before the first boot)"
+	reasonImageFile    = "part of the system image (created and last changed before the first boot)"
+	// unexplained follows the reason of an object that the first boot
+	// could not explain for lack of evidence: it stays listed.
+	unexplainedPackage = "; could not be explained: no first-install time an upgrade keeps"
+	unexplainedFile    = "; could not be explained: the file system keeps no birth time"
+)
+
+// meaningfulAt is Meaningful with the time of the host's first boot, in
+// seconds; 0 when it is not known, which turns the system-image rule
+// off. Only evidence an upgrade or a copy does not move counts: a
+// package's first install (dpkg's logs, its documentation folder, dnf's
+// history), a file's birth time. Without it the object stays listed.
+func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem, firstBoot int64) (bool, string) {
+	m, why := meaningfulKind(it, byID)
+	if !m || firstBoot <= 0 {
+		return m, why
+	}
+	switch {
+	case it.Kind == "Package" && why == reasonManual:
+		t, ok := statusNumber(it, "firstInstalled")
+		if !ok || t <= 0 {
+			return true, why + unexplainedPackage
+		}
+		if int64(t) < firstBoot {
+			return false, reasonImagePackage
+		}
+	case it.Kind == "File" && why == reasonUnowned:
+		b, ok := statusNumber(it, "birthTime")
+		if !ok || b <= 0 {
+			return true, why + unexplainedFile
+		}
+		mt, okM := statusNumber(it, "mtime")
+		if int64(b) < firstBoot && okM && int64(mt) < firstBoot {
+			return false, reasonImageFile
+		}
+	}
+	return m, why
+}
+
+// reasonManual is the reason a package installed by hand is listed.
+const reasonManual = "installed by hand (not as a dependency)"
+
+func meaningfulKind(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (bool, string) {
 	switch it.Kind {
 	case "Package":
 		if s, _ := statusBool(it, "installedWithSystem"); s {
@@ -431,7 +492,7 @@ func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (
 			}
 		}
 		if m, _ := statusBool(it, "manual"); m {
-			return true, "installed by hand (not as a dependency)"
+			return true, reasonManual
 		}
 		return false, "installed as a dependency"
 	case "File":
