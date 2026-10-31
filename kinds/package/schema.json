@@ -81,6 +81,15 @@
           "description": "Whether the package came with the system rather than being added later. dpkg: its priority is required, important or standard, or the installer's list of what it installed (/var/log/installer/initial-status.gz) names it. dnf: the first transaction in dnf's history, the one that installed the system, installed it.",
           "type": "boolean"
         },
+        "firstInstalled": {
+          "description": "When the package was first installed, in seconds since the epoch, from evidence an upgrade does not move. dpkg: the earliest install line of dpkg's logs, or the birth time of the package's folder in /usr/share/doc, whichever is earlier. dnf: the oldest transaction of its history that installed it. Absent when neither says.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "firstInstalledFrom": {
+          "description": "Where firstInstalled comes from.",
+          "enum": ["dpkgLog", "docFolder", "dnfHistory"]
+        },
         "origin": {
           "description": "Where the installed version comes from. apt: the first repository that offers it (its URI, then its suite and component), or local when no configured repository offers it. dnf: the repository its latest transaction installed it from (a repository ID, or @System and @commandline as dnf names them), or local when no transaction names it (installed with rpm directly).",
           "type": "string",
@@ -100,6 +109,7 @@
             "manual": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
             "origin": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
             "installedWithSystem": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
+            "firstInstalled": { "enum": ["NeedsDnf", "NoDnfHistory", "DnfHistoryNotRead"] },
             "candidate": { "enum": ["NeedsDnf", "NoDnfCache"] }
           }
         }

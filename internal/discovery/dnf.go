@@ -39,7 +39,7 @@ const (
 )
 
 // historyFields are the Package fields dnf's history gives.
-var historyFields = []string{"manual", "origin", "installedWithSystem"}
+var historyFields = []string{"manual", "origin", "installedWithSystem", "firstInstalled"}
 
 // NeedsDnfHistory reports whether the document has Package objects with a
 // field that only dnf's history can give.
@@ -92,6 +92,14 @@ func ApplyDnfHistory(doc *Document, h *dnfhistory.History, reason string) {
 				setUnavailable(o.Status, field, "")
 			case "installedWithSystem":
 				o.Status["installedWithSystem"] = h.InstalledWithSystem(dnfhistory.Package{Name: name, Arch: arch})
+				setUnavailable(o.Status, field, "")
+			case "firstInstalled":
+				// The first transaction that installed it: an upgrade
+				// does not move it, as rpm's install time does.
+				if t, ok := h.FirstInstalled(dnfhistory.Package{Name: name, Arch: arch}); ok {
+					o.Status["firstInstalled"] = t.Unix()
+					o.Status["firstInstalledFrom"] = "dnfHistory"
+				}
 				setUnavailable(o.Status, field, "")
 			case "origin":
 				version, _ := o.Status["version"].(string)

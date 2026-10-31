@@ -8,5 +8,5 @@
     "dpkg": { "exit": 2 },
     "dpkg-query": { "stdout": "owners.txt", "exit": 1 }
   },
-  "normalize": ["owner", "group", "mtime", "atime"]
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"]
 }

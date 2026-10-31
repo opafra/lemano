@@ -172,6 +172,19 @@ func (h *History) InstalledWithSystem(p Package) bool {
 	return false
 }
 
+// FirstInstalled returns when the oldest transaction that installed p
+// began; ok is false when no transaction of the history installed it.
+func (h *History) FirstInstalled(p Package) (t time.Time, ok bool) {
+	for _, tr := range h.transactions {
+		for _, it := range tr.Items {
+			if it.Package == p && it.Action == ActionInstall {
+				return tr.Begin, true
+			}
+		}
+	}
+	return time.Time{}, false
+}
+
 // Transactions returns the transactions that ended at or after from and
 // began at or before to, oldest first.
 func (h *History) Transactions(from, to time.Time) []Transaction {

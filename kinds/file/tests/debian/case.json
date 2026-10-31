@@ -11,5 +11,5 @@
   "links": {
     "etc/localtime": "/usr/share/zoneinfo/Etc/UTC"
   },
-  "normalize": ["owner", "group", "mtime", "atime"]
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"]
 }

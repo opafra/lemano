@@ -1,7 +1,7 @@
 {
   "description": "A git checkout under /etc: the files its index tracks belong to the Checkout kind and are left out; untracked and ignored files and the metadata folder are read as usual",
   "tools": {},
-  "normalize": ["owner", "group", "mtime", "atime"],
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"],
   "links": {
     "etc/app/code/.git": "../meta",
     "etc/app/code/link.conf": "a.conf",

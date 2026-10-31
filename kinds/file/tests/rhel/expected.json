@@ -26,6 +26,7 @@
       "id": "/etc/dnf/dnf.conf",
       "status": {
         "atime": "*",
+        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -42,6 +43,7 @@
       "id": "/etc/machine-id",
       "status": {
         "atime": "*",
+        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -67,6 +69,7 @@
       "id": "/etc/yum.conf.rpmnew",
       "status": {
         "atime": "*",
+        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",
@@ -92,6 +95,7 @@
       "id": "/var/spool/cron/root",
       "status": {
         "atime": "*",
+        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",

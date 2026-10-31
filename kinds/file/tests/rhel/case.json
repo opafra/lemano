@@ -3,5 +3,5 @@
   "tools": {
     "rpm": { "args": { "-Va": { "stdout": "va.txt", "exit": 1 }, "-qa *": { "stdout": "files.txt" } }, "exit": 1 }
   },
-  "normalize": ["owner", "group", "mtime", "atime"]
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"]
 }

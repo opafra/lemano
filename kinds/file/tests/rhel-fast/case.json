@@ -17,5 +17,5 @@
   "links": {
     "usr/bin/link": "other"
   },
-  "normalize": ["owner", "group", "mtime", "atime"]
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"]
 }

@@ -71,6 +71,11 @@
           "description": "The last access time, in seconds since 1970-01-01 UTC. Volatile.",
           "type": "integer"
         },
+        "birthTime": {
+          "description": "When the file was created, in seconds since 1970-01-01 UTC, where the file system keeps it; absent otherwise. Unlike the modification time, copying a file with its times or unpacking an archive does not set it back.",
+          "type": "integer",
+          "minimum": 1
+        },
         "sha256": {
           "description": "The SHA-256 of a regular file's content, in hexadecimal, as the host computed it. The engine uses it to decide what content to fetch and never stores it: the record keeps sha256Mac instead.",
           "type": "string",

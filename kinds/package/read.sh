@@ -37,6 +37,8 @@ discover) ;;
 esac
 
 root=${LEMANO_ROOT:-}
+nl='
+'
 step_time=${LEMANO_COMMAND_TIMEOUT:-60}
 # Each tool may use a third of the step's time, so a slow one leaves
 # time for the others.
@@ -92,15 +94,54 @@ read_debian() {
 		fi
 	fi
 
+	# When each package was first installed: the earliest "install" line
+	# of dpkg's logs, rotated ones included, and the birth time of its
+	# folder in /usr/share/doc (or the link there), which an upgrade or a
+	# reinstall keeps; the earlier of the two. The time of a package's
+	# file list is not used: every upgrade rewrites it. A log line's local
+	# time is read as the host reads it.
+	first=
+	logs=$(
+		for f in "$root"/var/log/dpkg.log*; do
+			case $f in
+			*.gz) gzip -dc "$f" 2>/dev/null || : ;;
+			*) cat "$f" 2>/dev/null || : ;;
+			esac
+		done | awk '$3 == "install" && NF >= 4 {
+			p = $4; sub(/:.*/, "", p); t = $1 " " $2
+			if (!(p in m) || t < m[p]) m[p] = t
+		} END { for (p in m) print p "\t" m[p] }'
+	) || logs=
+	if [ -n "$logs" ]; then
+		epochs=$(printf '%s\n' "$logs" | cut -f 2 | date -f - +%s 2>/dev/null) || epochs=
+		if [ -n "$epochs" ] && [ "$(printf '%s\n' "$epochs" | wc -l)" -eq "$(printf '%s\n' "$logs" | wc -l)" ]; then
+			first=$({
+				printf '%s\n' "$logs" | cut -f 1 | sed 's/^/N	/'
+				printf '%s\n' "$epochs" | sed 's/^/E	/'
+			} | awk -F '\t' '$1 == "N" { name[++n] = $2; next } { print "G\t" name[++e] "\t" $2 }')
+		fi
+	fi
+	if [ -d "$root/usr/share/doc" ]; then
+		births=$(find "$root/usr/share/doc" -mindepth 1 -maxdepth 1 -exec stat -c '%W	%n' -- {} + 2>/dev/null |
+			awk -F '\t' '$1 ~ /^[1-9][0-9]*$/ { n = $2; sub(/.*\//, "", n); print "D\t" n "\t" $1 }') || births=
+		first="$first$nl$births"
+	fi
+
 	# The marks and the policy come first: the packages are printed as
 	# they are read.
 	{
+		printf '%s\n' "$first"
 		printf '%s\n' "$manual" | awk 'NF { print "M\t" $1 }'
 		printf '%s\n' "$initial" | awk '/^Package: / { print "I\t" $2 }'
 		printf '%s\n' "$policy" | awk '{ print "P\t" $0 }'
 		printf '%s\n' "$list" | awk '{ print "L\t" $0 }'
 	} | awk -v native="$native" -v manual_ok="$manual_ok" -v policy_ok="$policy_ok" "$lemano_awk"'
 		function rest(s) { return substr(s, 3) }
+		function earliest(name, t, src) {
+			if (!(name in ftime) || t + 0 < ftime[name] + 0) { ftime[name] = t; fsrc[name] = src }
+		}
+		/^G\t/ { split($0, g, "\t"); earliest(g[2], g[3], "dpkgLog"); next }
+		/^D\t/ { split($0, g, "\t"); earliest(g[2], g[3], "docFolder"); next }
 		/^M\t/ { manual[rest($0)] = 1; next }
 		/^I\t/ { initial[rest($0)] = 1; next }
 		/^P\t/ {
@@ -144,6 +185,10 @@ read_debian() {
 			if (manual_ok) lemano_o("Package", id, "manual", (id in manual) ? "true" : "false")
 			lemano_o("Package", id, "installedWithSystem", (f[5] == "required" || f[5] == "important" || f[5] == "standard" || f[1] in initial) ? "true" : "false")
 			if (f[6] != "") lemano_o("Package", id, "section", f[6])
+			if (f[1] in ftime) {
+				lemano_o("Package", id, "firstInstalled", ftime[f[1]])
+				lemano_o("Package", id, "firstInstalledFrom", fsrc[f[1]])
+			}
 			if (policy_ok) {
 				if (id in candidate) lemano_o("Package", id, "candidate", candidate[id])
 				if (id in origin) lemano_o("Package", id, "origin", origin[id])
@@ -311,6 +356,7 @@ read_rhel() {
 				lemano_o("Package", id, "unavailable.manual", "NeedsDnf")
 				lemano_o("Package", id, "unavailable.origin", "NeedsDnf")
 				lemano_o("Package", id, "unavailable.installedWithSystem", "NeedsDnf")
+				lemano_o("Package", id, "unavailable.firstInstalled", "NeedsDnf")
 				if (cand_state == "ok") {
 					k = pkgname[id] "." arch[id]
 					if (k in cand) lemano_o("Package", id, "candidate", cand[k])

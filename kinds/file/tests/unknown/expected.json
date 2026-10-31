@@ -15,6 +15,7 @@
       "id": "/etc/hostname",
       "status": {
         "atime": "*",
+        "birthTime": "*",
         "group": "*",
         "mode": "0644",
         "mtime": "*",

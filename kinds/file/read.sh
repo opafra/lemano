@@ -584,9 +584,18 @@ tracked=$(
 	done
 )
 
+# The birth time of each file and link, where the file system keeps one
+# (stat prints 0 otherwise). find cannot print it.
+births=
+if [ -n "$paths" ]; then
+	births=$(printf '%s\n' "$paths" | awk -v root="$root" 'NF { print root $0 }' | tr '\n' '\0' |
+		xargs -0 stat -c 'B	%W	%n' -- 2>/dev/null) || :
+fi
+
 # 4. One object per path.
 {
 	printf '%s\n' "$tracked"
+	printf '%s\n' "$births"
 	printf '%s\n' "$verified"
 	printf '%s\n' "$owners"
 	printf '%s\n' "$hashes"
@@ -633,6 +642,7 @@ tracked=$(
 		next
 	}
 	$1 == "X" { tracked[after($0, 1)] = 1; next }
+	$1 == "B" { if ($2 ~ /^[1-9][0-9]*$/) btime[substr(after($0, 2), length(root) + 1)] = $2; next }
 	$1 == "H" { hash[substr(after($0, 2), length(root) + 1)] = $2; next }
 	$1 == "N" { newline_names++; next }
 	$1 == "T" { if (last != "") lemano_o("File", last, "target", after($0, 1)); last = ""; next }
@@ -650,6 +660,7 @@ tracked=$(
 		lemano_o("File", p, "mode", mode)
 		lemano_o("File", p, "mtime", int($8))
 		lemano_o("File", p, "atime", int($9))
+		if (p in btime) lemano_o("File", p, "birthTime", btime[p])
 		if (type == "file") {
 			lemano_o("File", p, "size", $7)
 			if (p in hash) lemano_o("File", p, "sha256", hash[p])

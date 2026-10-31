@@ -1,11 +1,12 @@
 {
-  "errors": [],
   "objects": [
     {
       "id": "adduser",
       "status": {
         "arch": "all",
         "candidate": "3.134",
+        "firstInstalled": 1739174401,
+        "firstInstalledFrom": "dpkgLog",
         "held": false,
         "installedWithSystem": true,
         "manual": false,
@@ -82,5 +83,6 @@
         "version": "1.0-1"
       }
     }
-  ]
+  ],
+  "errors": []
 }
