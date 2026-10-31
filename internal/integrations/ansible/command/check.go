@@ -83,6 +83,15 @@ func readByHost(hs []RecordHostResult) map[string]RecordHostResult {
 	return m
 }
 
+// readHosts names the hosts begin read: those the run targets.
+func readHosts(hs []RecordHostResult) []string {
+	out := make([]string, 0, len(hs))
+	for _, h := range hs {
+		out = append(out, h.Host)
+	}
+	return out
+}
+
 // CheckReport is the result of a check against a playbook.
 type CheckReport struct {
 	// Playbooks are the playbooks compared: forgotten means managed by
@@ -102,6 +111,18 @@ type CheckReport struct {
 }
 
 // findings reports whether anything is drifted, missing or forgotten.
+// ranTasks reports whether a task other than fact gathering ran on a
+// host (was not skipped).
+func ranTasks(tasks []ansible.TaskResult) bool {
+	for _, t := range tasks {
+		short := t.Action[strings.LastIndexByte(t.Action, '.')+1:]
+		if !t.Skipped && short != "setup" && short != "gather_facts" {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *CheckReport) findings() bool {
 	for _, h := range r.Hosts {
 		if h.Counts.Drifted+h.Counts.Missing+h.Counts.Forgotten > 0 {
@@ -172,7 +193,7 @@ in check mode; it is not meant to be run by hand.`,
 			if err := readRequest(a.opts.Stdin, &req); err != nil {
 				return err
 			}
-			report, err := a.compareRun(cmd.Context(), req, readByHost(req.Read))
+			report, err := a.compareRun(cmd.Context(), req, readByHost(req.Read), readHosts(req.Read))
 			if err != nil {
 				return err
 			}
@@ -200,9 +221,20 @@ in check mode; it is not meant to be run by hand.`,
 
 // compareRun compares each host with its tasks' results. read holds the
 // fresh pass of each host, by host, when one was taken; a host with none
-// is compared with its target's latest generation.
-func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]RecordHostResult) (*CheckReport, error) {
+// is compared with its target's latest generation. expected are the hosts
+// the run targets: one with no result is not compared, and said so.
+func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]RecordHostResult, expected []string) (*CheckReport, error) {
 	hosts := req.Hosts
+	seen := map[string]bool{}
+	for _, h := range hosts {
+		seen[h.Host] = true
+	}
+	for _, h := range expected {
+		if !seen[h] {
+			seen[h] = true
+			hosts = append(hosts, RecordHost{Host: h})
+		}
+	}
 	c, err := a.recordClient()
 	if err != nil {
 		return nil, storeError(err)
@@ -224,6 +256,12 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 		}
 		if h.Unreachable {
 			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Reason: "unreachable: Ansible could not reach it", Cause: "unreachable"})
+			continue
+		}
+		if !ranTasks(h.Tasks) {
+			// Comparing would call everything on the host forgotten.
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Reason: "no task ran on " + h.Host + ": nothing to compare",
+				Cause: "no task", Fix: "add tasks or check with your site playbook"})
 			continue
 		}
 		target := ""
@@ -506,7 +544,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	if len(req.Playbooks) == 0 {
 		req.Playbooks = ca.playbooks
 	}
-	report, err := a.compareRun(ctx, req, read)
+	report, err := a.compareRun(ctx, req, read, found.Hosts)
 	if err != nil {
 		return nil, err
 	}

@@ -230,7 +230,7 @@ as a hint.
 | 0 | The check ran. |
 | 8 | With `--detailed-exitcode`: something is drifted, missing or forgotten. |
 | 2 | Unsafe tasks were refused (add `--allow-unsafe-tasks`), or a usage error. |
-| 7 | A host could not be read or compared (named on the report). |
+| 7 | A host could not be read or compared (named on the report), or no task ran on it (a play with no task, or whose tasks all skip it): there is nothing to compare it with. |
 | 3, 4, 5 | As for every command: connection, host identity, lock held. |
 | 1 | Any other failure. |
 
