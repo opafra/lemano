@@ -6,6 +6,8 @@ package command
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +30,28 @@ import (
 // diff shows: the callback plugin keeps what a template task would write
 // to one of them, for the comparison.
 const EnvContentPaths = "LEMANO_ANSIBLE_CONTENT_PATHS"
+
+// EnvContentKey names the file that holds, in hex, the key of the keyed
+// hashes the callback plugin makes of the inline content of copy tasks.
+// The key is in a file only the user can read, never in the environment
+// itself.
+const EnvContentKey = "LEMANO_ANSIBLE_CONTENT_KEY"
+
+// newContentKey makes a random key for one run and writes it, in hex,
+// into dir, in a file only the user can read. It returns the key, which
+// stays in memory, and the file's path.
+func newContentKey(dir string) ([]byte, string, error) {
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, "", err
+	}
+	p := filepath.Join(dir, "content-key")
+	if err := os.WriteFile(p, []byte(hex.EncodeToString(key)+"\n"), 0o600); err != nil {
+		clear(key)
+		return nil, "", err
+	}
+	return key, p, nil
+}
 
 // writeContentPaths writes, into dir, the list of the files of the hosts
 // read whose content the content rules let a diff show: text files every
@@ -93,7 +117,7 @@ func contentShown(path string, st map[string]any) bool {
 // codifyHosts gathers, for each compared host, its objects, its tasks'
 // results and the content of its drifted and forgotten files under the
 // content rules of a diff.
-func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckRequest, withSecrets bool) ([]ansible.CodifyHost, error) {
+func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckRequest, withSecrets bool, contentKey []byte) ([]ansible.CodifyHost, error) {
 	tasks := map[string][]ansible.TaskResult{}
 	for _, h := range req.Hosts {
 		tasks[h.Host] = h.Tasks
@@ -108,7 +132,7 @@ func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckReq
 	defer func() { _ = c.Close() }()
 	out := make([]ansible.CodifyHost, 0, len(report.Hosts))
 	for _, hc := range report.Hosts {
-		ch := ansible.CodifyHost{Host: hc.Host, Check: hc, Tasks: tasks[hc.Host], Contents: map[string]v1alpha1.FileContent{},
+		ch := ansible.CodifyHost{Host: hc.Host, Check: hc, Tasks: tasks[hc.Host], ContentKey: contentKey, Contents: map[string]v1alpha1.FileContent{},
 			Objects: &v1alpha1.ObjectList{Target: hc.Target}}
 		if objs, err := c.GetObjects(ctx, v1alpha1.ObjectsRequest{Name: hc.Target, IncludeStatus: true}); err == nil {
 			ch.Objects = objs

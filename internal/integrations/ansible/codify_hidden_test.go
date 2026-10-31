@@ -4,6 +4,7 @@
 package ansible
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -129,6 +130,54 @@ func TestCodifyHiddenFileNotCompared(t *testing.T) {
 	}
 	noSecret(t, "the preview", text)
 	noSecret(t, "the patch", Patch(plan))
+}
+
+// A copy of inline content is known by its hash alone.
+func TestCodifyHiddenFileInlineContent(t *testing.T) {
+	root := codifyProject(t)
+	key := []byte("0123456789abcdef0123456789abcdef")
+	a, a2 := ContentHMAC(key, []byte("a")), ContentHMAC(key, []byte("a"))
+	if a != a2 || a == ContentHMAC(key, []byte("b")) || a == ContentHMAC([]byte("another key of 32 bytes, as random"), []byte("a")) {
+		t.Fatal("ContentHMAC is not a keyed hash of its content")
+	}
+	for _, tc := range []struct {
+		name, held string
+		key        []byte
+		mac        string
+		changed    *bool
+	}{
+		{"same", "Hello\n", key, ContentHMAC(key, []byte("Hello\n")), ptr(false)},
+		{"different", "Hello\n" + secretLine + "\n", key, ContentHMAC(key, []byte("Hello\n")), ptr(true)},
+		{"no key", "Hello\n", nil, ContentHMAC(key, []byte("Hello\n")), nil},
+		{"no hash", "Hello\n", key, "", nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := hiddenMotd(root, tc.held)
+			h.ContentKey = tc.key
+			h.Tasks[2].Args = map[string]string{"dest": "/etc/motd", "mode": "0644"}
+			h.Tasks[2].ContentHMAC = tc.mac
+			plan, text := codifyWith(t, root, h)
+			f := motdFinding(t, plan)
+			if (f.ContentChanged == nil) != (tc.changed == nil) || tc.changed != nil && *f.ContentChanged != *tc.changed {
+				t.Errorf("contentChanged = %v, want %v", f.ContentChanged, tc.changed)
+			}
+			if tc.changed == nil && !strings.Contains(text, "content not compared") {
+				t.Errorf("preview lacks \"content not compared\":\n%s", text)
+			}
+			if got := strings.Contains(text, "content changed"); got != (tc.changed != nil && *tc.changed) {
+				t.Errorf("preview says changed = %v:\n%s", got, text)
+			}
+			j, _ := json.Marshal(plan.Findings)
+			for what, s := range map[string]string{"the preview": text, "the json": string(j), "the patch": Patch(plan)} {
+				noSecret(t, what, s)
+				for _, leak := range []string{string(key), hex.EncodeToString(key), tc.mac} {
+					if leak != "" && strings.Contains(s, leak) {
+						t.Errorf("%s carries %q", what, leak)
+					}
+				}
+			}
+		})
+	}
 }
 
 // A role file encrypted with Ansible Vault is not compared to the

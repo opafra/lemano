@@ -127,6 +127,12 @@ type TaskResult struct {
 	// check-mode diff, given only for the files whose content a diff
 	// shows. It is kept in memory, for the comparison, and never stored.
 	After string `json:"after,omitempty"`
+	// ContentHMAC is the HMAC-SHA256, in hex, of the inline content a copy
+	// task writes, keyed with a random key of the run that only the
+	// comparison and the plugin hold: the content can hold a secret, so
+	// neither it nor a plain hash of it is kept. It lets the comparison
+	// tell whether a file only some users can read holds that content.
+	ContentHMAC string `json:"contentHmac,omitempty"`
 }
 
 // pathArgs are the arguments that name a path on the managed host, in

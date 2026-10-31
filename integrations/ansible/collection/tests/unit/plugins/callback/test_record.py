@@ -7,6 +7,8 @@ test-collection at the repository root)."""
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import importlib.util
 import json
 import os
@@ -370,6 +372,45 @@ class CheckModeTest(unittest.TestCase):
         self.assertNotIn("after", b)
         self.assertNotIn("after", d)
         self.assertNotIn("content", d["args"])
+        # Without a key, a copy of inline content sends no hash at all.
+        self.assertNotIn("contentHmac", d)
+        self.assertNotIn("contentSha256", d)
+
+    def test_check_keeps_inline_content_as_a_keyed_hash_only(self):
+        key = bytes(range(32))
+        c = record.TaskCollector(check=True)
+        c.content_key = key
+        c.add_result(FakeResult("web1", CheckTask("C", "ansible.builtin.copy",
+                                                  {"content": "s3cret-value", "dest": "/etc/app.conf"}), {}), "ok")
+        c.add_result(FakeResult("web1", CheckTask("T", "ansible.builtin.template",
+                                                  {"src": "a.j2", "dest": "/etc/a.conf"}), {}), "ok")
+        d, t = c.hosts["web1"]
+        self.assertEqual(d["contentHmac"], hmac.new(key, b"s3cret-value", hashlib.sha256).hexdigest())
+        self.assertNotIn("contentHmac", t)
+        sent = json.dumps(c.hosts)
+        self.assertNotIn("s3cret-value", sent)
+        self.assertNotIn(hashlib.sha256(b"s3cret-value").hexdigest(), sent)
+        self.assertNotIn("contentSha256", sent)
+
+    def test_content_key_comes_from_a_file_only(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "key")
+            with open(path, "w", encoding="ascii") as f:
+                f.write(bytes(range(32)).hex() + "\n")
+            old = os.environ.get(record.CONTENT_KEY_ENV)
+            try:
+                os.environ[record.CONTENT_KEY_ENV] = path
+                self.assertEqual(record.content_key(), bytes(range(32)))
+                os.environ[record.CONTENT_KEY_ENV] = os.path.join(d, "missing")
+                self.assertIsNone(record.content_key())
+                os.environ[record.CONTENT_KEY_ENV] = bytes(range(32)).hex()  # a key itself is not a file
+                self.assertIsNone(record.content_key())
+            finally:
+                if old is None:
+                    os.environ.pop(record.CONTENT_KEY_ENV, None)
+                else:
+                    os.environ[record.CONTENT_KEY_ENV] = old
 
     def test_origins_without_provenance(self):
         self.assertEqual(record.arg_origins({"mode": "0644"}, ["mode"]), {})

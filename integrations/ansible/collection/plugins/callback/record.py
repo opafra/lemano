@@ -110,6 +110,7 @@ import base64
 import binascii
 import getpass
 import hashlib
+import hmac
 import json
 import os
 import subprocess
@@ -146,6 +147,11 @@ CONTENT_PATHS_ENV = "LEMANO_ANSIBLE_CONTENT_PATHS"
 # The environment variable naming the file lemano ansible check reads the
 # results from.
 RESULTS_ENV = "LEMANO_ANSIBLE_CHECK_RESULTS"
+
+# The environment variable naming the file that holds, in hex, the key of
+# the keyed hashes of inline content: the file is private to the user, and
+# the key is never in the environment itself.
+CONTENT_KEY_ENV = "LEMANO_ANSIBLE_CONTENT_KEY"
 
 
 def key_fingerprints(key):
@@ -228,6 +234,20 @@ def content_paths():
         return set()
 
 
+def content_key():
+    """Return the key of the keyed hashes of inline content, from the file
+    the environment names, or None when there is none."""
+    name = os.environ.get(CONTENT_KEY_ENV, "")
+    if not name:
+        return None
+    try:
+        with open(name, encoding="ascii") as f:
+            key = bytes.fromhex(f.read().strip())
+    except (OSError, ValueError):
+        return None
+    return key or None
+
+
 def rendered_after(task, args, res, allowed):
     """Return what a template task would write, from its check-mode diff,
     when its destination is one of allowed."""
@@ -256,6 +276,7 @@ class TaskCollector:
         self.unreachable = set()
         self.check = check
         self.content_paths = content_paths() if check else set()
+        self.content_key = content_key() if check else None
 
     def add(self, host, task, args, status, skip_reason="", res=None):
         """Add one result. status is ok, changed, failed or skipped."""
@@ -290,6 +311,13 @@ class TaskCollector:
             after = rendered_after(task, args, res or {}, self.content_paths)
             if after is not None:
                 entry["after"] = after
+            # What a copy of inline content writes, as a keyed hash only: the
+            # content can hold a secret, so it is never sent, nor a plain
+            # hash of it. Lemano needs to tell whether the file on the
+            # server holds it, with the same key. Without a key, nothing.
+            inline = args.get("content") if isinstance(args, dict) else None
+            if self.content_key and entry["action"].rsplit(".", 1)[-1] == "copy" and isinstance(inline, str):
+                entry["contentHmac"] = hmac.new(self.content_key, inline.encode("utf-8"), hashlib.sha256).hexdigest()
         self.hosts.setdefault(host, []).append(entry)
 
     def add_result(self, result, status):
@@ -466,6 +494,7 @@ class CallbackModule(CallbackBase):
         self.collector.check = self.check
         if self.check:
             self.collector.content_paths = content_paths()
+            self.collector.content_key = content_key()
 
     def v2_playbook_on_play_start(self, play):
         self.plays.append(play.get_name())
@@ -569,7 +598,13 @@ class CallbackModule(CallbackBase):
                 return
             self.begun.extend(hosts)
             req = dict(self.source(), hosts=[{"host": h} for h in hosts])
-            self.read.extend(self.call("begin", req, command="check-results").get("hosts") or [])
+            resp = self.call("begin", req, command="check-results")
+            self.read.extend(resp.get("hosts") or [])
+            # The key of the keyed hashes of inline content, kept in memory.
+            try:
+                self.collector.content_key = bytes.fromhex(resp.get("contentKey") or "") or None
+            except ValueError:
+                self.collector.content_key = None
         except Exception as e:  # never stop the play
             self.fail(e)
 

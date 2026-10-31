@@ -180,7 +180,13 @@ compared in memory with the task's side, and the report says
 (not shown: ...)" when one side is not known, and nothing about content
 when it is the one the task writes (a file whose mode alone changed). The
 task's side is the role's file for a `copy` with `src:` (not one
-encrypted with Vault), and for a `template` the content in Ansible's
+encrypted with Vault), a keyed hash of the content of a `copy` with
+`content:` (an HMAC-SHA256 with a random key made for each run, which
+`lemano ansible check` and `codify` hand to the plugin in a file only
+you can read, in the run's private folder, removed after the run; the
+plugin never sends the content or a plain hash of it, and sends nothing
+when it has no key, so that file's content is not compared), and for a
+`template` the content in Ansible's
 check-mode diff, which the callback plugin keeps only for files whose
 content a diff shows, so a template of a hidden file is not compared; it
 is compared in memory and never stored, logged or written. In JSON,

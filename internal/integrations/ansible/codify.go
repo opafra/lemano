@@ -5,6 +5,9 @@ package ansible
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -40,6 +43,9 @@ type CodifyHost struct {
 	// in memory to tell whether it changed. It is never shown, logged
 	// or written.
 	Hidden map[string]v1alpha1.FileContent
+	// ContentKey is the key of the run's keyed hashes of inline content
+	// (see [ContentHMAC]); empty when the plugin had none.
+	ContentKey []byte
 }
 
 // CodifyOptions say where the project is and which findings to codify.
@@ -949,7 +955,7 @@ func (c *codifier) driftedContent(f *Finding, hostIdx []int, t *TaskResult, path
 		var verdicts []*bool
 		for _, i := range hostIdx {
 			h := &c.hosts[i]
-			verdicts = append(verdicts, hiddenVerdict(h, path, h.Contents[path], role))
+			verdicts = append(verdicts, hiddenVerdict(h, path, h.Contents[path], role, t.ContentHMAC))
 		}
 		f.ContentChanged = combineVerdicts(verdicts)
 		f.NotShown = notShownText(fc.Reason, f.ContentChanged)
@@ -1044,7 +1050,7 @@ func AttachContentDiffs(hosts []CodifyHost, playbooks []string) {
 			}
 			role := roleSide(t, short, pbDir)
 			if fc.Data == nil {
-				o.ContentChanged = hiddenVerdict(h, p, fc, role)
+				o.ContentChanged = hiddenVerdict(h, p, fc, role, t.ContentHMAC)
 				o.NotShown = notShownText(fc.Reason, o.ContentChanged)
 				continue
 			}
@@ -1088,8 +1094,8 @@ const vaultMagic = "$ANSIBLE_VAULT;"
 // from the role's side, comparing in memory. It is nil when one side is
 // not known: the host's was not read or is not text, the role's is not
 // given or is encrypted.
-func hiddenVerdict(h *CodifyHost, path string, fc v1alpha1.FileContent, role []byte) *bool {
-	if role == nil || bytes.HasPrefix(role, []byte(vaultMagic)) {
+func hiddenVerdict(h *CodifyHost, path string, fc v1alpha1.FileContent, role []byte, roleMAC string) *bool {
+	if role == nil && (roleMAC == "" || len(h.ContentKey) == 0) || bytes.HasPrefix(role, []byte(vaultMagic)) {
 		return nil
 	}
 	if fc.Reason != v1alpha1.ContentNotShownRestricted && fc.Reason != v1alpha1.ContentNotShownSensitive {
@@ -1099,8 +1105,22 @@ func hiddenVerdict(h *CodifyHost, path string, fc v1alpha1.FileContent, role []b
 	if !ok || got.Reason != "" {
 		return nil
 	}
-	changed := !bytes.Equal(role, got.Data)
+	var changed bool
+	if role != nil {
+		changed = !bytes.Equal(role, got.Data)
+	} else {
+		changed = !hmac.Equal([]byte(ContentHMAC(h.ContentKey, got.Data)), []byte(roleMAC))
+	}
 	return &changed
+}
+
+// ContentHMAC is the keyed hash, in hex, by which the callback plugin
+// names the inline content of a copy task: a plain hash of a short secret
+// can be guessed, a keyed one with a key of the run alone cannot.
+func ContentHMAC(key, data []byte) string {
+	m := hmac.New(sha256.New, key)
+	m.Write(data)
+	return hex.EncodeToString(m.Sum(nil))
 }
 
 // combineVerdicts is the verdict for several hosts: changed if any host

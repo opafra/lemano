@@ -5,6 +5,8 @@ package command
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -118,7 +120,18 @@ hand.`,
 			if err != nil {
 				return err
 			}
-			return printObject(cmd.OutOrStdout(), outputJSON, resp)
+			// The key of the keyed hashes of inline content, for this run:
+			// on the pipe to the plugin, which keeps it in memory.
+			key := make([]byte, 32)
+			out := struct {
+				*RecordResponse
+				ContentKey string `json:"contentKey,omitempty"`
+			}{RecordResponse: resp}
+			if _, err := rand.Read(key); err == nil {
+				out.ContentKey = hex.EncodeToString(key)
+			}
+			clear(key)
+			return printObject(cmd.OutOrStdout(), outputJSON, out)
 		},
 	})
 	var output string
@@ -424,6 +437,12 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	if p := a.writeContentPaths(ctx, dir, found.Hosts, read); p != "" {
 		env = append(env, EnvContentPaths+"="+p)
 	}
+	// A key for this run alone: never stored, nor logged, nor in the
+	// environment itself. Without one the plugin sends no hash.
+	contentKey, keyFile, keyErr := newContentKey(dir)
+	if keyErr == nil {
+		env = append(env, EnvContentKey+"="+keyFile)
+	}
 	runPlaybook := a.opts.RunPlaybook
 	if runPlaybook == nil {
 		runPlaybook = a.runPlaybook
@@ -455,7 +474,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 		report.Unsafe = found.Findings
 	}
 	run := &checkRun{report: report, req: req, cwd: cwd, plays: found.Plays}
-	if run.hosts, err = a.codifyHosts(ctx, report, req, ca.withSecrets); err != nil {
+	if run.hosts, err = a.codifyHosts(ctx, report, req, ca.withSecrets, contentKey); err != nil {
 		return nil, err
 	}
 	ansible.AttachContentDiffs(run.hosts, absPaths(ca.playbooks, cwd))
