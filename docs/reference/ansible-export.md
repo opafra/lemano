@@ -62,6 +62,7 @@ collections.
 | Cron | the cron file |
 | Sysctl | the file of `/etc/sysctl.d`, loaded with `sysctl -p` when it changes |
 | Mount | `ansible.posix.mount` for an fstab entry, always per host |
+| Checkout | one `ansible.builtin.git` task with the remote, the folder and the commit the host is at, per host, in the `checkouts` role; never its files. A checkout with no remote, or not a git one, is listed to copy by hand |
 
 ## What is exported
 

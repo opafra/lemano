@@ -139,6 +139,7 @@ the `not listed` line.
 | FirewallRule | a ufw rule, or a rule of a firewalld zone changed on the host (its file in `/etc/firewalld/zones`); the kernel's live rules are counted, and the configuration files that load them are compared as files |
 | Sysctl | set in `/etc/sysctl.conf` or `/etc/sysctl.d` |
 | Mount | in `/etc/fstab` |
+| Checkout | always; an `ansible.builtin.git` task with the same `dest` manages it. The files its index tracks belong to it and are not listed; its untracked and ignored files are files like any other |
 
 A folder of at least 10 files in which every file is owned by no package, and that holds
 nothing else Lemano read (no file a package owns, the system writes or a

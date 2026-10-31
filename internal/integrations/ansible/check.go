@@ -203,6 +203,10 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 		if f := a["sysctl_file"]; f != "" {
 			claims = append(claims, file(f, true)...)
 		}
+	case short == "git":
+		if p := a["dest"]; strings.HasPrefix(p, "/") {
+			claims = []Claim{{Kind: "Checkout", ID: path.Clean(p), Absent: absent}}
+		}
 	case short == "mount":
 		if p := firstOf(a, "path", "name"); strings.HasPrefix(p, "/") {
 			claims = []Claim{{Kind: "Mount", ID: path.Clean(p), Absent: absent}}

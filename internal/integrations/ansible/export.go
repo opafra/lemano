@@ -87,6 +87,7 @@ const (
 		"the project leaves ufw off; add them, then enable ufw by hand"
 	NotExportedMountSecret = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
 	NotExportedNoFile      = "the file that holds it is not in Lemano's records"
+	NotExportedCheckout    = "a checkout with no git remote or commit to clone from"
 )
 
 // NotExported is an object left out of an export.
@@ -114,6 +115,9 @@ const (
 	roleUsers    = "users"
 	roleSystem   = "system"
 	roleFiles    = "files"
+	// roleCheckouts holds the version-control checkouts, one git task
+	// each.
+	roleCheckouts = "checkouts"
 )
 
 // hostSpecific are the files that describe one machine: they always stay
@@ -516,6 +520,21 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				r.lists["sysctl_files"] = appendUnique(r.lists["sysctl_files"], s)
 				h.exported = append(h.exported, id)
 			}
+		case "Checkout":
+			if !selected(it, h.byID, opts) {
+				continue
+			}
+			// One git task: the checkout's files come from its remote,
+			// never one by one.
+			repo, commit := statusString(it, "remote"), statusString(it, "commit")
+			if statusString(it, "vcs") != "git" || repo == "" || commit == "" {
+				notExported(id, NotExportedCheckout, true)
+				continue
+			}
+			c := map[string]any{"dest": it.ID, "repo": repo, "version": commit}
+			r := h.role(roleCheckouts)
+			r.lists["checkouts"] = append(r.lists["checkouts"], c)
+			h.exported = append(h.exported, id)
 		case "Mount":
 			if !selected(it, h.byID, opts) {
 				continue

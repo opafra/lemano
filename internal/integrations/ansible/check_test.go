@@ -92,7 +92,7 @@ func TestClaims(t *testing.T) {
 			[]Claim{{Kind: "Mount", ID: "/srv/data"}}, ""},
 		{"shell", TaskResult{Action: "ansible.builtin.shell"}, nil, NotTrackedCommand},
 		{"other collection", TaskResult{Action: "acme.web.site"}, nil, NotTrackedUnmapped},
-		{"unmapped builtin", TaskResult{Action: "ansible.builtin.git"}, nil, NotTrackedUnmapped},
+		{"unmapped builtin", TaskResult{Action: "ansible.builtin.unarchive"}, nil, NotTrackedUnmapped},
 		{"skipped by when", TaskResult{Action: "copy", Skipped: true, SkipReason: "Conditional result was False"}, nil, ""},
 		{"skipped in check mode", TaskResult{Action: "copy", Skipped: true, SkipReason: "check mode not supported"}, nil, NotTrackedSkipped},
 		{"runs for real", TaskResult{Action: "copy", RunsForReal: true, Args: map[string]string{"dest": "/etc/x"}}, nil, NotTrackedRunsForReal},

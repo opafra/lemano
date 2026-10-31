@@ -508,6 +508,11 @@ func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (
 			return true, "a kernel setting set in /etc"
 		}
 		return false, "kernel settings from packages, or not persisted"
+	case "Checkout":
+		if n, _ := statusNumber(it, "changedFiles"); n > 0 {
+			return true, fmt.Sprintf("a version-control checkout, %d tracked files changed in place", int(n))
+		}
+		return true, "a version-control checkout"
 	case "Mount":
 		if in, _ := statusBool(it, "inFstab"); in {
 			return true, "a mount in /etc/fstab"

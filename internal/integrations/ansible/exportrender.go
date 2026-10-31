@@ -141,10 +141,10 @@ func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k,
 
 // listVars are the list variables of each role, in their order in the
 // tasks.
-var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "sysctl_files", "ufw_rules", "ufw_policies", "ufw_enabled", "firewalld_rules"}
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "checkouts", "sysctl_files", "ufw_rules", "ufw_policies", "ufw_enabled", "firewalld_rules"}
 
 // hostOnlyLists are the lists whose items always stay per host.
-var hostOnlyLists = map[string]bool{"mounts": true}
+var hostOnlyLists = map[string]bool{"mounts": true, "checkouts": true}
 
 func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	p := &Project{Files: map[string][]byte{}, Tasks: map[string][]TaskResult{}, Exported: map[string][]string{}}
@@ -466,6 +466,13 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					{"state", "enabled"}, {"permanent", true}, {"immediate", true}}},
 				{"loop", ref}})
 		}
+		if ref, ok := listRef["checkouts"]; ok {
+			// At the commit each host is at; the module refuses to
+			// overwrite local changes unless told to force.
+			tasks = append(tasks, omap{{"name", "Clone the checkouts"},
+				{"ansible.builtin.git", omap{{"repo", "{{ item.repo }}"}, {"dest", "{{ item.dest }}"}, {"version", "{{ item.version }}"}}},
+				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.dest }}"}}}})
+		}
 		if ref, ok := listRef["mounts"]; ok {
 			needPosix = true
 			tasks = append(tasks, omap{{"name", "Mount the file systems of /etc/fstab"},
@@ -657,6 +664,8 @@ func roleDescription(role string) string {
 		return "Kernel settings, cron files and mounts"
 	case roleFiles:
 		return "Configuration files changed or added on the hosts"
+	case roleCheckouts:
+		return "Version-control checkouts, cloned at the commit each host is at"
 	}
 	return "The " + role + " service: its package, files and state"
 }
@@ -724,6 +733,9 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 		for _, f := range l {
 			add("ansible.builtin.copy", map[string]string{"dest": fmt.Sprint(f.(map[string]any)["path"])})
 		}
+	}
+	for _, m := range lists["checkouts"] {
+		add("ansible.builtin.git", map[string]string{"dest": fmt.Sprint(m.(map[string]any)["dest"])})
 	}
 	for _, m := range lists["mounts"] {
 		add("ansible.posix.mount", map[string]string{"path": fmt.Sprint(m.(map[string]any)["path"])})
