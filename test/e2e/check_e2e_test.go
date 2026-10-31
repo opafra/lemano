@@ -78,8 +78,9 @@ func TestAnsibleCheck(t *testing.T) {
 	h := lab.host(t, hostRevertRocky, nil)
 
 	// Two dependencies are marked as installed by hand: cronie-anacron,
-	// which the lab's image added after the system's install, is then
-	// forgotten; libacl, which came with the system, is only counted.
+	// which the lab's image added after the system's install but before
+	// the container's first boot, is part of the system image; libacl,
+	// which came with the system, is counted too.
 	const pkg, systemPkg = "cronie-anacron", "libacl"
 	h.root("rpm -q " + pkg + " " + systemPkg + " >/dev/null")
 	h.cleanup(fmt.Sprintf("rm -rf %s %s %s && dnf -C -q mark remove %s %s >/dev/null", checkDir, checkCronFile, checkSudoersFile, pkg, systemPkg))
@@ -164,7 +165,6 @@ printf 'lemano ALL=(root) NOPASSWD: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s`
 		`(?m)^  drifted   File/` + checkDir + `/app.conf  role base, task "Deploy the app config" \(\S+main.yml:9\)  changed (by|since) `,
 		`(?m)^      ~ /status/`,
 		`(?m)^  missing   File/` + checkDir + `/extra.conf  role base, task "Deploy the extra config"`,
-		`(?m)^  forgotten Package/` + regexp.QuoteMeta(pkg) + `  installed by hand`,
 		`(?m)^  forgotten Cron/` + checkCronFile + `/\S+  a cron file owned by no package`,
 		`(?m)^  forgotten SudoRule/` + checkSudoersFile + `  a sudo rule outside`,
 		`(?m)^role base: 5 of 6 tasks map to objects \(83%\)$`,
@@ -172,6 +172,9 @@ printf 'lemano ALL=(root) NOPASSWD: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s`
 		if !regexp.MustCompile(re).MatchString(text.Stdout) {
 			t.Errorf("no match for %s", re)
 		}
+	}
+	if strings.Contains(text.Stdout, "Package/"+pkg+" ") || !strings.Contains(text.Stdout, "Package (part of the system image (first installed before the first boot))") {
+		t.Errorf("a package from the system image is listed, or not counted as such")
 	}
 	if strings.Contains(text.Stdout, "Package/"+systemPkg+" ") || !strings.Contains(text.Stdout, "Package (installed with the system)") {
 		t.Errorf("a package that came with the system is listed, or not counted as such")

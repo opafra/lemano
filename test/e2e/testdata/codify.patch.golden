@@ -6,7 +6,6 @@ N. drifted   File//etc/lemano-e2e-codify/notes.txt (role app) on rec: changed si
 N. missing   File//etc/lemano-e2e-codify/extra.conf (role app) on rec
 N. drifted   File//etc/lemano-e2e-codify/motd.txt (role app) on rec: changed since the baseline, by an unknown hand
 N. forgotten File//etc/lemano-e2e-codify/local.conf on rec: changed since the baseline, by an unknown hand
-N. forgotten Package/cronie-anacron on rec: changed by lemano <when> ago (dnf)
 N. forgotten Sysctl/net.ipv4.tcp_keepalive_intvl on rec: changed since the baseline, by an unknown hand
 N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
 
@@ -66,16 +65,6 @@ N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
  port = {{ app_port }}
 -workers = 4
 +workers = 8
---- /dev/null
-+++ b/roles/packages/tasks/main.yml
-@@ -0,0 +1,7 @@
-+---
-+# Packages installed by hand, kept from the servers.
-+- name: Install the packages kept on the server
-+  ansible.builtin.package:
-+    name:
-+      - cronie-anacron
-+    state: present
 --- /dev/null
 +++ b/roles/system/files/etc/sysctl.d/90-lemano-codify.conf
 @@ -0,0 +1 @@
@@ -150,10 +139,9 @@ N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
 +    label: '{{ item.name }}'
 --- a/site.yml
 +++ b/site.yml
-@@ -6,3 +6,6 @@
+@@ -6,3 +6,5 @@
    roles:
      - app
      - vendor
 +    - users
 +    - system
-+    - packages

@@ -74,6 +74,8 @@ func TestAnsibleCodify(t *testing.T) {
 	lab := newRevertLab(t)
 	leaseExclusive(t, hostRevertRocky)
 	h := lab.host(t, hostRevertRocky, nil)
+	// Marked as installed by hand, but added to the lab's image before
+	// the container's first boot: part of the system image, not codified.
 	const pkg = "cronie-anacron"
 	h.root("rpm -q " + pkg + " >/dev/null")
 	h.cleanup(fmt.Sprintf("rm -rf %s && dnf -C -q mark remove %s >/dev/null", codifyDir, pkg))
@@ -115,7 +117,7 @@ useradd -m -u 1778 -s /bin/bash %[3]s
 mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_intvl = 30\n' >%[4]s && sysctl -p %[4]s >/dev/null`, codifyDir, pkg, codifyUser, codifySysctl))
 
 	only := []string{"--only", "File/" + codifyDir + "/app.conf", "--only", codifyDir + "/banner.txt", "--only", codifyDir + "/notes.txt",
-		"--only", codifyDir + "/extra.conf", "--only", codifyDir + "/local.conf", "--only", "Package/" + pkg,
+		"--only", codifyDir + "/extra.conf", "--only", codifyDir + "/local.conf",
 		"--only", codifyDir + "/computed.conf", "--only", codifyDir + "/vendor.conf", "--only", codifyDir + "/motd.txt",
 		"--only", "User/" + codifyUser, "--only", "Sysctl/net.ipv4.tcp_keepalive_intvl"}
 
@@ -170,7 +172,6 @@ mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_intvl = 30\n' >%[4]s &&
 		"roles/app/tasks/main.yml:24 mode (a literal)",
 		"remove the task roles/app/tasks/main.yml:26 (missing on every checked host)",
 		"add to roles/app/tasks/main.yml (the role that manages " + codifyDir + ")",
-		"add to roles/packages/tasks/main.yml (a new role)",
 		"is a Jinja expression",
 		"installed outside the project",
 		"wrote " + patchFile,
@@ -243,7 +244,7 @@ mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_intvl = 30\n' >%[4]s &&
 
 	// ansible-lint on the edited project.
 	if _, err := exec.LookPath("ansible-lint"); err == nil {
-		lint := exec.CommandContext(t.Context(), "ansible-lint", "--offline", "--nocolor", "roles/app", "roles/packages", "site.yml")
+		lint := exec.CommandContext(t.Context(), "ansible-lint", "--offline", "--nocolor", "roles/app", "site.yml")
 		lint.Dir = w.dir
 		lint.Env = append(os.Environ(), "HOME="+e.home, "ANSIBLE_CONFIG="+filepath.Join(w.dir, "ansible.cfg"))
 		lintOut, err := lint.CombinedOutput()
@@ -262,7 +263,7 @@ mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_intvl = 30\n' >%[4]s &&
 	states := objectStates(t, report)
 	for _, id := range []string{"File/" + codifyDir + "/app.conf", "File/" + codifyDir + "/banner.txt", "File/" + codifyDir + "/notes.txt",
 		"File/" + codifyDir + "/motd.txt", "User/" + codifyUser, "Sysctl/net.ipv4.tcp_keepalive_intvl",
-		"File/" + codifyDir + "/local.conf", "Package/" + pkg} {
+		"File/" + codifyDir + "/local.conf"} {
 		if states[id] != "inSync" {
 			t.Errorf("%s is %q after codify, want inSync", id, states[id])
 		}

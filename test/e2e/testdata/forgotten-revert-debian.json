@@ -1,0 +1,77 @@
+{
+  "forgotten": [
+    {
+      "id": "File//etc/lemano-image/new.conf",
+      "reason": "owned by no package"
+    },
+    {
+      "id": "Package/lemano-image-probe",
+      "reason": "installed by hand (not as a dependency)"
+    },
+    {
+      "id": "Service/console-getty",
+      "reason": "unit file written on the host"
+    },
+    {
+      "id": "Service/getty@tty1",
+      "reason": "unit file written on the host"
+    },
+    {
+      "id": "Service/kmod",
+      "reason": "unit file written on the host"
+    },
+    {
+      "id": "Service/lemano-lab-hostkeys",
+      "reason": "unit file written on the host"
+    },
+    {
+      "id": "Service/systemd-modules-load",
+      "reason": "unit file written on the host"
+    },
+    {
+      "id": "SshAuthorizedKey/lemano/SHA256:\u003ckey\u003e",
+      "reason": "an authorized key"
+    },
+    {
+      "id": "SudoRule//etc/sudoers.d/lemano",
+      "reason": "a sudo rule outside the distribution's"
+    },
+    {
+      "id": "User/lemano",
+      "reason": "a person's account (not a system account)"
+    }
+  ],
+  "forgottenFolders": null,
+  "notListed": [
+    {
+      "kind": "File",
+      "reason": "part of the system image (created and last changed before the first boot)",
+      "count": 23
+    },
+    {
+      "kind": "File",
+      "reason": "used by the container web (compose project shop)",
+      "count": 2
+    },
+    {
+      "kind": "Package",
+      "reason": "a library",
+      "count": 82
+    },
+    {
+      "kind": "Package",
+      "reason": "installed as a dependency",
+      "count": 8
+    },
+    {
+      "kind": "Package",
+      "reason": "installed with the system",
+      "count": 48
+    },
+    {
+      "kind": "Package",
+      "reason": "part of the system image (first installed before the first boot)",
+      "count": 2
+    }
+  ]
+}
