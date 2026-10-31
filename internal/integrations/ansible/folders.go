@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/files"
 )
 
 // ForgottenFolder is a folder in which every file is forgotten for being
@@ -47,17 +48,16 @@ func groupFolders(hc *HostCheck, items []v1alpha1.ObjectItem) {
 	if len(unowned) < minFolderFiles {
 		return
 	}
-	type tally struct {
-		total, unowned int
-		size           int64
-	}
+	type tally struct{ total, unowned int }
 	byDir := map[string]*tally{}
+	sizeOf := map[string]int64{}
 	for i := range items {
 		it := &items[i]
 		if it.Kind != "File" || statusString(it, "type") == "dir" {
 			continue
 		}
 		size, _ := statusNumber(it, "size")
+		sizeOf[it.ID] = int64(size)
 		for d := path.Dir(it.ID); !topFolder(d); d = path.Dir(d) {
 			t := byDir[d]
 			if t == nil {
@@ -67,14 +67,18 @@ func groupFolders(hc *HostCheck, items []v1alpha1.ObjectItem) {
 			t.total++
 			if unowned[it.ID] {
 				t.unowned++
-				t.size += int64(size)
 			}
 		}
 	}
 	// Each unowned file goes to its highest folder that holds only
 	// unowned files.
+	// A file named like a file of secrets stays listed on its own: a
+	// folder entry must not hide it.
 	folderOf := map[string]string{}
 	for p := range unowned {
+		if files.SecretName(p) != "" {
+			continue
+		}
 		best := ""
 		for d := path.Dir(p); !topFolder(d); d = path.Dir(d) {
 			t := byDir[d]
@@ -87,18 +91,32 @@ func groupFolders(hc *HostCheck, items []v1alpha1.ObjectItem) {
 			folderOf[p] = best
 		}
 	}
-	seen := map[string]bool{}
+	byFolder := map[string]*ForgottenFolder{}
 	for i := range hc.Objects {
 		o := &hc.Objects[i]
-		d, ok := folderOf[strings.TrimPrefix(o.ID, "File/")]
+		p := strings.TrimPrefix(o.ID, "File/")
+		d, ok := folderOf[p]
 		if !ok || o.State != StateForgotten {
 			continue
 		}
 		o.Folder = d
-		if !seen[d] {
-			seen[d] = true
-			t := byDir[d]
-			hc.Folders = append(hc.Folders, ForgottenFolder{Path: d, Files: t.unowned, Size: t.size})
+		f := byFolder[d]
+		if f == nil {
+			f = &ForgottenFolder{Path: d}
+			byFolder[d] = f
+		}
+		f.Files++
+		f.Size += sizeOf[p]
+	}
+	for i := range hc.Objects {
+		// A folder left with one file is shown as that file.
+		if o := &hc.Objects[i]; o.Folder != "" && byFolder[o.Folder].Files < minFolderFiles {
+			o.Folder = ""
+		}
+	}
+	for _, f := range byFolder {
+		if f.Files >= minFolderFiles {
+			hc.Folders = append(hc.Folders, *f)
 		}
 	}
 	sort.Slice(hc.Folders, func(i, j int) bool { return hc.Folders[i].Path < hc.Folders[j].Path })

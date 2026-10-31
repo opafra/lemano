@@ -88,6 +88,31 @@ func TestForgottenFolderWithAManagedFile(t *testing.T) {
 	}
 }
 
+// A file named like a file of secrets is listed on its own, never hidden
+// behind its folder's entry.
+func TestForgottenFolderListsSecretFiles(t *testing.T) {
+	objs := &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{
+		folderDir("/etc/app"), sizedFile("/etc/app/.env", "none", 7), sizedFile("/etc/app/a.conf", "none", 1),
+		sizedFile("/etc/app/b.conf", "none", 1), sizedFile("/etc/app/c.conf", "none", 1),
+	}}
+	hc := Compare("web1", objs, nil, nil, "")
+	if diff := cmp.Diff([]ForgottenFolder{{Path: "/etc/app", Files: 3, Size: 3}}, hc.Folders); diff != "" {
+		t.Errorf("folders (-want +got):\n%s", diff)
+	}
+	listed := false
+	for _, o := range CollapseFolders([]HostCheck{hc})[0].Objects {
+		listed = listed || o.ID == "File//etc/app/.env"
+	}
+	if !listed {
+		t.Error("the .env file is hidden behind its folder")
+	}
+	// Left with one other file, the folder is not an entry.
+	objs.Items = objs.Items[:3]
+	if hc := Compare("web1", objs, nil, nil, ""); len(hc.Folders) != 0 {
+		t.Errorf("folders = %+v, want none", hc.Folders)
+	}
+}
+
 func TestSizeText(t *testing.T) {
 	for n, want := range map[int64]string{0: "0 B", 1023: "1023 B", 1024: "1.0 KiB", 1536: "1.5 KiB", 5 << 20: "5.0 MiB"} {
 		if got := sizeText(n); got != want {

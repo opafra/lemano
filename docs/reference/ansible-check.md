@@ -152,7 +152,8 @@ size, its highest such folder below the top level:
 Its files still count as forgotten. `--all-files` lists each of them,
 and the JSON then carries them with `folder` set; the JSON always lists
 the folders under `forgottenFolders` (`path`, `files`, `size` in bytes).
-A folder of a single file is listed as that file.
+A folder of a single file is listed as that file, and a file named like
+a file of secrets (`.env`, a key file) is always listed on its own.
 
 ## Coverage
 
