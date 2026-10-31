@@ -46,6 +46,9 @@ type ExportHost struct {
 	Address string
 	Port    int
 	User    string
+	// Explain is what explains the host's objects, as for a check: what
+	// a fresh pass read, and the rules of package scripts.
+	Explain Explain
 }
 
 // Project is an exported Ansible project: its files by relative path,
@@ -204,6 +207,8 @@ type hostExport struct {
 	roles    map[string]*roleHost
 	exported []string
 	byID     map[string]*v1alpha1.ObjectItem
+	// forgotten are the objects a check with no task lists.
+	forgotten map[string]bool
 }
 
 func (h *hostExport) role(name string) *roleHost {
@@ -216,8 +221,8 @@ func (h *hostExport) role(name string) *roleHost {
 }
 
 // ExportPaths returns the files of a host whose content an export needs.
-func ExportPaths(objs *v1alpha1.ObjectList, opts ExportOptions) []string {
-	h := planHost(ExportHost{Objects: objs}, opts, &ExportSummary{})
+func ExportPaths(objs *v1alpha1.ObjectList, ex Explain, opts ExportOptions) []string {
+	h := planHost(ExportHost{Objects: objs, Explain: ex}, opts, &ExportSummary{})
 	var out []string
 	for _, r := range h.roles {
 		for _, f := range r.files {
@@ -228,13 +233,32 @@ func ExportPaths(objs *v1alpha1.ObjectList, opts ExportOptions) []string {
 	return slices.Compact(out)
 }
 
-// selected reports whether an object is part of the export.
-func selected(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem, opts ExportOptions) bool {
+// selected reports whether an object is part of the export: with --only
+// those named, with --all every one, otherwise what a check with no task
+// would list as forgotten, through the same chain (the system image,
+// package scripts, container mounts, folders).
+func (h *hostExport) selected(it *v1alpha1.ObjectItem, opts ExportOptions) bool {
 	if opts.Only != nil {
 		return opts.Only[it.Kind+"/"+it.ID]
 	}
-	m, _ := Meaningful(it, byID)
-	return m || opts.All
+	return opts.All || h.forgotten[it.Kind+"/"+it.ID]
+}
+
+// chooseForgotten compares the host with no task, as a check of an
+// empty play would, and keeps what it lists as forgotten. The files of a
+// folder entry are not exported one by one: the folder is listed to copy
+// or deploy by hand.
+func (h *hostExport) chooseForgotten(notExported func(id, why string, copyByHand bool)) {
+	hc := CompareExplained(h.host.Host, h.host.Objects, nil, nil, "", h.host.Explain)
+	h.forgotten = map[string]bool{}
+	for _, o := range hc.Objects {
+		if o.State == StateForgotten && o.Folder == "" {
+			h.forgotten[o.ID] = true
+		}
+	}
+	for _, f := range hc.Folders {
+		notExported("File/"+f.Path, fmt.Sprintf("a folder of %s owned by no package: copy or deploy it by hand", plural(f.Files, "file")), true)
+	}
 }
 
 // planHost sorts a host's objects into roles.
@@ -246,6 +270,9 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	}
 	notExported := func(id, why string, copyByHand bool) {
 		sum.NotExported = append(sum.NotExported, NotExported{Host: eh.Host, ID: id, Why: why, Copy: copyByHand})
+	}
+	if opts.Only == nil && !opts.All {
+		h.chooseForgotten(notExported)
 	}
 	// fileOf makes the file item of a File object, or says why it is not
 	// exported. owner and mode, when not empty, replace the record's.
@@ -316,7 +343,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	ownerRole := map[string]string{}
 	for i := range items {
 		it := &items[i]
-		if it.Kind != "Service" || !selected(it, h.byID, opts) {
+		if it.Kind != "Service" || !h.selected(it, opts) {
 			continue
 		}
 		role := roleName(strings.TrimSuffix(it.ID, ".service"))
@@ -363,7 +390,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	taskZones := map[string]bool{}
 	for i := range items {
 		it := &items[i]
-		if it.Kind == "FirewallRule" && selected(it, h.byID, opts) {
+		if it.Kind == "FirewallRule" && h.selected(it, opts) {
 			if list, _, _ := firewallItem(it); list == "firewalld_rules" {
 				z := statusString(it, "zone")
 				if !taskZones[z] && h.byID["File/"+zoneFile(z)] != nil {
@@ -390,7 +417,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		id := it.Kind + "/" + it.ID
 		switch it.Kind {
 		case "Package":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			if localOrigin(it) {
@@ -406,7 +433,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			h.exported = append(h.exported, id)
 		case "File":
-			if !selected(it, h.byID, opts) || statusString(it, "type") != "file" {
+			if !h.selected(it, opts) || statusString(it, "type") != "file" {
 				continue
 			}
 			if ok, _ := meaningfulFile(it); !ok && !exportableFile(it) {
@@ -435,7 +462,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			addFile(role, it.ID, "", notify)
 		case "User":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			u := map[string]any{"name": it.ID}
@@ -466,11 +493,11 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			r.lists["accounts"] = append(r.lists["accounts"], u)
 			h.exported = append(h.exported, id)
 		case "Group":
-			if selected(it, h.byID, opts) {
+			if h.selected(it, opts) {
 				groupsWanted[it.ID] = true
 			}
 		case "SshAuthorizedKey":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			f := statusString(it, "file")
@@ -488,14 +515,14 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				}
 			}
 		case "SudoRule":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			if addFile(roleUsers, it.ID, "/usr/sbin/visudo -cf %s", "") {
 				h.exported = append(h.exported, id)
 			}
 		case "Cron":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			f := statusString(it, "file")
@@ -507,7 +534,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				h.exported = append(h.exported, id)
 			}
 		case "Sysctl":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			s := statusString(it, "source")
@@ -521,7 +548,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				h.exported = append(h.exported, id)
 			}
 		case "Checkout":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			// One git task: the checkout's files come from its remote,
@@ -536,7 +563,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			r.lists["checkouts"] = append(r.lists["checkouts"], c)
 			h.exported = append(h.exported, id)
 		case "Mount":
-			if !selected(it, h.byID, opts) {
+			if !h.selected(it, opts) {
 				continue
 			}
 			fs, _ := it.Status["fstab"].(map[string]any)
@@ -571,7 +598,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			// ufw's default policies go with its rules: without them a
 			// target keeps its own, which may block what the host allows.
-			if !selected(it, h.byID, opts) && (!isUfw || statusString(it, "entry") != "policy") {
+			if !h.selected(it, opts) && (!isUfw || statusString(it, "entry") != "policy") {
 				continue
 			}
 			list, rule, why := firewallItem(it)

@@ -26,6 +26,7 @@ type exportFlags struct {
 	out, limit, output, vaultFile string
 	inventories                   []string
 	all, pin, withSecrets         bool
+	noRefresh                     bool
 }
 
 // ExportReport is what an export prints with -o json or yaml.
@@ -83,6 +84,7 @@ empty; 1 other errors.`,
 	cmd.Flags().StringVar(&f.limit, "limit", "", "the hosts to export, as ansible-playbook --limit takes it")
 	cmd.Flags().BoolVar(&f.all, "all", false, "export every object, not only what matters on each host")
 	cmd.Flags().BoolVar(&f.pin, "pin-versions", false, "pin each package to its installed version")
+	cmd.Flags().BoolVar(&f.noRefresh, "no-refresh", false, "export each host's latest generation without reading the host first (nothing is then taken for part of the system image)")
 	cmd.Flags().BoolVar(&f.withSecrets, "with-secrets", false, "write the content of files that may hold secrets as Ansible Vault values")
 	cmd.Flags().StringVar(&f.vaultFile, "vault-password-file", "", "with --with-secrets, the file holding the vault password")
 	addOutputFlag(cmd, &f.output)
@@ -175,6 +177,26 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 	if err != nil {
 		return fmt.Errorf("read the inventory: %w", err)
 	}
+	// A fresh pass first, as a check takes one: the first boot and the
+	// files' times it reads are never stored, and they choose what came
+	// with the system image.
+	var read map[string]RecordHostResult
+	if !f.noRefresh && len(inv.Hosts) > 0 {
+		names := make([]string, len(inv.Hosts))
+		for i, h := range inv.Hosts {
+			names[i] = h.Inventory
+		}
+		src := RecordSource{Inventories: f.inventories, Cwd: cwd, Limit: f.limit, LockWait: 450}
+		if resp, err := a.recordPass(ctx, RecordRun{}, src, "", names, nil, false); err != nil {
+			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: the hosts could not be read first (%v): nothing is taken for part of the system image\n", err)
+		} else {
+			read = readByHost(resp.Hosts)
+		}
+	}
+	rules, warning := explainRules()
+	if warning != "" {
+		_, _ = fmt.Fprintln(a.opts.Stderr, "lemano ansible: "+warning)
+	}
 	c, err := a.recordClient()
 	if err != nil {
 		return storeError(err)
@@ -207,7 +229,8 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 			continue
 		}
 		gen := objs.Generation
-		paths := ansible.ExportPaths(objs, opts)
+		ex := explainFor(rules, read, h.Inventory)
+		paths := ansible.ExportPaths(objs, ex, opts)
 		contents := map[string]v1alpha1.FileContent{}
 		if len(paths) > 0 {
 			got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: target, Generation: &gen, Paths: paths, Content: mode})
@@ -218,7 +241,7 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 			contents = got.Files
 		}
 		hosts = append(hosts, ansible.ExportHost{Host: h.Inventory, Objects: objs, Contents: contents,
-			Address: h.Address, Port: h.Port, User: h.User})
+			Address: h.Address, Port: h.Port, User: h.User, Explain: ex})
 	}
 	for _, n := range report.NotRead {
 		msg := fmt.Sprintf("lemano ansible: %s not exported: %s", n.Host, n.Reason)

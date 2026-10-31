@@ -151,11 +151,14 @@ owned by no package that was created and last changed (content, owner or
 mode) before it, came with the image: they are counted, not listed. The
 first install comes only from evidence an upgrade keeps (dpkg's logs,
 the birth of the package's folder in `/usr/share/doc`, dnf's history).
-A file's times are compared on the host by the check's own fresh pass;
-they are not stored, since writing a file again with the same content
-changes them. Without such evidence (no birth times on the file system,
-or a check with `--no-refresh`) the object stays listed, with "could
-not be explained" and the reason.
+The first boot and a file's times are read by the check's own fresh
+pass (the `firstBoot` volatile fact of `lemano discover -o json`); they
+are not stored, since writing a file again with the same content, or
+`/etc/machine-id` again, moves them. Without such evidence (no birth
+times on the file system, or a check with `--no-refresh`) the object
+stays listed, with "could not be explained" and the reason.
+`lemano ansible export` reads the hosts the same way and selects the
+same objects.
 
 **Made by a package's scripts.** Some files no package owns are written
 by a package's own scripts (the console font cache of console-setup, the

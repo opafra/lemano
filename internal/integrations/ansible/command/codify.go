@@ -177,7 +177,7 @@ func (a *app) codifyHosts(ctx context.Context, report *CheckReport, req CheckReq
 			}
 		}
 		// The files the tasks of forgotten objects write.
-		paths = append(paths, ansible.ExportPaths(ch.Objects, ansible.ExportOptions{Only: forgotten})...)
+		paths = append(paths, ansible.ExportPaths(ch.Objects, ansible.Explain{}, ansible.ExportOptions{Only: forgotten})...)
 		if len(paths) > 0 {
 			gen := hc.Generation
 			got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: hc.Target, Generation: &gen, Paths: paths, Content: v1alpha1.ContentSafe})

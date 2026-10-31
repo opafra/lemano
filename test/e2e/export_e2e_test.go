@@ -31,8 +31,9 @@ const (
 	// exportKeyword is a word of the sudo rule: it must never be in an
 	// exported file in plain text.
 	exportKeyword = "NOPASSWD"
-	// exportPackage is a dependency the lab's image added after the
-	// system's install: marked as installed by hand, it is exported.
+	// exportPackage is a dependency the lab's image added before the
+	// container first booted: marked as installed by hand, it is still
+	// part of the system image, exported only with --all.
 	exportPackage = "cronie-anacron"
 )
 
@@ -149,6 +150,15 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 		}
 	}
 	noPlainSecret(t, plain)
+	// What came with the system image, as the check's chain says, is not
+	// exported by default: the package marked by hand before the first
+	// boot, and an image file no package owns.
+	for _, f := range tree(t, plain) {
+		b := readFile(t, filepath.Join(plain, f))
+		if strings.Contains(b, exportPackage) || strings.Contains(f, "BUILDTIME") || strings.Contains(b, "/etc/BUILDTIME") {
+			t.Errorf("%s holds an object of the system image", f)
+		}
+	}
 	readme := readFile(t, filepath.Join(plain, "README.md"))
 	t.Logf("README.md of the default export:\n%s", readme)
 	for _, s := range []string{"`users_content_etc_sudoers_d_lemano_export` | /etc/sudoers.d/lemano-export | rec",
@@ -200,8 +210,15 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	// A project pinned to the installed versions checks in sync on the
 	// host it came from.
 	pinned := filepath.Join(w.dir, "pinned")
-	e.expect(0, "ansible", "export", "-i", inv, "--limit", "rec", "--out", pinned, "--pin-versions",
+	e.expect(0, "ansible", "export", "-i", inv, "--limit", "rec", "--out", pinned, "--pin-versions", "--all",
 		"--with-secrets", "--vault-password-file", pw)
+	imageFile := false
+	for _, f := range tree(t, pinned) {
+		imageFile = imageFile || strings.Contains(readFile(t, filepath.Join(pinned, f)), "/etc/BUILDTIME")
+	}
+	if !imageFile {
+		t.Error("--all does not export the image file /etc/BUILDTIME")
+	}
 	if d := readFile(t, filepath.Join(pinned, "roles", "packages", "defaults", "main.yml")); !strings.Contains(d, exportPackage+"-") {
 		t.Errorf("no pinned version:\n%s", d)
 	}
@@ -243,7 +260,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	}
 	want := []string{
 		"File/" + exportDir + "/app.conf", "File/" + exportDir + "/secret.conf", "File/" + exportDropIn,
-		"Service/crond", "Package/" + exportPackage, "User/" + exportUser, "File//home/" + exportUser + "/.ssh/authorized_keys",
+		"Service/crond", "User/" + exportUser, "File//home/" + exportUser + "/.ssh/authorized_keys",
 		"SudoRule/" + exportSudoers, "File/" + exportCron, "File/" + exportSysctl, "Sysctl/net.ipv4.tcp_keepalive_time",
 	}
 	for _, id := range want {

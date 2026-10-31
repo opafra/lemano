@@ -68,8 +68,13 @@ collections.
 
 By default, what matters on each host: the objects
 [`lemano ansible check`](ansible-check.md#what-counts-as-forgotten) would
-list as forgotten if no task managed them. `--all` exports every object,
-except the files the system writes for itself, which are never exported.
+list as forgotten if no task managed them, chosen the same way: the
+export reads each host first (as the check does; `--no-refresh` skips
+it), so what came with the system image, files made by package scripts
+and files used by containers are counted, not exported, and a folder of
+10 or more files no package owns is listed in the README to copy or
+deploy by hand. `--all` exports every object, except the files the
+system writes for itself, which are never exported.
 
 Not exported, and listed in the project's README:
 
