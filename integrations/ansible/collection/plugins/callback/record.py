@@ -600,11 +600,15 @@ class CallbackModule(CallbackBase):
             req = dict(self.source(), hosts=[{"host": h} for h in hosts])
             resp = self.call("begin", req, command="check-results")
             self.read.extend(resp.get("hosts") or [])
-            # The key of the keyed hashes of inline content, kept in memory.
+            # The key of the keyed hashes of inline content and the files
+            # whose content a diff shows, kept in memory.
             try:
                 self.collector.content_key = bytes.fromhex(resp.get("contentKey") or "") or None
             except ValueError:
                 self.collector.content_key = None
+            paths = resp.get("contentPaths")
+            if isinstance(paths, list):
+                self.collector.content_paths = set(self.collector.content_paths) | set(p for p in paths if isinstance(p, str))
         except Exception as e:  # never stop the play
             self.fail(e)
 
@@ -647,6 +651,10 @@ class CallbackModule(CallbackBase):
         if self.failure:
             self._display.display("lemano: not compared: %s" % self.failure)
             return
+        # The key goes back to lemano on this pipe only: never in the file
+        # of results above, the environment or a command line.
+        if self.collector.content_key:
+            req["contentKey"] = self.collector.content_key.hex()
         try:
             text = self.call("end", req, command="check-results", raw=True)
         except Exception as e:  # never stop the play

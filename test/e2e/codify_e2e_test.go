@@ -129,6 +129,34 @@ mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_intvl = 30\n' >%[4]s &&
 			t.Errorf("check output lacks %q", s)
 		}
 	}
+	// A file only some users can read, changed only in its mode, is not
+	// said to have changed content.
+	for _, s := range []string{"content changed (not shown", "content not compared"} {
+		if strings.Contains(chk.Stdout, s) {
+			t.Errorf("check output says %q of files whose content did not change:\n%s", s, chk.Stdout)
+		}
+	}
+	// The native run, with the plugin alone, prints the same content
+	// lines: the diffs and the verdicts of the hidden files.
+	native := w.run(nil, 0, "ansible-playbook", "--check", "--diff", "--limit", "rec", "site.yml")
+	t.Logf("ansible-playbook --check --diff --limit rec site.yml:\n%s", native)
+	same := 0
+	for _, l := range strings.Split(chk.Stdout, "\n") {
+		if strings.HasPrefix(l, "      ") {
+			same++
+			if !strings.Contains(native, "lemano: "+l+"\n") {
+				t.Errorf("the native run lacks the line %q of lemano ansible check", l)
+			}
+		}
+	}
+	if same == 0 {
+		t.Error("no content line to compare")
+	}
+	for _, s := range []string{"content changed (not shown", "content not compared"} {
+		if strings.Contains(native, s) {
+			t.Errorf("the native run says %q of files whose content did not change", s)
+		}
+	}
 
 	// Codify into a patch.
 	patchFile := filepath.Join(filepath.Dir(w.dir), "codify.patch")

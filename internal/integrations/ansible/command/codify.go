@@ -53,18 +53,17 @@ func newContentKey(dir string) ([]byte, string, error) {
 	return key, p, nil
 }
 
-// writeContentPaths writes, into dir, the list of the files of the hosts
-// read whose content the content rules let a diff show: text files every
-// user can read, that hold nothing other kinds keep sealed and that the
-// target does not exclude. It returns the file's path, or "" when there
-// is none.
-func (a *app) writeContentPaths(ctx context.Context, dir string, hosts []string, read map[string]RecordHostResult) string {
+// contentPathList lists the files of the hosts read whose content the
+// content rules let a diff show: text files every user can read, that
+// hold nothing other kinds keep sealed and that the target does not
+// exclude.
+func (a *app) contentPathList(ctx context.Context, hosts []string, read map[string]RecordHostResult) []string {
 	if len(hosts) == 0 {
-		return ""
+		return nil
 	}
 	c, err := a.recordClient()
 	if err != nil {
-		return ""
+		return nil
 	}
 	defer func() { _ = c.Close() }()
 	var targets []string
@@ -92,6 +91,16 @@ func (a *app) writeContentPaths(ctx context.Context, dir string, hosts []string,
 				paths = append(paths, it.ID)
 			}
 		}
+	}
+	return paths
+}
+
+// writeContentPaths writes, into dir, the list of contentPathList. It
+// returns the file's path, or "" when there is none.
+func (a *app) writeContentPaths(ctx context.Context, dir string, hosts []string, read map[string]RecordHostResult) string {
+	paths := a.contentPathList(ctx, hosts, read)
+	if paths == nil {
+		return ""
 	}
 	b, err := json.Marshal(paths)
 	if err != nil {

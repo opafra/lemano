@@ -46,6 +46,29 @@ type CheckRequest struct {
 	// Selection says that it ran only some of their tasks (tags, start).
 	Playbooks []string `json:"playbooks,omitempty"`
 	Selection string   `json:"selection,omitempty"`
+	// ContentKey is the key, in hex, begin gave for the run's keyed
+	// hashes of inline content. The plugin hands it back on this pipe
+	// only; it is kept in memory and never printed.
+	ContentKey string `json:"contentKey,omitempty"`
+}
+
+// checkBeginResponse is what check-results begin prints: the hosts read,
+// the key of the run's keyed hashes of inline content and the files whose
+// content a diff shows, for the plugin to keep in memory.
+type checkBeginResponse struct {
+	*RecordResponse
+	ContentKey   string   `json:"contentKey,omitempty"`
+	ContentPaths []string `json:"contentPaths,omitempty"`
+}
+
+// decodeContentKey returns the key of a request, or nil when it has none
+// or it is not valid.
+func decodeContentKey(s string) []byte {
+	key, err := hex.DecodeString(s)
+	if err != nil || len(key) == 0 {
+		return nil
+	}
+	return key
 }
 
 // readByHost indexes the hosts begin read, by host.
@@ -123,14 +146,12 @@ hand.`,
 			// The key of the keyed hashes of inline content, for this run:
 			// on the pipe to the plugin, which keeps it in memory.
 			key := make([]byte, 32)
-			out := struct {
-				*RecordResponse
-				ContentKey string `json:"contentKey,omitempty"`
-			}{RecordResponse: resp}
+			out := checkBeginResponse{RecordResponse: resp}
 			if _, err := rand.Read(key); err == nil {
 				out.ContentKey = hex.EncodeToString(key)
 			}
 			clear(key)
+			out.ContentPaths = a.contentPathList(cmd.Context(), names, readByHost(resp.Hosts))
 			return printObject(cmd.OutOrStdout(), outputJSON, out)
 		},
 	})
@@ -156,6 +177,19 @@ in check mode; it is not meant to be run by hand.`,
 				return err
 			}
 			report.Warnings = append(report.Warnings, req.Warnings...)
+			// The content lines are those of lemano ansible check: the
+			// same code reads the stored content and compares it.
+			key := decodeContentKey(req.ContentKey)
+			defer clear(key)
+			cwd, _ := os.Getwd()
+			hosts, err := a.codifyHosts(cmd.Context(), report, req, false, key)
+			if err != nil {
+				return err
+			}
+			ansible.AttachContentDiffs(hosts, absPaths(req.Playbooks, cwd))
+			for i := range report.Hosts {
+				report.Hosts[i] = hosts[i].Check
+			}
 			return a.printReport(cmd.OutOrStdout(), output, report)
 		},
 	}

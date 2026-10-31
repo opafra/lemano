@@ -189,7 +189,12 @@ when it has no key, so that file's content is not compared), and for a
 `template` the content in Ansible's
 check-mode diff, which the callback plugin keeps only for files whose
 content a diff shows, so a template of a hidden file is not compared; it
-is compared in memory and never stored, logged or written. In JSON,
+is compared in memory and never stored, logged or written. A native
+`ansible-playbook --check` run with the plugin prints the same content
+lines: `check-results begin` hands the plugin, in memory, the run's key
+and the list of files whose content a diff shows, and the plugin hands the
+key back to `check-results end` on the same pipe, never in a file, the
+environment or a command line. In JSON,
 `contentChanged` is `true` or `false` when the two sides were compared
 and absent when they were not; `notShown` is set only when the content
 differs or was not compared.

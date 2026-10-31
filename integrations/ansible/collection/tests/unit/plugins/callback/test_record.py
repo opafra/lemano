@@ -450,6 +450,61 @@ class CheckModeTest(unittest.TestCase):
         cb.v2_playbook_on_stats(None)
         self.assertEqual(cb._display.lines, ["lemano: web1: 1 in sync", "lemano:   forgotten Package/htop", record.HINT])
 
+    def test_native_run_keeps_the_key_from_begin_and_hands_it_to_end_only(self):
+        key = bytes(range(32))
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
+        cb.begun, cb.read, cb.real_tasks, cb.playbooks = [], [], {}, []
+        cb.collector = record.TaskCollector(check=True)
+        cb.source = lambda: {}
+        cb.option = lambda name: None
+        cb.wrapped = lambda: ""
+        cb.play_hosts = lambda play: ["web1"]
+        calls = []
+
+        def call(phase, req, command="record", raw=False):
+            calls.append((phase, req))
+            if phase == "begin":
+                return {"hosts": [{"host": "web1", "recorded": True}], "contentKey": key.hex(),
+                        "contentPaths": ["/etc/app.conf"]}
+            return "web1: 1 in sync\n"
+        cb.call = call
+        cb.check_play_start(None)
+        self.assertEqual(cb.collector.content_key, key)
+        self.assertEqual(cb.collector.content_paths, {"/etc/app.conf"})
+        cb.collector.add_result(FakeResult("web1", CheckTask("C", "ansible.builtin.copy",
+                                                             {"content": "x", "dest": "/etc/motd"}), {}), "ok")
+        cb.v2_playbook_on_stats(None)
+        (begin, req_begin), (end, req_end) = calls
+        self.assertEqual((begin, end), ("begin", "end"))
+        self.assertNotIn("contentKey", req_begin)
+        self.assertEqual(req_end["contentKey"], key.hex())
+        self.assertEqual(req_end["hosts"][0]["tasks"][0]["contentHmac"],
+                         hmac.new(key, b"x", hashlib.sha256).hexdigest())
+
+    def test_wrapper_results_file_never_holds_the_key(self):
+        import tempfile
+        key = bytes(range(32))
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.check, cb.stopped, cb.failure, cb.store_note = True, False, "", ""
+        cb.begun, cb.read, cb.real_tasks, cb.playbooks = ["web1"], [], {}, []
+        cb.collector = record.TaskCollector(check=True)
+        cb.collector.content_key = key
+        cb.source = lambda: {}
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "results.json")
+            os.environ[record.RESULTS_ENV] = path
+            try:
+                cb.v2_playbook_on_stats(None)
+            finally:
+                del os.environ[record.RESULTS_ENV]
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+        self.assertNotIn("contentKey", text)
+        self.assertNotIn(key.hex(), text)
+
 
 if __name__ == "__main__":
     unittest.main()
