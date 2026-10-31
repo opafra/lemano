@@ -56,6 +56,10 @@ type Input struct {
 	// of ssh.effective that hold a command or free text. The document
 	// never holds those values in plain text. Required.
 	Seal kinds.Seal
+	// KeepData names the C records a step prints for the next pass (the
+	// Checkout kind's checkout-files): their data is kept in the
+	// document's Data, in order. Other C records are ignored.
+	KeepData []string
 }
 
 func (in Input) validate() error {
@@ -162,6 +166,9 @@ type builder struct {
 	objects   map[objectKey][]kinds.Field
 	order     []objectKey
 	tooMany   bool
+	// dataNext is the number of the next chunk of each kept name; -1
+	// once one came out of order.
+	dataNext map[string]int
 	// unsupported holds the kinds that said they are not supported on the
 	// host.
 	unsupported map[string]bool
@@ -239,9 +246,25 @@ func (b *builder) record(rec wire.Record) {
 		b.footer = true
 		t := r.EndedAt
 		b.doc.FinishedAt = &t
-	default:
-		// Content chunks belong to the content script; they are read by
-		// ReadContent, not here.
+	case *wire.Chunk:
+		// Data a step keeps for the next pass, in numbered chunks; any
+		// other chunk belongs to the content script, read by ReadContent.
+		if !slices.Contains(b.in.KeepData, r.Identity) {
+			return
+		}
+		if b.doc.Data == nil {
+			b.doc.Data = map[string][]byte{}
+			b.dataNext = map[string]int{}
+		}
+		if r.Number != b.dataNext[r.Identity] {
+			// Out of order: not kept at all, so the step starts afresh
+			// next time. A cache, not an observation: no error.
+			b.dataNext[r.Identity] = -1
+			delete(b.doc.Data, r.Identity)
+			return
+		}
+		b.dataNext[r.Identity]++
+		b.doc.Data[r.Identity] = append(b.doc.Data[r.Identity], r.Data...)
 	}
 }
 

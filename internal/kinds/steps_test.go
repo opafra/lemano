@@ -353,6 +353,8 @@ func parseStepOutput(t *testing.T, k *Kind, out []byte) stepOutput {
 			fieldsOf[id] = append(fieldsOf[id], Field{Name: f[3], Value: []byte(decode64(t, i, f[4]))})
 		case f[0] == "E" && len(f) == 4 && f[1] == k.Name:
 			res.Errors = append(res.Errors, stepError{Scope: decode64(t, i, f[2]), Message: decode64(t, i, f[3])})
+		case f[0] == "C" && len(f) == 4 && k.Name == "Checkout" && decode64(t, i, f[1]) == "checkout-files":
+			// What the step keeps for the next pass: not an object.
 		default:
 			t.Errorf("line %d is not an O or E record of %s: %q", i+1, k.Name, line)
 		}

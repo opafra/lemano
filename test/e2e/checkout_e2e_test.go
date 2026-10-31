@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -60,6 +61,46 @@ func makeRepo(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+// TestCheckoutKeptBlobIds puts a freshly unpacked git checkout on a
+// revert host, so that every tracked file's metadata differs from the
+// index and each is hashed. The next pass reuses the blob ids the first
+// kept and finds nothing changed; a tracked file then rewritten with the
+// same size and its modification time put back (only its change time
+// moves) is still found changed, and found unchanged again once put back.
+// The host is put back.
+func TestCheckoutKeptBlobIds(t *testing.T) {
+	t.Parallel()
+	repo := base64.StdEncoding.EncodeToString(makeRepo(t))
+	leaseExclusive(t, hostRevertDebian)
+	r := newRevertCLI(t, hostRevertDebian, "", nil)
+	e, h := r.e, r.h
+	const dir = checkoutDir + "-kept"
+	h.cleanup("rm -rf " + dir)
+	h.root(fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+printf '%%s' '%[2]s' | base64 -d | tar -xzf - -C %[1]s --no-same-owner
+chown -R root:root %[1]s`, dir, repo))
+	id := "Checkout/" + dir + "/app"
+	untilFast(t, e, hostRevertDebian)
+	if res := e.discover(0, hostRevertDebian); res.Generation != nil {
+		t.Fatalf("a pass with nothing changed wrote generation %d: %+v", *res.Generation, res.Objects)
+	}
+	// Same size, same modification time: only the change time tells.
+	h.root(fmt.Sprintf(`f=%s/app/conf/app.conf; m=$(stat -c %%Y "$f"); printf 'listen 9091\n' >"$f"; touch -d "@$m" "$f"`, dir))
+	res := e.discover(0, hostRevertDebian)
+	if res.Generation == nil || res.Objects == nil || !slices.Contains(res.Objects.Changed, id) {
+		t.Fatalf("a tracked file rewritten with its size and time kept: generation %v, objects %+v; want %s changed", res.Generation, res.Objects, id)
+	}
+	h.root(fmt.Sprintf(`f=%s/app/conf/app.conf; m=$(stat -c %%Y "$f"); printf 'listen 8080\n' >"$f"; touch -d "@$m" "$f"`, dir))
+	res = e.discover(0, hostRevertDebian)
+	if res.Generation == nil || res.Objects == nil || !slices.Contains(res.Objects.Changed, id) {
+		t.Fatalf("the tracked file put back: generation %v, objects %+v; want %s changed back", res.Generation, res.Objects, id)
+	}
+	hist := e.history(hostRevertDebian, true)
+	if n := len(hist.Passes); n > 0 {
+		t.Logf("steps of the last pass (ms): %v", hist.Passes[n-1].StepMs)
+	}
 }
 
 // TestCheckout puts a git checkout on a revert host, changes one tracked

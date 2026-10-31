@@ -60,6 +60,11 @@ type InventoryOptions struct {
 	// NoFacts leaves the facts step out: a script that reads some kinds
 	// while another script of the same pass reads the facts.
 	NoFacts bool
+	// Inputs are lines sent to a kind's step on its standard input, by
+	// kind: what the step printed for the next pass (Input.KeepData), as
+	// the previous pass kept it. Not for the File kind, whose input is
+	// PackageCheckPaths.
+	Inputs map[string][]string
 	// StepTimeout is the time limit of each step, rounded up to whole
 	// seconds; zero means DefaultStepTimeout.
 	StepTimeout time.Duration
@@ -142,6 +147,19 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 			b.WriteString("printf '%s\\n'")
 			for _, p := range o.PackageCheckPaths {
 				b.WriteString(" " + shellQuote(p))
+			}
+			b.WriteString(" | lemano_run_input " + s.Kind + " " + shellQuote(s.Script) + "\n")
+			continue
+		}
+		if lines, ok := o.Inputs[s.Kind]; ok && s.Kind != ContentKind {
+			// What the step kept from the previous pass, on its standard
+			// input in the same way.
+			b.WriteString("printf '%s\\n'")
+			for _, l := range lines {
+				if strings.ContainsAny(l, "\x00\n\r") {
+					return nil, fmt.Errorf("input of step %s: a line holds a NUL byte or a line break", s.Kind)
+				}
+				b.WriteString(" " + shellQuote(l))
 			}
 			b.WriteString(" | lemano_run_input " + s.Kind + " " + shellQuote(s.Script) + "\n")
 			continue

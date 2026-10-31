@@ -428,6 +428,13 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		PackageCheckPaths:   checkPaths,
 		PackageCheckTimeout: fullCheckBudget(timeouts),
 	}
+	if _, ok := e.kinds.Get(checkoutKind); ok {
+		lines, err := p.checkoutInput(ctx)
+		if err != nil {
+			return err
+		}
+		inv.Inputs = map[string][]string{checkoutKind: lines}
+	}
 	// Each step has its own time limit inside its script; the scripts as
 	// a whole are bounded by the pass.
 	stream, res, runErr, err := p.runInventory(ctx, sess, inv, timeouts.Pass, log)
@@ -459,6 +466,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		Ran:           e.kinds.Names(),
 		GapsExpected:  p.gapsExpected,
 		Seal:          e.seal,
+		KeepData:      []string{checkoutFilesData},
 	})
 	if err != nil {
 		p.rec.Result = store.PassPartial
@@ -529,6 +537,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return err
 	}
 	if err := p.keepPackageFiles(ctx, p.pkg, doc); err != nil {
+		return err
+	}
+	if err := p.keepCheckoutFiles(ctx, doc); err != nil {
 		return err
 	}
 	// The pass read the whole target and recorded it: what it observed is

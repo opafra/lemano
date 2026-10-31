@@ -31,6 +31,9 @@ type Document struct {
 	// skipped because they need root and which are not supported on the
 	// host; nil when the script ran no kind.
 	Coverage *Coverage `json:"coverage,omitempty"`
+	// Data is what steps printed for the next pass, by name
+	// (Input.KeepData). It is never part of a generation.
+	Data map[string][]byte `json:"-"`
 }
 
 // Coverage lists the kinds a pass ran, split into those read, those that
