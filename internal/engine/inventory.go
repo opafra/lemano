@@ -57,6 +57,10 @@ func (p *pass) runInventory(ctx context.Context, sess connector.Session, o disco
 	for i, r := range runs {
 		streams[i] = r.out.Bytes()
 		if r.kind != "" {
+			if p.rec.StepTimes == nil {
+				p.rec.StepTimes = map[string]time.Duration{}
+			}
+			p.rec.StepTimes[r.kind] = r.took
 			log.Debug("step finished", "kind", r.kind, "duration", r.took.Round(time.Millisecond), "exit", r.res.ExitStatus)
 		}
 		if r.err != nil {

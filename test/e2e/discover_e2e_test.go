@@ -144,6 +144,7 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 		}
 		if len(hist.Passes) == 2 {
 			t.Logf("%s: first pass %d ms, second pass %d ms", h.name, hist.Passes[0].DurationMs, hist.Passes[1].DurationMs)
+			t.Logf("%s: steps of the first pass (ms): %v; of the second: %v", h.name, hist.Passes[0].StepMs, hist.Passes[1].StepMs)
 		}
 		if len(hist.BlindWindows) != 0 {
 			t.Errorf("blind windows = %+v, want none: both passes reached the host", hist.BlindWindows)

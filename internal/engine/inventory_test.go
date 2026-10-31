@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -36,7 +37,7 @@ func (s *splitSession) Concurrency(context.Context, connector.SudoMode) (int, er
 	return s.n, nil
 }
 
-func (s *splitSession) Run(ctx context.Context, req connector.Request) (connector.Result, error) {
+func (s *splitSession) Run(_ context.Context, req connector.Request) (connector.Result, error) {
 	cur := s.running.Add(1)
 	defer s.running.Add(-1)
 	for {
@@ -72,7 +73,7 @@ func counts(records string) string {
 	out := "H=1"
 	for _, t := range []byte("CEFO") {
 		if n[t] > 0 {
-			out += "," + string(t) + "=" + string(rune('0'+n[t]))
+			out += "," + string(t) + "=" + strconv.Itoa(n[t])
 		}
 	}
 	return out

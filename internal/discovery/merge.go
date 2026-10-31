@@ -5,7 +5,7 @@ package discovery
 
 import (
 	"bytes"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -89,15 +89,15 @@ func MergeStreams(streams [][]byte) []byte {
 	}
 	types := make([]string, 0, len(counts)+1)
 	types = append(types, "H=1")
-	keys := make([]int, 0, len(counts))
+	keys := make([]byte, 0, len(counts))
 	for t, n := range counts {
 		if n > 0 {
-			keys = append(keys, int(t))
+			keys = append(keys, t)
 		}
 	}
-	sort.Ints(keys)
+	slices.Sort(keys)
 	for _, t := range keys {
-		types = append(types, string(rune(t))+"="+strconv.FormatInt(counts[byte(t)], 10))
+		types = append(types, string([]byte{t})+"="+strconv.FormatInt(counts[t], 10))
 	}
 	out.WriteString("Z\t" + strings.Join(types, ",") + "\t" + ended + "\n")
 	return out.Bytes()
