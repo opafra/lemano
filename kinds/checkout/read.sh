@@ -77,9 +77,9 @@ hash_pairs='while [ "$#" -ge 2 ]; do
 	if [ -r "$LEMANO_CHECKOUT_DIR/$2" ]; then
 		b=$({
 			printf "blob %d\000" "$1"
-			cat -- "$LEMANO_CHECKOUT_DIR/$2"
-		} | sha1sum | cut -c 1-40)
-		printf "H\t%s\t%s\n" "$b" "$2"
+			exec cat -- "$LEMANO_CHECKOUT_DIR/$2"
+		} | sha1sum)
+		printf "H\t%s\t%s\n" "${b%% *}" "$2"
 	fi
 	shift 2
 done'
