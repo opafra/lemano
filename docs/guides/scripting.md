@@ -46,6 +46,11 @@ none of the `error:` and `hint:` lines:
 A wrong command line is an error object too, even when it fails before
 the command runs (an unknown flag): `{"formatVersion":"1.0","error":{"reason":"Invalid","exitCode":2,"message":"unknown flag: --frobnicate","hint":"Run 'lemano --help' for usage."}}`.
 
+**Read the last line of standard error.** Log lines (a warning about an
+ssh configuration, for example) go to standard error too, before the
+failure; the error object is always written last, after everything else,
+and is one line.
+
 When a command reports each target in its own document (`discover` does:
 `results[].error`), standard error holds one object for the whole run: the
 error of the target that failed, or a count when several did. Without

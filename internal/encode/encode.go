@@ -125,14 +125,14 @@ func ShellQuote(s string) string {
 // still answers in JSON. Arguments after "--" are not flags.
 func WantsJSON(args []string) bool {
 	for i, a := range args {
-		switch {
-		case a == "--":
+		switch a {
+		case "--":
 			return false
-		case a == "-o" || a == "--output":
+		case "-o", "--output":
 			if i+1 < len(args) && args[i+1] == JSON {
 				return true
 			}
-		case a == "-o=json" || a == "-ojson" || a == "--output=json":
+		case "-o=json", "-ojson", "--output=json":
 			return true
 		}
 	}

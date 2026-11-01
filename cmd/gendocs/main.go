@@ -25,14 +25,10 @@ import (
 
 // pages are the reference pages of both programs, by file name.
 func pages() map[string][]byte {
-	core := cli.Command("dev")
-	var roots []*cobra.Command
-	roots = append(roots, core)
+	roots := []*cobra.Command{cli.Command("dev")}
 	// lemano ansible is the command of the program lemano-ansible: its
 	// pages hang under the core's root.
-	for _, c := range command.Command("dev").Commands() {
-		roots = append(roots, c)
-	}
+	roots = append(roots, command.Command("dev").Commands()...)
 	return clidoc.Pages(roots...)
 }
 

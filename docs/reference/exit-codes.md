@@ -20,6 +20,10 @@ see [scripting](../guides/scripting.md).
 | 9 | Confirmation required: `revert` (and `lemano ansible revert`) would write and there is nobody to approve it (no terminal, or `-o json`/`-o yaml`, and no `--auto-approve`). It showed the same preview as `--dry-run`, wrote nothing on the server and recorded no revert; the error holds the command that approves the changes shown. |
 | 130 | Interrupted (Ctrl-C). |
 
+`lemano ansible` uses the same codes, with the same meaning for the same
+failure: a failure of an API reason has the code of that reason (a held lock
+is 5, an unreachable host 3, a host key that is not pinned or has changed 4).
+
 With several targets the highest failure code is returned. A failure
 (1 to 7, 9, 130) always takes precedence over 8, so a change never hides one.
 Without `--detailed-exitcode`, a `discover` that wrote generations and

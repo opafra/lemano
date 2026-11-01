@@ -20,29 +20,23 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/client"
 	"github.com/opafra/lemano/internal/encode"
+	"github.com/opafra/lemano/internal/exitcode"
 	"github.com/opafra/lemano/internal/integrations/ansible"
 	"github.com/opafra/lemano/internal/term"
 )
 
-// Exit codes. They are the codes lemano itself uses.
+// Exit codes. They are the codes lemano itself uses (see package
+// exitcode for what each means).
 const (
-	// ExitOK: the command did what it was asked.
-	ExitOK = 0
-	// ExitError: any failure without a code of its own.
-	ExitError = 1
-	// ExitUsage: the command line is wrong.
-	ExitUsage = 2
-	// ExitPartial: the command completed but could not do everything,
-	// as an import in which a host could not be imported.
-	ExitPartial = 7
-	// ExitChanged: with check --detailed-exitcode, something is drifted,
-	// missing or forgotten.
-	ExitChanged = 8
-	// ExitConfirmation: lemano revert (run for a host of an inventory)
-	// would write and nobody can approve it.
-	ExitConfirmation = 9
-	// ExitInterrupted: the command was interrupted, as 128 plus SIGINT.
-	ExitInterrupted = 130
+	ExitOK           = exitcode.OK
+	ExitError        = exitcode.Error
+	ExitUsage        = exitcode.Usage
+	ExitConnection   = exitcode.Connection
+	ExitIdentity     = exitcode.Identity
+	ExitPartial      = exitcode.Partial
+	ExitChanged      = exitcode.Changed
+	ExitConfirmation = exitcode.Confirmation
+	ExitInterrupted  = exitcode.Interrupted
 )
 
 // Options are what the commands need from their environment.
@@ -124,6 +118,12 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		_ = encode.WriteError(opts.Stderr, errorBody(err, code))
 	default:
 		_, _ = fmt.Fprintf(opts.Stderr, "error: %s\n", err)
+		var ae *v1alpha1.Error
+		if errors.As(err, &ae) {
+			if h := exitcode.Hint(ae); h != "" {
+				_, _ = fmt.Fprintf(opts.Stderr, "hint: %s\n", h)
+			}
+		}
 		if code == ExitUsage {
 			_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano ansible --help' for usage.")
 		}
@@ -135,21 +135,12 @@ func Run(ctx context.Context, args []string, opts Options) int {
 func errorBody(err error, code int) encode.ErrorBody {
 	b := encode.ErrorBody{Message: err.Error(), ExitCode: code}
 	var ae *v1alpha1.Error
-	switch {
-	case errors.As(err, &ae):
-		b.Reason, b.Target = string(ae.Reason), ae.Target
-	case code == ExitUsage:
-		b.Reason = string(v1alpha1.ReasonInvalid)
-	case code == ExitPartial:
-		b.Reason = string(v1alpha1.ReasonPartial)
-	case code == ExitConfirmation:
-		b.Reason = string(v1alpha1.ReasonConfirmationRequired)
-	case code == ExitInterrupted:
-		b.Reason = string(v1alpha1.ReasonCanceled)
-	default:
-		b.Reason = string(v1alpha1.ReasonInternal)
+	if errors.As(err, &ae) {
+		b.Reason, b.Target, b.Hint = string(ae.Reason), ae.Target, exitcode.Hint(ae)
+	} else {
+		b.Reason = string(exitcode.ReasonFor(code))
 	}
-	if code == ExitUsage {
+	if code == ExitUsage && b.Hint == "" {
 		b.Hint = "Run 'lemano ansible --help' for usage."
 	}
 	return b
@@ -292,6 +283,11 @@ func exitCode(err error) int {
 		return ee.code
 	case errors.As(err, &ue):
 		return ExitUsage
+	}
+	// An error of the API gets the code lemano gives its reason.
+	var ae *v1alpha1.Error
+	if errors.As(err, &ae) {
+		return exitcode.ForReason(ae.Reason)
 	}
 	return ExitError
 }

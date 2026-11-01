@@ -281,7 +281,7 @@ func TestRevertApproveCommandOfAWrappingProgram(t *testing.T) {
 
 // documentCommands are the commands that print a document with -o, with
 // a command line that makes each succeed against a fake client.
-func documentCommands(t *testing.T) map[string][][]string {
+func documentCommands() map[string][][]string {
 	return map[string][][]string{
 		"baseline":    {{"baseline", "web-07", "--show"}},
 		"diff":        {{"diff", "web-07", "0", "1"}},
@@ -327,7 +327,7 @@ func documentClient(t *testing.T) *fakeClient {
 // with -o json and -o yaml: the document opens with formatVersion. A new
 // command with -o must be added to documentCommands.
 func TestEveryDocumentCarriesFormatVersion(t *testing.T) {
-	covered := documentCommands(t)
+	covered := documentCommands()
 	// The commands of the tree that have an output flag are all covered.
 	var walk func(c *cobra.Command, path string)
 	walk = func(c *cobra.Command, path string) {
