@@ -5,6 +5,10 @@
       "reason": "owned by no package"
     },
     {
+      "id": "File//usr/local/bin/docker",
+      "reason": "owned by no package"
+    },
+    {
       "id": "Package/lemano-image-probe",
       "reason": "installed by hand (not as a dependency)"
     },
