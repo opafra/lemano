@@ -69,3 +69,30 @@ func TestContentsOfAFileOfSecrets(t *testing.T) {
 		t.Errorf("safe mode = %+v, want sensitive and no data", got)
 	}
 }
+
+func TestContentsOfASigningKey(t *testing.T) {
+	pub := []byte{0x99, 0x00, 0x02, 0xff, 0x00, 0xb4, 0x01, 'a'}
+	secret := []byte{0x95, 0x00, 0x02, 0xff, 0x00}
+	for _, c := range []struct {
+		name, path string
+		data       []byte
+		given      bool
+	}{
+		{"public key in a keyring folder", "/etc/apt/keyrings/x.gpg", pub, true},
+		{"public key under /usr/share/keyrings", "/usr/share/keyrings/x.gpg", pub, true},
+		{"secret key in a keyring folder", "/etc/apt/keyrings/x.gpg", secret, false},
+		{"public key elsewhere", "/etc/app/x.gpg", pub, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := changedFile(t, target("web-07", nil), c.path, "0644", c.data, append(append([]byte{}, c.data...), 0xb4, 0x01, 'b'))
+			got, err := h.eng.Contents(t.Context(), v1alpha1.ContentsRequest{Name: "web-07", Paths: []string{c.path}, Content: v1alpha1.ContentSafe})
+			if err != nil {
+				t.Fatalf("Contents: %v", err)
+			}
+			fc := got.Files[c.path]
+			if c.given && fc.Data == nil || !c.given && (fc.Data != nil || fc.Reason != v1alpha1.ContentNotShownBinary) {
+				t.Errorf("content = %+v, given = %v", fc, c.given)
+			}
+		})
+	}
+}

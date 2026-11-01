@@ -201,7 +201,7 @@ in the configuration locations, with its content stored encrypted.
 
 - **Reads:** all of `/etc` and `/usr/local/etc`, `/usr/local/bin` and
   `/usr/local/sbin`, the cron spool, each
-  user's `authorized_keys` files, the paths the target adds in
+  user's `authorized_keys` files, the signing keys a package source names by path, the paths the target adds in
   `spec.discovery.includePaths`, and any file the package manager reports
   as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a
   check of the files whose metadata changed on the other passes; see

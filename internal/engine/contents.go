@@ -73,7 +73,8 @@ func (e *Engine) fileContent(ctx context.Context, mode v1alpha1.ContentMode, pat
 	if st[files.ContentExcludedField] == true || files.MatchPaths(excludes, path) {
 		return notShown(v1alpha1.ContentNotShownExcluded)
 	}
-	if st[files.BinaryField] == true {
+	// A signing key is binary by design: its content is checked below.
+	if st[files.BinaryField] == true && !files.KeyringPath(path) {
 		return notShown(v1alpha1.ContentNotShownBinary)
 	}
 	id, ok, err := contentRef(st)
@@ -102,8 +103,14 @@ func (e *Engine) fileContent(ctx context.Context, mode v1alpha1.ContentMode, pat
 		return v1alpha1.FileContent{}, err
 	}
 	if files.Binary(data) {
-		clear(data)
-		return notShown(v1alpha1.ContentNotShownBinary)
+		// Public signing keys are the one binary content given: a keyring
+		// holds only public keys (a secret key is never given), and the
+		// other rules of a content still apply to its path.
+		if !files.KeyringPath(path) || !files.PublicKeyring(data) {
+			clear(data)
+			return notShown(v1alpha1.ContentNotShownBinary)
+		}
+		return v1alpha1.FileContent{Data: data}, nil
 	}
 	// Given every content, the rule is still named, for a caller that
 	// writes it out to encrypt it.

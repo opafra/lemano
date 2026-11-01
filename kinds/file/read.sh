@@ -8,6 +8,7 @@
 #     in /usr/local/bin and /usr/local/sbin;
 #   - the cron spool (/var/spool/cron/crontabs, else /var/spool/cron);
 #   - each user's authorized_keys files, at the paths sshd uses;
+#   - the signing keys that a package source names by path, only those files;
 #   - the paths the target adds (LEMANO_INCLUDE_PATHS);
 #   - any file the package manager reports as changed or missing,
 #     wherever it is.
@@ -512,6 +513,46 @@ for p in ${LEMANO_INCLUDE_PATHS:-}; do
 done
 IFS=$saved_ifs
 set +f
+
+# The signing keys the package sources name, wherever they are: a source
+# that names a key by path needs that file on the machine. One no package
+# owns is part of the configuration like any other file; one a package
+# owns is read for its record only, its content is not fetched. Only the
+# named files are read, never the folder around them.
+source_keys=$(
+	for f in "$root"/etc/apt/sources.list "$root"/etc/apt/sources.list.d/*; do
+		[ -f "$f" ] || continue
+		cat -- "$f" 2>/dev/null || :
+		printf '\n'
+	done | awk '
+		function emit(s,    n, w, i) {
+			n = split(s, w, /[ \t,]+/)
+			for (i = 1; i <= n; i++) if (w[i] != "") print w[i]
+		}
+		{ line = $0; low = tolower(line) }
+		low ~ /^signed-by:/ { field = 1; sub(/^[^:]*:/, "", line); emit(line); next }
+		field && line ~ /^[ \t]/ { emit(line); next }
+		{ field = 0 }
+		(k = index(low, "signed-by=")) > 0 {
+			s = substr(line, k + 10)
+			sub(/[] \t].*$/, "", s)
+			print s
+		}
+	' | awk '
+		/^\// && !/\.\./ && !/^\/etc\// && !/^\/usr\/local\/(etc|bin|sbin)\// && !seen[$0]++
+	'
+)
+if [ -n "$source_keys" ]; then
+	set -f
+	IFS=$nl
+	for p in $source_keys; do
+		if [ -f "$root$p" ] || [ -h "$root$p" ]; then
+			places="$places$nl$p"
+		fi
+	done
+	IFS=$saved_ifs
+	set +f
+fi
 
 # The changed files outside the places walked, each read on its own.
 extra=$(printf '%s\n' "$verified" | awk -F '\t' -v places="$places" '
