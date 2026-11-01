@@ -43,6 +43,9 @@ var exportUndo = fmt.Sprintf(`rm -rf %[1]s %[2]s %[3]s %[4]s %[5]s
 rmdir /etc/systemd/system/crond.service.d /etc/sysctl.d 2>/dev/null || true
 systemctl daemon-reload
 userdel -r %[6]s 2>/dev/null || true
+groupdel lemexpsys 2>/dev/null || true
+groupdel lemexptaken 2>/dev/null || true
+rm -f /etc/yum.repos.d/lemano-export.repo
 sysctl -w net.ipv4.tcp_keepalive_time=7200 >/dev/null
 rm -f /etc/firewalld/zones/public.xml /etc/firewalld/zones/public.xml.old
 firewall-cmd -q --reload`, exportDir, exportDropIn, exportSudoers, exportCron, exportSysctl, exportUser)
@@ -59,11 +62,12 @@ func handChanges(t *testing.T, h *revertHost) {
 	h.root(fmt.Sprintf(`dnf -C -q mark install %[9]s >/dev/null
 mkdir -p %[1]s && printf 'listen = 8080\n' >%[1]s/app.conf && printf 'token = s3cr3t-export\n' >%[1]s/secret.conf && chmod 0600 %[1]s/secret.conf
 mkdir -p /etc/systemd/system/crond.service.d && printf '[Service]\nEnvironment=LEMANO_EXPORT=1\n' >%[2]s && systemctl daemon-reload
-useradd -m -u 1777 -s /bin/bash %[3]s && install -d -m 0700 -o %[3]s -g %[3]s /home/%[3]s/.ssh
+groupadd -g 977 lemexpsys && useradd -m -u 1777 -G lemexpsys -s /bin/bash %[3]s && install -d -m 0700 -o %[3]s -g %[3]s /home/%[3]s/.ssh
 printf '%%s\n' '%[7]s' >/home/%[3]s/.ssh/authorized_keys && chown %[3]s:%[3]s /home/%[3]s/.ssh/authorized_keys && chmod 0600 /home/%[3]s/.ssh/authorized_keys
 printf '%[3]s ALL=(root) %[8]s: /usr/bin/true\n' >%[4]s && chmod 0440 %[4]s
 printf '17 3 * * * root /bin/true\n' >%[5]s
 mkdir -p /etc/sysctl.d && printf 'net.ipv4.tcp_keepalive_time = 600\n' >%[6]s && sysctl -p %[6]s >/dev/null
+printf "[lemano-export]\nname=x\nbaseurl=file:///var/none\nenabled=0\n" >/etc/yum.repos.d/lemano-export.repo
 firewall-cmd -q --permanent --zone=public --add-port=%[10]s && firewall-cmd -q --reload`,
 		exportDir, exportDropIn, exportUser, exportSudoers, exportCron, exportSysctl, exportKey, exportKeyword, exportPackage, exportPort))
 }
@@ -129,6 +133,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	handChanges(t, src)
 	// What the apply adds to the clean host is undone when the test ends.
 	fresh.cleanup(exportUndo)
+	fresh.root("groupadd -g 977 lemexptaken") // the ID the source gave its system group
 	reposAside(fresh)
 
 	e := newEnv(t)
@@ -174,7 +179,11 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	// rec is the source host.
 	w.write("apply.cfg", "[defaults]\nhost_key_checking = False\n")
 	apply := []string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg")}
-	stopped := w.run(apply, 2, "ansible-playbook", "-i", "fresh.yml", filepath.Join(plain, "site.yml"), "--check")
+	checked := w.run(apply, 0, "ansible-playbook", "-i", "fresh.yml", filepath.Join(plain, "site.yml"), "--check")
+	if !strings.Contains(checked, "see README.md") || !strings.Contains(checked, "...ignoring") {
+		t.Errorf("check mode does not name the variables to define:\n%s", checked)
+	}
+	stopped := w.run(apply, 2, "ansible-playbook", "-i", "fresh.yml", filepath.Join(plain, "site.yml"), "--tags", "role_users")
 	if !strings.Contains(stopped, "see README.md") {
 		t.Errorf("the play did not stop with the hint:\n%s", stopped)
 	}
@@ -224,7 +233,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	}
 	reposAside(src)
 	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
-	pc := e.expect(0, "ansible", "check", filepath.Join(pinned, "site.yml"), "-i", inv, "--limit", "rec",
+	pc := e.expect(0, "ansible", "check", filepath.Join(pinned, "site.yml"), "-i", inv, "--limit", "rec", "--tags", "role_packages",
 		"--vault-password-file", pw, "--no-refresh", "-o", "json")
 	var pr command.CheckReport
 	if err := json.Unmarshal([]byte(pc.Stdout), &pr); err != nil {
@@ -262,6 +271,14 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 		"File/" + exportDir + "/app.conf", "File/" + exportDir + "/secret.conf", "File/" + exportDropIn,
 		"Service/crond", "User/" + exportUser, "File//home/" + exportUser + "/.ssh/authorized_keys",
 		"SudoRule/" + exportSudoers, "File/" + exportCron, "File/" + exportSysctl, "Sysctl/net.ipv4.tcp_keepalive_time",
+		"File//etc/yum.repos.d/lemano-export.repo", "Group/lemexpsys",
+	}
+	if g := strings.TrimSpace(fresh.root("getent group lemexpsys | cut -d: -f3")); g == "977" || g == "" {
+		t.Errorf("the system group's ID on the clean host: %q", g)
+	}
+	sources := readFile(t, filepath.Join(out, "roles", "package_sources", "tasks", "main.yml"))
+	if !strings.Contains(sources, "/etc/yum.repos.d/lemano-export.repo") {
+		t.Errorf("the package source is not in its role:\n%s", sources)
 	}
 	for _, id := range want {
 		if states[id] != "inSync" {
@@ -280,7 +297,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	if !keys || !cron || !fw {
 		t.Errorf("the key (%v), the cron entry (%v) or the firewalld rule (%v) is not in sync: %v", keys, cron, fw, states)
 	}
-	sys := readFile(t, filepath.Join(out, "roles", "system", "defaults", "main.yml"))
+	sys := readFile(t, filepath.Join(out, "roles", "firewall", "defaults", "main.yml"))
 	if !strings.Contains(sys, "port: "+exportPort) {
 		t.Errorf("the firewalld rule is not exported:\n%s", sys)
 	}
@@ -342,12 +359,12 @@ func TestAnsibleExportTwoHosts(t *testing.T) {
 	if !strings.Contains(one, "- crond") || strings.Contains(two, "- crond") {
 		t.Errorf("host_roles: one:\n%s\ntwo:\n%s", one, two)
 	}
-	// Both hosts run it in check mode up to the first secret to define,
-	// which stops the play with its hint.
+	// Both hosts run it in check mode, each secret to define named by its
+	// hint; only a real run stops there.
 	reposAside(a)
 	reposAside(b)
 	w.write("apply.cfg", "[defaults]\nhost_key_checking = False\n")
-	ran := w.run([]string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg")}, 2, "ansible-playbook", "-i", inv, filepath.Join(out, "site.yml"), "--check")
+	ran := w.run([]string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg")}, 0, "ansible-playbook", "-i", inv, filepath.Join(out, "site.yml"), "--check")
 	for _, s := range []string{"ok: [one]", "ok: [two]", "see README.md"} {
 		if !strings.Contains(ran, s) {
 			t.Errorf("the check-mode run lacks %q:\n%s", s, ran)

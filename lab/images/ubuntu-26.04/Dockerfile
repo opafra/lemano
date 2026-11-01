@@ -34,4 +34,13 @@ RUN apt-get update \
 COPY common/ /tmp/lab/
 RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
 
+# Build argument: more packages, for the hosts that need them. Ansible's apt
+# module installs python3-apt itself, which needs a network this lab lacks.
+ARG LEMANO_EXTRA_PACKAGES=""
+RUN if [ -n "$LEMANO_EXTRA_PACKAGES" ]; then \
+        apt-get update \
+        && apt-get install --yes --no-install-recommends $LEMANO_EXTRA_PACKAGES \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 CMD ["/sbin/init"]

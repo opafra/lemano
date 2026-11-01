@@ -176,6 +176,25 @@ services:
     hostname: revert-fresh
     image: lemano-lab/rocky-9:dev
 
+  # A server and a new machine for an export applied as a user would: the
+  # source moves its SSH port behind ufw, on OpenSSH under socket activation.
+  revert-export-source:
+    <<: *lab-host
+    profiles: ["cgroup-v2"]
+    hostname: revert-export-source
+    image: lemano-lab/ubuntu-26.04-apt:dev
+    build:
+      context: ./images
+      dockerfile: ubuntu-26.04/Dockerfile
+      args:
+        LEMANO_EXTRA_PACKAGES: python3-apt
+
+  revert-export-fresh:
+    <<: *lab-host
+    profiles: ["cgroup-v2"]
+    hostname: revert-export-fresh
+    image: lemano-lab/ubuntu-26.04-apt:dev
+
   # The end-to-end tests of the binary, run in the Go toolchain's image on the
   # lab's network: Docker Desktop and similar setups cannot reach that network
   # from the host. Start them with `make test-e2e-docker`, once the lab is

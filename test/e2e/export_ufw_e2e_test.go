@@ -17,7 +17,7 @@ import (
 
 // TestAnsibleExportUfw adds ufw rules by hand on the Ubuntu revert host
 // and enables ufw, exports the host, resets ufw to a clean state, applies
-// the system role of the project and checks the host against it: the
+// the firewall role of the project and checks the host against it: the
 // rules are in sync, nothing drifted or missing.
 //
 // Enabling ufw loads kernel modules that change the nf_log settings of
@@ -63,16 +63,16 @@ func TestAnsibleExportUfw(t *testing.T) {
 	out := filepath.Join(w.dir, "exported")
 	r := e.expect(0, "ansible", "export", "-i", inv, "--out", out, "--with-secrets", "--vault-password-file", pw)
 	t.Logf("lemano ansible export:\n%s", r.Stdout)
-	for _, f := range []string{"roles/system/tasks/main.yml", "roles/system/defaults/main.yml"} {
+	for _, f := range []string{"roles/firewall/tasks/main.yml", "roles/firewall/defaults/main.yml"} {
 		t.Logf("%s:\n%s", f, readFile(t, filepath.Join(out, f)))
 	}
-	d := readFile(t, filepath.Join(out, "roles", "system", "defaults", "main.yml"))
-	if tasks := readFile(t, filepath.Join(out, "roles", "system", "tasks", "main.yml")); !strings.Contains(tasks, "name: Enable ufw") {
+	d := readFile(t, filepath.Join(out, "roles", "firewall", "defaults", "main.yml"))
+	if tasks := readFile(t, filepath.Join(out, "roles", "firewall", "tasks", "main.yml")); !strings.Contains(tasks, "name: Enable ufw") {
 		t.Errorf("ufw is not enabled by the project:\n%s", tasks)
 	}
 	for _, s := range []string{"port: \"8080\"", "port: \"2323\"", "rule: deny", "rule: allow", "name: OpenSSH", "default: deny"} {
 		if !strings.Contains(d, s) {
-			t.Errorf("the system role lacks %q", s)
+			t.Errorf("the firewall role lacks %q", s)
 		}
 	}
 
@@ -80,22 +80,22 @@ func TestAnsibleExportUfw(t *testing.T) {
 	h.root("ufw --force reset >/dev/null")
 	w.write("apply.cfg", "[defaults]\nhost_key_checking = False\n")
 	applied := w.run([]string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg")}, 0, "ansible-playbook", "-i", inv,
-		filepath.Join(out, "site.yml"), "--tags", "role_system", "--vault-password-file", pw)
-	t.Logf("ansible-playbook --tags role_system:\n%s", applied)
+		filepath.Join(out, "site.yml"), "--tags", "role_firewall", "--vault-password-file", pw)
+	t.Logf("ansible-playbook --tags role_firewall:\n%s", applied)
 	if got := h.root("ufw status | head -1"); !strings.Contains(got, "Status: active") {
 		t.Errorf("ufw after the apply: %q, want active", got)
 	}
 
 	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
-	rc := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_system",
+	rc := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_firewall",
 		"--vault-password-file", pw, "-o", "json")
 	var report command.CheckReport
 	if err := json.Unmarshal([]byte(rc.Stdout), &report); err != nil {
 		t.Fatalf("%v:\n%s", err, rc.Stdout)
 	}
-	text := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_system",
+	text := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_firewall",
 		"--vault-password-file", pw, "--no-refresh")
-	t.Logf("lemano ansible check --tags role_system:\n%s", text.Stdout)
+	t.Logf("lemano ansible check --tags role_firewall:\n%s", text.Stdout)
 	hc := report.Hosts[0]
 	if hc.Counts.Drifted != 0 || hc.Counts.Missing != 0 {
 		t.Errorf("drifted %d, missing %d: %+v", hc.Counts.Drifted, hc.Counts.Missing, hc.Objects)
