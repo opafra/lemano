@@ -98,9 +98,23 @@ func TestWrappedRevertNamesItsOwnApprovingCommand(t *testing.T) {
 	if i < 0 || i+1 >= len(core) {
 		t.Fatalf("core %v has no --approve-command", core)
 	}
-	want := "lemano ansible revert -i h.yml web1 --to 3 '/etc/my file' --auto-approve"
+	want := "lemano ansible revert -i h.yml web1 --to 3 '/etc/my file'"
 	if core[i+1] != want {
 		t.Errorf("approve command %q, want %q", core[i+1], want)
+	}
+	// A digest the user gave is not repeated: the core adds the new one,
+	// and takes the one given for the revert's own flag, not a host.
+	core = nil
+	digest := "hmac-sha256:" + strings.Repeat("a", 64)
+	if err := a.runWrapped(a.rootCommand(), "revert", []string{"-i", "h.yml", "web1", "--to", "3", "--expect-plan", digest, "--no-trial"}); err != nil {
+		t.Fatal(err)
+	}
+	i = slices.Index(core, "--approve-command")
+	if i < 0 || core[i+1] != "lemano ansible revert -i h.yml web1 --to 3 --no-trial" {
+		t.Errorf("core %v: the approve command still names the old digest", core)
+	}
+	if j := slices.Index(core, "--expect-plan"); j < 0 || core[j+1] != digest {
+		t.Errorf("core %v lacks --expect-plan with its digest", core)
 	}
 	// Only a revert is asked to name one.
 	if err := a.runWrapped(a.rootCommand(), "discover", []string{"-i", "h.yml"}); err != nil || slices.Contains(core, "--approve-command") {

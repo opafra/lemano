@@ -118,6 +118,25 @@ func ShellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// DropValueFlag returns args without the flag name and its value, given as
+// "--name value" or "--name=value". Arguments after "--" are kept.
+func DropValueFlag(args []string, name string) []string {
+	out := make([]string, 0, len(args))
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--":
+			return append(out, args[i:]...)
+		case a == name:
+			i++
+		case strings.HasPrefix(a, name+"="):
+		default:
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // WantsJSON reports whether a command line asks for -o json: -o or
 // --output with the value json, in any form pflag reads (-o json, -ojson,
 // -o=json, --output json, --output=json). It reads the arguments

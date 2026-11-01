@@ -34,12 +34,30 @@ the files that set it.
     others are reverted if you approve.
 
 Then it asks: "Do you want to revert these changes? Only 'yes' will be accepted."
-Any other answer cancels (exit code 1). --auto-approve skips the question;
---dry-run shows the preview and stops. Without a terminal to ask on, or
-with -o json or -o yaml, and without --auto-approve, the command shows the
-same preview as --dry-run, writes nothing on the server and records no
-revert, and fails with exit code 9 (ConfirmationRequired); its error holds the command that
-approves the changes shown: yours plus --auto-approve.
+Any other answer cancels (exit code 1). --dry-run shows the preview and
+stops. Every plan carries a digest, printed on the "Plan digest" line and
+as planDigest in -o json and -o yaml: a keyed hash of what this revert
+would do on the host (the target, the generation, the options that change
+the writes, and for each change its path or key, its action, and the keyed
+hashes, mode and owner of the file before and after), which says nothing
+about the content of a file and does not move when something else changes
+on the host.
+
+Without a terminal to ask on, or with -o json or -o yaml, and without
+--expect-plan or --auto-approve, the command shows the same preview as
+--dry-run, writes nothing on the server and records no revert, and fails
+with exit code 9 (ConfirmationRequired); its error holds the command that
+approves the plan shown: yours plus --expect-plan DIGEST.
+
+--expect-plan DIGEST is the approval of a plan you were shown: no question
+is asked. The command reads the server again and builds its plan; when that
+plan has the digest, it is applied, and the check before each write still
+refuses a file that changed during the run. When it has another digest
+(something the revert touches changed since), nothing is written, the new
+plan is shown and the command fails with exit code 9, with the command that
+approves the new plan. --auto-approve accepts whatever plan the run builds,
+whether or not it is the one you were shown; it cannot be combined with
+--expect-plan.
 
 Each file is written to a temporary file beside it, with its final mode
 from the start, checked (sshd -t for sshd's configuration, visudo -c for
@@ -85,8 +103,9 @@ Exit codes: 0 when every change was applied (or with --dry-run, or when
 nothing differs); 1 when the revert is cancelled or a trial is not kept; 3
 when the fresh login of a trial failed (the change is undone); 7 when a
 change was not applied (a file changed since the preview, a failed
-check); 9 when there is nobody to approve it (see above). The questions
-are asked only on the text output, at a terminal.
+check); 9 when there is nobody to approve it, or the plan is not the one
+given to --expect-plan (see above). The questions are asked only on the
+text output, at a terminal.
 ```
 
 ## Synopsis
@@ -102,6 +121,7 @@ lemano revert web-07 --to 12 --dry-run
 lemano revert web-07 --to 12 /etc/nginx/nginx.conf
 lemano revert web-07 --to 12 --sysctl net.ipv4.ip_forward
 lemano revert web-07 --to 12 /etc/ssh/sshd_config --reload sshd
+lemano revert web-07 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial
 lemano revert web-07 --to 12 --delete-added --auto-approve --no-trial
 ```
 
@@ -109,10 +129,11 @@ lemano revert web-07 --to 12 --delete-added --auto-approve --no-trial
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--auto-approve` |  |  | write without asking for approval |
+| `--auto-approve` |  |  | write without asking, whatever plan the run builds |
 | `--auto-confirm` |  |  | keep a trial's changes once the fresh login worked, without asking |
 | `--delete-added` |  |  | delete the files that the generation did not have |
 | `--dry-run` |  |  | show the preview and write nothing |
+| `--expect-plan` | string |  | approve the plan with this digest, as a preview printed it: write only if the plan is unchanged |
 | `-f`, `--filename` | string |  | target file or directory of target files (default the current directory) |
 | `--no-content` |  |  | do not show what changes in files, only that their content changes |
 | `--no-trial` |  |  | write without a trial, even a file that controls access |

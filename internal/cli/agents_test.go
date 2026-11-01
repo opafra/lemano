@@ -190,9 +190,9 @@ func TestRevertWithoutTerminalShowsThePlanAndFailsWithNine(t *testing.T) {
 	if strings.Contains(stdout, "Recorded as generation") || strings.Contains(stdout, "Results:") {
 		t.Errorf("something was written:\n%s", stdout)
 	}
-	wantCmd := "lemano revert web-07 --to 3 '/etc/my file' --auto-approve"
+	wantCmd := "lemano revert web-07 --to 3 '/etc/my file' --expect-plan " + samplePlanDigest
 	if !strings.HasPrefix(stderr, "error: ") || !strings.Contains(stderr, "\nhint: ") || !strings.Contains(stderr, wantCmd) ||
-		!strings.Contains(stderr, "applies the changes shown") {
+		!strings.Contains(stderr, "reads the server again and applies this plan only if it is unchanged") {
 		t.Errorf("stderr:\n%s", stderr)
 	}
 }
@@ -216,8 +216,8 @@ func TestRevertWithJSONOutputFailsWithNineEvenAtATerminal(t *testing.T) {
 	}
 	d := parseErrorDoc(t, stderr)
 	if d.Error.Reason != "ConfirmationRequired" || d.Error.ExitCode != 9 || d.Error.Target != "web-07" ||
-		!strings.Contains(d.Error.Hint, "lemano --store /tmp/s.db revert web-07 --to 3 -o json --auto-approve") ||
-		!strings.Contains(d.Error.Hint, "applies the changes shown") {
+		!strings.Contains(d.Error.Hint, "lemano --store /tmp/s.db revert web-07 --to 3 -o json --expect-plan "+samplePlanDigest) ||
+		!strings.Contains(d.Error.Hint, "applies this plan only if it is unchanged") {
 		t.Errorf("error = %+v", d.Error)
 	}
 	// -o yaml: the plan in YAML, the failure in text.
@@ -231,8 +231,11 @@ func TestRevertConfirmationIsNotNeededWhenAnsweredOrNothingToDo(t *testing.T) {
 	var got v1alpha1.RevertRequest
 	var calls int
 	var prompted bool
-	// --auto-approve and --dry-run never ask for confirmation.
+	// --auto-approve, --expect-plan and --dry-run never ask for
+	// confirmation.
 	for _, args := range [][]string{
+		{"revert", "web-07", "--to", "3", "--expect-plan", samplePlanDigest, "--no-trial"},
+		{"revert", "web-07", "--to", "3", "--expect-plan", samplePlanDigest, "-o", "json", "--no-trial"},
 		{"revert", "web-07", "--to", "3", "--auto-approve", "--no-trial"},
 		{"revert", "web-07", "--to", "3", "--dry-run"},
 		{"revert", "web-07", "--to", "3", "--dry-run", "-o", "json"},
@@ -263,7 +266,7 @@ func TestRevertConfirmationHintMentionsTheTrial(t *testing.T) {
 		return &v1alpha1.RevertResponse{Plan: p}, nil
 	}}
 	code, _, stderr := runInput(t, fc, "", false, "revert", "web-07", "--to", "3")
-	if code != 9 || !strings.Contains(stderr, "lemano revert web-07 --to 3 --auto-approve") || !strings.Contains(stderr, "--auto-confirm") {
+	if code != 9 || !strings.Contains(stderr, "lemano revert web-07 --to 3 --expect-plan "+samplePlanDigest) || !strings.Contains(stderr, "--auto-confirm") {
 		t.Errorf("exit %d, stderr %s", code, stderr)
 	}
 }
@@ -273,8 +276,8 @@ func TestRevertApproveCommandOfAWrappingProgram(t *testing.T) {
 	var calls int
 	var prompted bool
 	code, _, stderr := runInput(t, pendingClient(t, &got, &calls, &prompted), "", false,
-		"revert", "web-07", "--to", "3", "--approve-command", "lemano ansible revert -i inv web-07 --to 3 --auto-approve")
-	if code != 9 || !strings.Contains(stderr, "hint: this command applies the changes shown above; run it to approve them: lemano ansible revert -i inv web-07 --to 3 --auto-approve") {
+		"revert", "web-07", "--to", "3", "--approve-command", "lemano ansible revert -i inv web-07 --to 3")
+	if code != 9 || !strings.Contains(stderr, "applies this plan only if it is unchanged: lemano ansible revert -i inv web-07 --to 3 --expect-plan "+samplePlanDigest) {
 		t.Errorf("exit %d, stderr %s", code, stderr)
 	}
 }

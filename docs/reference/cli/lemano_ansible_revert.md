@@ -22,7 +22,7 @@ lemano ansible revert [-i INVENTORY]... HOST --to SEQ [PATH]... [lemano revert f
 ```sh
 lemano ansible revert -i hosts.ini web1 --to 12 --dry-run
 lemano ansible revert -i hosts.ini web1 --to 12 /etc/nginx/nginx.conf
-lemano ansible revert -i hosts.ini web1 --to 12 --auto-approve --no-trial
+lemano ansible revert -i hosts.ini web1 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial
 ```
 
 ## Exit codes

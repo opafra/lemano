@@ -31,6 +31,7 @@ func (a *app) revertCommand() *cobra.Command {
 		output      string
 		to          int64
 		autoApprove bool
+		expectPlan  string
 		autoConfirm bool
 		trial       string
 		noTrial     bool
@@ -70,12 +71,30 @@ the files that set it.
     others are reverted if you approve.
 
 Then it asks: "` + revertQuestion + `"
-Any other answer cancels (exit code 1). --auto-approve skips the question;
---dry-run shows the preview and stops. Without a terminal to ask on, or
-with -o json or -o yaml, and without --auto-approve, the command shows the
-same preview as --dry-run, writes nothing on the server and records no
-revert, and fails with exit code 9 (ConfirmationRequired); its error holds the command that
-approves the changes shown: yours plus --auto-approve.
+Any other answer cancels (exit code 1). --dry-run shows the preview and
+stops. Every plan carries a digest, printed on the "Plan digest" line and
+as planDigest in -o json and -o yaml: a keyed hash of what this revert
+would do on the host (the target, the generation, the options that change
+the writes, and for each change its path or key, its action, and the keyed
+hashes, mode and owner of the file before and after), which says nothing
+about the content of a file and does not move when something else changes
+on the host.
+
+Without a terminal to ask on, or with -o json or -o yaml, and without
+--expect-plan or --auto-approve, the command shows the same preview as
+--dry-run, writes nothing on the server and records no revert, and fails
+with exit code 9 (ConfirmationRequired); its error holds the command that
+approves the plan shown: yours plus --expect-plan DIGEST.
+
+--expect-plan DIGEST is the approval of a plan you were shown: no question
+is asked. The command reads the server again and builds its plan; when that
+plan has the digest, it is applied, and the check before each write still
+refuses a file that changed during the run. When it has another digest
+(something the revert touches changed since), nothing is written, the new
+plan is shown and the command fails with exit code 9, with the command that
+approves the new plan. --auto-approve accepts whatever plan the run builds,
+whether or not it is the one you were shown; it cannot be combined with
+--expect-plan.
 
 Each file is written to a temporary file beside it, with its final mode
 from the start, checked (sshd -t for sshd's configuration, visudo -c for
@@ -121,12 +140,14 @@ Exit codes: 0 when every change was applied (or with --dry-run, or when
 nothing differs); 1 when the revert is cancelled or a trial is not kept; 3
 when the fresh login of a trial failed (the change is undone); 7 when a
 change was not applied (a file changed since the preview, a failed
-check); 9 when there is nobody to approve it (see above). The questions
-are asked only on the text output, at a terminal.`,
+check); 9 when there is nobody to approve it, or the plan is not the one
+given to --expect-plan (see above). The questions are asked only on the
+text output, at a terminal.`,
 		Example: `  lemano revert web-07 --to 12 --dry-run
   lemano revert web-07 --to 12 /etc/nginx/nginx.conf
   lemano revert web-07 --to 12 --sysctl net.ipv4.ip_forward
   lemano revert web-07 --to 12 /etc/ssh/sshd_config --reload sshd
+  lemano revert web-07 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial
   lemano revert web-07 --to 12 --delete-added --auto-approve --no-trial`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) == 0 {
@@ -148,7 +169,13 @@ are asked only on the text output, at a terminal.`,
 			if err != nil {
 				return err
 			}
-			req.Name, req.Paths, req.To, req.Content = args[0], args[1:], to, content
+			switch {
+			case cmd.Flags().Changed("expect-plan") && autoApprove:
+				return usagef("--expect-plan approves the plan you were shown and --auto-approve accepts any plan: give one of them")
+			case cmd.Flags().Changed("expect-plan") && !v1alpha1.ValidPlanDigest(expectPlan):
+				return usagef("--expect-plan %q is not a plan digest: copy the one a preview printed (hmac-sha256: and 64 hexadecimal digits)", expectPlan)
+			}
+			req.Name, req.Paths, req.To, req.Content, req.ExpectPlan = args[0], args[1:], to, content, expectPlan
 			switch {
 			case noTrial && cmd.Flags().Changed("trial"):
 				return usagef("--trial and --no-trial cannot be combined")
@@ -160,7 +187,7 @@ are asked only on the text output, at a terminal.`,
 			tty := a.opts.StdinIsTerminal()
 			// Nobody to ask: the same preview as --dry-run, then a failure
 			// that says how to approve it.
-			confirm := !req.DryRun && !autoApprove && (output != outputTable || !tty)
+			confirm := !req.DryRun && !autoApprove && expectPlan == "" && (output != outputTable || !tty)
 			if confirm {
 				req.DryRun = true
 			}
@@ -170,7 +197,7 @@ are asked only on the text output, at a terminal.`,
 			}
 			ui := &revertUI{
 				out: cmd.OutOrStdout(), in: bufio.NewReader(a.opts.Stdin), text: output == outputTable,
-				autoApprove: autoApprove, autoConfirm: autoConfirm, tty: tty,
+				autoApprove: autoApprove, expectPlan: expectPlan != "", autoConfirm: autoConfirm, tty: tty,
 			}
 			resp, err := c.Revert(cmd.Context(), req, ui)
 			if resp != nil {
@@ -182,11 +209,16 @@ are asked only on the text output, at a terminal.`,
 					ui.finish(resp, req.DryRun)
 				}
 			}
+			var apiErr *v1alpha1.Error
+			if errors.As(err, &apiErr) && apiErr.Reason == v1alpha1.ReasonConfirmationRequired && resp != nil && resp.Plan != nil {
+				// The plan is not the one that was approved.
+				return planChanged(apiErr, resp.Plan, approveCommand(a.args, approveCmd, resp.Plan.PlanDigest))
+			}
 			if err != nil {
 				return err
 			}
 			if confirm && resp != nil && resp.Plan != nil && resp.Plan.Pending() > 0 {
-				return confirmationRequired(resp.Plan, approveCommand(a.args, approveCmd))
+				return confirmationRequired(resp.Plan, approveCommand(a.args, approveCmd, resp.Plan.PlanDigest))
 			}
 			return revertOutcome(resp)
 		},
@@ -197,7 +229,8 @@ are asked only on the text output, at a terminal.`,
 	f.StringArrayVar(&req.SysctlKeys, "sysctl", nil, "a kernel parameter to revert, live and at boot (repeatable)")
 	f.BoolVar(&req.DeleteAdded, "delete-added", false, "delete the files that the generation did not have")
 	f.BoolVar(&req.DryRun, "dry-run", false, "show the preview and write nothing")
-	f.BoolVar(&autoApprove, "auto-approve", false, "write without asking for approval")
+	f.BoolVar(&autoApprove, "auto-approve", false, "write without asking, whatever plan the run builds")
+	f.StringVar(&expectPlan, "expect-plan", "", "approve the plan with this digest, as a preview printed it: write only if the plan is unchanged")
 	f.StringVar(&trial, "trial", "", "write as a trial that the host undoes after DURATION unless confirmed (default 10m, from 1m to 60m)")
 	f.Lookup("trial").NoOptDefVal = v1alpha1.DefaultTrialWindow.String()
 	f.BoolVar(&noTrial, "no-trial", false, "write without a trial, even a file that controls access")
@@ -216,31 +249,44 @@ are asked only on the text output, at a terminal.`,
 // confirmationRequired is the failure of a revert that has a plan to
 // apply and nobody to approve it.
 func confirmationRequired(p *v1alpha1.RevertPlan, command string) error {
-	h := "this command applies the changes shown above; run it to approve them: " + command
-	if p.Trial != nil {
-		h += " (the revert runs as a trial: add --auto-confirm to keep the changes once the fresh login worked, or --no-trial)"
-	}
+	h := "run this command to approve the changes shown above; it reads the server again and applies this plan only if it is unchanged: " + command
 	return &hintedError{
 		err: &v1alpha1.Error{
 			Reason:  v1alpha1.ReasonConfirmationRequired,
 			Message: fmt.Sprintf("the revert of %s to generation %d needs approval and there is no one to ask: nothing was written", p.Target, p.To),
 			Target:  p.Target,
 		},
-		hint: h,
+		hint: h + trialAdvice(p),
 	}
 }
 
-// approveCommand is the command line that approves a revert: the user's
-// arguments plus --auto-approve, or the command a wrapping program gave.
-func approveCommand(args []string, given string) string {
-	if given != "" {
-		return given
+// planChanged is the failure of a revert given the digest of a plan that
+// is not the one it built: the plan shown is the new one.
+func planChanged(err *v1alpha1.Error, p *v1alpha1.RevertPlan, command string) error {
+	h := "the changes shown above are the plan as it is now; to approve it, run this command, which reads the server again and applies this plan only if it is unchanged: " + command
+	return &hintedError{err: err, hint: h + trialAdvice(p)}
+}
+
+func trialAdvice(p *v1alpha1.RevertPlan) string {
+	if p.Trial == nil {
+		return ""
 	}
-	words := []string{"lemano"}
-	for _, a := range args {
-		words = append(words, encode.ShellQuote(a))
+	return " (the revert runs as a trial: add --auto-confirm to keep the changes once the fresh login worked, or --no-trial)"
+}
+
+// approveCommand is the command line that approves the plan with digest:
+// the user's arguments, without the digest they gave, plus --expect-plan,
+// or the command a wrapping program gave, which has no approval flag.
+func approveCommand(args []string, given, digest string) string {
+	base := given
+	if base == "" {
+		words := []string{"lemano"}
+		for _, a := range encode.DropValueFlag(args, "--expect-plan") {
+			words = append(words, encode.ShellQuote(a))
+		}
+		base = strings.Join(words, " ")
 	}
-	return strings.Join(append(words, "--auto-approve"), " ")
+	return base + " --expect-plan " + digest
 }
 
 // revertUI shows a revert's plan and asks its questions on the text
@@ -250,6 +296,9 @@ type revertUI struct {
 	in          *bufio.Reader
 	text        bool
 	autoApprove bool
+	// expectPlan is set when the command was given a plan digest: the
+	// engine asks only when the plan has it.
+	expectPlan  bool
 	autoConfirm bool
 	tty         bool
 	// shown is set once the plan was printed.
@@ -269,6 +318,9 @@ func (u *revertUI) ApproveRevert(_ context.Context, plan *v1alpha1.RevertPlan) (
 		// anything is written.
 		return "", &v1alpha1.Error{Reason: v1alpha1.ReasonInvalid,
 			Message: "the revert runs as a trial, which asks to keep the changes after a fresh login, and there is no terminal to ask on; rerun with --auto-confirm, or with --no-trial"}
+	}
+	if u.expectPlan {
+		return v1alpha1.ApprovalExpectPlan, nil
 	}
 	if u.autoApprove {
 		return v1alpha1.ApprovalAutoApprove, nil
@@ -484,6 +536,9 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 	}
 	skipped := len(p.Changes) - p.Pending()
 	_, _ = fmt.Fprintf(out, "\nPlan: %d to revert, %d not reverted, as %s.\n", p.Pending(), skipped, p.Privilege)
+	if p.PlanDigest != "" {
+		_, _ = fmt.Fprintf(out, "Plan digest: %s\n", p.PlanDigest)
+	}
 }
 
 // printRevertContent writes the content line of a file to revert, with the

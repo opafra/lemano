@@ -27,9 +27,15 @@ func runInput(t *testing.T, fc *fakeClient, stdin string, tty bool, args ...stri
 	return code, stdout.String(), stderr.String()
 }
 
+// samplePlanDigest and otherPlanDigest are two plan digests.
+const (
+	samplePlanDigest = "hmac-sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	otherPlanDigest  = "hmac-sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+)
+
 func samplePlan() *v1alpha1.RevertPlan {
 	return &v1alpha1.RevertPlan{
-		Target: "web-07", To: 3, Live: 5, Privilege: "root",
+		Target: "web-07", To: 3, Live: 5, Privilege: "root", PlanDigest: samplePlanDigest,
 		Changes: []v1alpha1.RevertChange{
 			{ID: "File//etc/hosts", Op: v1alpha1.OpUpdate, ContentChanged: true, Content: &v1alpha1.ContentChange{
 				Unified: "@@ -1,2 +1 @@\n 127.0.0.1 localhost\n-10.0.0.9 evil\n", Removed: 1,
@@ -141,7 +147,7 @@ func TestRevertPreview(t *testing.T) {
 		"  ! /etc/added.conf: not reverted: added since that generation; kept (delete it with --delete-added)\n",
 		"      ~ live: \"1\" -> \"0\" (set with sysctl -w)\n      ~ at boot: \"1\" -> \"0\" (by reverting /etc/sysctl.d/90-forward.conf)\n",
 		"Not reverted in this version:\n  Package: 0 added, 0 removed, 2 changed since generation 3\n",
-		"Plan: 3 to revert, 1 not reverted, as root.\n",
+		"Plan: 3 to revert, 1 not reverted, as root.\nPlan digest: " + samplePlanDigest + "\n",
 		"Dry run: nothing was written.\n",
 	} {
 		if !strings.Contains(stdout, want) {
@@ -168,6 +174,9 @@ func TestRevertFlags(t *testing.T) {
 	for _, args := range [][]string{
 		{"revert", "web-07"},
 		{"revert", "web-07", "--to", "3", "--trial", "--no-trial", "--auto-approve"},
+		{"revert", "web-07", "--to", "3", "--auto-approve", "--expect-plan", samplePlanDigest},
+		{"revert", "web-07", "--to", "3", "--expect-plan", "not-a-digest"},
+		{"revert", "web-07", "--to", "3", "--expect-plan", strings.ToUpper(samplePlanDigest)},
 		{"revert", "web-07", "--to", "3", "--dry-run", "--no-content", "--show-secrets"},
 		{"revert", "web-07", "--to", "3", "--dry-run", "--show-content"},
 	} {
@@ -249,5 +258,93 @@ func TestRevertTrialOutcomes(t *testing.T) {
 	code, _, stderr = runInput(t, trialClient(false), "", false, "revert", "web-07", "--to", "3", "--auto-approve")
 	if code != ExitUsage || !strings.Contains(stderr, "--auto-confirm") {
 		t.Errorf("trial without a terminal: exit %d, %s", code, stderr)
+	}
+}
+
+// --expect-plan is the approval of a plan that was shown: nothing is
+// asked, with or without a terminal, and the client is told how it was
+// approved and which digest was given.
+func TestRevertExpectPlanApproves(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		tty  bool
+		args []string
+	}{
+		{"no terminal", false, nil},
+		{"terminal", true, nil},
+		{"json", false, []string{"-o", "json"}},
+		{"json at a terminal", true, []string{"-o", "json"}},
+	} {
+		var got v1alpha1.RevertRequest
+		args := append([]string{"revert", "web-07", "--to", "3", "--expect-plan", samplePlanDigest, "--no-trial"}, tt.args...)
+		code, stdout, stderr := runInput(t, revertingClient(t, &got), "no\n", tt.tty, args...)
+		if code != ExitOK {
+			t.Errorf("%s: exit %d, stderr %s", tt.name, code, stderr)
+		}
+		if got.ExpectPlan != samplePlanDigest || got.DryRun {
+			t.Errorf("%s: request = %+v, want the digest and no dry run", tt.name, got)
+		}
+		if strings.Contains(stdout, "Enter a value") {
+			t.Errorf("%s: a question was asked:\n%s", tt.name, stdout)
+		}
+		if len(tt.args) == 0 && !strings.Contains(stdout, "Approved: --expect-plan (the plan shown earlier, unchanged).\n") {
+			t.Errorf("%s: approval line missing:\n%s", tt.name, stdout)
+		}
+		if len(tt.args) > 0 && !strings.Contains(stdout, `"approval": "expect-plan"`) {
+			t.Errorf("%s: JSON lacks the approval:\n%s", tt.name, stdout)
+		}
+	}
+}
+
+// A run given a digest that is not the plan's writes nothing, shows the
+// new plan and exits 9 with the command that approves it, in place of the
+// digest that was given.
+func TestRevertExpectPlanMismatch(t *testing.T) {
+	changed := &fakeClient{t: t, revert: func(context.Context, v1alpha1.RevertRequest, client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+		p := samplePlan()
+		p.PlanDigest = otherPlanDigest
+		return &v1alpha1.RevertResponse{Plan: p}, &v1alpha1.Error{
+			Reason: v1alpha1.ReasonConfirmationRequired, Target: "web-07",
+			Message: "the plan of the revert of web-07 to generation 3 changed since it was approved: nothing was written",
+		}
+	}}
+	code, stdout, stderr := runInput(t, changed, "", false, "revert", "web-07", "--to", "3", "--expect-plan", samplePlanDigest, "/etc/my file")
+	if code != ExitConfirmation {
+		t.Fatalf("exit %d, want 9; stderr %s", code, stderr)
+	}
+	for _, want := range []string{"revert to generation 3", "-10.0.0.9 evil", "Plan digest: " + otherPlanDigest + "\n"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+	if strings.Contains(stdout, "Recorded as generation") || strings.Contains(stdout, "Results:") {
+		t.Errorf("something was written:\n%s", stdout)
+	}
+	wantCmd := "lemano revert web-07 --to 3 '/etc/my file' --expect-plan " + otherPlanDigest
+	if !strings.Contains(stderr, "changed since it was approved") || !strings.Contains(stderr, wantCmd) ||
+		strings.Contains(stderr, samplePlanDigest) || !strings.Contains(stderr, "only if it is unchanged") {
+		t.Errorf("stderr:\n%s", stderr)
+	}
+	// The same in JSON, with the equals form of the flag.
+	code, stdout, stderr = runInput(t, changed, "", false, "revert", "web-07", "--to", "3", "--expect-plan="+samplePlanDigest, "-o", "json")
+	d := parseErrorDoc(t, stderr)
+	if code != 9 || !strings.Contains(stdout, `"planDigest": "`+otherPlanDigest+`"`) || d.Error.Reason != "ConfirmationRequired" ||
+		!strings.Contains(d.Error.Hint, "lemano revert web-07 --to 3 -o json --expect-plan "+otherPlanDigest) || strings.Contains(d.Error.Hint, samplePlanDigest) {
+		t.Errorf("json: exit %d\n%s\n%s", code, stdout, stderr)
+	}
+}
+
+// A trial without a terminal is still refused before anything is written,
+// when the plan is the approved one.
+func TestRevertExpectPlanTrialNeedsConfirmation(t *testing.T) {
+	trial := &fakeClient{t: t, revert: func(ctx context.Context, _ v1alpha1.RevertRequest, p client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+		plan := samplePlan()
+		plan.Trial = &v1alpha1.TrialPlan{Window: "10m0s"}
+		_, err := p.ApproveRevert(ctx, plan)
+		return &v1alpha1.RevertResponse{Plan: plan}, err
+	}}
+	code, _, stderr := runInput(t, trial, "", false, "revert", "web-07", "--to", "3", "--expect-plan", samplePlanDigest)
+	if code != ExitUsage || !strings.Contains(stderr, "--auto-confirm") {
+		t.Errorf("exit %d, %s", code, stderr)
 	}
 }

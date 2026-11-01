@@ -23,7 +23,7 @@ import (
 // lemano's global flags, that take their value as the next argument.
 var valueFlags = map[string]bool{
 	"-o": true, "--output": true, "-l": true, "--selector": true, "--parallel": true,
-	"--to": true, "--sysctl": true, "--reload": true,
+	"--to": true, "--sysctl": true, "--reload": true, "--expect-plan": true,
 	"--store": true, "--log-level": true, "--ssh-config": true,
 }
 
@@ -118,7 +118,7 @@ code 4, with its fingerprint): check the fingerprint, then give
 		Short: "Run lemano revert on a host of an Ansible inventory",
 		Example: `  lemano ansible revert -i hosts.ini web1 --to 12 --dry-run
   lemano ansible revert -i hosts.ini web1 --to 12 /etc/nginx/nginx.conf
-  lemano ansible revert -i hosts.ini web1 --to 12 --auto-approve --no-trial`,
+  lemano ansible revert -i hosts.ini web1 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial`,
 		Long: `Run lemano revert on a host of an Ansible inventory, reached with the
 inventory's own settings, with no target file to keep. Every flag but -i
 goes to lemano revert: its preview, its question, its trial, its output
@@ -235,11 +235,13 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 	if verb == "revert" {
 		// The command that approves is this one, not the core's: the
 		// target folder it runs on is gone when it returns.
+		// It has no approval flag: the core adds the digest of the plan it
+		// shows, in place of one the user gave.
 		quoted := []string{"lemano", "ansible", "revert"}
-		for _, arg := range args {
+		for _, arg := range encode.DropValueFlag(args, "--expect-plan") {
 			quoted = append(quoted, encode.ShellQuote(arg))
 		}
-		core = append(core, "--approve-command", strings.Join(append(quoted, "--auto-approve"), " "))
+		core = append(core, "--approve-command", strings.Join(quoted, " "))
 	}
 	return a.runCore(ctx, core)
 }
