@@ -1,0 +1,16 @@
+{
+  "name": "lemano",
+  "description": "Agent skills for Lemano, which records what is on Linux servers and what changed",
+  "owner": {
+    "name": "The Lemano Authors"
+  },
+  "plugins": [
+    {
+      "name": "lemano",
+      "source": "./",
+      "description": "Operate the Lemano CLI: read servers, see what changed, compare with Ansible, revert with approval",
+      "category": "integration",
+      "strict": true
+    }
+  ]
+}

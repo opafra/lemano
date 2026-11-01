@@ -1,0 +1,13 @@
+{
+  "name": "lemano",
+  "version": "0.1.0",
+  "description": "Operate the Lemano CLI: read servers, see what changed, compare with Ansible, revert with approval",
+  "author": {
+    "name": "The Lemano Authors",
+    "url": "https://github.com/opafra"
+  },
+  "homepage": "https://github.com/opafra/lemano",
+  "repository": "https://github.com/opafra/lemano",
+  "keywords": ["lemano", "linux", "servers", "ansible", "drift"],
+  "skills": ["./skills/"]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "lemano",
+  "interface": {
+    "displayName": "Lemano"
+  },
+  "plugins": [
+    {
+      "name": "lemano",
+      "source": {
+        "source": "local",
+        "path": "./"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Developer Tools"
+    }
+  ]
+}
