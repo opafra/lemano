@@ -27,7 +27,7 @@ matching `lemano` command on it.
 | Command | Use |
 |---|---|
 | `lemano ansible discover [-i INVENTORY]... [HOST]... [--limit PATTERN] [discover flags]` | Reads the hosts and records generations. `HOST` is an inventory name; `--limit` takes an Ansible host pattern (only the long form: `-l` is lemano's label selector). Without either, every host. Other flags go to `lemano discover` (`-o json`, `--detailed-exitcode`, `--parallel`, `--accept-new-host-key`). `-f` is refused. A host with no Lemano target gets one. |
-| `lemano ansible revert [-i INVENTORY]... HOST --to SEQ [PATH]... [revert flags]` | `lemano revert` on one host. Its preview, question, trial, `--dry-run`, `--auto-approve` and exit codes are exactly `lemano revert`'s: follow [revert.md](revert.md). `-f` and `--limit` are refused. |
+| `lemano ansible revert [-i INVENTORY]... HOST --to SEQ [PATH]... [revert flags]` | `lemano revert` on one host. Its preview, question, trial, `--dry-run`, `--expect-plan`, `--auto-approve` and exit codes are exactly `lemano revert`'s: follow [revert.md](revert.md). `-f` and `--limit` are refused. |
 | `lemano ansible end-trial [-i INVENTORY]... HOST --undo\|--keep [--trial ID]` | `lemano target end-trial` on one host. Writes on the host. Ask the human which of `--undo` and `--keep`. |
 | `lemano ansible import [-i INVENTORY]... [--limit PATTERN] [--from-json FILE] [--out FILE] [--prune]` | Turns the inventory's hosts into target files; groups become labels `ansible.lemano.<group>`. Without `--out` it prints a preview and writes nothing. With `--out` it writes that one file (it rewrites a file it generated, and never touches one it did not). Exit 7 when some host could not be imported. |
 

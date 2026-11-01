@@ -4,8 +4,9 @@ The flags and examples of the command are also on its [generated page](cli/leman
 
 ```
 lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
-              [--dry-run] [--auto-approve] [--trial[=DURATION]] [--no-trial]
-              [--auto-confirm] [--reload NAME]... [-f PATH]
+              [--dry-run] [--expect-plan DIGEST | --auto-approve]
+              [--trial[=DURATION]] [--no-trial] [--auto-confirm]
+              [--reload NAME]... [-f PATH]
 ```
 
 `lemano revert` puts the files and kernel parameters of a target back to
@@ -67,19 +68,56 @@ Do you want to revert these changes? Only 'yes' will be accepted.
 Any other answer cancels, with exit code 1, and nothing is written.
 
 - `--dry-run` shows the preview and stops.
-- `--auto-approve` writes without asking.
+- `--expect-plan DIGEST` approves the plan with that digest, as a
+  preview printed it, and asks nothing. See below.
+- `--auto-approve` writes without asking, whatever plan the run builds.
+  It cannot be combined with `--expect-plan`.
 - Without a terminal to ask on (cron, a pipeline, a script or an agent),
-  or with `-o json` or `-o yaml`, and without `--auto-approve`, the
-  command shows the same preview as `--dry-run`, writes nothing on the server,
-  records no revert and fails with exit code 9 (`ConfirmationRequired`). Its error
-  holds the command that approves the changes shown: yours plus
-  `--auto-approve`. A plan with nothing to revert needs no approval and
-  exits 0. See [scripting](../guides/scripting.md).
+  or with `-o json` or `-o yaml`, and without `--expect-plan` or
+  `--auto-approve`, the command shows the same preview as `--dry-run`,
+  writes nothing on the server, records no revert and fails with exit code
+  9 (`ConfirmationRequired`). Its error holds the command that approves
+  the plan shown: yours plus `--expect-plan DIGEST`. A plan with nothing
+  to revert needs no approval and exits 0. See
+  [scripting](../guides/scripting.md).
 
 The lock is held from the fresh pass to the end, so no other Lemano
 command reads or writes the target in between. The revert's generation
-records how it was approved: `typed` (yes at a terminal) or
-`auto-approve`.
+records how it was approved: `typed` (yes at a terminal), `expect-plan`
+or `auto-approve`.
+
+### The plan digest
+
+Every plan has a `planDigest` (a `Plan digest:` line in text): `hmac-sha256:`
+and 64 hexadecimal digits, a keyed hash, under the store's hash key, of what
+this revert would do on the host. It holds the target, the generation, the
+privilege the writes run with, `--delete-added`, the trial and its window,
+and, for each change the revert sends to the host, its path or key, its
+action, the validator, the keyed hashes of the file's content before and
+after with its owner, group and mode, and for a kernel parameter its live
+values and the files that set it at boot. It does not hold times, pass IDs,
+the generation number of the reading, the kinds that are not reverted, the
+services that read a file, the text of a diff, or a change that is listed
+and not attempted. The digest is one keyed hash, so it reveals nothing
+about the content of a file, and it moves when the content to be written
+changes. It is the same for two previews of an unchanged host whatever
+`--no-content` or `--show-secrets` say, and something else changing on the
+host does not move it. Something the revert
+would do differently does: a file in the plan changed, another file now
+differs, a different option.
+
+With `--expect-plan DIGEST` the command reads the server, builds its plan
+and compares:
+
+- same digest: it applies that plan. The check just before each write
+  still refuses a file that changed during the run (exit 7);
+- another digest: it writes nothing, prints the new plan, and fails with
+  exit code 9 and the reason `ConfirmationRequired`, saying that the plan
+  changed since it was approved. The hint has the command that approves
+  the new plan;
+- nothing left to revert: it says so and exits 0.
+
+A trial without a terminal still needs `--auto-confirm` or `--no-trial`.
 
 ## How a file is written
 
@@ -193,7 +231,8 @@ A revert writes a new generation; no generation is removed or replaced.
 | a trial left to the timer, at the next pass after its window | `trial` | the outcome: undone by the server, partly, or not undone |
 
 `lemano history` shows the revert as "reverted to SEQ: 2 applied, 1
-skipped; approved: --auto-approve", and `-o json` gives `source`,
+skipped; approved: --auto-approve" (or "--expect-plan (the plan shown
+earlier, unchanged)"), and `-o json` gives `source`,
 `changes` and `approval`. The changes Lemano made are not attributed to
 anyone in the pass that follows.
 
@@ -207,6 +246,6 @@ anyone in the pass that follows.
 | 3 | the target could not be reached, or the fresh login of a trial failed (the change is undone) |
 | 5 | another command holds the target's lock |
 | 7 | at least one change was not applied: a file changed since the preview, a failed check, no answer from the server |
-| 9 | nobody to approve it: no terminal, or `-o json`/`-o yaml`, and no `--auto-approve`; the preview was shown and nothing was written |
+| 9 | nobody to approve it: no terminal, or `-o json`/`-o yaml`, and no `--expect-plan` or `--auto-approve`; or the plan is not the one `--expect-plan` named. The plan was shown and nothing was written |
 
 See [exit codes](exit-codes.md) for the others.

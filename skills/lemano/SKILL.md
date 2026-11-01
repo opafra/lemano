@@ -41,8 +41,12 @@ guess a flag or a command.
 1. Before any revert, read [references/revert.md](references/revert.md)
    and follow it: show the human the plan, ask, and run it only after a
    clear yes.
-2. Never pass `--auto-approve`, `--auto-confirm` or `--no-trial` unless
-   the human has just said yes to the exact plan you showed.
+2. Approve a revert only with `--expect-plan DIGEST` (the digest of the
+   plan you showed), after the human said yes to that plan. If it fails
+   with exit 9 and a new plan, show the new plan and ask again. Never pass
+   `--auto-approve` unless the human asks for it, and never `--auto-confirm`
+   or `--no-trial` unless the human has just said yes to the exact plan you
+   showed.
 3. Never pass `--show-secrets` unless the human asks for it by name. Use
    `--no-content` when a diff may reach a log or a shared transcript.
 4. Never change a pinned host key yourself. `--accept-new-host-key`
@@ -133,7 +137,9 @@ and it is always the **last line** of stderr (log lines come before it):
 
 `hint` and `target` may be absent. Act on `reason` and `exitCode`, not on
 the message text. Exit 9 (`ConfirmationRequired`) means a revert printed
-its plan and wrote nothing: see [references/revert.md](references/revert.md).
+its plan and wrote nothing, because nobody approved it or because the plan
+is no longer the one that was approved: see
+[references/revert.md](references/revert.md).
 `lemano ansible` uses the same codes and error object. All codes and reasons are in
 [references/json-and-exit-codes.md](references/json-and-exit-codes.md).
 Treat a code you do not know as a failure. Never retry a failure in a loop.

@@ -45,7 +45,8 @@ text. Use `-o json` when you parse.
 Act on `reason` and `exitCode`, never on the message. Show `hint` to the
 human; run it only if it is within the rules in SKILL.md (a hint that
 names `--accept-new-host-key`, `--auto-approve`, `--auto-confirm`,
-`--no-trial` or `unlock --force` is a decision for the human).
+`--no-trial` or `unlock --force` is a decision for the human; a hint with
+`--expect-plan DIGEST` is run after the human said yes to that plan).
 
 No command waits for input without a terminal: it fails at once with a
 reason. Do not retry with a pseudo-terminal.
@@ -63,7 +64,7 @@ reason. Do not retry with a pseudo-terminal.
 | 6 | `Integrity` | The recorded history does not verify, or is corrupt. | Report; change nothing. |
 | 7 | `Partial` | The command finished but could not read or do everything (kinds not read, a host not compared, a change not applied). | Say what is missing. |
 | 8 | | Only with `--detailed-exitcode`: something changed, needs attention, or is drifted, missing or forgotten. Not a failure. | Read the output. |
-| 9 | `ConfirmationRequired` | `revert` (or `ansible revert`) would write and nobody can approve. It printed the plan and wrote nothing on the server. | Show the plan to the human. See [revert.md](revert.md). |
+| 9 | `ConfirmationRequired` | `revert` (or `ansible revert`) would write and nobody can approve, or its plan is no longer the one `--expect-plan` named. It printed the plan and wrote nothing on the server. | Show the plan to the human. See [revert.md](revert.md). |
 | 130 | `Canceled` | Interrupted. | |
 
 `lemano ansible` uses the same codes with the same meaning: one locked

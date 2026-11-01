@@ -86,13 +86,22 @@ keeps working.
 ## Reverting: show, then approve
 
 `lemano revert` is the one command that writes on a server. Without a
-terminal to ask on, or with `-o json`, and without `--auto-approve` or
-`--dry-run`, it does what `--dry-run` does: it reads the host, prints the
-plan on standard output in the chosen format, writes nothing on the server
-and records no revert (the fresh reading is recorded like any `--dry-run`'s),
-and then fails with exit code 9 and the reason
-`ConfirmationRequired`. The hint holds the command that approves the
-changes shown: yours plus `--auto-approve`.
+terminal to ask on, or with `-o json`, and without `--expect-plan`,
+`--auto-approve` or `--dry-run`, it does what `--dry-run` does: it reads
+the host, prints the plan on standard output in the chosen format, writes
+nothing on the server and records no revert (the fresh reading is recorded
+like any `--dry-run`'s), and then fails with exit code 9 and the reason
+`ConfirmationRequired`. The hint holds the command that approves the plan
+shown: yours plus `--expect-plan DIGEST`.
+
+Every plan carries a digest, `plan.planDigest` in `-o json` and `-o yaml`
+and a `Plan digest:` line in text: a keyed hash of what this revert would
+do on the host (the target, the generation, the options that change the
+writes, and for each change its path or key, its action, and the hashes,
+mode and owner of the file before and after). It says nothing about the
+content of a file, and it does not change when something else changes on
+the host: a service restarting, a package upgrade or a file the revert
+does not touch leave it alone.
 
 ```console
 $ lemano revert web-07 --to 12 /etc/ssh/sshd_config -o json > plan.json
@@ -104,15 +113,28 @@ Standard output holds the plan (`plan.changes` lists each file and kernel
 parameter with its content diff and its mode), and standard error holds:
 
 ```json
-{"formatVersion":"1.0","error":{"reason":"ConfirmationRequired","exitCode":9,"message":"the revert of web-07 to generation 12 needs approval and there is no one to ask: nothing was written","hint":"this command applies the changes shown above; run it to approve them: lemano revert web-07 --to 12 /etc/ssh/sshd_config -o json --auto-approve (the revert runs as a trial: add --auto-confirm to keep the changes once the fresh login worked, or --no-trial)","target":"web-07"}}
+{"formatVersion":"1.0","error":{"reason":"ConfirmationRequired","exitCode":9,"message":"the revert of web-07 to generation 12 needs approval and there is no one to ask: nothing was written","hint":"run this command to approve the changes shown above; it reads the server again and applies this plan only if it is unchanged: lemano revert web-07 --to 12 /etc/ssh/sshd_config -o json --expect-plan hmac-sha256:3f0c5e1a9b7d4c2e8a6f0b1d3c5e7a9b2d4f6081a3c5e7092b4d6f8a0c2e49a1 (the revert runs as a trial: add --auto-confirm to keep the changes once the fresh login worked, or --no-trial)","target":"web-07"}}
 ```
 
-Read the plan, then run the command of the hint. It applies the changes
-shown, not a new reading: a file that changed since the preview is
-refused (exit 7), as in any revert. The second part of the hint appears
-when the plan runs as a trial, which a revert of a file that controls
-access to the host does. A plan with nothing to revert needs no approval
-and exits 0.
+Read the plan, then run the command of the hint. Passing `--expect-plan`
+is the approval of the plan you were shown, and no `--auto-approve` is
+needed (giving both is a usage error). The run reads the server again and
+builds its plan:
+
+- with the digest you gave, it applies that plan; a file that changed
+  during the run is still refused just before it is written (exit 7), as
+  in any revert;
+- with another digest (something the revert touches changed since the
+  preview), it writes nothing, prints the new plan and fails again with
+  exit 9; the hint has the command for the new plan. Show the new plan
+  before approving it;
+- with nothing left to revert, it says so and exits 0.
+
+`--auto-approve` accepts whatever plan the run builds, so use it only in a
+script that accepts any plan. The second part of the hint appears when the
+plan runs as a trial, which a revert of a file that controls access to the
+host does: without a terminal a trial still needs `--auto-confirm` or
+`--no-trial`. A plan with nothing to revert needs no approval and exits 0.
 
 `lemano ansible revert` does the same and names its own command in the
 hint.

@@ -41,13 +41,18 @@ Writing needs root through `sudo -n`. On a target declared with
    ```
 
    `--dry-run` shows the plan and stops, with or without a terminal.
-   Without `--dry-run` or `--auto-approve`, and with no terminal or with
-   `-o json` or `-o yaml`, `revert` does the same and then fails with
-   exit 9 and reason `ConfirmationRequired`: the plan is on stdout, nothing
-   is written on the server and no revert is recorded (the fresh reading
-   is recorded like any `--dry-run`'s). The error object on the last line
-   of stderr has a `hint` with the command that approves the changes shown:
-   your command plus `--auto-approve`. When the plan runs as a trial the
+   Every plan has a `planDigest` (`hmac-sha256:...`): a keyed hash of what
+   this revert would do on the host. It does not change when something else
+   changes on the host, and it says nothing about file content.
+
+   Without `--dry-run`, `--expect-plan` or `--auto-approve`, and with no
+   terminal or with `-o json` or `-o yaml`, `revert` does the same and then
+   fails with exit 9 and reason `ConfirmationRequired`: the plan is on
+   stdout, nothing is written on the server and no revert is recorded (the
+   fresh reading is recorded like any `--dry-run`'s). The error object on
+   the last line of stderr has a `hint` with the command that approves the
+   plan shown: your command plus `--expect-plan DIGEST`. When the plan runs
+   as a trial the
    hint adds that `--auto-confirm` keeps the changes once the fresh login
    worked, or `--no-trial`. A plan with nothing to revert needs no
    approval and exits 0. Both forms are safe to run. `lemano ansible
@@ -71,18 +76,28 @@ Writing needs root through `sudo -n`. On a target declared with
 4. **Ask.** A direct question: "Revert `PATHS` on `NAME` to generation
    `SEQ`? This writes on the server." Wait for a clear yes to that plan.
    Silence, a question back or a yes to something else is not approval.
-5. **Run the same command with `--auto-approve`**, and nothing else added
-   except what the plan required (see Trials):
+5. **Run the hint's command**: the same command with `--expect-plan` and
+   the digest of the plan you showed, and nothing else added except what
+   the plan required (see Trials):
 
    ```sh
-   lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... --auto-approve -o json
+   lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... --expect-plan DIGEST -o json
    ```
 
-   The hint's command is this one. The approved run reads the server again
-   and each file is checked against that reading just before it is
-   replaced (a file changed since is refused, exit 7), so compare the
-   `plan` in its result with the plan you showed and tell the human if
-   they differ.
+   Passing the digest is the approval of that plan. The run reads the
+   server again and builds its plan:
+   - with that digest, it applies the plan you showed; each file is still
+     checked just before it is replaced (a file changed during the run is
+     refused, exit 7);
+   - with another digest, it writes nothing, prints the new plan and fails
+     with exit 9 (`ConfirmationRequired`, "changed since it was
+     approved"). **Go back to step 3 with the new plan**: show it, ask
+     again, and run the new hint's command only after a yes to that plan;
+   - with nothing left to revert, it says so and exits 0.
+
+   Use `--auto-approve` instead only if the human asks for it: it applies
+   whatever plan the run builds, and cannot be combined with
+   `--expect-plan`.
 6. **Report the result.** `written`, `status`, `generation` (the revert is
    recorded as a new generation), each change's `result` (`applied`,
    `skipped`, `failed`, `unknown`) with its `reason`, and `after` (the pass
@@ -125,7 +140,7 @@ A host that reboots during the window keeps the new files. The next
 | 3 | The fresh login of a trial failed; the change was undone. |
 | 5 | The target's lock is held. |
 | 7 | At least one change was not applied (changed since the preview, a failed check such as `sshd -t` or `visudo -c`). |
-| 9 | `ConfirmationRequired`: approval needed; plan printed, nothing written on the server. |
+| 9 | `ConfirmationRequired`: approval needed, or the plan is no longer the one `--expect-plan` named; the plan is printed and nothing written on the server. |
 
 ## What not to do
 

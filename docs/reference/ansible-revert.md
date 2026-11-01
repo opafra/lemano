@@ -16,7 +16,7 @@ It builds the host's target file as
 temporary folder removed afterwards, then runs `lemano revert -f FOLDER`
 from the folder of this program, with your standard input and output.
 Every flag but `-i` goes to `lemano revert`: the preview, the question,
-the trial, `--dry-run`, `--auto-approve`, `-o json` and the exit codes are
+the trial, `--dry-run`, `--expect-plan`, `--auto-approve`, `-o json` and the exit codes are
 exactly `lemano revert`'s. `HOST` is the host's inventory name. `-f` and
 `--limit` are refused. A trial left unfinished is ended with
 [`lemano ansible end-trial`](ansible-end-trial.md).

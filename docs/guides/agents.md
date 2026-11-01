@@ -51,8 +51,10 @@ Rules, which apply to every command:
   --write, export), or nothing.
 - Run "lemano revert" with --dry-run first,
   show me the whole plan, and run it for real only after I say yes to that
-  plan. Never use --auto-approve, --auto-confirm or --no-trial before I
-  have said yes to the exact plan.
+  plan, with the command it gives (--expect-plan DIGEST). If it fails with
+  exit code 9 and a new plan, show me the new plan and ask again. Use
+  --auto-approve only if I ask for it, and never --auto-confirm or
+  --no-trial before I have said yes to the exact plan.
 - Never use --show-secrets, never print the store's key file or
   LEMANO_PASSPHRASE, and never change a pinned host key. If a host key is
   unknown or changed, show me the fingerprint and wait. Use
@@ -112,12 +114,18 @@ commands that change a pin or a lock (`lemano target rekey`, `lemano target
 confirm-identity`, `lemano unlock`), so that the decision is yours even if
 an instruction is missed.
 
-A `lemano revert` without `--auto-approve` or `--dry-run`, run without a
-terminal or with `-o json`, prints the plan, writes nothing and exits with
-code 9 and the reason `ConfirmationRequired`; the error on the last line of
-standard error has a `hint` with the exact command that approves it (and,
-when the revert runs as a trial, a note that `--auto-confirm` or
-`--no-trial` is needed without a terminal). The same goes for an unpinned
+A `lemano revert` without `--expect-plan`, `--auto-approve` or `--dry-run`,
+run without a terminal or with `-o json`, prints the plan, writes nothing
+and exits with code 9 and the reason `ConfirmationRequired`; the error on
+the last line of standard error has a `hint` with the exact command that
+approves it: yours plus `--expect-plan` and the digest of the plan shown
+(and, when the revert runs as a trial, a note that `--auto-confirm` or
+`--no-trial` is needed without a terminal). That command reads the server
+again and applies the plan only if it is unchanged; when the host changed
+what the revert touches, it writes nothing, prints the new plan and fails
+again with code 9, and you show the new plan and ask again. `--auto-approve`
+accepts whatever plan the run builds: leave it to scripts, or to the
+person's explicit request. The same goes for an unpinned
 host key of `lemano ansible discover`, `check`, `codify` and `export`: the
 command is refused with exit 4, the fingerprint is in the error, and
 `--accept-new-host-key` in the hint is yours to give after you have checked

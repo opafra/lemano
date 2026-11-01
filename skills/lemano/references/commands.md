@@ -63,7 +63,7 @@ attention". Without it, 0 is returned whatever was found.
 
 | Command | Use |
 |---|---|
-| `lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added] [--dry-run] [--reload NAME]... [-o json]` | Puts files and kernel parameters back. Read [revert.md](revert.md) first. |
+| `lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added] [--dry-run] [--expect-plan DIGEST] [--reload NAME]... [-o json]` | Puts files and kernel parameters back. `--dry-run` prints the plan and its `planDigest`; `--expect-plan` approves that plan. Read [revert.md](revert.md) first. |
 | `lemano ansible revert [-i INVENTORY]... HOST --to SEQ ...` | The same, for a host of an Ansible inventory; every flag goes to `lemano revert`. |
 
 ## Commands that change the store, a pin or a lock

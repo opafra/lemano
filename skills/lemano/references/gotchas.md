@@ -7,6 +7,7 @@
 - Partial passes and skipped kinds
 - What a diff shows, and what it hides
 - Locks
+- A revert's plan can change before it is approved
 - Host keys and identity
 - Scheduling
 
@@ -73,6 +74,18 @@ another command holds it (`holder` in the error names user, host, pid and
 command). Wait and retry once; if it persists, tell the human. `unlock
 --force` is only for a lock whose command is gone, and only when the human
 asks.
+
+## A revert's plan can change before it is approved
+
+A plan is what the host would get at the moment it was read. Between the
+preview and the approval, a person or a process can change a file the
+revert touches. `--expect-plan DIGEST` ties the approval to the plan that
+was shown: the approving run builds its plan again and writes only if its
+digest is the same. When it is not, nothing is written (exit 9, "changed
+since it was approved"), the new plan is printed, and the human must see
+that plan before you run the new hint's command. A change to anything the
+revert does not touch (a service, a package, another file) does not move
+the digest. `--auto-approve` has no such tie, so it is the human's call.
 
 ## Host keys and identity
 
