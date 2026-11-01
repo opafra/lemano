@@ -135,6 +135,7 @@ func TestRevertCLI(t *testing.T) {
 			leaseExclusive(t, name)
 			r := newRevertCLI(t, name, "", nil)
 			revertFilesAndSysctl(t, r)
+			revertExpectPlan(t, r)
 			revertStaleFile(t, r)
 			revertConfirmedTrial(t, r)
 			unfinishedTrial(t, r)
@@ -180,7 +181,7 @@ printf '%[3]s = 1\n' >%[4]s && sysctl -w %[3]s=1 >/dev/null`, d, marker, key, sy
 			t.Errorf("revert without approval lacks %q on standard output:\n%s", want, confirm.Stdout)
 		}
 	}
-	for _, want := range []string{`"reason":"ConfirmationRequired"`, `"exitCode":9`, "--auto-approve"} {
+	for _, want := range []string{`"reason":"ConfirmationRequired"`, `"exitCode":9`, "--expect-plan hmac-sha256:"} {
 		if !strings.Contains(confirm.Stderr, want) {
 			t.Errorf("revert without approval lacks %q on standard error:\n%s", want, confirm.Stderr)
 		}
@@ -249,6 +250,105 @@ printf '%[3]s = 1\n' >%[4]s && sysctl -w %[3]s=1 >/dev/null`, d, marker, key, sy
 	// The preview with --show-secrets would show the file; nothing asked
 	// for it, so the marker is nowhere.
 	r.noSecret(marker)
+}
+
+// planDigestOf reads the digest of a revert's plan from its -o json
+// output.
+func planDigestOf(t *testing.T, res result) string {
+	t.Helper()
+	plan := decode[struct {
+		Plan struct {
+			PlanDigest string `json:"planDigest"`
+		} `json:"plan"`
+	}](t, res)
+	if !strings.HasPrefix(plan.Plan.PlanDigest, "hmac-sha256:") || len(plan.Plan.PlanDigest) != len("hmac-sha256:")+64 {
+		t.Fatalf("the plan has no digest in the form hmac-sha256:<64 hex digits>:\n%s", res.Stdout)
+	}
+	return plan.Plan.PlanDigest
+}
+
+// A revert is approved with the digest of the plan that was shown
+// (--expect-plan): applied when the host would still get that plan, and
+// refused with the new plan when the host changed what the revert touches.
+func revertExpectPlan(t *testing.T, r *revertCLI) {
+	h := r.h.with(t)
+	const dir = cliRevertDir + "/expect"
+	a, b, other := dir+"/a.conf", dir+"/b.conf", dir+"/other.conf"
+	h.cleanup("rm -rf " + dir)
+	h.root(fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s
+printf 'one\n' >%[1]s/a.conf && chmod 0644 %[1]s/a.conf
+printf 'one\n' >%[1]s/b.conf && chmod 0644 %[1]s/b.conf
+printf 'other-one\n' >%[1]s/other.conf && chmod 0644 %[1]s/other.conf`, dir))
+	n := r.discover()
+	h.root(fmt.Sprintf(`printf 'two\n' >%[1]s/a.conf; printf 'two\n' >%[1]s/b.conf`, dir))
+	r.discover()
+
+	// Two previews of an unchanged host have the same digest: of the two
+	// files, and of the whole revert.
+	preview := func(paths ...string) string {
+		args := append(append([]string{}, paths...), "--dry-run", "-o", "json")
+		return planDigestOf(t, r.revert(0, n, args...))
+	}
+	digest := preview(a, b)
+	if again := preview(a, b); again != digest {
+		t.Errorf("two previews of an unchanged host have digests %s and %s", digest, again)
+	}
+	if whole, again := preview(), preview(); whole != again {
+		t.Errorf("two previews of the whole revert of an unchanged host have digests %s and %s", whole, again)
+	}
+
+	// Something the revert does not touch changes: the plan is the same,
+	// and the digest approves it.
+	h.root(fmt.Sprintf(`printf 'other-two\n' >%s`, other))
+	out := r.revert(0, n, a, b, "--expect-plan", digest)
+	if !strings.Contains(out.Stdout, "Approved: --expect-plan") {
+		t.Errorf("the revert approved by its digest does not say so:\n%s", out.Stdout)
+	}
+	for path, want := range map[string]string{a: "one\n", b: "one\n", other: "other-two\n"} {
+		if got := h.content(path); got != want {
+			t.Errorf("%s = %q, want %q", path, got, want)
+		}
+	}
+	hist := r.history().Generations
+	var approved bool
+	for _, g := range hist {
+		approved = approved || g.Trigger == "revert" && g.Approval == "expect-plan"
+	}
+	if !approved {
+		t.Errorf("history has no revert approved with expect-plan: %+v", hist)
+	}
+
+	// A file in the plan changes after the preview: nothing is written,
+	// the new plan is shown with its digest, and that digest approves it.
+	h.root(fmt.Sprintf(`printf 'two\n' >%[1]s/a.conf; printf 'two\n' >%[1]s/b.conf`, dir))
+	digest = preview(a, b)
+	h.root(fmt.Sprintf(`printf 'three\n' >%s`, a))
+	refused := r.revert(9, n, a, b, "--expect-plan", digest, "-o", "json")
+	fresh := planDigestOf(t, refused)
+	if fresh == digest {
+		t.Errorf("the plan of a changed file has the digest it had before: %s", digest)
+	}
+	for _, want := range []string{`"reason":"ConfirmationRequired"`, `"exitCode":9`, "--expect-plan " + fresh, "changed since it was approved"} {
+		if !strings.Contains(refused.Stderr, want) {
+			t.Errorf("the refusal lacks %q on standard error:\n%s", want, refused.Stderr)
+		}
+	}
+	if strings.Contains(refused.Stderr, digest) {
+		t.Errorf("the refusal repeats the digest that was refused:\n%s", refused.Stderr)
+	}
+	for path, want := range map[string]string{a: "three\n", b: "two\n"} {
+		if got := h.content(path); got != want {
+			t.Errorf("after the refusal %s = %q, want %q (nothing written)", path, got, want)
+		}
+	}
+	r.revert(0, n, a, b, "--expect-plan", fresh)
+	for _, path := range []string{a, b} {
+		if got := h.content(path); got != "one\n" {
+			t.Errorf("%s = %q, want the generation's content back", path, got)
+		}
+	}
+	// Both approvals at once is a usage error; nothing is read.
+	r.revert(2, n, a, "--expect-plan", fresh, "--auto-approve")
 }
 
 // A file changed on the host between the preview's pass and the write is

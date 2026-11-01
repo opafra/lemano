@@ -595,8 +595,10 @@ func TestAnsibleBetweenRuns(t *testing.T) {
 	e.expect(2, "ansible", "discover", "-f", "x")
 	e.expect(2, "ansible", "revert", "-i", inventory, "rec", "--limit", "rec", "--to", "0")
 	preview := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "0", dir+"/app.conf", "--dry-run")
-	undone := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "0", dir+"/app.conf", "--auto-approve")
-	t.Logf("lemano ansible revert --dry-run:\n%s\nlemano ansible revert --auto-approve:\n%s", preview.output(), undone.output())
+	// The plan shown is approved by its digest, through the wrapper.
+	digest := planDigestOf(t, e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "0", dir+"/app.conf", "--dry-run", "-o", "json"))
+	undone := e.expect(0, "ansible", "revert", "-i", inventory, "rec", "--to", "0", dir+"/app.conf", "--expect-plan", digest)
+	t.Logf("lemano ansible revert --dry-run:\n%s\nlemano ansible revert --expect-plan:\n%s", preview.output(), undone.output())
 	if got := h.content(dir + "/app.conf"); got != "one\n" {
 		t.Errorf("app.conf after the revert: %q, want generation 0's", got)
 	}
