@@ -6,6 +6,7 @@ package cli
 import (
 	"bytes"
 	"crypto/subtle"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -102,6 +103,9 @@ func (a *app) readSecretValue(fromStdin bool, name string) ([]byte, error) {
 		read = term.ReadPassword
 	}
 	first, err := read("Value of " + name + ": ")
+	if errors.Is(err, term.ErrNoTerminal) {
+		return nil, usagef("no terminal to ask for the value on: give it on standard input with --from-stdin")
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -29,6 +29,7 @@ type fakeClient struct {
 	unlock   func(v1alpha1.UnlockRequest) (*v1alpha1.UnlockResponse, error)
 	baseline func(v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error)
 	summary  func(v1alpha1.SummaryRequest) (*v1alpha1.Summary, error)
+	history  func(v1alpha1.HistoryRequest) (*v1alpha1.History, error)
 
 	setSecret    func(v1alpha1.SetSecretRequest) (*v1alpha1.SetSecretResponse, error)
 	listSecrets  func() (*v1alpha1.SecretList, error)
@@ -89,7 +90,10 @@ func (f *fakeClient) GetTarget(_ context.Context, r v1alpha1.GetTargetRequest) (
 	return f.target(r)
 }
 
-func (f *fakeClient) History(context.Context, v1alpha1.HistoryRequest) (*v1alpha1.History, error) {
+func (f *fakeClient) History(_ context.Context, r v1alpha1.HistoryRequest) (*v1alpha1.History, error) {
+	if f.history != nil {
+		return f.history(r)
+	}
 	return nil, f.unexpected("History")
 }
 

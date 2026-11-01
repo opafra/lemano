@@ -15,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/opafra/lemano/internal/encode"
 	"github.com/opafra/lemano/internal/sibling"
 )
 
@@ -224,6 +225,15 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 	core = append(core, w.flags...)
 	if verb == "discover" {
 		core = append(core, "--accept-new-host-key")
+	}
+	if verb == "revert" {
+		// The command that approves is this one, not the core's: the
+		// target folder it runs on is gone when it returns.
+		quoted := []string{"lemano", "ansible", "revert"}
+		for _, arg := range args {
+			quoted = append(quoted, encode.ShellQuote(arg))
+		}
+		core = append(core, "--approve-command", strings.Join(append(quoted, "--auto-approve"), " "))
 	}
 	return a.runCore(ctx, core)
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/client"
+	"github.com/opafra/lemano/internal/encode"
 	"github.com/opafra/lemano/internal/term"
 )
 
@@ -70,7 +71,7 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		f, isFile := opts.Stdin.(*os.File)
 		opts.StdinIsTerminal = func() bool { return isFile && term.IsTerminal(f) }
 	}
-	a := &app{opts: opts}
+	a := &app{opts: opts, args: args}
 	root := a.rootCommand()
 	if name, rest, ok := siblingCall(root, args); ok {
 		return a.runSibling(name, rest)
@@ -97,11 +98,19 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		code = ExitUsage
 	}
 	var ee *exitError
-	if !errors.As(err, &ee) || ee.msg != "" {
+	reported := errors.As(err, &ee) && ee.msg == ""
+	switch {
+	case reported:
+		// Already reported by the command, in its document.
+	case encode.WantsJSON(args):
+		// One JSON object on standard error, instead of the lines
+		// "error:" and "hint:".
+		_ = encode.WriteError(opts.Stderr, errorBody(err, code))
+	default:
 		printError(opts.Stderr, "", err)
-	}
-	if code == ExitUsage {
-		_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano --help' for usage.")
+		if code == ExitUsage {
+			_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano --help' for usage.")
+		}
 	}
 	return code
 }
@@ -124,6 +133,8 @@ type app struct {
 	// passwordPrompt and sudoPasswordPrompt ask for the passwords of
 	// targets whose files name none.
 	passwordPrompt, sudoPasswordPrompt bool
+	// args are the command line, as given.
+	args []string
 	// started is set once a command's own code runs.
 	started bool
 	client  client.Interface
@@ -143,8 +154,7 @@ end-trial finishes a trial a revert left).
 Exit codes:
   0    success
   1    other error; a revert cancelled, or a trial not kept
-  2    usage: unknown command or flag, missing argument, invalid selector;
-       a revert with no terminal to ask on
+  2    usage: unknown command or flag, missing argument, invalid selector
   3    connection: a target could not be reached (also the fresh login
        after a revert trial's write)
   4    host identity: unknown or changed host key, fingerprint mismatch,
@@ -160,6 +170,9 @@ Exit codes:
   8    changed: only with --detailed-exitcode: discover, when at least one
        generation was written and nothing failed; summary, when at least
        one target needs attention
+  9    confirmation required: a revert that would write has nobody to
+       approve it (no terminal, or -o json); it showed its plan, wrote
+       nothing, and the error holds the command that approves it
   130  interrupted
 With several targets the highest failure code is returned, and a failure
 always takes precedence over 8. New codes may be added;

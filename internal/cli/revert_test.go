@@ -84,15 +84,6 @@ func revertingClient(t *testing.T, got *v1alpha1.RevertRequest, stale ...string)
 	}}
 }
 
-func TestRevertRefusesWithoutTerminal(t *testing.T) {
-	fc := &fakeClient{t: t}
-	code, _, stderr := runInput(t, fc, "yes\n", false, "revert", "web-07", "--to", "3")
-	if code != ExitUsage || !strings.Contains(stderr, "no terminal") || !strings.Contains(stderr, "--auto-approve") {
-		t.Errorf("exit %d, stderr %q, want a usage error naming --auto-approve", code, stderr)
-	}
-	// The client was never called: nothing was read or written.
-}
-
 func TestRevertPrompt(t *testing.T) {
 	for _, tt := range []struct {
 		answer string
@@ -177,7 +168,6 @@ func TestRevertFlags(t *testing.T) {
 	for _, args := range [][]string{
 		{"revert", "web-07"},
 		{"revert", "web-07", "--to", "3", "--trial", "--no-trial", "--auto-approve"},
-		{"revert", "web-07", "--to", "3", "-o", "json"},
 		{"revert", "web-07", "--to", "3", "--dry-run", "--no-content", "--show-secrets"},
 		{"revert", "web-07", "--to", "3", "--dry-run", "--show-content"},
 	} {

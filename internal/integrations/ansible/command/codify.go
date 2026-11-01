@@ -344,6 +344,11 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 			return usagef("%s already exists: give a new file to --out", ca.out)
 		}
 	}
+	if ca.write && !ca.autoApprove && !a.opts.StdinIsTerminal() {
+		// Before any work: the approval is asked on a terminal, and
+		// reading it from a pipe could wait for ever.
+		return usagef("--write asks for approval and there is no terminal to ask on: give --auto-approve, or --out FILE to write a patch to review")
+	}
 	var vault func([]byte) (string, error)
 	if ca.withSecrets {
 		// The password that decrypts the project's Vault values encrypts

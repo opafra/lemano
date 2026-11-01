@@ -17,9 +17,11 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/client"
 	"github.com/opafra/lemano/internal/encode"
 	"github.com/opafra/lemano/internal/integrations/ansible"
+	"github.com/opafra/lemano/internal/term"
 )
 
 // Exit codes. They are the codes lemano itself uses.
@@ -36,6 +38,9 @@ const (
 	// ExitChanged: with check --detailed-exitcode, something is drifted,
 	// missing or forgotten.
 	ExitChanged = 8
+	// ExitConfirmation: lemano revert (run for a host of an inventory)
+	// would write and nobody can approve it.
+	ExitConfirmation = 9
 	// ExitInterrupted: the command was interrupted, as 128 plus SIGINT.
 	ExitInterrupted = 130
 )
@@ -48,6 +53,9 @@ type Options struct {
 	Stdout, Stderr io.Writer
 	// Stdin is read by credential get.
 	Stdin io.Reader
+	// StdinIsTerminal reports whether Stdin is a terminal someone can
+	// answer on; nil means checking Stdin itself.
+	StdinIsTerminal func() bool
 	// Import runs an import; nil means [RunImport].
 	Import func(ctx context.Context, req ImportRequest) (*ImportResponse, error)
 	// NewClient makes the client record uses; nil means a local client
@@ -107,18 +115,58 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		code = ExitUsage
 	}
 	var ee *exitError
-	if !errors.As(err, &ee) || ee.msg != "" {
+	reported := errors.As(err, &ee) && ee.msg == ""
+	switch {
+	case reported:
+		// Already reported by the command, in its output.
+	case encode.WantsJSON(args):
+		// One JSON object on standard error, instead of the line "error:".
+		_ = encode.WriteError(opts.Stderr, errorBody(err, code))
+	default:
 		_, _ = fmt.Fprintf(opts.Stderr, "error: %s\n", err)
-	}
-	if code == ExitUsage {
-		_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano ansible --help' for usage.")
+		if code == ExitUsage {
+			_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano ansible --help' for usage.")
+		}
 	}
 	return code
+}
+
+// errorBody describes a failure for the error object of -o json.
+func errorBody(err error, code int) encode.ErrorBody {
+	b := encode.ErrorBody{Message: err.Error(), ExitCode: code}
+	var ae *v1alpha1.Error
+	switch {
+	case errors.As(err, &ae):
+		b.Reason, b.Target = string(ae.Reason), ae.Target
+	case code == ExitUsage:
+		b.Reason = string(v1alpha1.ReasonInvalid)
+	case code == ExitPartial:
+		b.Reason = string(v1alpha1.ReasonPartial)
+	case code == ExitConfirmation:
+		b.Reason = string(v1alpha1.ReasonConfirmationRequired)
+	case code == ExitInterrupted:
+		b.Reason = string(v1alpha1.ReasonCanceled)
+	default:
+		b.Reason = string(v1alpha1.ReasonInternal)
+	}
+	if code == ExitUsage {
+		b.Hint = "Run 'lemano ansible --help' for usage."
+	}
+	return b
 }
 
 type app struct {
 	opts    Options
 	started bool
+}
+
+// stdinIsTerminal reports whether there is a terminal to ask on.
+func (a *app) stdinIsTerminal() bool {
+	if a.opts.StdinIsTerminal != nil {
+		return a.opts.StdinIsTerminal()
+	}
+	f, isFile := a.opts.Stdin.(*os.File)
+	return isFile && term.IsTerminal(f)
 }
 
 func (a *app) rootCommand() *cobra.Command {

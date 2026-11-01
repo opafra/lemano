@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/encode"
 )
 
 // The questions a revert asks, and the only answer that approves.
@@ -35,6 +36,7 @@ func (a *app) revertCommand() *cobra.Command {
 		noTrial     bool
 		noContent   bool
 		showSecrets bool
+		approveCmd  string
 	)
 	cmd := &cobra.Command{
 		Use:   "revert NAME --to SEQ [PATH...] [--sysctl KEY]...",
@@ -69,8 +71,11 @@ the files that set it.
 
 Then it asks: "` + revertQuestion + `"
 Any other answer cancels (exit code 1). --auto-approve skips the question;
---dry-run shows the preview and stops. Without a terminal to ask on and
-without --auto-approve, the command refuses before connecting.
+--dry-run shows the preview and stops. Without a terminal to ask on, or
+with -o json or -o yaml, and without --auto-approve, the command shows the
+same preview as --dry-run, writes nothing and records nothing, and fails
+with exit code 9 (ConfirmationRequired); its error holds the command that
+approves the changes shown: yours plus --auto-approve.
 
 Each file is written to a temporary file beside it, with its final mode
 from the start, checked (sshd -t for sshd's configuration, visudo -c for
@@ -113,12 +118,11 @@ files the login owns are reverted, and kernel parameters are not; the rest
 is listed with the reason.
 
 Exit codes: 0 when every change was applied (or with --dry-run, or when
-nothing differs); 1 when the revert is cancelled or a trial is not kept; 2
-without a terminal to ask on; 3 when the fresh login of a trial failed (the
-change is undone); 7 when a change was not applied (a file changed
-since the preview, a failed check). With -o json or -o yaml, give
---auto-approve or --dry-run: the questions are asked only on the text
-output.`,
+nothing differs); 1 when the revert is cancelled or a trial is not kept; 3
+when the fresh login of a trial failed (the change is undone); 7 when a
+change was not applied (a file changed since the preview, a failed
+check); 9 when there is nobody to approve it (see above). The questions
+are asked only on the text output, at a terminal.`,
 		Example: `  lemano revert web-07 --to 12 --dry-run
   lemano revert web-07 --to 12 /etc/nginx/nginx.conf
   lemano revert web-07 --to 12 --sysctl net.ipv4.ip_forward
@@ -154,12 +158,11 @@ output.`,
 				req.Trial, req.TrialWindow = v1alpha1.TrialOn, trial
 			}
 			tty := a.opts.StdinIsTerminal()
-			switch {
-			case req.DryRun:
-			case output != outputTable && !autoApprove:
-				return usagef("with -o %s, give --auto-approve or --dry-run: the question is asked only on the text output", output)
-			case !autoApprove && !tty:
-				return usagef("a revert asks for approval and there is no terminal to ask on; check it with --dry-run, then rerun with --auto-approve")
+			// Nobody to ask: the same preview as --dry-run, then a failure
+			// that says how to approve it.
+			confirm := !req.DryRun && !autoApprove && (output != outputTable || !tty)
+			if confirm {
+				req.DryRun = true
 			}
 			c, err := a.getClient()
 			if err != nil {
@@ -182,6 +185,9 @@ output.`,
 			if err != nil {
 				return err
 			}
+			if confirm && resp != nil && resp.Plan != nil && resp.Plan.Pending() > 0 {
+				return confirmationRequired(resp.Plan, approveCommand(a.args, approveCmd))
+			}
 			return revertOutcome(resp)
 		},
 	}
@@ -199,8 +205,42 @@ output.`,
 	f.StringArrayVar(&req.Reloads, "reload", nil, "a service to reload after a successful write, such as sshd (repeatable)")
 	f.BoolVar(&noContent, "no-content", false, "do not show what changes in files, only that their content changes")
 	f.BoolVar(&showSecrets, "show-secrets", false, "also show the content of files that only some users can read or that look like they hold secrets")
+	// A program that runs revert for the user (lemano ansible revert) says
+	// what command approves, for it is not this one.
+	f.StringVar(&approveCmd, "approve-command", "", "")
+	_ = f.MarkHidden("approve-command")
 	addOutputFlag(cmd, &output)
 	return cmd
+}
+
+// confirmationRequired is the failure of a revert that has a plan to
+// apply and nobody to approve it.
+func confirmationRequired(p *v1alpha1.RevertPlan, command string) error {
+	h := "this command applies the changes shown above; run it to approve them: " + command
+	if p.Trial != nil {
+		h += " (the revert runs as a trial: add --auto-confirm to keep the changes once the fresh login worked, or --no-trial)"
+	}
+	return &hintedError{
+		err: &v1alpha1.Error{
+			Reason:  v1alpha1.ReasonConfirmationRequired,
+			Message: fmt.Sprintf("the revert of %s to generation %d needs approval and there is no one to ask: nothing was written", p.Target, p.To),
+			Target:  p.Target,
+		},
+		hint: h,
+	}
+}
+
+// approveCommand is the command line that approves a revert: the user's
+// arguments plus --auto-approve, or the command a wrapping program gave.
+func approveCommand(args []string, given string) string {
+	if given != "" {
+		return given
+	}
+	words := []string{"lemano"}
+	for _, a := range args {
+		words = append(words, encode.ShellQuote(a))
+	}
+	return strings.Join(append(words, "--auto-approve"), " ")
 }
 
 // revertUI shows a revert's plan and asks its questions on the text
@@ -494,7 +534,7 @@ func valueText(v string) string {
 func revertOutcome(resp *v1alpha1.RevertResponse) error {
 	switch {
 	case resp.Cancelled:
-		return &exitError{code: ExitError, msg: "revert cancelled"}
+		return &exitError{code: ExitError, msg: "revert cancelled", reason: v1alpha1.ReasonCanceled}
 	case !resp.Written:
 		return nil
 	}

@@ -83,7 +83,7 @@ command from a systemd timer or cron at the target's interval.`,
 			} else if err := printDiscover(cmd, resp); err != nil {
 				return err
 			}
-			return discoverFailures(cmd, resp, detailed)
+			return discoverFailures(cmd, resp, detailed, output == outputJSON)
 		},
 	}
 	f := cmd.Flags()
@@ -202,15 +202,23 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 // part on standard error, and returns the highest exit code among them.
 // With detailed, a run that failed nowhere exits ExitChanged when it wrote
 // a generation: a failure always takes precedence.
-func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detailed bool) error {
+//
+// With json (-o json), the document on standard output holds each
+// target's error and gaps, and standard error holds the one error object
+// instead of the lines.
+func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detailed, json bool) error {
 	code := ExitOK
 	written := false
+	var failed, partial []v1alpha1.DiscoverResult
 	for _, r := range resp.Results {
 		written = written || r.Generation != nil
 		if r.Result == v1alpha1.PassPartial && r.Error == nil {
-			for _, e := range r.Errors {
-				if !e.Expected {
-					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+			partial = append(partial, r)
+			if !json {
+				for _, e := range r.Errors {
+					if !e.Expected {
+						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+					}
 				}
 			}
 			code = max(code, ExitPartial)
@@ -218,7 +226,10 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detai
 		if r.Error == nil {
 			continue
 		}
-		printError(cmd.ErrOrStderr(), r.Target+": ", r.Error)
+		failed = append(failed, r)
+		if !json {
+			printError(cmd.ErrOrStderr(), r.Target+": ", r.Error)
+		}
 		code = max(code, codeFor(r.Error.Reason))
 	}
 	if code == ExitOK && detailed && written {
@@ -227,5 +238,32 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detai
 	if code == ExitOK {
 		return nil
 	}
+	if json && code != ExitChanged {
+		return discoverJSONFailure(code, failed, partial)
+	}
 	return &exitError{code: code}
+}
+
+// discoverJSONFailure is the failure of a discover with -o json: the
+// error of the target that failed, or a count when several did.
+func discoverJSONFailure(code int, failed, partial []v1alpha1.DiscoverResult) error {
+	switch {
+	case len(failed) == 1 && len(partial) == 0:
+		e := failed[0].Error
+		return &exitError{code: code, msg: failed[0].Target + ": " + e.Message, reason: e.Reason, target: failed[0].Target, hint: hint(withTarget(e, failed[0].Target))}
+	case len(failed) > 0:
+		return &exitError{code: code, msg: fmt.Sprintf("%d of the targets failed and %d were read only in part: see the error of each in the results", len(failed), len(partial)),
+			reason: reasonForCode(code)}
+	}
+	return &exitError{code: code, msg: fmt.Sprintf("%d target(s) were read only in part: see the errors of each in the results", len(partial)),
+		reason: v1alpha1.ReasonPartial}
+}
+
+// withTarget returns e naming target, for its hint.
+func withTarget(e *v1alpha1.Error, target string) *v1alpha1.Error {
+	c := *e
+	if c.Target == "" {
+		c.Target = target
+	}
+	return &c
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/encode"
 )
 
 // Exit codes. When several targets fail for different reasons, the
@@ -40,9 +41,13 @@ const (
 	ExitPartial = 7
 	// ExitChanged: with --detailed-exitcode, discover wrote at least one
 	// generation and nothing failed, or summary found a target that
-	// needs attention. Any failure (1 to 7, 130) takes
+	// needs attention. Any failure (1 to 7, 9, 130) takes
 	// precedence, so a change never hides one.
 	ExitChanged = 8
+	// ExitConfirmation: a revert would write and nobody can approve it: it
+	// showed its plan, wrote nothing, and the hint holds the command that
+	// approves it.
+	ExitConfirmation = 9
 	// ExitInterrupted: the command was interrupted (Ctrl-C), as 128 plus
 	// SIGINT.
 	ExitInterrupted = 130
@@ -64,6 +69,10 @@ func codeFor(r v1alpha1.Reason) int {
 		return ExitLock
 	case v1alpha1.ReasonIntegrity:
 		return ExitIntegrity
+	case v1alpha1.ReasonPartial:
+		return ExitPartial
+	case v1alpha1.ReasonConfirmationRequired:
+		return ExitConfirmation
 	case v1alpha1.ReasonCanceled:
 		return ExitInterrupted
 	default:
@@ -85,9 +94,47 @@ func usagef(format string, args ...any) error {
 type exitError struct {
 	code int
 	msg  string
+	// reason, if not empty, is the reason of the error object of -o json;
+	// otherwise it follows from the code.
+	reason v1alpha1.Reason
+	// target and hint complete the error object of -o json.
+	target, hint string
 }
 
 func (e *exitError) Error() string { return e.msg }
+
+// hintedError is an error with a hint of its own: what to run next.
+type hintedError struct {
+	err  error
+	hint string
+}
+
+func (e *hintedError) Error() string { return e.err.Error() }
+func (e *hintedError) Unwrap() error { return e.err }
+
+// reasonForCode is the reason of a failure that has an exit code and no
+// API error.
+func reasonForCode(code int) v1alpha1.Reason {
+	switch code {
+	case ExitUsage:
+		return v1alpha1.ReasonInvalid
+	case ExitConnection:
+		return v1alpha1.ReasonUnreachable
+	case ExitIdentity:
+		return v1alpha1.ReasonIdentityChanged
+	case ExitLock:
+		return v1alpha1.ReasonLockHeld
+	case ExitIntegrity:
+		return v1alpha1.ReasonIntegrity
+	case ExitPartial:
+		return v1alpha1.ReasonPartial
+	case ExitConfirmation:
+		return v1alpha1.ReasonConfirmationRequired
+	case ExitInterrupted:
+		return v1alpha1.ReasonCanceled
+	}
+	return v1alpha1.ReasonInternal
+}
 
 // exitCode returns the code for an error a command returned.
 func exitCode(err error) int {
@@ -128,13 +175,55 @@ func hint(e *v1alpha1.Error) string {
 	return ""
 }
 
+// hintOf returns the hint of an error: its own, else the one its reason
+// calls for, or "".
+func hintOf(err error) string {
+	var he *hintedError
+	if errors.As(err, &he) {
+		return he.hint
+	}
+	var ee *exitError
+	if errors.As(err, &ee) && ee.hint != "" {
+		return ee.hint
+	}
+	var ae *v1alpha1.Error
+	if errors.As(err, &ae) {
+		return hint(ae)
+	}
+	return ""
+}
+
 // printError writes an error to w, with a hint when there is one.
 func printError(w io.Writer, prefix string, err error) {
 	_, _ = fmt.Fprintf(w, "error: %s%s\n", prefix, err)
-	var ae *v1alpha1.Error
-	if errors.As(err, &ae) {
-		if h := hint(ae); h != "" {
-			_, _ = fmt.Fprintf(w, "hint: %s\n", h)
-		}
+	if h := hintOf(err); h != "" {
+		_, _ = fmt.Fprintf(w, "hint: %s\n", h)
 	}
+}
+
+// errorBody describes a failure for the error object of -o json.
+func errorBody(err error, code int) encode.ErrorBody {
+	b := encode.ErrorBody{Message: err.Error(), ExitCode: code, Hint: hintOf(err)}
+	var ee *exitError
+	var ae *v1alpha1.Error
+	switch {
+	case errors.As(err, &ee) && ee.reason != "":
+		b.Reason = string(ee.reason)
+	case errors.As(err, &ee):
+		b.Reason = string(reasonForCode(code))
+	case errors.As(err, &ae):
+		b.Reason = string(ae.Reason)
+	default:
+		b.Reason = string(reasonForCode(code))
+	}
+	if errors.As(err, &ae) {
+		b.Target = ae.Target
+	}
+	if ee != nil && ee.target != "" {
+		b.Target = ee.target
+	}
+	if code == ExitUsage && b.Hint == "" {
+		b.Hint = "Run 'lemano --help' for usage."
+	}
+	return b
 }

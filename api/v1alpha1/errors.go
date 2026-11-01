@@ -44,6 +44,13 @@ const (
 	ReasonIntegrity Reason = "Integrity"
 	// ReasonCanceled: the request was interrupted.
 	ReasonCanceled Reason = "Canceled"
+	// ReasonConfirmationRequired: the command would write on a server,
+	// there is nobody to approve it, and it showed what it would do
+	// without writing anything.
+	ReasonConfirmationRequired Reason = "ConfirmationRequired"
+	// ReasonPartial: the command completed but did not do everything it
+	// was asked, such as a revert in which a change was not applied.
+	ReasonPartial Reason = "Partial"
 	// ReasonInternal: anything else.
 	ReasonInternal Reason = "Internal"
 )

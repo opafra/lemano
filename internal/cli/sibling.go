@@ -10,6 +10,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/opafra/lemano/internal/encode"
 	"github.com/opafra/lemano/internal/sibling"
 )
 
@@ -53,9 +54,18 @@ func (a *app) runSibling(name string, args []string) int {
 		}
 	}
 	var nf *sibling.NotFoundError
+	json := encode.WantsJSON(args)
 	if errors.As(err, &nf) {
+		if json {
+			_ = encode.WriteError(a.opts.Stderr, errorBody(usagef("unknown command %q: %s", name, nf), ExitUsage))
+			return ExitUsage
+		}
 		_, _ = fmt.Fprintf(a.opts.Stderr, "error: unknown command %q: %s\nRun 'lemano --help' for usage.\n", name, nf)
 		return ExitUsage
+	}
+	if json {
+		_ = encode.WriteError(a.opts.Stderr, errorBody(err, ExitError))
+		return ExitError
 	}
 	printError(a.opts.Stderr, "", err)
 	return ExitError

@@ -129,6 +129,9 @@ func (a *app) vaultPassword(file string) ([]byte, error) {
 		read = term.ReadPassword
 	}
 	pw, err := read("New vault password: ")
+	if errors.Is(err, term.ErrNoTerminal) {
+		return nil, usagef("no terminal to ask the vault password on: give --vault-password-file FILE")
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%w: give --vault-password-file", err)
 	}
