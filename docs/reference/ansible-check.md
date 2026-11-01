@@ -131,7 +131,7 @@ the `not listed` line.
 | Kind | Listed when |
 |---|---|
 | Package | installed by hand, not as a dependency, not with the system, and not a library: a package of priority `required`, `important` or `standard`, one the Debian installer's list names, or one that dnf's first transaction installed came with the system; a package of the `libs` or `oldlibs` section (Debian family) is a library |
-| File | in `/etc`, not a folder, and changed from its package's copy or owned by no package; files the system writes for itself (account databases, `hostname`, `resolv.conf`, links of `alternatives`, units enabled under `/etc/systemd`, certificates, host keys) and files other kinds hold (sudoers, cron and sysctl files) are left out |
+| File | in `/etc`, `/usr/local/bin` or `/usr/local/sbin`, not a folder, and changed from its package's copy or owned by no package; files the system writes for itself (account databases, `hostname`, `resolv.conf`, links of `alternatives`, units enabled under `/etc/systemd`, certificates, host keys) and files other kinds hold (sudoers, cron and sysctl files, ufw's `user.rules`, `user6.rules` and `ufw.conf`) are left out |
 | Service | its unit file, or a drop-in that overrides it, is under `/etc/systemd/system` (written on the host); enabling a unit does not count |
 | User | a person's account, or a system account with a login shell; never root |
 | Group | it has members |
@@ -140,7 +140,7 @@ the `not listed` line.
 | Cron | an entry of a user's crontab, or of a file owned by no package or changed from its package's copy |
 | FirewallRule | a ufw rule, or a rule of a firewalld zone changed on the host (its file in `/etc/firewalld/zones`); the kernel's live rules are counted, and the configuration files that load them are compared as files |
 | Sysctl | set in `/etc/sysctl.conf` or `/etc/sysctl.d` |
-| Mount | in `/etc/fstab` |
+| Mount | in `/etc/fstab`, and not a file system the machine boots from (`/`, `/boot`, `/boot/efi`, `/efi`); with the host read first, not in an `/etc/fstab` last changed before the first boot |
 | Checkout | always; an `ansible.builtin.git` task with the same `dest` manages it. The files its index tracks belong to it and are not listed; its untracked and ignored files are files like any other |
 
 **Part of the system image.** When the host's first boot is known (the
@@ -273,7 +273,7 @@ as a hint.
 | 0 | The check ran. |
 | 8 | With `--detailed-exitcode`: something is drifted, missing or forgotten. |
 | 2 | Unsafe tasks were refused (add `--allow-unsafe-tasks`), or a usage error. |
-| 7 | A host could not be read or compared (named on the report), or no task ran on it (a play with no task, or whose tasks all skip it): there is nothing to compare it with. |
+| 7 | A host could not be read or compared (named on the report); no task ran on it (a play with no task, or whose tasks all skip it); or its play failed, at the task the report names, so the tasks not reached claim nothing. There is nothing to compare it with: it gets no forgotten list and no coverage. |
 | 3, 4, 5 | As for every command, by the reason the host's pass failed: connection, host identity (an unpinned key that is not in your `known_hosts` files is refused with its fingerprint; give `--accept-new-host-key` to pin it), lock held. A host that failed so has this code instead of 7; the code of the run is the highest of the hosts'. |
 | 1 | Any other failure. |
 

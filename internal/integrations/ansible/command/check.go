@@ -29,6 +29,11 @@ import (
 // check sets it.
 const EnvCheckResults = "LEMANO_ANSIBLE_CHECK_RESULTS"
 
+const (
+	pluginMissingHint = "is the lemano.lemano collection installed? (ansible-galaxy collection install lemano.lemano)"
+	pluginMissingText = "the lemano.lemano.record callback plugin was not found, and nothing was run: " + pluginMissingHint
+)
+
 // CheckRequest is what check-results begin and end read on standard
 // input, as the callback plugin sends it.
 type CheckRequest struct {
@@ -272,6 +277,16 @@ in check mode; it is not meant to be run by hand.`,
 	return cmd
 }
 
+// failedAt names the last task that failed, the one that stopped the host.
+func failedAt(tasks []ansible.TaskResult) string {
+	for i := len(tasks) - 1; i >= 0; i-- {
+		if tasks[i].Failed {
+			return fmt.Sprintf(" at the task %q", tasks[i].Name)
+		}
+	}
+	return ""
+}
+
 // compareRun compares each host with its tasks' results. read holds the
 // fresh pass of each host, by host, when one was taken; a host with none
 // is compared with its target's latest generation. expected are the hosts
@@ -313,6 +328,13 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 		}
 		if h.Unreachable {
 			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Reason: "unreachable: Ansible could not reach it", Cause: "unreachable"})
+			continue
+		}
+		if h.Failed {
+			// The tasks not reached claim nothing: comparing would call what
+			// they manage forgotten.
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Reason: "the play failed" + failedAt(h.Tasks) + ": nothing to compare",
+				Cause: "play failed", Fix: "fix the failure and check again"})
 			continue
 		}
 		if !ranTasks(h.Tasks) {
@@ -539,6 +561,9 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	if err != nil {
 		return nil, err
 	}
+	if found.PluginMissing {
+		return nil, errors.New(pluginMissingText)
+	}
 	if len(found.Findings) > 0 && !ca.allowUnsafe {
 		for _, f := range found.Findings {
 			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: %s: task %q (%s) %s\n", f.Path, f.Name, f.Action, unsafeText(f.Why))
@@ -604,8 +629,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	var req CheckRequest
 	b, err := os.ReadFile(results) //nolint:gosec // the file of this command's own folder
 	if err != nil {
-		return nil, fmt.Errorf("%s exited with status %d and the lemano.lemano.record callback plugin left no results: "+
-			"is the lemano.lemano collection installed? (ansible-galaxy collection install lemano.lemano)", ansible.PlaybookCommand, status)
+		return nil, fmt.Errorf("%s exited with status %d and the lemano.lemano.record callback plugin left no results: %s", ansible.PlaybookCommand, status, pluginMissingHint)
 	}
 	err = json.Unmarshal(b, &req)
 	clear(b)

@@ -95,6 +95,19 @@ def main():
         except Exception:  # an include Ansible itself could not load
             note(task, "notfound")
 
+    # The collections beside a playbook count, as they do in a run. Doubt
+    # (an Ansible that cannot answer) leaves the run to find out.
+    try:
+        from ansible.plugins.loader import callback_loader
+        from ansible.utils.collection_loader import AnsibleCollectionConfig
+
+        AnsibleCollectionConfig.playbook_paths = [os.path.dirname(os.path.abspath(p))
+                                                  for p in req.get("playbooks") or []]
+        if callback_loader.find_plugin("lemano.lemano.record") is None:
+            out["pluginMissing"] = True
+    except Exception:
+        pass
+
     for pb_path in req.get("playbooks") or []:
         pb = Playbook.load(pb_path, variable_manager=variables, loader=loader)
         for play in pb.get_plays():

@@ -42,6 +42,55 @@ func TestCheckWithNoTask(t *testing.T) {
 	}
 }
 
+// A host whose play failed is not compared: the tasks not reached claim
+// nothing, so a comparison would list false forgotten objects. The report
+// names the task and the check exits 7.
+func TestCheckAfterAFailedPlay(t *testing.T) {
+	var ran []string
+	a, out, _ := checkApp(nil, &ran)
+	a.opts.RunPlaybook = func(_ context.Context, _, env []string) (int, error) {
+		for _, e := range env {
+			if v, ok := strings.CutPrefix(e, EnvCheckResults+"="); ok {
+				return 2, os.WriteFile(v, []byte(`{"hosts":[{"host":"web1","failed":true,"tasks":[
+					{"name":"Install","action":"ansible.builtin.package","failed":true,"args":{"name":"x"}}]}]}`), 0o600)
+			}
+		}
+		return 2, nil
+	}
+	err := a.runCheck(checkCmd(), []string{"site.yml", "--no-refresh"})
+	if exitCode(err) != ExitPartial {
+		t.Fatalf("err = %v, want exit %d", err, ExitPartial)
+	}
+	text := out.String()
+	if !strings.Contains(text, `web1: not compared: the play failed at the task "Install"`) {
+		t.Errorf("output:\n%s", text)
+	}
+	if strings.Contains(text, "web1: 0 in sync") || strings.Contains(text, "(coverage") {
+		t.Errorf("a forgotten list or coverage for a failed host:\n%s", text)
+	}
+}
+
+// A missing callback plugin is found before anything runs.
+func TestCheckWithoutThePlugin(t *testing.T) {
+	var ran []string
+	a, _, _ := checkApp(nil, &ran)
+	a.opts.Scan = func(context.Context, ansible.ScanRequest, string) (*ansible.ScanResult, error) {
+		return &ansible.ScanResult{PluginMissing: true, Hosts: []string{"web1"}}, nil
+	}
+	played := false
+	a.opts.RunPlaybook = func(context.Context, []string, []string) (int, error) {
+		played = true
+		return 0, nil
+	}
+	err := a.runCheck(checkCmd(), []string{"site.yml"})
+	if err == nil || !strings.Contains(err.Error(), "ansible-galaxy collection install lemano.lemano") {
+		t.Errorf("err = %v", err)
+	}
+	if played {
+		t.Error("the playbook ran")
+	}
+}
+
 // The check command exits 7 when no task ran on a host.
 func TestCheckCommandWithNoTask(t *testing.T) {
 	var ran []string
