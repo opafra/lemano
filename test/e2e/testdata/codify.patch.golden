@@ -108,13 +108,14 @@ N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
 +  notify: Apply the kernel settings
 --- /dev/null
 +++ b/roles/users/tasks/main.yml
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,30 @@
 +---
 +# Accounts, groups, authorized keys and sudo rules, kept from the servers.
 +- name: Create the groups
 +  ansible.builtin.group:
 +    name: '{{ item.name }}'
 +    gid: '{{ item.gid | default(omit) }}'
++    system: '{{ item.system | default(omit) }}'
 +  loop:
 +    - name: lemcod
 +      gid: 1778
@@ -124,6 +125,7 @@ N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
 +  ansible.builtin.user:
 +    name: '{{ item.name }}'
 +    uid: '{{ item.uid | default(omit) }}'
++    system: '{{ item.system | default(omit) }}'
 +    group: '{{ item.group | default(omit) }}'
 +    groups: '{{ item.groups | default(omit) }}'
 +    append: '{{ item.groups is defined }}'

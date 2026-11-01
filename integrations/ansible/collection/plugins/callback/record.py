@@ -598,6 +598,14 @@ class CallbackModule(CallbackBase):
             self.fail(e)
 
     def v2_playbook_on_stats(self, stats):
+        # A failure a rescue block handled is no failure of the play: the
+        # recap's count of failures says so.
+        for host in list(self.collector.failed):
+            try:
+                if not stats.summarize(host).get("failures"):
+                    self.collector.failed.discard(host)
+            except Exception:  # never stop the play
+                pass
         if self.check:
             self.check_end()
             return

@@ -256,6 +256,12 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 		t.Errorf("the check of a failed play:\n%s", failed.Stdout)
 	}
 
+	// A failure a rescue handled is no failed play.
+	w2.write("rescued.yml", "---\n- name: Rescued\n  hosts: all\n  tasks:\n    - name: Try\n      block:\n        - name: Fail\n          ansible.builtin.fail:\n            msg: stopped\n      rescue:\n        - name: Go on\n          ansible.builtin.package:\n            name: lemano-demo\n")
+	if rescued := e2.expect(0, "ansible", "check", filepath.Join(w2.dir, "rescued.yml"), "-i", hosts2, "--no-refresh"); strings.Contains(rescued.Stdout, "the play failed") {
+		t.Errorf("the check of a rescued play:\n%s", rescued.Stdout)
+	}
+
 	// Without the collection, the check says so before anything runs.
 	w2.write("nocoll.cfg", "[defaults]\ncollections_path = /usr/share/ansible/collections\n")
 	e2.setenv("ANSIBLE_CONFIG", filepath.Join(w2.dir, "nocoll.cfg"))

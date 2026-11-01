@@ -103,7 +103,11 @@ printf 'legacy on\n' >>%[1]s/legacy.conf`, linesDir))
 			t.Fatalf("git apply: %v\n%s", err, b)
 		}
 	}
-	wr := e.expect(0, "ansible", "codify", site, "-i", inv, "--limit", "rec", "--no-refresh", "--write", "--auto-approve")
+	// Only these two: a hidden file also forgotten on the host would become
+	// a variable to define, and the check of a play stopped there compares
+	// nothing.
+	wr := e.expect(0, "ansible", "codify", site, "-i", inv, "--limit", "rec", "--no-refresh", "--write", "--auto-approve",
+		"--only", "File/"+linesDir+"/app.conf", "--only", "File/"+linesDir+"/legacy.conf")
 	t.Logf("lemano ansible codify --write:\n%s", wr.Stdout)
 
 	// The host against the edited project: both files are in sync.
