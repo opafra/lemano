@@ -8,6 +8,7 @@ package encode
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -24,23 +25,118 @@ const (
 	YAML  = "yaml"
 )
 
-// Object writes v as JSON or YAML. Both use the JSON field names; YAML is
-// converted from the JSON, so both show the same fields.
+// FormatVersion is the version of the documents the commands print with
+// -o json or -o yaml, and of the error object. Its minor number grows
+// when fields are added; its major number when a field is removed or
+// changes meaning, so a reader checks the major number.
+const FormatVersion = "1.0"
+
+// Object writes v as a document in JSON or YAML. Both use the JSON field
+// names; YAML is converted from the JSON, so both show the same fields.
+// A document is a JSON object that carries formatVersion as its first
+// member; v supplies its own when it has one first. A value that is not
+// an object (an array, a string) cannot take it and is refused, so that
+// no command prints a document without a version.
 func Object(w io.Writer, format string, v any) error {
-	b, err := json.MarshalIndent(v, "", "  ")
+	raw, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("encode output: %w", err)
 	}
-	if format == JSON {
-		_, err = w.Write(append(b, '\n'))
+	raw, err = withFormatVersion(raw)
+	if err != nil {
 		return err
 	}
-	y, err := jsonToYAML(b)
+	var b bytes.Buffer
+	if err := json.Indent(&b, raw, "", "  "); err != nil {
+		return fmt.Errorf("encode output: %w", err)
+	}
+	if format == JSON {
+		b.WriteByte('\n')
+		_, err = w.Write(b.Bytes())
+		return err
+	}
+	y, err := jsonToYAML(b.Bytes())
 	if err != nil {
 		return err
 	}
 	_, err = w.Write(y)
 	return err
+}
+
+// withFormatVersion puts formatVersion first in the JSON object raw,
+// unless raw has it first already.
+func withFormatVersion(raw []byte) ([]byte, error) {
+	if len(raw) < 2 || raw[0] != '{' {
+		return nil, errors.New("encode output: a document must be a JSON object, to carry formatVersion")
+	}
+	if bytes.HasPrefix(raw, []byte(`{"formatVersion":`)) {
+		return raw, nil
+	}
+	head := []byte(`{"formatVersion":"` + FormatVersion + `"`)
+	if raw[1] == '}' {
+		return append(head, '}'), nil
+	}
+	head = append(head, ',')
+	return append(head, raw[1:]...), nil
+}
+
+// ErrorBody is what the error object of -o json holds.
+type ErrorBody struct {
+	// Reason is the Reason of the API ("LockHeld", "Invalid", ...).
+	Reason string `json:"reason"`
+	// ExitCode is the exit code of the command.
+	ExitCode int `json:"exitCode"`
+	// Message explains the failure to people; it never holds a secret.
+	Message string `json:"message"`
+	// Hint is what the operator can do about it.
+	Hint string `json:"hint,omitempty"`
+	// Target is the target concerned.
+	Target string `json:"target,omitempty"`
+}
+
+// WriteError writes the error object of -o json to w, as one line:
+// {"formatVersion":"1.0","error":{...}}.
+func WriteError(w io.Writer, e ErrorBody) error {
+	doc := struct {
+		FormatVersion string    `json:"formatVersion"`
+		Error         ErrorBody `json:"error"`
+	}{FormatVersion: FormatVersion, Error: e}
+	b, err := json.Marshal(doc)
+	if err != nil {
+		return fmt.Errorf("encode error: %w", err)
+	}
+	_, err = w.Write(append(b, '\n'))
+	return err
+}
+
+// ShellQuote quotes s for a POSIX shell when it needs quoting, for the
+// commands that hints print.
+func ShellQuote(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@%+=:,./-") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// WantsJSON reports whether a command line asks for -o json: -o or
+// --output with the value json, in any form pflag reads (-o json, -ojson,
+// -o=json, --output json, --output=json). It reads the arguments
+// themselves, so that a failure before the command ran (an unknown flag)
+// still answers in JSON. Arguments after "--" are not flags.
+func WantsJSON(args []string) bool {
+	for i, a := range args {
+		switch {
+		case a == "--":
+			return false
+		case a == "-o" || a == "--output":
+			if i+1 < len(args) && args[i+1] == JSON {
+				return true
+			}
+		case a == "-o=json" || a == "-ojson" || a == "--output=json":
+			return true
+		}
+	}
+	return false
 }
 
 // jsonToYAML converts a JSON document to block-style YAML, keeping the
