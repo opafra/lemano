@@ -1,0 +1,102 @@
+# Commands
+
+## Contents
+
+- Global flags
+- Commands that read the store only
+- Commands that connect to a server
+- Commands that write on a server
+- Commands that change the store, a pin or a lock
+- Selecting targets
+- Where to read more
+
+## Global flags
+
+These go before or after the command, except for `lemano ansible`,
+which takes its own flags after `ansible`.
+
+| Flag | Meaning |
+|---|---|
+| `--store PATH` | The store file. Default: `$LEMANO_STORE`, else `$XDG_DATA_HOME/lemano/lemano.db`. |
+| `--log-level LEVEL` | `debug`, `info`, `warn` (default) or `error`, on stderr. |
+| `--ssh-config FILE` | The ssh configuration to read settings from, or `none`. |
+| `--password-prompt`, `--sudo-password-prompt` | Ask on a terminal. Do not use without a terminal. |
+
+`-o json` (or `-o yaml`) is on every command that prints a document. The
+default is a table or text for people. `summary` also takes `-o text` and
+`-o prometheus`.
+
+## Commands that read the store only (no connection, nothing written but `--out`)
+
+| Command | Use |
+|---|---|
+| `lemano summary [NAME...] [-l SELECTOR] [--since 24h\|baseline] [-o json] [--out FILE] [--detailed-exitcode]` | What changed, who changed it, what needs attention. |
+| `lemano history NAME [--passes] [-o json]` | Generations, passes, blind windows. |
+| `lemano diff NAME SEQ_A SEQ_B [--no-content] [-o json]` | Field-level changes between two generations, with attribution. |
+| `lemano diff NAME --baseline [SEQ] [-o json]` | Each object as in sync, changed, added or missing against the baseline. |
+| `lemano get targets [-l SELECTOR] [-o json]` | Targets and their last pass. |
+| `lemano get target NAME [-o json]` | One target, with conditions and schedule. |
+| `lemano get objects NAME [--kind KIND] [--generation N] [--flagged] [-o json]` | The objects of a generation. |
+| `lemano baseline NAME --show` | Show the baseline without changing it. |
+| `lemano verify NAME [-o json]` | Walk the hash chain. Exit 6 on a break. |
+| `lemano version [-o json]` | Versions of Lemano and its formats. |
+| `lemano secret list [-o json]` | Names of stored secrets, never values. |
+
+`diff` shows what changed in a file only when the file is a text file every
+user can read and does not look like it holds secrets. `--no-content`
+shows none. `--show-secrets` widens it: see the rules in SKILL.md.
+
+## Commands that connect to a server (write the local store, never the server)
+
+| Command | Use |
+|---|---|
+| `lemano discover [NAME...] [-l SELECTOR] [-f PATH] [--accept-new-host-key] [--full-package-check] [--parallel N] [--detailed-exitcode] [-o json]` | Read the servers and record a generation when something counted changed. Names and `-l` cannot be combined. `-f` is a target file or a folder of them (default the current folder). |
+| `lemano ansible discover [-i INVENTORY]... [HOST]... [--limit PATTERN] [--accept-new-host-key] [discover flags]` | The same for the hosts of an Ansible inventory. |
+| `lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN] [--no-refresh] [--allow-unsafe-tasks] [--accept-new-host-key] [--detailed-exitcode] [--all-files] [-o json]` | Reads the hosts, then runs the playbook in check mode. |
+| `lemano ansible codify PLAYBOOK... [--only NAME] [--skip NAME] [--out FILE] [--no-refresh] [--accept-new-host-key] ...` | Proposes edits to the roles. Writes only with `--out` (a patch file) or `--write` (in place). |
+| `lemano ansible export --out DIR [-i INVENTORY]... [--limit PATTERN] [--all] [--pin-versions] [--no-refresh] [--accept-new-host-key] [-o json]` | Writes an Ansible project into a new or empty folder. |
+
+`--detailed-exitcode` makes exit 8 mean "something changed" or "needs
+attention". Without it, 0 is returned whatever was found.
+
+## Commands that write on a server
+
+| Command | Use |
+|---|---|
+| `lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added] [--dry-run] [--reload NAME]... [-o json]` | Puts files and kernel parameters back. Read [revert.md](revert.md) first. |
+| `lemano ansible revert [-i INVENTORY]... HOST --to SEQ ...` | The same, for a host of an Ansible inventory; every flag goes to `lemano revert`. |
+
+## Commands that change the store, a pin or a lock
+
+All of them need the human's request or approval (see SKILL.md).
+
+| Command | Effect |
+|---|---|
+| `lemano init` | Creates the store and its key file. Never replaces either. |
+| `lemano baseline NAME [SEQ]` | Sets the baseline. |
+| `lemano target rekey NAME --fingerprint SHA256:... [--jump host:port]` | Pins a new host key. |
+| `lemano target confirm-identity NAME` | Accepts a new machine identity. |
+| `lemano target end-trial NAME --undo\|--keep [--trial ID]` | Finishes a trial left on a host (writes on the host). |
+| `lemano unlock NAME --force` | Releases a lock. |
+| `lemano secret set NAME [--from-stdin]`, `lemano secret delete NAME` | Stores or removes a secret. |
+
+## Selecting targets
+
+A name selects one target. `-l key=value,key2=value2` selects by label; all
+pairs must match. Labels include `os`, `os.version`, `family` and `arch`,
+set from what Lemano read. Names and `-l` are never combined.
+
+## Where to read more
+
+Every command has a generated page with all its flags, in
+[docs/reference/cli](https://github.com/opafra/lemano/tree/main/docs/reference/cli):
+[discover](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_discover.md),
+[summary](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_summary.md),
+[diff](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_diff.md),
+[history](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_history.md),
+[get](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_get.md),
+[revert](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_revert.md),
+[ansible check](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_ansible_check.md),
+[ansible codify](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_ansible_codify.md)
+and the
+[index](https://github.com/opafra/lemano/blob/main/docs/reference/cli/index.md).
