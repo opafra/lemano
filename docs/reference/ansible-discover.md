@@ -23,9 +23,14 @@ were made by [recording the runs](../guides/recording-ansible-runs.md).
    password references from the inventory; name, labels and discovery
    settings from the host's Lemano target when it has one. A host with no
    target gets one.
-3. Checks host keys as recording does: a host Lemano has never pinned is
-   checked against your `known_hosts` files when they have it, else
-   pinned on first sight. A changed key is always refused.
+3. Checks host keys: a host Lemano has never pinned is checked against
+   your `known_hosts` files when they have it. A host that neither has is
+   refused: reason `HostKeyUnknown`, exit code 4, with its fingerprint;
+   the other hosts are read all the same. Check the fingerprint with the
+   host's administrator, then give `--accept-new-host-key` to pin it. A
+   changed key is always refused. (Recording a playbook run pins on
+   first sight instead, since a run cannot stop to ask; see
+   [`record`](ansible-record.md#host-keys).)
 4. Runs `lemano discover -f FOLDER` from the folder of this program, with
    the target names and every other flag you gave. Its output, `-o json`
    and exit codes are this command's.

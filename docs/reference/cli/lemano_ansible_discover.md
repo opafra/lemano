@@ -14,8 +14,9 @@ inventory. A host with no Lemano target gets one. Every other flag goes to
 lemano discover, whose output and exit code are this command's.
 
 A host key Lemano has not pinned is checked against your known_hosts
-files when they have the host, else pinned on first sight; a changed key
-is always refused.
+files when they have the host. A host that neither has is refused (exit
+code 4, with its fingerprint): check the fingerprint, then give
+--accept-new-host-key to pin it. A changed key is always refused.
 ```
 
 ## Synopsis

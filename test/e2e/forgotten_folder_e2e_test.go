@@ -45,7 +45,7 @@ printf 'DB_PASSWORD=%[2]s\n' >%[1]s/.env && chmod 0644 %[1]s/.env`, bulkDir, mar
 	w.write("one.yml", "- hosts: rec\n  gather_facts: false\n  tasks:\n    - name: Read the hostname\n      ansible.builtin.stat:\n        path: /etc/hostname\n")
 	w.write("empty.yml", "- hosts: rec\n  gather_facts: false\n  tasks: []\n")
 
-	r := e.expect(0, "ansible", "check", filepath.Join(w.dir, "one.yml"), "-i", inv)
+	r := e.expect(0, "ansible", "check", "--accept-new-host-key", filepath.Join(w.dir, "one.yml"), "-i", inv)
 	t.Logf("lemano ansible check one.yml:\n%s", r.Stdout)
 	if strings.Contains(r.Stdout+r.Stderr, marker) {
 		t.Error("the check shows the content of the environment file")

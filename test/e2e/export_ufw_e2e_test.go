@@ -57,7 +57,7 @@ func TestAnsibleExportUfw(t *testing.T) {
 	w := newRecordWorld(t, e, fmt.Sprintf("all:\n  vars:\n    ansible_user: lemano\n    ansible_ssh_private_key_file: %s\n  hosts:\n    rec:\n      ansible_host: %s\n",
 		key, h.target.Host))
 	inv := filepath.Join(w.dir, "hosts.yml")
-	e.expect(0, "ansible", "discover", "-i", inv, "rec")
+	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv, "rec")
 	w.write("vault-pass", "correct horse battery staple\n")
 	pw := filepath.Join(w.dir, "vault-pass")
 	out := filepath.Join(w.dir, "exported")

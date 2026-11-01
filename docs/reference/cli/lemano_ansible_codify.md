@@ -34,6 +34,8 @@ Flags:
                              else asked without echo)
       --allow-unsafe-tasks   run the playbook even when tasks run for real in check mode
       --no-refresh           compare with each host's latest generation, without a new pass
+      --accept-new-host-key  pin the key of a host that has none pinned and is not in your
+                             known_hosts files (without it, such a host is refused)
 
 Every other flag goes to ansible-playbook (-e, --vault-password-file,
 -u and the like).

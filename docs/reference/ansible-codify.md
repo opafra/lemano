@@ -183,3 +183,4 @@ nor reported.
 | 1 | An error, including a project that fails `--syntax-check` after the edits |
 | 2 | Unsafe tasks refused, a usage error, an existing `--out` file, or the edits not approved |
 | 7 | A host could not be read or compared |
+| 3, 4, 5 | As for `lemano ansible check`: by the reason a host's fresh reading failed, 4 for a host key that is not pinned (give `--accept-new-host-key`) or changed |

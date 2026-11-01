@@ -138,7 +138,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	}
 	w := newRecordWorld(t, e, inventory(src.target.Host))
 	inv := filepath.Join(w.dir, "hosts.yml")
-	e.expect(0, "ansible", "discover", "-i", inv, "rec")
+	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv, "rec")
 
 	// The default export: secrets are variables to define.
 	plain := filepath.Join(w.dir, "plain")
@@ -244,13 +244,13 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	w2 := newRecordWorld(t, e2, inventory(fresh.target.Host))
 	e2.setenv("ANSIBLE_CONFIG", filepath.Join(w2.dir, "ansible.cfg"))
 	e2.setenv("ANSIBLE_NOCOLOR", "1")
-	rc := e2.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", filepath.Join(w2.dir, "hosts.yml"),
+	rc := e2.expect(0, "ansible", "check", "--accept-new-host-key", filepath.Join(out, "site.yml"), "-i", filepath.Join(w2.dir, "hosts.yml"),
 		"--vault-password-file", pw, "-o", "json")
 	var report command.CheckReport
 	if err := json.Unmarshal([]byte(rc.Stdout), &report); err != nil {
 		t.Fatalf("%v:\n%s", err, rc.Stdout)
 	}
-	text := e2.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", filepath.Join(w2.dir, "hosts.yml"),
+	text := e2.expect(0, "ansible", "check", "--accept-new-host-key", filepath.Join(out, "site.yml"), "-i", filepath.Join(w2.dir, "hosts.yml"),
 		"--vault-password-file", pw, "--no-refresh")
 	t.Logf("lemano ansible check on the clean host:\n%s", text.Stdout)
 	states := objectStates(t, report)
@@ -308,7 +308,7 @@ func TestAnsibleExportTwoHosts(t *testing.T) {
 	w := newRecordWorld(t, e, fmt.Sprintf("all:\n  vars:\n    ansible_user: lemano\n    ansible_ssh_private_key_file: %s\n  hosts:\n    one:\n      ansible_host: %s\n    two:\n      ansible_host: %s\n",
 		key, a.target.Host, b.target.Host))
 	inv := filepath.Join(w.dir, "hosts.yml")
-	e.expect(0, "ansible", "discover", "-i", inv)
+	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv)
 	out := filepath.Join(w.dir, "two")
 	r := e.expect(0, "ansible", "export", "-i", inv, "--out", out)
 	t.Logf("lemano ansible export of two hosts:\n%s", r.Stdout)

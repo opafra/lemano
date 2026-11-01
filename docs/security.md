@@ -27,7 +27,12 @@ page says what it trusts, what it keeps and what it refuses.
   entries included) have the host, under its address or its `HostName`,
   their keys are copied into Lemano's file first, each as an entry for
   that host alone (never the shared or wildcard entry it was found under),
-  and the host must present one of them; otherwise its first key is pinned. This only ever adds
+  and the host must present one of them; otherwise its first key is
+  pinned, because a playbook run cannot stop to ask, and its fingerprint is
+  shown in the run's output. The commands that read hosts on your request
+  (`lemano ansible discover`, `check`, `codify`, `export`) refuse such a
+  host (exit code 4, with its fingerprint) unless given
+  `--accept-new-host-key`. This only ever adds
   keys for a host Lemano has none for, so it can make the check stricter
   than pinning on first sight, never weaker. `HostKeyAlias` is not
   followed. Once pinned, a different key is refused, whatever Ansible's

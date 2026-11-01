@@ -77,7 +77,9 @@ discovery settings.
 
 **Host keys.** A host Lemano has never seen is checked against your own
 `known_hosts` files, those your ssh uses: if they have the host, it must
-present one of their keys. Otherwise its first key is pinned. From then
+present one of their keys. Otherwise its first key is pinned, and the
+warning and the end line of the run show its fingerprint, so that you can
+check it against the host. From then
 on, a different key is always refused, even when Ansible itself runs with
 `host_key_checking = False`; `lemano target rekey NAME` pins a new one
 once you have checked it. See [Security](../security.md#host-keys).

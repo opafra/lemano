@@ -53,8 +53,16 @@ A host whose key Lemano has never pinned is checked against your own
 `GlobalKnownHostsFile`): when they have the host, under its address or
 the `HostName` your ssh configuration gives it, those keys are copied
 into Lemano's file and the host must present one of them. Otherwise the
-first key it presents is pinned. A key that differs from the pinned one
-is always refused; `lemano target rekey NAME` pins a new one.
+first key it presents is pinned: a playbook run cannot stop to ask. The
+pinned fingerprint is shown, so that it can be checked: a warning when
+the pass takes it (`lemano: web1: pinned its host key SHA256:... on first
+sight`), the line `lemano: pinned host keys on first sight: web1
+SHA256:...` at the end of the run, and the `pinnedKey` field of the host
+in the JSON the plugin reads. This is the one place Lemano pins a key
+nobody has checked; `lemano ansible discover`, `check`, `codify` and
+`export` refuse such a host unless given `--accept-new-host-key`. A key
+that differs from the pinned one is always refused; `lemano target rekey
+NAME` pins a new one.
 
 ### A busy target
 

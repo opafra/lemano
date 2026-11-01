@@ -557,7 +557,7 @@ func TestAnsibleBetweenRuns(t *testing.T) {
 	}
 	e.setenv("ANSIBLE_HOST_KEY_CHECKING", "False")
 
-	first := e.expect(0, "ansible", "discover", "-i", inventory, "--limit", "all:!elsewhere")
+	first := e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inventory, "--limit", "all:!elsewhere")
 	if !strings.Contains(first.Stderr, "created your Lemano store") || strings.Contains(first.output(), "elsewhere") {
 		t.Errorf("first discover:\n%s", first.output())
 	}

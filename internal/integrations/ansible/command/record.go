@@ -21,6 +21,7 @@ import (
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/client"
+	"github.com/opafra/lemano/internal/exitcode"
 	"github.com/opafra/lemano/internal/integrations/ansible"
 )
 
@@ -70,6 +71,12 @@ type RecordSource struct {
 	// LockWait is how many seconds a pass waits for a target another
 	// command holds; 0 means five minutes.
 	LockWait int `json:"lockWait,omitempty"`
+	// RequireKnownKey refuses a host whose key is neither pinned nor in
+	// the user's known_hosts files, instead of pinning it on first
+	// sight. A playbook run cannot stop to ask, so the passes around one
+	// leave it off; the commands that read fresh turn it on unless given
+	// --accept-new-host-key.
+	RequireKnownKey bool `json:"-"`
 }
 
 // RecordBeginRequest is what record begin reads on standard input.
@@ -180,6 +187,12 @@ type RecordHostResult struct {
 	// Notes say what could not be used, such as a known_hosts file that
 	// cannot be parsed, on a host that was recorded all the same.
 	Notes []string `json:"notes,omitempty"`
+	// ErrorReason is the reason of the pass's error, when it failed: the
+	// exit code of a command that read the host follows from it.
+	ErrorReason v1alpha1.Reason `json:"errorReason,omitempty"`
+	// PinnedKey is the fingerprint of the host key the pass pinned on
+	// first sight, so that it is shown.
+	PinnedKey string `json:"pinnedKey,omitempty"`
 }
 
 func (a *app) recordCommand() *cobra.Command {
@@ -359,7 +372,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 				// A plain pass, which no run is recorded with.
 				run = nil
 			}
-			res := discoverWaiting(ctx, c, folder, p, run, wait)
+			res := discoverWaiting(ctx, c, folder, p, run, wait, !src.RequireKnownKey)
 			res.Created = p.created && res.Recorded
 			res.Notes = p.notes
 			if phase == v1alpha1.RunAfter && baseline && res.Reason == "" && movesBaseline(h, res.Result) {
@@ -393,6 +406,7 @@ func causeOf(reason string) string {
 	l := strings.ToLower(reason)
 	for _, c := range []struct{ match, cause string }{
 		{"host key changed", "host key changed"},
+		{"host key not pinned", "host key not pinned"},
 		{"busy", "busy"},
 		{"not an ssh host", "not an SSH host"},
 		{"not in the inventory", "added during the run, no target"},
@@ -425,11 +439,11 @@ func movesBaseline(h RecordHost, result v1alpha1.PassResult) bool {
 
 // discoverWaiting takes the pass on one host, waiting while another
 // command holds the target's lock, up to wait.
-func discoverWaiting(ctx context.Context, c client.Interface, folder string, p plannedHost, run *v1alpha1.OutsideRun, wait time.Duration) RecordHostResult {
+func discoverWaiting(ctx context.Context, c client.Interface, folder string, p plannedHost, run *v1alpha1.OutsideRun, wait time.Duration, acceptNewKey bool) RecordHostResult {
 	deadline := time.Now().Add(wait)
 	for {
 		r, err := c.Discover(ctx, v1alpha1.DiscoverRequest{
-			Filename: folder, Names: []string{p.target}, Run: run, AcceptNewHostKey: true,
+			Filename: folder, Names: []string{p.target}, Run: run, AcceptNewHostKey: acceptNewKey,
 		})
 		if err != nil {
 			return RecordHostResult{Host: p.host, Target: p.target, Reason: errorText(err)}
@@ -493,8 +507,12 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 		}
 		sort.Strings(out.ImageFiles)
 	}
+	if r.HostKey != nil && r.HostKey.NewlyPinned {
+		out.PinnedKey = r.HostKey.Fingerprint
+	}
 	if r.Error != nil {
 		out.Reason, out.Fix = passFailure(r.Target, r.Error)
+		out.ErrorReason = r.Error.Reason
 	}
 	return out
 }
@@ -503,6 +521,11 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 func passFailure(target string, e *v1alpha1.Error) (reason, fix string) {
 	reason = e.Message
 	switch {
+	case e.Reason == v1alpha1.ReasonHostKeyUnknown:
+		if e.HostKey != nil && !strings.Contains(reason, e.HostKey.Fingerprint) {
+			reason += " (key " + e.HostKey.Fingerprint + ")"
+		}
+		return "host key not pinned: " + reason, exitcode.Hint(e)
 	case e.Reason == v1alpha1.ReasonLockHeld:
 		return "busy: another command still holds the target's lock", "run the playbook again, or see lemano unlock " + target
 	case strings.Contains(strings.ToLower(e.Message), "host key") && strings.Contains(strings.ToLower(e.Message), "changed"),

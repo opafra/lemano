@@ -26,6 +26,8 @@ Flags:
       --limit PATTERN        the hosts to check, as ansible-playbook --limit takes it
       --allow-unsafe-tasks   run the playbook even when tasks run for real in check mode
       --no-refresh           compare with each host's latest generation, without a new pass
+      --accept-new-host-key  pin the key of a host that has none pinned and is not in your
+                             known_hosts files (without it, such a host is refused)
   -o, --output FORMAT        json or yaml (default: text for people)
       --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
       --all-files            list each file of a forgotten folder, not one entry for it
@@ -39,7 +41,10 @@ Every other flag goes to ansible-playbook (-e, --vault-password-file,
 
 Exit codes: 0 the check ran; 8 with --detailed-exitcode, something is
 drifted, missing or forgotten; 2 unsafe tasks refused, or a usage error;
-7 a host could not be read or compared; 1 other errors.
+7 a host could not be read or compared; 4 a host's key is not pinned
+(see --accept-new-host-key) or changed; 3 and 5 a host unreachable or
+locked, when no other host failed worse; 1 other errors. The code is the
+highest of the hosts'.
 ```
 
 ## Synopsis

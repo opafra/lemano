@@ -132,7 +132,7 @@ printf 'DB_PASSWORD=%[3]s\n' >%[1]s/app/.env && chmod 0644 %[1]s/app/.env`, chec
 	inv := filepath.Join(w.dir, "hosts.yml")
 	w.write("one.yml", "- hosts: rec\n  gather_facts: false\n  tasks:\n    - name: Read the hostname\n      ansible.builtin.stat:\n        path: /etc/hostname\n")
 
-	r := e.expect(0, "ansible", "check", filepath.Join(w.dir, "one.yml"), "-i", inv)
+	r := e.expect(0, "ansible", "check", "--accept-new-host-key", filepath.Join(w.dir, "one.yml"), "-i", inv)
 	t.Logf("lemano ansible check one.yml:\n%s", r.Stdout)
 	if strings.Contains(r.Stdout+r.Stderr, marker) || strings.Contains(r.Stdout, "pw-") {
 		t.Error("the check shows a secret")

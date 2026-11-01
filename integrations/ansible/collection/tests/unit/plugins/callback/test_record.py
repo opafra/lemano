@@ -129,10 +129,27 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True, "baseline": True}),
                          "web2 (nothing changed; baseline moved)")
 
+    def test_a_key_pinned_on_first_sight_is_shown(self):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb._display = FakeDisplay()
+        cb.not_recorded, cb.failure, cb.store_note, cb.pinned = {}, "", "", {}
+        cb.note_pinned({"host": "web1", "recorded": True})
+        self.assertEqual(cb._display.warnings, [])
+        cb.note_pinned({"host": "web1", "recorded": True, "pinnedKey": "SHA256:abc"})
+        cb.note_pinned({"host": "web1", "recorded": True, "pinnedKey": "SHA256:abc"})
+        cb.note_pinned({"host": "web2", "recorded": True, "pinnedKey": "SHA256:def"})
+        self.assertEqual(len(cb._display.warnings), 2)
+        self.assertIn("web1: pinned its host key SHA256:abc on first sight", cb._display.warnings[0])
+        cb.report(["web1 (nothing changed)", "web2 (nothing changed)"])
+        self.assertEqual(cb._display.lines, [
+            "lemano: recorded web1 (nothing changed), web2 (nothing changed)",
+            "lemano: pinned host keys on first sight: web1 SHA256:abc, web2 SHA256:def",
+        ])
+
     def test_report_names_each_host_once(self):
         cb = record.CallbackModule.__new__(record.CallbackModule)
         cb._display = FakeDisplay()
-        cb.not_recorded, cb.failure, cb.store_note = {}, "", ""
+        cb.not_recorded, cb.failure, cb.store_note, cb.pinned = {}, "", "", {}
         cb.note_store({"storeCreated": {"store": "/d/lemano.db", "key": "/c/key"}})
         cb.skip({"host": "db1", "reason": "not an SSH host: ansible_connection is local", "cause": "not an SSH host"})
         cb.skip({"host": "db1", "reason": "again"})
@@ -183,7 +200,7 @@ class ReportTest(unittest.TestCase):
         cb._display = FakeDisplay()
         cb.check, cb.stopped, cb.failure, cb.store_note = False, False, "", ""
         cb.begun = [h["host"] for h in hosts]
-        cb.created, cb.not_recorded = set(), {}
+        cb.created, cb.not_recorded, cb.pinned = set(), {}, {}
         cb.collector = record.TaskCollector()
         cb.option = {"baseline": True}.get
         cb.source = lambda: {}

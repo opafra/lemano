@@ -319,6 +319,8 @@ Flags:
                              else asked without echo)
       --allow-unsafe-tasks   run the playbook even when tasks run for real in check mode
       --no-refresh           compare with each host's latest generation, without a new pass
+      --accept-new-host-key  pin the key of a host that has none pinned and is not in your
+                             known_hosts files (without it, such a host is refused)
 
 Every other flag goes to ansible-playbook (-e, --vault-password-file,
 -u and the like).
@@ -347,7 +349,7 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 			return usagef("%s already exists: give a new file to --out", ca.out)
 		}
 	}
-	if ca.write && !ca.autoApprove && !a.opts.StdinIsTerminal() {
+	if ca.write && !ca.autoApprove && !a.stdinIsTerminal() {
 		// Before any work: the approval is asked on a terminal, and
 		// reading it from a pipe could wait for ever.
 		return usagef("--write asks for approval and there is no terminal to ask on: give --auto-approve, or --out FILE to write a patch to review")
@@ -381,7 +383,7 @@ func (a *app) runCodify(ctx context.Context, args []string) error {
 	putBack := putBackCommand(ca.check) + a.revertHints(ctx, run.report)
 	partial := func() error {
 		if len(run.report.NotRead) > 0 {
-			return &exitError{code: ExitPartial}
+			return &exitError{code: notReadCode(run.report.NotRead)}
 		}
 		return nil
 	}

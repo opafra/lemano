@@ -62,7 +62,7 @@ func TestWrappedLimit(t *testing.T) {
 	if err := a.runWrapped(a.rootCommand(), "discover", []string{"--limit", "web:!db*", "-l", "env=prod"}); err != nil {
 		t.Fatal(err)
 	}
-	if limit != "web:!db*" || !slices.Equal(core[5:], []string{"-l", "env=prod", "--accept-new-host-key"}) {
+	if limit != "web:!db*" || !slices.Equal(core[5:], []string{"-l", "env=prod"}) {
 		t.Errorf("limit %q, core %v", limit, core)
 	}
 	if err := a.runWrapped(a.rootCommand(), "discover", []string{"--limit=web:&eu"}); err != nil || limit != "web:&eu" {
@@ -129,7 +129,7 @@ func TestWrappedDiscoverRunsTheCore(t *testing.T) {
 	if code != 8 {
 		t.Errorf("exit %d, want the core's 8", code)
 	}
-	want := []string{"discover", "-f", folder, "web1", "web2", "--detailed-exitcode", "--accept-new-host-key"}
+	want := []string{"discover", "-f", folder, "web1", "web2", "--detailed-exitcode"}
 	if !slices.Equal(got, want) {
 		t.Errorf("core args %v, want %v", got, want)
 	}

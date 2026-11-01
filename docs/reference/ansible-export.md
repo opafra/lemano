@@ -149,3 +149,4 @@ next: ansible-playbook -i ./ansible-web/inventory.yml ./ansible-web/site.yml --c
 | 1 | an error, such as a store that cannot be opened |
 | 2 | a usage error, such as an `--out` folder that is not empty |
 | 7 | a host could not be exported; the others were |
+| 3, 4, 5 | as for every command, by the reason the host's fresh reading failed; 4 for a host key that is not pinned and not in your `known_hosts` files (give `--accept-new-host-key` to pin it after checking the fingerprint), or changed. The highest code of the hosts is returned |

@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/exitcode"
 	"github.com/opafra/lemano/internal/integrations/ansible"
 	"github.com/opafra/lemano/internal/term"
 )
@@ -27,6 +28,7 @@ type exportFlags struct {
 	inventories                   []string
 	all, pin, withSecrets         bool
 	noRefresh                     bool
+	acceptNewHostKey              bool
 }
 
 // ExportReport is what an export prints with -o json or yaml.
@@ -88,6 +90,7 @@ empty; 1 other errors.`,
 	cmd.Flags().BoolVar(&f.all, "all", false, "export every object, not only what matters on each host")
 	cmd.Flags().BoolVar(&f.pin, "pin-versions", false, "pin each package to its installed version")
 	cmd.Flags().BoolVar(&f.noRefresh, "no-refresh", false, "export each host's latest generation without reading the host first (nothing is then taken for part of the system image)")
+	cmd.Flags().BoolVar(&f.acceptNewHostKey, "accept-new-host-key", false, "pin the key of a host that has none pinned and is not in your known_hosts files (without it, such a host is refused)")
 	cmd.Flags().BoolVar(&f.withSecrets, "with-secrets", false, "write the content of files that may hold secrets as Ansible Vault values")
 	cmd.Flags().StringVar(&f.vaultFile, "vault-password-file", "", "with --with-secrets, the file holding the vault password")
 	addOutputFlag(cmd, &f.output)
@@ -192,7 +195,7 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 		for i, h := range inv.Hosts {
 			names[i] = h.Inventory
 		}
-		src := RecordSource{Inventories: f.inventories, Cwd: cwd, Limit: f.limit, LockWait: 450}
+		src := RecordSource{Inventories: f.inventories, Cwd: cwd, Limit: f.limit, LockWait: 450, RequireKnownKey: !f.acceptNewHostKey}
 		if resp, err := a.recordPass(ctx, RecordRun{}, src, "", names, nil, false); err != nil {
 			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: the hosts could not be read first (%v): nothing is taken for part of the system image\n", err)
 		} else {
@@ -222,6 +225,12 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 	}
 	var hosts []ansible.ExportHost
 	for _, h := range inv.Hosts {
+		if r, ok := read[h.Inventory]; ok && r.ErrorReason != "" && exitcode.ForReason(r.ErrorReason) == exitcode.Identity {
+			// A key not pinned, or changed: the host is not exported from
+			// an older reading as if nothing were wrong.
+			report.NotRead = append(report.NotRead, r)
+			continue
+		}
 		m, _ := ansible.HostTargets([]string{h.Inventory}, list.Items)
 		if len(m) != 1 {
 			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Inventory, Reason: "no target", Cause: "no target",
@@ -282,7 +291,7 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 		_, _ = io.WriteString(a.opts.Stdout, exportText(f.out, p.Summary))
 	}
 	if len(report.NotRead) > 0 {
-		return &exitError{code: ExitPartial}
+		return &exitError{code: notReadCode(report.NotRead)}
 	}
 	return nil
 }

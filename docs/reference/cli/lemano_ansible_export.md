@@ -56,6 +56,7 @@ lemano ansible export --out ansible-project -i hosts.ini --with-secrets --vault-
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
+| `--accept-new-host-key` |  |  | pin the key of a host that has none pinned and is not in your known_hosts files (without it, such a host is refused) |
 | `--all` |  |  | export every object, not only what matters on each host |
 | `-i`, `--inventory` | stringArray |  | an inventory, as Ansible takes it (repeatable) |
 | `--limit` | string |  | the hosts to export, as ansible-playbook --limit takes it |

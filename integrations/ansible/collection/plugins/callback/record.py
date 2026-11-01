@@ -464,6 +464,12 @@ def recorded_text(h):
     return "%s (%s)" % (h.get("host"), what)
 
 
+def pinned_text(pinned):
+    """Say which host keys were pinned on first sight, with their
+    fingerprints: "web1 SHA256:abc, web2 SHA256:def"."""
+    return ", ".join("%s %s" % (host, fp) for host, fp in pinned.items())
+
+
 def short_cause(msg):
     """Return the first words of an error: what went wrong, without the
     details and the fix the warning carries."""
@@ -488,6 +494,7 @@ class CallbackModule(CallbackBase):
         self.plays = []
         self.begun = []
         self.not_recorded = {}
+        self.pinned = {}
         self.created = set()
         self.store_note = ""
         self.check = False
@@ -529,6 +536,7 @@ class CallbackModule(CallbackBase):
                 return
             req = dict(self.source(), run=self.run(), hosts=new)
             for h in self.call("begin", req).get("hosts") or []:
+                self.note_pinned(h)
                 if h.get("recorded"):
                     if h.get("created"):
                         self.created.add(h["host"])
@@ -619,6 +627,8 @@ class CallbackModule(CallbackBase):
             req = dict(self.source(), hosts=[{"host": h} for h in hosts])
             resp = self.call("begin", req, command="check-results")
             self.read.extend(resp.get("hosts") or [])
+            for h in resp.get("hosts") or []:
+                self.note_pinned(h)
             # The key of the keyed hashes of inline content and the files
             # whose content a diff shows, kept in memory.
             try:
@@ -796,6 +806,17 @@ class CallbackModule(CallbackBase):
             msg += "; %s" % h["fix"]
         self._display.warning(msg)
 
+    def note_pinned(self, h):
+        """Say once that a host's key was pinned on first sight: a playbook
+        run cannot stop to ask, so the fingerprint is shown to check."""
+        fp = h.get("pinnedKey")
+        host = h.get("host")
+        if not fp or host in self.pinned:
+            return
+        self.pinned[host] = fp
+        self._display.warning("lemano: %s: pinned its host key %s on first sight (it was in neither your known_hosts "
+                              "files nor Lemano's pins); check it against the host's real key" % (host, fp))
+
     def fail(self, e):
         """Note that nothing more can be recorded: the warning carries the
         whole message, the end line its first words."""
@@ -816,6 +837,8 @@ class CallbackModule(CallbackBase):
             self._display.display(self.store_note)
         if recorded:
             self._display.display("lemano: recorded %s" % ", ".join(recorded))
+        if self.pinned:
+            self._display.display("lemano: pinned host keys on first sight: %s" % pinned_text(self.pinned))
         missed = [not_recorded_text(h, r) for h, r in self.not_recorded.items()]
         if self.failure:
             missed.append(self.failure)

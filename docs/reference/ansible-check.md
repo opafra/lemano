@@ -274,7 +274,7 @@ as a hint.
 | 8 | With `--detailed-exitcode`: something is drifted, missing or forgotten. |
 | 2 | Unsafe tasks were refused (add `--allow-unsafe-tasks`), or a usage error. |
 | 7 | A host could not be read or compared (named on the report), or no task ran on it (a play with no task, or whose tasks all skip it): there is nothing to compare it with. |
-| 3, 4, 5 | As for every command: connection, host identity, lock held. |
+| 3, 4, 5 | As for every command, by the reason the host's pass failed: connection, host identity (an unpinned key that is not in your `known_hosts` files is refused with its fingerprint; give `--accept-new-host-key` to pin it), lock held. A host that failed so has this code instead of 7; the code of the run is the highest of the hosts'. |
 | 1 | Any other failure. |
 
 ## Running check mode yourself

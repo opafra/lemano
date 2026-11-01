@@ -20,6 +20,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/exitcode"
 	"github.com/opafra/lemano/internal/integrations/ansible"
 )
 
@@ -117,6 +118,22 @@ func explainFor(rules []ansible.ExplainRule, read map[string]RecordHostResult, h
 		}
 	}
 	return ex
+}
+
+// notReadCode is the exit code for hosts that could not be read or
+// compared: a host whose pass failed has the code lemano gives that
+// failure (a refused host key is 4, a held lock 5), any other 7; the
+// highest of them.
+func notReadCode(hs []RecordHostResult) int {
+	code := ExitOK
+	for _, h := range hs {
+		c := ExitPartial
+		if h.ErrorReason != "" {
+			c = exitcode.ForReason(h.ErrorReason)
+		}
+		code = max(code, c)
+	}
+	return code
 }
 
 // readHosts names the hosts begin read: those the run targets.
@@ -361,6 +378,8 @@ Flags:
       --limit PATTERN        the hosts to check, as ansible-playbook --limit takes it
       --allow-unsafe-tasks   run the playbook even when tasks run for real in check mode
       --no-refresh           compare with each host's latest generation, without a new pass
+      --accept-new-host-key  pin the key of a host that has none pinned and is not in your
+                             known_hosts files (without it, such a host is refused)
   -o, --output FORMAT        json or yaml (default: text for people)
       --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
       --all-files            list each file of a forgotten folder, not one entry for it
@@ -374,7 +393,10 @@ Every other flag goes to ansible-playbook (-e, --vault-password-file,
 
 Exit codes: 0 the check ran; 8 with --detailed-exitcode, something is
 drifted, missing or forgotten; 2 unsafe tasks refused, or a usage error;
-7 a host could not be read or compared; 1 other errors.`,
+7 a host could not be read or compared; 4 a host's key is not pinned
+(see --accept-new-host-key) or changed; 3 and 5 a host unreachable or
+locked, when no other host failed worse; 1 other errors. The code is the
+highest of the hosts'.`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.runCheck(cmd, args)
@@ -387,7 +409,11 @@ type checkArgs struct {
 	playbooks, inventories, extra []string
 	limit, output                 string
 	allowUnsafe, noRefresh        bool
-	detailed, allFiles            bool
+	// acceptNewHostKey pins the key of a host that has none pinned and is
+	// not in the user's known_hosts files; without it such a host is
+	// refused.
+	acceptNewHostKey   bool
+	detailed, allFiles bool
 	// withSecrets reads the content of the files the rules keep hidden,
 	// for codify --with-secrets.
 	withSecrets bool
@@ -434,6 +460,8 @@ func splitCheckArgs(args []string) (checkArgs, error) {
 			c.allowUnsafe = true
 		case a == "--no-refresh":
 			c.noRefresh = true
+		case a == "--accept-new-host-key":
+			c.acceptNewHostKey = true
 		case a == "--all-files":
 			c.allFiles = true
 		case a == "--detailed-exitcode":
@@ -480,7 +508,7 @@ func (a *app) runCheck(cmd *cobra.Command, args []string) error {
 	}
 	switch {
 	case len(report.NotRead) > 0:
-		return &exitError{code: ExitPartial}
+		return &exitError{code: notReadCode(report.NotRead)}
 	case ca.detailed && report.findings():
 		return &exitError{code: ExitChanged}
 	}
@@ -519,7 +547,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 			"nothing was run: add --allow-unsafe-tasks to run it all the same", len(found.Findings))
 	}
 
-	src := RecordSource{Inventories: ca.inventories, Cwd: cwd, Limit: ca.limit, LockWait: 450}
+	src := RecordSource{Inventories: ca.inventories, Cwd: cwd, Limit: ca.limit, LockWait: 450, RequireKnownKey: !ca.acceptNewHostKey}
 	var read map[string]RecordHostResult
 	if !ca.noRefresh && len(found.Hosts) > 0 {
 		resp, err := a.recordPass(ctx, RecordRun{}, src, "", found.Hosts, nil, false)
