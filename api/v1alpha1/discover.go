@@ -86,6 +86,11 @@ type DiscoverResult struct {
 	// latest generation; nil for a first discovery or a pass that wrote
 	// nothing.
 	Objects *ObjectDiff `json:"objects,omitempty"`
+	// Attribution counts how the changes of the generation a pass after a
+	// run of another tool wrote were attributed: Run those attributed to
+	// the run, Named those of them a hint of the run named. Nil for any
+	// other pass.
+	Attribution *AttributionCounts `json:"attribution,omitempty"`
 	// Kinds lists the kinds whose coverage state changed since the latest
 	// generation between read and skipped or unsupported; the objects of
 	// these kinds are not in Objects.

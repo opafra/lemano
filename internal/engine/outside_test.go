@@ -63,6 +63,9 @@ func TestOutsideRun(t *testing.T) {
 	if r.Generation == nil || *r.Generation != 1 {
 		t.Fatalf("pass after = %+v", r)
 	}
+	if c := r.Attribution; c == nil || c.Run != 2 || c.Named != 1 {
+		t.Errorf("result attribution = %+v, want 2 by the run and 1 of them named", c)
+	}
 	g, err := h.store.Generation(t.Context(), "web-07", 1)
 	if err != nil {
 		t.Fatal(err)
@@ -115,6 +118,9 @@ func TestOutsideRunWithoutItsPassBefore(t *testing.T) {
 		Hints: []v1alpha1.RunHint{{Path: "/etc/app.conf", Note: "Deploy"}}})
 	if r.Generation == nil {
 		t.Fatalf("pass after = %+v", r)
+	}
+	if c := r.Attribution; c == nil || c.Run != 0 {
+		t.Errorf("result attribution = %+v, want nothing attributed to the run", c)
 	}
 	if a := attributions(t, h, 1)["File//etc/app.conf"]; a.Confidence == v1alpha1.ConfidenceRun || a.Run != nil {
 		t.Errorf("app.conf = %+v, want it attributed as any change", a)

@@ -763,6 +763,13 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 		if g.Attribution, err = p.attributeToRun(ctx, g.Attribution, withoutOwn(objDiff, p.own)); err != nil {
 			return err
 		}
+		if p.outside != nil && p.outside.Phase == v1alpha1.RunAfter {
+			// What was attributed to the run and what its hints named, for
+			// the caller to say; computed from the attributions just made.
+			if p.result.Attribution, err = attributionCounts(g); err != nil {
+				return err
+			}
+		}
 	}
 	return p.record(ctx, &g)
 }
