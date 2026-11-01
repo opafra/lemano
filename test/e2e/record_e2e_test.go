@@ -325,7 +325,7 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	if !regexp.MustCompile(`(?m)^lemano: created your Lemano store \(\S+\) and its key \(\S+\)\. Back up the key: without it this history cannot be read\.$`).MatchString(out) {
 		t.Errorf("no line saying the store was created:\n%s", out)
 	}
-	if !regexp.MustCompile(`(?m)^lemano: recorded rec \(generation 1: 2 added, 3 changed; new target; baseline moved\)$`).MatchString(out) {
+	if !regexp.MustCompile(`(?m)^lemano: recorded rec \(generation 1: 5 changes, 1 not matched to a task; new target; baseline moved\)$`).MatchString(out) {
 		t.Errorf("no line saying what was recorded:\n%s", out)
 	}
 	notRecorded := regexp.MustCompile(`(?m)^lemano: not recorded: .*$`).FindString(out)
@@ -390,8 +390,8 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	// found before the run; the run is in history with no generation.
 	h.root("printf 'by hand\\n' >" + recordDir + "/hand.conf")
 	out = w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
-	if !strings.Contains(out, "lemano: recorded rec (nothing changed; baseline moved)") {
-		t.Errorf("no line for a run that changed nothing:\n%s", out)
+	if !strings.Contains(out, "lemano: recorded rec (nothing changed; 1 change found before the run; baseline moved)") {
+		t.Errorf("no line for a run that changed nothing, with the hand change found before it:\n%s", out)
 	}
 	hist := decode[v1alpha1.History](t, e.expect(0, "history", "rec", "-o", "json"))
 	if len(hist.Generations) != 3 || hist.Generations[2].Trigger != "discover" {
@@ -440,6 +440,26 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	}
 	if got := len(recordHistory(e, "rec")); got != n {
 		t.Errorf("a run without lemano wrote %d generations", got-n)
+	}
+
+	// Hand changes before a run, and a run that changes things: the line
+	// says how many changes the run's generation holds, how many of them
+	// no changed task names (the sysctl value its command task set is one:
+	// the task does not name it), and how many the pass before the run
+	// found, which are drift and never the run's.
+	h.root(fmt.Sprintf(`printf 'by hand\n' >%[1]s/app.conf && printf 'more\n' >%[1]s/hand2.conf && sysctl -w %[2]s=0 >/dev/null`, recordDir, recordSysctlKey))
+	w.config("lemano.lemano.record", false)
+	out = w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
+	t.Logf("a run after hand changes:\n%s", out)
+	if !regexp.MustCompile(`(?m)^lemano: recorded rec \(generation \d+: 2 changes, 1 not matched to a task; 3 changes found before the run; baseline moved\)$`).MatchString(out) {
+		t.Errorf("no line saying what the run changed and what was found before it:\n%s", out)
+	}
+	for _, leak := range []string{recordDir, "hand2", recordSysctlKey} {
+		for _, line := range strings.Split(out, "\n") {
+			if strings.HasPrefix(line, "lemano: recorded") && strings.Contains(line, leak) {
+				t.Errorf("the line names %q: counts only:\n%s", leak, line)
+			}
+		}
 	}
 }
 

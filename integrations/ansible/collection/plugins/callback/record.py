@@ -447,21 +447,67 @@ class LemanoError(Exception):
     """Lemano could not record."""
 
 
-def recorded_text(h):
-    """Say in a few words what the pass after the run recorded on a host:
-    "web1 (generation 12: 2 added, 3 changed; baseline moved)"."""
+def change_count(h):
+    """Return how many objects a pass found added, removed or changed."""
+    return h.get("changes") or sum(h.get(k) or 0 for k in ("added", "removed", "changed"))
+
+
+def plural(n, word):
+    return "%d %s" % (n, word if n == 1 else word + "s")
+
+
+def recorded_text(h, before=0):
+    """Say in a few words what the pass after the run recorded on a host,
+    and what the pass before it found: "web1 (generation 12: 3 changes,
+    1 not matched to a task; 1 change found before the run; baseline
+    moved)". Only counts, never a path or a value. "Not matched to a task"
+    says that no changed task names the change: a task's side effects and
+    the objects of kinds a task cannot be matched to are not named either,
+    so it is not a fault by itself."""
     if h.get("generation") is not None:
-        parts = ["%d %s" % (h[k], k) for k in ("added", "removed", "changed") if h.get(k)]
-        what = "generation %d: %s" % (h["generation"], ", ".join(parts) or "changes")
+        n = change_count(h)
+        what = "generation %d: %s" % (h["generation"], plural(n, "change") if n else "changes")
+        if h.get("unmatched"):
+            what += ", %d not matched to a task" % h["unmatched"]
+        elif h.get("notAttributed"):
+            what += ", not attributed to the run"
     elif h.get("nothingChanged"):
         what = "nothing changed"
     else:
         what = "read in part (%s)" % (h.get("result") or "partial")
+    if before:
+        what += "; %s found before the run" % plural(before, "change")
     if h.get("created"):
         what += "; new target"
     if h.get("baseline"):
         what += "; baseline moved"
     return "%s (%s)" % (h.get("host"), what)
+
+
+# The most hosts whose text is written out in full on the line; with more,
+# the line is a summary.
+MAX_LISTED = 4
+
+
+def recorded_line(hosts):
+    """Return what follows "lemano: recorded ": each host's text, or for
+    many hosts one summary that names only the hosts with changes no task
+    names. hosts is a list of (text, result, before) tuples."""
+    if len(hosts) <= MAX_LISTED:
+        return ", ".join(text for text, _, _ in hosts)
+    parts = ["%d hosts: %s" % (len(hosts), plural(sum(change_count(h) for _, h, _ in hosts), "change"))]
+    unmatched = sum(h.get("unmatched") or 0 for _, h, _ in hosts)
+    if unmatched:
+        parts.append("%d not matched to a task" % unmatched)
+    before = sum(b for _, _, b in hosts)
+    if before:
+        parts.append("%s found before the run" % plural(before, "change"))
+    line = ", ".join(parts)
+    named = [h["host"] for _, h, _ in hosts if h.get("unmatched")]
+    if named:
+        more = " and %d more" % (len(named) - 3) if len(named) > 3 else ""
+        line += " (not matched: %s%s)" % (", ".join(named[:3]), more)
+    return line
 
 
 def pinned_text(pinned):
@@ -509,6 +555,9 @@ class CallbackModule(CallbackBase):
         self.read = []
         self.real_tasks = {}
         self.playbooks = []
+        # The changes the pass before the run found, by host: drift, which
+        # is never attributed to the run.
+        self.before = {}
 
     # The run.
 
@@ -538,6 +587,7 @@ class CallbackModule(CallbackBase):
             for h in self.call("begin", req).get("hosts") or []:
                 self.note_pinned(h)
                 if h.get("recorded"):
+                    self.before[h["host"]] = change_count(h)
                     if h.get("created"):
                         self.created.add(h["host"])
                     if h["host"] not in self.begun:
@@ -559,7 +609,9 @@ class CallbackModule(CallbackBase):
                            baseline=bool(self.option("baseline")))
                 for h in self.call("end", req).get("hosts") or []:
                     if h.get("recorded"):
-                        recorded.append(recorded_text(dict(h, created=h.get("created") or h["host"] in self.created)))
+                        h = dict(h, created=h.get("created") or h["host"] in self.created)
+                        before = self.before.get(h["host"], 0)
+                        recorded.append((recorded_text(h, before), h, before))
                         if h.get("fullCheckNeeded"):
                             unchecked.append(h)
                         for note in ([h["reason"]] if h.get("reason") else []) + (h.get("notes") or []):
@@ -836,7 +888,7 @@ class CallbackModule(CallbackBase):
         if self.store_note:
             self._display.display(self.store_note)
         if recorded:
-            self._display.display("lemano: recorded %s" % ", ".join(recorded))
+            self._display.display("lemano: recorded %s" % recorded_line(recorded))
         if self.pinned:
             self._display.display("lemano: pinned host keys on first sight: %s" % pinned_text(self.pinned))
         missed = [not_recorded_text(h, r) for h, r in self.not_recorded.items()]

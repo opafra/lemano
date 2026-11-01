@@ -159,6 +159,16 @@ type RecordHostResult struct {
 	Removed        int    `json:"removed,omitempty"`
 	Changed        int    `json:"changed,omitempty"`
 	NothingChanged bool   `json:"nothingChanged,omitempty"`
+	// Changes is Added, Removed and Changed together. After a run,
+	// Unmatched counts the changes attributed to the run that none of its
+	// changed tasks names. That is not a finding of a fault: only files,
+	// packages, services, sysctl settings, users and groups can be named
+	// by a task, and a task's side effects are never named. NotAttributed
+	// is set instead when the changes could not be attributed to the run
+	// at all, because no pass was taken just before it.
+	Changes       int  `json:"changes,omitempty"`
+	Unmatched     int  `json:"unmatched,omitempty"`
+	NotAttributed bool `json:"notAttributed,omitempty"`
 	// Baseline is set when the baseline moved to the generation read
 	// after the run.
 	Baseline bool `json:"baseline,omitempty"`
@@ -483,6 +493,14 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 	}
 	if r.Objects != nil && r.Generation != nil {
 		out.Added, out.Removed, out.Changed = len(r.Objects.Added), len(r.Objects.Removed), len(r.Objects.Changed)
+		out.Changes = out.Added + out.Removed + out.Changed
+	}
+	if a := r.Attribution; a != nil && out.Changes > 0 {
+		if a.Run > 0 {
+			out.Unmatched = max(a.Run-a.Named, 0)
+		} else {
+			out.NotAttributed = true
+		}
 	}
 	out.NothingChanged = r.Result == v1alpha1.PassUnchanged
 	out.FullCheckNeeded = out.Recorded && r.PackageCheck != nil && r.PackageCheck.LastFull == nil

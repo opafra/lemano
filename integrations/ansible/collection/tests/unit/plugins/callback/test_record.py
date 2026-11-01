@@ -123,11 +123,41 @@ class FakeDisplay:
 
 class ReportTest(unittest.TestCase):
     def test_recorded_text(self):
-        self.assertEqual(record.recorded_text({"host": "web1", "generation": 12, "added": 2, "changed": 3,
+        self.assertEqual(record.recorded_text({"host": "web1", "generation": 12, "added": 2, "changed": 3, "changes": 5,
                                                "baseline": True}),
-                         "web1 (generation 12: 2 added, 3 changed; baseline moved)")
+                         "web1 (generation 12: 5 changes; baseline moved)")
         self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True, "baseline": True}),
                          "web2 (nothing changed; baseline moved)")
+
+    def test_recorded_text_says_what_no_task_names(self):
+        h = {"host": "web1", "generation": 12, "changes": 3, "unmatched": 1, "baseline": True}
+        self.assertEqual(record.recorded_text(h, 1),
+                         "web1 (generation 12: 3 changes, 1 not matched to a task; 1 change found before the run; "
+                         "baseline moved)")
+        # One change, all named by a task: nothing to say about it.
+        self.assertEqual(record.recorded_text({"host": "web1", "generation": 4, "changes": 1}),
+                         "web1 (generation 4: 1 change)")
+        # No pass just before the run: the changes cannot be attributed to it.
+        self.assertEqual(record.recorded_text({"host": "web1", "generation": 4, "changes": 2, "notAttributed": True}),
+                         "web1 (generation 4: 2 changes, not attributed to the run)")
+
+    def test_a_run_that_changed_nothing_and_found_nothing_keeps_the_short_form(self):
+        self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True}, 0), "web2 (nothing changed)")
+        self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True}, 2),
+                         "web2 (nothing changed; 2 changes found before the run)")
+
+    def test_the_line_is_a_counts_only_summary_for_many_hosts(self):
+        def host(n, **extra):
+            h = dict({"host": "web%d" % n, "generation": n, "changes": 2}, **extra)
+            return record.recorded_text(h, 0), h, 0
+        few = [host(1), host(2, unmatched=1)]
+        self.assertEqual(record.recorded_line(few),
+                         "web1 (generation 1: 2 changes), web2 (generation 2: 2 changes, 1 not matched to a task)")
+        many = [host(n, unmatched=1) for n in range(1, 8)]
+        self.assertEqual(record.recorded_line(many),
+                         "7 hosts: 14 changes, 7 not matched to a task (not matched: web1, web2, web3 and 4 more)")
+        calm = [host(n) for n in range(1, 8)]
+        self.assertEqual(record.recorded_line(calm), "7 hosts: 14 changes")
 
     def test_a_key_pinned_on_first_sight_is_shown(self):
         cb = record.CallbackModule.__new__(record.CallbackModule)
@@ -140,7 +170,7 @@ class ReportTest(unittest.TestCase):
         cb.note_pinned({"host": "web2", "recorded": True, "pinnedKey": "SHA256:def"})
         self.assertEqual(len(cb._display.warnings), 2)
         self.assertIn("web1: pinned its host key SHA256:abc on first sight", cb._display.warnings[0])
-        cb.report(["web1 (nothing changed)", "web2 (nothing changed)"])
+        cb.report([("web1 (nothing changed)", {"nothingChanged": True}, 0), ("web2 (nothing changed)", {"nothingChanged": True}, 0)])
         self.assertEqual(cb._display.lines, [
             "lemano: recorded web1 (nothing changed), web2 (nothing changed)",
             "lemano: pinned host keys on first sight: web1 SHA256:abc, web2 SHA256:def",
@@ -155,7 +185,7 @@ class ReportTest(unittest.TestCase):
         cb.skip({"host": "db1", "reason": "again"})
         cb.skip({"host": "app3", "reason": "host key changed: pinned SHA256:a, presented SHA256:b",
                  "cause": "host key changed", "fix": "run lemano target rekey app3"})
-        cb.report(["web1 (nothing changed)"])
+        cb.report([("web1 (nothing changed)", {"nothingChanged": True}, 0)])
         self.assertEqual(cb._display.lines, [
             "lemano: created your Lemano store (/d/lemano.db) and its key (/c/key). Back up the key: "
             "without it this history cannot be read.",
@@ -201,6 +231,7 @@ class ReportTest(unittest.TestCase):
         cb.check, cb.stopped, cb.failure, cb.store_note = False, False, "", ""
         cb.begun = [h["host"] for h in hosts]
         cb.created, cb.not_recorded, cb.pinned = set(), {}, {}
+        cb.before = {"web1": 1}
         cb.collector = record.TaskCollector()
         cb.option = {"baseline": True}.get
         cb.source = lambda: {}

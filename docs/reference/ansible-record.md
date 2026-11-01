@@ -153,7 +153,7 @@ no task failed on it, Ansible reached it, and the pass read it whole.
 {
   "hosts": [
     {"host": "web1", "target": "web1", "recorded": true, "result": "changed",
-     "generation": 12, "added": 2, "changed": 3, "baseline": true},
+     "generation": 12, "added": 2, "changed": 3, "changes": 5, "unmatched": 1, "baseline": true},
     {"host": "web2", "target": "web2", "recorded": true, "result": "unchanged",
      "nothingChanged": true, "baseline": true},
     {"host": "app3", "target": "app3", "recorded": false, "result": "unreachable",
@@ -169,6 +169,9 @@ no task failed on it, Ansible reached it, and the pass read it whole.
 | `result` | The pass's result, as `lemano discover` gives it. |
 | `created` | The target was made by this command. |
 | `generation`, `added`, `removed`, `changed` | The generation the pass wrote and how many objects it added, removed and changed. |
+| `changes` | `added`, `removed` and `changed` together. |
+| `unmatched` | After a run: how many of the changes are attributed to the run but not named by any changed task. Only files, packages, services, sysctl settings, users and groups can be named by a task, and a task's side effects are not named by it, so this is a count to look at, not a fault. |
+| `notAttributed` | Set instead of `unmatched` when the changes could not be attributed to the run, because no pass was taken just before it. |
 | `nothingChanged` | The pass found nothing changed and wrote no generation. |
 | `baseline` | The baseline moved to what the pass read. |
 | `reason`, `fix` | Why the host was not recorded, or what went wrong, in full (fingerprints, files), and what to do about it when there is something to do. |

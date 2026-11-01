@@ -104,9 +104,35 @@ recorded and what was not (here the first run ever, with no store yet;
 
 ```text
 lemano: created your Lemano store (/home/alice/.local/share/lemano/lemano.db) and its key (/home/alice/.config/lemano/key). Back up the key: without it this history cannot be read.
-lemano: recorded rec (generation 1: 2 added, 3 changed; new target; baseline moved), pw (nothing changed; new target; baseline moved)
+lemano: recorded rec (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved), pw (nothing changed; new target; baseline moved)
 lemano: not recorded: controller (not an SSH host), wrongkey (host key changed)
 ```
+
+For each recorded host the line gives counts, never a path or a value:
+
+- `5 changes`: the objects the run's generation added, removed or changed.
+- `1 not matched to a task`: how many of those no changed task names. It
+  is not an accusation. Only files, packages, services, sysctl settings,
+  users and groups can be matched to a task, and a task's side effects are
+  not named by it: here, a command task set a sysctl value that no task
+  names. Read `lemano diff` for which ones. When Lemano could not take a
+  pass just before the run, the changes cannot be told from older ones and
+  the line says `not attributed to the run` instead.
+- `3 changes found before the run`: what the pass before the run found.
+  These are drift, attributed as any other change and never to the run;
+  the line says nothing when there are none.
+
+A run after someone changed a file, added another and set the sysctl value
+by hand, whose playbook put the file right and set the value again:
+
+```text
+lemano: recorded rec (generation 5: 2 changes, 1 not matched to a task; 3 changes found before the run; baseline moved)
+```
+
+A run that changed nothing and found nothing keeps the short form,
+`web2 (nothing changed)`. With more than four hosts the line is one
+summary (`7 hosts: 14 changes, 3 not matched to a task (not matched: web1,
+web2, web3)`), so that it stays one line.
 
 Each host that is not recorded is also a warning, with the details and
 what to do about it:
