@@ -16,6 +16,8 @@ func (a *app) initCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "init",
 		Short: "Create the store and its key",
+		Example: `  lemano init
+  lemano --store /var/lib/lemano/lemano.db init`,
 		Long: `Create the store and the key file that seals it.
 
 The key file is written to $XDG_CONFIG_HOME/lemano/key (default

@@ -287,6 +287,9 @@ func (a *app) codifyCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "codify PLAYBOOK... [-i INVENTORY]... [--limit PATTERN] [flags] [ansible-playbook flags]",
 		Short: "Propose the edits that make your roles describe your servers",
+		Example: `  lemano ansible codify site.yml -i inventories/prod/hosts.yml
+  lemano ansible codify site.yml -i hosts.ini --out codify.patch
+  lemano ansible codify site.yml -i hosts.ini --only htop --write`,
 		Long: `Run the check of lemano ansible check, then propose, for each object that
 is drifted, missing or forgotten, the edit of your roles that would keep
 the server as it is: a value changed where it is defined (in the task, or

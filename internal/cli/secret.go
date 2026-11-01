@@ -24,6 +24,9 @@ func (a *app) secretCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "secret",
 		Short: "Store passwords and keys in Lemano's encrypted store",
+		Example: `  lemano secret set ssh/web-07-sudo
+  lemano secret list
+  lemano secret delete ssh/web-07-sudo`,
 		Long: `Store passwords and private keys in Lemano's store, encrypted with its key,
 for target files to name as secret://NAME in spec.connector.password,
 spec.connector.sudoPassword and spec.connector.credential.
@@ -130,7 +133,9 @@ func (a *app) secretListCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list [-o json|yaml]",
 		Short: "List the stored secrets by name, never their values",
-		Args:  exactArgs(),
+		Example: `  lemano secret list
+  lemano secret list -o json`,
+		Args: exactArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := checkOutput(output); err != nil {
 				return err
@@ -161,7 +166,9 @@ func (a *app) secretDeleteCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "delete NAME",
 		Short: "Remove a stored secret",
-		Args:  exactArgs("NAME"),
+		Example: `  lemano secret delete ssh/web-07-sudo
+  lemano secret list`,
+		Args: exactArgs("NAME"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := a.getClient()
 			if err != nil {

@@ -14,7 +14,9 @@ func (a *app) versionCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "version",
 		Short: "Print the version of Lemano and of its formats",
-		Args:  exactArgs(),
+		Example: `  lemano version
+  lemano version -o json`,
+		Args: exactArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := checkOutput(output); err != nil {
 				return err

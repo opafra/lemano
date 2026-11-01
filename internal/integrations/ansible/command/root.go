@@ -184,6 +184,9 @@ func (a *app) rootCommand() *cobra.Command {
 	ansible := &cobra.Command{
 		Use:   "ansible",
 		Short: "Use Ansible inventories and passwords with lemano",
+		Example: `  lemano ansible import -i inventories/prod/hosts.yml --out targets/prod.yaml
+  lemano ansible check site.yml -i inventories/prod/hosts.yml
+  lemano ansible discover -i inventories/prod/hosts.yml`,
 		Long: `The Ansible integration of lemano. It is a program of its own, installed
 beside lemano and run as "lemano ansible": lemano itself knows nothing
 of Ansible.

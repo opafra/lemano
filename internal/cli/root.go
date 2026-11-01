@@ -144,6 +144,9 @@ func (a *app) rootCommand() *cobra.Command {
 	root := &cobra.Command{
 		Use:   "lemano",
 		Short: "Discover Linux servers over SSH and keep their history",
+		Example: `  lemano init
+  lemano discover -f targets/
+  lemano diff web-07 0 1`,
 		Long: `Lemano discovers the state of Linux servers over SSH, without installing
 anything on them, and keeps it as numbered, hash-chained generations in a
 local encrypted store. It shows what changed and verifies the history.

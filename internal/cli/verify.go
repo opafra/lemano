@@ -16,6 +16,8 @@ func (a *app) verifyCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "verify NAME",
 		Short: "Check a target's hash chain",
+		Example: `  lemano verify web-07
+  lemano verify web-07 -o json`,
 		Long: `Walk a target's generations from generation 0 and check each against its
 hash and its parent's, with the object records and blobs it refers to.
 The first break is reported and the exit code is 6.`,

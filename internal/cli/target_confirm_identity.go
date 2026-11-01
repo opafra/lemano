@@ -15,6 +15,8 @@ func (a *app) targetConfirmIdentityCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "confirm-identity NAME",
 		Short: "Accept a target's new machine identity",
+		Example: `  lemano target confirm-identity web-07
+  lemano get target web-07`,
 		Long: `Accept the new machine identity of a target that carries the
 IdentityChanged condition, after a reinstall or a replacement. The next
 discover records the new facts as a generation, which starts the target's

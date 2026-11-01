@@ -337,6 +337,9 @@ func (a *app) checkCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN] [flags] [ansible-playbook flags]",
 		Short: "Compare servers with what a playbook would do, in check mode",
+		Example: `  lemano ansible check site.yml -i inventories/prod/hosts.yml
+  lemano ansible check site.yml -i hosts.ini --limit 'web:&eu' --detailed-exitcode
+  lemano ansible check site.yml -i hosts.ini --no-refresh -o json`,
 		Long: `Run ansible-playbook --check --diff on PLAYBOOK with the lemano.lemano.record
 callback plugin, and compare what each task would do with what Lemano
 read on each host just before. Each object is in sync (a task manages it

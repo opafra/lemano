@@ -22,6 +22,9 @@ func (a *app) historyCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "history NAME [--passes]",
 		Short: "Show a target's generations, and its passes and blind windows",
+		Example: `  lemano history web-07
+  lemano history web-07 --passes
+  lemano history web-07 -o json`,
 		Long: `Show a target's generations, oldest first. With --passes, also show every
 discovery pass, and the blind windows: the periods in which the target was
 not seen, from the last pass that reached it to the next one. A window opens

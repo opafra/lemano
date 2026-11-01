@@ -17,6 +17,8 @@ func (a *app) unlockCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "unlock NAME --force",
 		Short: "Release a target's lock left by a command that is gone",
+		Example: `  lemano unlock web-07 --force
+  lemano discover web-07`,
 		Long: `Release the lock on a target, whoever holds it. It does not touch the
 target or its history.
 

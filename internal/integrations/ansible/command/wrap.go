@@ -93,6 +93,9 @@ func (a *app) wrapCommands() []*cobra.Command {
 	discover := &cobra.Command{
 		Use:   "discover [-i INVENTORY]... [HOST]... [lemano discover flags]",
 		Short: "Run lemano discover on the hosts of an Ansible inventory",
+		Example: `  lemano ansible discover -i inventories/prod/hosts.yml
+  lemano ansible discover -i hosts.ini web1 web2
+  lemano ansible discover -i hosts.ini --limit 'web:&eu' --detailed-exitcode`,
 		Long: `Run lemano discover on the hosts of an Ansible inventory, reached with
 the inventory's own settings: the same as recording a playbook run does,
 with no target file to keep. With -i, the inventory is read as Ansible
@@ -112,6 +115,9 @@ is always refused.`,
 	revert := &cobra.Command{
 		Use:   "revert [-i INVENTORY]... HOST --to SEQ [PATH]... [lemano revert flags]",
 		Short: "Run lemano revert on a host of an Ansible inventory",
+		Example: `  lemano ansible revert -i hosts.ini web1 --to 12 --dry-run
+  lemano ansible revert -i hosts.ini web1 --to 12 /etc/nginx/nginx.conf
+  lemano ansible revert -i hosts.ini web1 --to 12 --auto-approve --no-trial`,
 		Long: `Run lemano revert on a host of an Ansible inventory, reached with the
 inventory's own settings, with no target file to keep. Every flag but -i
 goes to lemano revert: its preview, its question, its trial, its output
@@ -124,6 +130,8 @@ and its exit code are this command's.`,
 	endTrial := &cobra.Command{
 		Use:   "end-trial [-i INVENTORY]... HOST --undo|--keep [lemano target end-trial flags]",
 		Short: "Run lemano target end-trial on a host of an Ansible inventory",
+		Example: `  lemano ansible end-trial -i hosts.ini web1 --undo
+  lemano ansible end-trial -i hosts.ini web1 --keep`,
 		Long: `Run lemano target end-trial on a host of an Ansible inventory, reached
 with the inventory's own settings, with no target file to keep: it ends a
 revert's trial that was left unfinished, undoing it (--undo) or keeping

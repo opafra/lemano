@@ -43,6 +43,9 @@ func (a *app) exportCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "export --out DIR [-i INVENTORY]... [--limit PATTERN] [flags]",
 		Short: "Write an Ansible project from what Lemano last read on servers",
+		Example: `  lemano ansible export --out ansible-project -i inventories/prod/hosts.yml
+  lemano ansible export --out ansible-project -i hosts.ini --limit web1
+  lemano ansible export --out ansible-project -i hosts.ini --with-secrets --vault-password-file .vault-pass`,
 		Long: `Write a ready-to-run Ansible project into DIR from each host's latest
 generation: roles, a playbook (site.yml), an inventory and a README.
 The hosts are the inventory's (-i, repeatable; without, Ansible's
