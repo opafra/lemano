@@ -124,6 +124,8 @@ func (p *CodifyPlan) Edited() []string {
 type codifier struct {
 	opts  CodifyOptions
 	hosts []CodifyHost
+	// ufwEnabled is set when a task of the project enables ufw.
+	ufwEnabled bool
 	// yamlEdits and textEdits are the edits of each file, by absolute
 	// path; created holds new files.
 	yamlEdits map[string][]yamlEdit
@@ -1748,7 +1750,11 @@ func (c *codifier) newRoleIfAllowed(name string) (string, string) {
 	if _, others := c.rolePlay(); others != nil {
 		return blockedNoPlay, protected(others)
 	}
-	return c.newRole(name), "(a new role)"
+	file := c.newRole(name)
+	if !c.isNewTasksFile(file) {
+		return file, "(the role " + name + ")"
+	}
+	return file, "(a new role)"
 }
 
 // blockedAt says why nothing may be added to a tasks file: the plays that

@@ -87,6 +87,12 @@ func (c *codifier) exportForgotten(plan *CodifyPlan, items []forgottenItem, byFi
 		}
 	}
 	ufwCovered := c.ufwCovered(p.Exported)
+	// A task of the project that enables ufw is enough: no second one.
+	for _, claims := range byFile {
+		for _, cl := range claims {
+			c.ufwEnabled = c.ufwEnabled || cl.ID == ufwConf
+		}
+	}
 	for _, role := range p.Summary.Roles {
 		var ids []string
 		for id, r := range roleOf {
@@ -210,6 +216,9 @@ func (c *codifier) mergeExportRole(p *Project, role, target string, ufwCovered b
 	var kept []*yaml.Node
 	for _, t := range troot.Content {
 		if u := mapValue(t, "community.general.ufw"); u != nil && mapValue(u, "state") != nil && mapValue(u, "state").Value == "enabled" {
+			if c.ufwEnabled {
+				continue
+			}
 			if !ufwCovered {
 				notes = append(notes, "ufw is on on the host, but not every ufw rule and default policy is in your roles: no task enables it; add the others, then enable it")
 				continue
