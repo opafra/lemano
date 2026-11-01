@@ -49,6 +49,9 @@ type ExportHost struct {
 	// Explain is what explains the host's objects, as for a check: what
 	// a fresh pass read, and the rules of package scripts.
 	Explain Explain
+	// Facts are the host's latest facts, when known: its system and
+	// release, and the ports of its SSH server.
+	Facts *v1alpha1.Facts
 }
 
 // Project is an exported Ansible project: its files by relative path,
@@ -88,9 +91,13 @@ const (
 	NotExportedFirewalld    = "a firewalld entry other than a service, a port or a rich rule"
 	NotExportedUfwOff       = "ufw is on on the host, but some of its rules or policies were not exported (listed here): " +
 		"the project leaves ufw off; add them, then enable ufw by hand"
+	NotExportedUfwSSH = "ufw is on on the host, but no exported rule lets in the SSH server's port: " +
+		"the project leaves ufw off; add the rule, then enable ufw by hand"
 	NotExportedMountSecret = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
+	NotExportedMountDisk   = "a local disk's mount: it names a disk of this machine, which another machine does not have"
 	NotExportedNoFile      = "the file that holds it is not in Lemano's records"
 	NotExportedCheckout    = "a checkout with no git remote or commit to clone from"
+	NotExportedLink        = "a symbolic link: the project does not make links, make it by hand"
 )
 
 // NotExported is an object left out of an export.
@@ -170,6 +177,8 @@ type serviceItem struct {
 	Enabled *bool
 	State   string
 	Reload  bool
+	// Masked is set for a unit the host masked: it has no state to set.
+	Masked bool
 }
 
 // roleHost is what one role holds for one host.
@@ -209,6 +218,8 @@ type hostExport struct {
 	byID     map[string]*v1alpha1.ObjectItem
 	// forgotten are the objects a check with no task lists.
 	forgotten map[string]bool
+	// execPaths are the unowned programs the written units start.
+	execPaths []string
 }
 
 func (h *hostExport) role(name string) *roleHost {
@@ -231,6 +242,16 @@ func ExportPaths(objs *v1alpha1.ObjectList, ex Explain, opts ExportOptions) []st
 	}
 	sort.Strings(out)
 	return slices.Compact(out)
+}
+
+// ExportExecPaths returns the programs that the written units of a host
+// start and that an export also needs. It reads the units from contents,
+// so it follows a first read of the paths ExportPaths names.
+func ExportExecPaths(objs *v1alpha1.ObjectList, ex Explain, opts ExportOptions, contents map[string]v1alpha1.FileContent) []string {
+	opts.Vault = nil
+	h := planHost(ExportHost{Objects: objs, Explain: ex, Contents: contents}, opts, &ExportSummary{})
+	sort.Strings(h.execPaths)
+	return slices.Compact(h.execPaths)
 }
 
 // selected reports whether an object is part of the export: with --only
@@ -274,6 +295,9 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	if opts.Only == nil && !opts.All {
 		h.chooseForgotten(notExported)
 	}
+	// runBy names the service whose program is being added, for the reason
+	// the program is left out.
+	runBy := ""
 	// fileOf makes the file item of a File object, or says why it is not
 	// exported. owner and mode, when not empty, replace the record's.
 	fileOf := func(p string) (fileItem, bool) {
@@ -307,7 +331,11 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			if !ok {
 				reason = v1alpha1.ContentNotShownNotStored
 			}
-			notExported("File/"+p, "content not kept: "+v1alpha1.ContentNotShownText(reason, c.SecretRule), true)
+			why := "content not kept: " + v1alpha1.ContentNotShownText(reason, c.SecretRule)
+			if runBy != "" {
+				why = "the service " + runBy + " runs it, and it is not exported (" + why + "): the service will not start without it"
+			}
+			notExported("File/"+p, why, true)
 			return fileItem{}, false
 		}
 		h.exported = append(h.exported, "File/"+p)
@@ -346,7 +374,16 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		if it.Kind != "Service" || !h.selected(it, opts) {
 			continue
 		}
+		// Another name of a unit written on the host: the unit is read under
+		// its own name, and systemd refuses to load this one.
+		if f := statusString(it, "fragmentPath"); strings.HasPrefix(f, localUnits) && !strings.Contains(it.ID, "@") &&
+			strings.TrimSuffix(path.Base(f), ".service") != strings.TrimSuffix(it.ID, ".service") {
+			continue
+		}
 		role := roleName(strings.TrimSuffix(it.ID, ".service"))
+		if sshUnit(it.ID) {
+			role = roleSSHServer
+		}
 		r := h.role(role)
 		svc := &serviceItem{Unit: it.ID}
 		switch statusString(it, "unitFileState") {
@@ -357,15 +394,22 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			f := false
 			svc.Enabled = &f
 		}
+		svc.Masked = statusString(it, "unitFileState") == "masked"
 		svc.State = "stopped"
 		if statusString(it, "activeState") == "active" {
 			svc.State = "started"
 		}
 		notify := "Restart " + strings.TrimSuffix(it.ID, ".service")
+		if role == roleSSHServer {
+			notify = notifySSHServer
+		}
+		// units are the files written on the host that define the service.
+		var units []string
 		frag := statusString(it, "fragmentPath")
 		if strings.HasPrefix(frag, localUnits) {
 			if addFile(role, frag, "", notify) {
 				svc.Reload = true
+				units = append(units, frag)
 			}
 		} else if f := h.byID["File/"+frag]; f != nil {
 			if pkg := statusString(f, "packageOwner"); pkg != "" {
@@ -379,9 +423,15 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			for _, x := range d {
 				if s, _ := x.(string); strings.HasPrefix(s, localUnits) && addFile(role, s, "", notify) {
 					svc.Reload = true
+					units = append(units, s)
 				}
 			}
 		}
+		runBy = strings.TrimSuffix(it.ID, ".service")
+		for _, u := range units {
+			addUnitExecs(h, u, role, notify, runBy, addFile, notExported)
+		}
+		runBy = ""
 		r.service = svc
 		h.exported = append(h.exported, it.Kind+"/"+it.ID)
 	}
@@ -433,6 +483,12 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			h.exported = append(h.exported, id)
 		case "File":
+			if h.selected(it, opts) && statusString(it, "type") == "link" {
+				if ok, _ := meaningfulFile(it); ok {
+					notExported(id, NotExportedLink, false)
+				}
+				continue
+			}
 			if !h.selected(it, opts) || statusString(it, "type") != "file" {
 				continue
 			}
@@ -448,25 +504,40 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			if r, ok := ownerRole[statusString(it, "packageOwner")]; ok {
 				role = r
 			}
-			if slices.Contains(nftablesFiles, it.ID) {
-				// The rules nftables loads at boot: no module writes them
-				// rule by rule, so the file is the rule set.
-				role = roleSystem
-			}
-			notify := ""
+			notify, validate := "", ""
 			if role != roleFiles {
 				notify = "Restart " + role
 				if s := h.roles[role].service; s != nil {
 					notify = "Restart " + strings.TrimSuffix(s.Unit, ".service")
 				}
 			}
-			addFile(role, it.ID, "", notify)
+			switch {
+			case isPackageSource(it.ID):
+				role, notify = rolePackageSources, notifyRefreshCache
+			case isSSHServerFile(it.ID):
+				role, notify = roleSSHServer, notifySSHServer
+				if isSSHConfig(it.ID) {
+					validate = "/usr/sbin/sshd -t -f %s"
+				}
+			case isFirewallFile(it.ID):
+				// Comes last, with the rules: no module writes nftables' rule
+				// by rule, so its file is the rule set.
+				role, notify = roleFirewall, ""
+				if reloadsUfw(it.ID) {
+					notify = notifyReloadUfw
+				}
+			}
+			addFile(role, it.ID, validate, notify)
 		case "User":
 			if !h.selected(it, opts) {
 				continue
 			}
 			u := map[string]any{"name": it.ID}
-			if n, ok := statusNumber(it, "uid"); ok {
+			// A system account's ID is the distribution's to assign: the
+			// same number can belong to another account on another machine.
+			if sys, _ := statusBool(it, "system"); sys {
+				u["system"] = true
+			} else if n, ok := statusNumber(it, "uid"); ok {
 				u["uid"] = int(n)
 			}
 			if gid, ok := statusNumber(it, "gid"); ok {
@@ -542,7 +613,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				notExported(id, NotExportedNoFile, false)
 				continue
 			}
-			if addFile(roleSystem, s, "", "Apply the kernel settings") {
+			if addFile(roleSystem, s, "", notifySysctl) {
 				r := h.role(roleSystem)
 				r.lists["sysctl_files"] = appendUnique(r.lists["sysctl_files"], s)
 				h.exported = append(h.exported, id)
@@ -572,6 +643,10 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			if _, secret := fs["password"]; secret {
 				notExported(id, NotExportedMountSecret, false)
+				continue
+			}
+			if dev, _ := fs["device"].(string); localDiskSource(dev) {
+				notExported(id, NotExportedMountDisk, false)
 				continue
 			}
 			m := map[string]any{"path": it.ID, "src": fs["device"], "fstype": fs["fstype"]}
@@ -609,7 +684,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				}
 				continue
 			}
-			r := h.role(roleSystem)
+			r := h.role(roleFirewall)
 			if !containsItem(r.lists[list], rule) {
 				r.lists[list] = append(r.lists[list], rule)
 			}
@@ -618,11 +693,21 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	}
 	// ufw is enabled only when every rule and policy of the host is in the
 	// project: enabled with one missing, it could shut the user out.
-	if ufwOn && ufwAll {
-		r := h.role(roleSystem)
+	sshLetIn := true
+	if ports, _ := sshPorts(eh.Facts); ufwOn && len(ports) > 0 {
+		sshLetIn = false
+		for _, p := range ports {
+			sshLetIn = sshLetIn || ufwRuleLetsIn(h.role(roleFirewall).lists["ufw_rules"], p)
+		}
+	}
+	switch {
+	case ufwOn && ufwAll && sshLetIn:
+		r := h.role(roleFirewall)
 		r.lists["ufw_enabled"] = appendUnique(r.lists["ufw_enabled"], "yes")
-	} else if ufwOn {
+	case ufwOn && !ufwAll:
 		notExported("FirewallRule/ufw", NotExportedUfwOff, false)
+	case ufwOn:
+		notExported("FirewallRule/ufw", NotExportedUfwSSH, false)
 	}
 	for i := range items {
 		it := &items[i]
@@ -630,8 +715,14 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			continue
 		}
 		g := map[string]any{"name": it.ID}
+		// A group in the system range keeps the ID the machine gives it, or
+		// the one the package that makes it already gave it.
 		if n, ok := statusNumber(it, "gid"); ok {
-			g["gid"] = int(n)
+			if systemGroup(int(n)) {
+				g["system"] = true
+			} else {
+				g["gid"] = int(n)
+			}
 		}
 		r := h.role(roleUsers)
 		r.lists["groups"] = append(r.lists["groups"], g)
@@ -640,6 +731,43 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	sort.Strings(h.exported)
 	h.exported = slices.Compact(h.exported)
 	return h
+}
+
+// addUnitExecs adds to a service's role the programs a written unit
+// starts that no package owns, with their mode: a service whose program is
+// missing does not start. What cannot be exported is listed with the
+// service named.
+func addUnitExecs(h *hostExport, unit, role, notify, service string, addFile func(role, p, validate, notify string) bool, notExported func(id, why string, copyByHand bool)) {
+	if h.host.Contents == nil {
+		return
+	}
+	c := h.host.Contents[unit]
+	if c.Data == nil {
+		notExported("Service/"+service, "what it runs was not looked at, since the content of "+unit+" is not read: check that the program exists on the new machine", false)
+		return
+	}
+	for _, p := range unitExecs(c.Data) {
+		it := h.byID["File/"+p]
+		if it == nil {
+			inPackageTree := false
+			for _, d := range packageTrees {
+				inPackageTree = inPackageTree || strings.HasPrefix(p, d)
+			}
+			if !inPackageTree {
+				notExported("File/"+p, "the service "+service+" runs it, and Lemano does not read that place: copy it by hand", true)
+			}
+			continue
+		}
+		if statusString(it, "ownership") == "package" {
+			continue
+		}
+		if statusString(it, "type") != "file" {
+			notExported("File/"+p, "the service "+service+" runs it, and it is not a regular file: make it by hand", true)
+			continue
+		}
+		h.execPaths = append(h.execPaths, p)
+		addFile(role, p, "", notify)
+	}
 }
 
 // zoneFile is the file firewalld keeps a zone's permanent rules in.
@@ -735,7 +863,7 @@ func firewallItem(it *v1alpha1.ObjectItem) (list string, item map[string]any, wh
 // rules leave out: never the files the system writes for itself.
 func exportableFile(it *v1alpha1.ObjectItem) bool {
 	p := it.ID
-	if !strings.HasPrefix(p, "/etc/") || slices.Contains(systemFiles, p) {
+	if !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p) || slices.Contains(systemFiles, p) {
 		return false
 	}
 	for _, d := range systemDirs {
@@ -805,7 +933,7 @@ func roleName(unit string) string {
 	if n == "" || n[0] < 'a' || n[0] > 'z' {
 		n = "svc_" + n
 	}
-	if slices.Contains([]string{rolePackages, roleUsers, roleSystem, roleFiles}, n) {
+	if slices.Contains([]string{rolePackages, roleUsers, roleSystem, roleFiles, rolePackageSources, roleSSHServer, roleFirewall, roleCheckouts}, n) {
 		n += "_service"
 	}
 	return n

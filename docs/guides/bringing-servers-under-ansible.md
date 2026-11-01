@@ -25,7 +25,7 @@ The summary says what went where, and what needs you:
 
 ```text
 lemano ansible: exported 2 hosts into ./ansible-web
-  roles: packages, users, nginx, system, files
+  roles: packages, users, files, nginx, system
   shared: 14 files, 6 packages; per host: 3 files (host_files/), 4 values (host_vars/)
   not exported: 2 packages installed from local files, 1 file whose content is not kept (see README.md)
   secrets: 2 files left as variables (see README.md, or rerun with --with-secrets)

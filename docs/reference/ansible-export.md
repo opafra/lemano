@@ -34,13 +34,42 @@ DIR/
   group_vars/all.yml
   host_vars/HOST.yml   what differs on HOST, its roles, its Vault values
   host_files/HOST/     the files that differ on HOST, or describe it
-  roles/
+  roles/, in the order they run:
+    package_sources/   what the package manager reads: sources, keys, settings
     packages/          packages installed by hand
     users/             accounts, groups, authorized keys, sudo rules
-    NAME/              a service whose unit or drop-in was written on the host
-    system/            kernel settings files, cron files, fstab mounts
+    checkouts/         version-control checkouts
     files/             other configuration files changed or added
+    NAME/              a service whose unit or drop-in was written on the host
+    system/            kernel settings files, cron files, network mounts
+    ssh_server/        the SSH server's configuration
+    firewall/          firewall rules, policies and configuration files
 ```
+
+The order is what makes the project work on a machine that has nothing yet:
+
+- The package sources come first, and the package cache is refreshed when
+  they change, so that a package from a third-party repository can install.
+- The packages come before the accounts, since a package makes its own
+  groups.
+- What can cut the play's connection comes last. Each SSH configuration file
+  is tested with `sshd -t` before it is put in place, and the whole
+  configuration before it takes effect. Under socket activation, where systemd
+  holds the port, the unit generators run again and the socket restarts. The
+  play then waits for the server on its ports, and only then does the firewall
+  role run. ufw is enabled last, and only when the project lets in the SSH
+  server's port.
+
+On a machine that listens on another port, connect the first run to the port
+it has now: the play goes on over the connection it already has. Afterwards,
+set `ansible_port` to the new port and accept the host key for that port. The
+project's README says so, with the port, when the port is not 22.
+
+In check mode nothing is written, so a task can fail only because what an
+earlier task would have done is not there yet. Each role but `package_sources`
+sets `ignore_errors: "{{ ansible_check_mode }}"`: such failures are shown and
+counted as ignored, and a secret still to define is named the same way. A real
+run stops at any failure.
 
 Each role has `tasks/main.yml`, and `defaults/main.yml`, `files/` and
 `handlers/main.yml` when it needs them. Files are written as plain files
@@ -55,15 +84,15 @@ collections.
 | Package | one `ansible.builtin.package` task with the list of names, `state: present`; with `--pin-versions`, `name=VERSION` (apt) or `name-VERSION` (dnf) |
 | FirewallRule (ufw) | `community.general.ufw` with the rule, direction, protocol, port, source, destination and comment |
 | FirewallRule (firewalld) | `ansible.posix.firewalld` with the zone and the service, port or rich rule, `permanent` and `immediate` |
-| nftables rule set | `/etc/nftables.conf` (or `/etc/sysconfig/nftables.conf`), as a whole file in the system role, when it changed |
+| nftables rule set | `/etc/nftables.conf` (or `/etc/sysconfig/nftables.conf`), as a whole file in the firewall role, when it changed |
 | File | `ansible.builtin.copy` with the owner, group and mode Lemano read; the folders Lemano read first, with `ansible.builtin.file` |
-| Service | `ansible.builtin.systemd_service` with its enabled and running state, its package, its unit or drop-ins, and a handler that restarts it |
-| User, Group | `ansible.builtin.user` and `ansible.builtin.group` with the UID, GID, groups, home and shell; never a password |
+| Service | `ansible.builtin.systemd_service` with its enabled and running state, or masked; its package, its unit or drop-ins, the programs its written units start that no package owns, with their mode; and a handler that restarts it, only when the host ran it |
+| User, Group | `ansible.builtin.user` and `ansible.builtin.group` with the groups, home and shell; never a password. An ID outside the range of ordinary accounts (1000 to 60000, or the host's `UID_MIN` and `UID_MAX` for accounts) is not written: the task says `system: true`, and the machine assigns one |
 | SshAuthorizedKey | the `authorized_keys` file, in a folder of mode 0700 |
 | SudoRule | the file of `/etc/sudoers.d`, checked with `visudo -cf` before it is put in place |
 | Cron | the cron file |
 | Sysctl | the file of `/etc/sysctl.d`, loaded with `sysctl -p` when it changes |
-| Mount | `ansible.posix.mount` for an fstab entry, always per host |
+| Mount | `ansible.posix.mount` for an fstab entry that names no local disk (a network file system, tmpfs, a bind mount), always per host |
 | Checkout | one `ansible.builtin.git` task with the remote, the folder and the commit the host is at, per host, in the `checkouts` role; never its files. A checkout with no remote, or not a git one, is listed to copy by hand |
 
 ## What is exported
@@ -88,7 +117,22 @@ Not exported, and listed in the project's README:
   a route) and firewalld's services, ports and rich rules; the kernel's
   live rules, which programs such as container engines load, are not
   configuration: with `--all` they are listed;
-- mounts whose options hold a password.
+- mounts whose options hold a password;
+- mounts of a local disk (by `UUID=`, `LABEL=` or a `/dev/` path): they name
+  a disk of that machine;
+- a program a written unit starts, when Lemano does not read its place or does
+  not keep its content, with the service named. A program under `/usr/bin`,
+  `/usr/lib` and the like is taken for a package's;
+- symbolic links, to make by hand.
+
+ufw's own files (`/etc/ufw/user.rules`, `user6.rules`, `ufw.conf`) are never
+exported: the rules and the state they hold are tasks, and written back they
+would undo those tasks. Its custom rules (`before.rules`, `after.rules`) go out
+in the firewall role, and reload ufw when they change.
+
+The README also says which system and release each host runs. Package sources
+name their release: on another release they run, but later upgrades would mix
+the two, so edit them first.
 
 ## Several hosts
 
@@ -116,7 +160,7 @@ a password or token assigned in a configuration file (see
 
 - **By default**, the task reads the content from a variable that the
   role's defaults define with Ansible's `undef()` and a hint: until you
-  define it, the play stops at that task with the hint. The README lists
+  define it, a real run stops at that task with the hint. The README lists
   each variable with its file and hosts.
 - **With `--with-secrets`**, the content is written in
   `host_vars/HOST.yml` as an Ansible Vault value (`!vault`, as
@@ -132,7 +176,7 @@ password as it is.
 
 ```text
 lemano ansible: exported 2 hosts into ./ansible-web
-  roles: packages, users, nginx, system, files
+  roles: packages, users, files, nginx, system
   shared: 14 files, 6 packages; per host: 3 files (host_files/), 4 values (host_vars/)
   not exported: 2 packages installed from local files, 1 file whose content is not kept (see README.md)
   secrets: 2 files left as variables (see README.md, or rerun with --with-secrets)

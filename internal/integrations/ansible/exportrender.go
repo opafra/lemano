@@ -109,21 +109,33 @@ func yamlDoc(comment string, v any) []byte {
 	return b.Bytes()
 }
 
-// roleOrder sorts roles: packages and users first, then the services,
-// then system and files.
+// roleOrder sorts roles by what each needs from those before it: package
+// sources before the packages; the packages before the accounts, since a
+// package makes its own groups; checkouts before the files, which may be
+// added inside them; the files before the services that read them; and
+// last what can cut the play's connection, the SSH server and then the
+// firewall.
 func roleOrder(names []string) []string {
 	rank := func(n string) int {
 		switch n {
-		case rolePackages:
+		case rolePackageSources:
 			return 0
-		case roleUsers:
+		case rolePackages:
 			return 1
-		case roleSystem:
+		case roleUsers:
+			return 2
+		case roleCheckouts:
 			return 3
 		case roleFiles:
 			return 4
+		case roleSystem:
+			return 6
+		case roleSSHServer:
+			return 7
+		case roleFirewall:
+			return 8
 		}
-		return 2
+		return 5
 	}
 	sort.Slice(names, func(i, j int) bool {
 		if rank(names[i]) != rank(names[j]) {
@@ -346,6 +358,9 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		if svc != nil {
 			notify = "Restart " + strings.TrimSuffix(svc.Unit, ".service")
 		}
+		if role == roleSSHServer {
+			notify = notifySSHServer
+		}
 		sysctlNotify := false
 
 		// Tasks.
@@ -360,13 +375,14 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		}
 		if ref, ok := listRef["groups"]; ok {
 			tasks = append(tasks, omap{{"name", "Create the groups"},
-				{"ansible.builtin.group", omap{{"name", "{{ item.name }}"}, {"gid", "{{ item.gid | default(omit) }}"}}},
+				{"ansible.builtin.group", omap{{"name", "{{ item.name }}"}, {"gid", "{{ item.gid | default(omit) }}"},
+					{"system", "{{ item.system | default(omit) }}"}}},
 				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.name }}"}}}})
 		}
 		if ref, ok := listRef["accounts"]; ok {
 			tasks = append(tasks, omap{{"name", "Create the accounts"},
 				{"ansible.builtin.user", omap{
-					{"name", "{{ item.name }}"}, {"uid", "{{ item.uid | default(omit) }}"},
+					{"name", "{{ item.name }}"}, {"uid", "{{ item.uid | default(omit) }}"}, {"system", "{{ item.system | default(omit) }}"},
 					{"group", "{{ item.group | default(omit) }}"}, {"groups", "{{ item.groups | default(omit) }}"},
 					{"append", "{{ item.groups is defined }}"}, {"home", "{{ item.home | default(omit) }}"}, {"shell", "{{ item.shell | default(omit) }}"}}},
 				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.name }}"}}}})
@@ -377,9 +393,13 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					{"owner", "{{ item.owner }}"}, {"group", "{{ item.group }}"}, {"mode", "{{ item.mode }}"}}},
 				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.path }}"}}}})
 		}
+		reloadUfw := false
 		fileNotify := func(f fileItem) string {
-			if f.Notify == "Apply the kernel settings" {
+			switch f.Notify {
+			case notifySysctl:
 				sysctlNotify = true
+			case notifyReloadUfw:
+				reloadUfw = true
 			}
 			return f.Notify
 		}
@@ -403,11 +423,14 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		loopNotify := notify
 		for _, h := range hs {
 			for _, f := range h.roles[role].files {
-				if f.Notify == "Apply the kernel settings" {
+				switch f.Notify {
+				case notifySysctl:
 					sysctlNotify = true
-					if loopNotify == "" {
-						loopNotify = f.Notify
-					}
+				case notifyReloadUfw:
+					reloadUfw = true
+				}
+				if f.Notify != "" && loopNotify == "" {
+					loopNotify = f.Notify
 				}
 			}
 		}
@@ -536,15 +559,59 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			if reload {
 				args = append(args, kv{"daemon_reload", true})
 			}
-			tasks = append(tasks, omap{{"name", "Set the state of " + unit}, {"ansible.builtin.systemd_service", args}})
-			handlers = append(handlers, omap{{"name", notify},
-				{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}}})
+			setState := omap{{"name", "Set the state of " + unit}, {"ansible.builtin.systemd_service", args}}
+			// A masked unit cannot be started or enabled: on the hosts that
+			// masked it, the one thing to do is mask it.
+			anyMasked, allMasked := false, true
+			for _, h := range hs {
+				if s := h.roles[role].service; s != nil {
+					anyMasked = anyMasked || s.Masked
+					allMasked = allMasked && s.Masked
+				}
+			}
+			mask := omap{{"name", "Mask " + unit}, {"ansible.builtin.systemd_service", omap{{"name", unit}, {"masked", true}}}}
+			switch {
+			case allMasked:
+				tasks = append(tasks, mask)
+			case anyMasked:
+				defaults = append(defaults, kv{role + "_masked", false})
+				for _, h := range hs {
+					if s := h.roles[role].service; s != nil && s.Masked {
+						hv.set(h.host.Host, role+"_masked", true)
+						sum.HostValues++
+					}
+				}
+				tasks = append(tasks, append(mask, kv{"when", role + "_masked"}), append(setState, kv{"when", "not " + role + "_masked"}))
+			default:
+				tasks = append(tasks, setState)
+			}
+			if role != roleSSHServer {
+				// Only what the export records as running: restarting a
+				// stopped service would start it.
+				handlers = append(handlers, omap{{"name", notify},
+					{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}},
+					{"when", role + "_state == 'started'"}})
+			}
 		}
 		if ref, ok := listRef["sysctl_files"]; ok && sysctlNotify {
 			// Each file alone: the distribution's own files may set keys
 			// the host does not let it change.
-			handlers = append(handlers, omap{{"name", "Apply the kernel settings"},
+			handlers = append(handlers, omap{{"name", notifySysctl},
 				{"ansible.builtin.command", omap{{"cmd", "sysctl -p {{ item }}"}}}, {"loop", ref}, {"changed_when", true}})
+		}
+		if reloadUfw {
+			needGeneral = true
+			handlers = append(handlers, omap{{"name", notifyReloadUfw}, {"community.general.ufw", omap{{"state", "reloaded"}}}})
+		}
+		switch role {
+		case rolePackageSources:
+			tasks = append(tasks, flushHandlers())
+			handlers = append(handlers, refreshCacheHandlers()...)
+		case roleSSHServer:
+			t, h, d := sshServerTail(hs, hv, &sum)
+			tasks = append(tasks, t...)
+			handlers = append(handlers, h...)
+			defaults = append(defaults, d...)
 		}
 		dir := "roles/" + role + "/"
 		comment := roleComment(role)
@@ -571,6 +638,12 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		if len(roleHosts[role]) < len(plans) {
 			e = append(e, kv{"when", "'" + role + "' in host_roles"})
 			partial = true
+		}
+		if role != rolePackageSources {
+			// In check mode nothing is written: a task can fail only because
+			// what an earlier task would have done is not there, as a package
+			// from a source not yet written. A real run stops at any failure.
+			e = append(e, kv{"ignore_errors", "{{ ansible_check_mode }}"})
 		}
 		play = append(play, e)
 	}
@@ -644,6 +717,99 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	return p, nil
 }
 
+// flushHandlers is the task that runs the handlers notified so far.
+func flushHandlers() omap {
+	return omap{{"name", "Apply what the files above changed"}, {"ansible.builtin.meta", "flush_handlers"}}
+}
+
+// refreshCacheHandlers refresh the package manager's cache once its
+// sources changed. In check mode the sources are not written, so there is
+// nothing new to read.
+func refreshCacheHandlers() []any {
+	return []any{
+		omap{{"name", notifyRefreshCache}, {"ansible.builtin.apt", omap{{"update_cache", true}}},
+			{"when", []any{"not ansible_check_mode", "ansible_facts['os_family'] == 'Debian'"}}},
+		omap{{"name", "Refresh the package cache with dnf"}, {"ansible.builtin.dnf", omap{{"update_cache", true}}},
+			{"when", []any{"not ansible_check_mode", "ansible_facts['os_family'] == 'RedHat'"}}, {"listen", notifyRefreshCache}},
+	}
+}
+
+// sshServerTail returns what makes the SSH server's new configuration take
+// effect, with the handlers and defaults it needs. The whole configuration
+// is tested first. Under socket activation systemd holds the port, from a
+// generator that reads sshd's configuration: the generator runs on a
+// daemon-reload, and the socket must restart with its service stopped, or
+// it may refuse to listen. Connections already open survive, since
+// stopping the service leaves their processes alone.
+func sshServerTail(hs []*hostExport, hv exportVars, sum *ExportSummary) (tasks, handlers []any, defaults omap) {
+	const (
+		unit   = "ssh_server_unit"
+		socket = "ssh_server_socket"
+		active = socket + ".status.ActiveState | default('') == 'active'"
+	)
+	defaults = omap{{unit, "{{ 'ssh' if ansible_facts['os_family'] == 'Debian' else 'sshd' }}"}}
+	listen := func(name string, rest ...kv) omap {
+		return append(omap{{"name", name}}, append(rest, kv{"listen", notifySSHServer})...)
+	}
+	handlers = []any{
+		listen("Test the SSH server's whole configuration",
+			kv{"ansible.builtin.command", omap{{"cmd", "/usr/sbin/sshd -t"}}}, kv{"changed_when", false}),
+		listen("Run the unit generators again",
+			kv{"ansible.builtin.systemd_service", omap{{"daemon_reload", true}}}),
+		listen("Read whether systemd holds the SSH server's port",
+			kv{"ansible.builtin.systemd_service", omap{{"name", "{{ " + unit + " }}.socket"}}},
+			kv{"register", socket}, kv{"failed_when", false}, kv{"changed_when", false}),
+		listen("Stop the SSH server so that its socket can restart",
+			kv{"ansible.builtin.systemd_service", omap{{"name", "{{ " + unit + " }}.service"}, {"state", "stopped"}}},
+			kv{"when", active}),
+		listen("Restart the SSH server's socket",
+			kv{"ansible.builtin.systemd_service", omap{{"name", "{{ " + unit + " }}.socket"}, {"state", "restarted"}}},
+			kv{"when", active}),
+		listen("Restart the SSH server",
+			kv{"ansible.builtin.systemd_service", omap{{"name", "{{ " + unit + " }}.service"}, {"state", "restarted"}}},
+			kv{"when", "not (" + active + ")"}),
+	}
+	tasks = []any{flushHandlers()}
+	// The server must listen where the firewall will let it in, before the
+	// firewall is on. Asked from the host itself: the play keeps the
+	// connection it has, and a new one to another port would need that
+	// port's host key.
+	var first []any
+	same := true
+	for i, h := range hs {
+		ports, everywhere := sshPorts(h.host.Facts)
+		if len(ports) == 0 || !everywhere {
+			return tasks, handlers, defaults
+		}
+		list := make([]any, len(ports))
+		for j, p := range ports {
+			list[j] = p
+		}
+		if i == 0 {
+			first = list
+		} else if canonicalJSON(first) != canonicalJSON(list) {
+			same = false
+		}
+	}
+	if same {
+		defaults = append(defaults, kv{"ssh_server_ports", first})
+	} else {
+		for _, h := range hs {
+			ports, _ := sshPorts(h.host.Facts)
+			list := make([]any, len(ports))
+			for j, p := range ports {
+				list[j] = p
+			}
+			hv.set(h.host.Host, "ssh_server_ports", list)
+			sum.HostValues++
+		}
+	}
+	tasks = append(tasks, omap{{"name", "Wait for the SSH server on its ports"},
+		{"ansible.builtin.wait_for", omap{{"port", "{{ item }}"}, {"timeout", 30}}},
+		{"loop", "{{ ssh_server_ports }}"}, {"when", "not ansible_check_mode"}})
+	return tasks, handlers, defaults
+}
+
 func containsItem(list []any, it any) bool {
 	c := canonicalJSON(it)
 	for _, x := range list {
@@ -660,8 +826,14 @@ func roleDescription(role string) string {
 		return "Packages installed by hand"
 	case roleUsers:
 		return "Accounts, groups, authorized keys and sudo rules"
+	case rolePackageSources:
+		return "What the package manager reads: sources, keys and settings"
 	case roleSystem:
 		return "Kernel settings, cron files and mounts"
+	case roleSSHServer:
+		return "The SSH server's configuration, tested before it takes effect"
+	case roleFirewall:
+		return "Firewall rules and settings, applied last"
 	case roleFiles:
 		return "Configuration files changed or added on the hosts"
 	case roleCheckouts:

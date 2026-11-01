@@ -41,18 +41,24 @@ local store.
 ## What the project holds
 
 `README.md`, `site.yml`, `inventory.yml`, `group_vars/all.yml`,
-`host_vars/HOST.yml`, `host_files/HOST/`, and `roles/`: `packages`
-(installed by hand), `users` (accounts, groups, authorized keys, sudo
-rules), one role per service whose unit or drop-in was written on the
-host, `system` (kernel settings, cron files, mounts), `files` (other
-configuration files), and `checkouts` (a git checkout is one `git` task,
-never its files). Files are plain `copy` tasks, never templates.
+`host_vars/HOST.yml`, `host_files/HOST/`, and `roles/`, in the order they
+run: `package_sources` (sources, keys, package manager settings; refreshes
+the cache), `packages` (installed by hand), `users` (accounts, groups,
+authorized keys, sudo rules), `checkouts` (a git checkout is one `git` task,
+never its files), `files` (other configuration files), one role per service
+whose unit or drop-in was written on the host, `system` (kernel settings,
+cron files, network mounts), `ssh_server` (the SSH server's configuration),
+`firewall` (rules, policies, enabled last). Files are plain `copy` tasks,
+never templates.
 `requirements.yml` lists `community.general` and `ansible.posix` when
 ufw, firewalld or mounts need them. Account passwords are never exported.
 
 After exporting, tell the human to run the project in check mode first:
 `ansible-playbook -i DIR/inventory.yml DIR/site.yml --check`, and read the
-README for what was left out.
+README for what was left out. On a new machine, failures in check mode that
+come from what an earlier task would have done are counted as ignored; a real
+run stops at any failure. When the exported SSH port is not the one the
+machine listens on, the README says what to change after the first run.
 
 ## What is exported
 
@@ -64,8 +70,11 @@ package scripts and files used by containers are counted, not exported).
 Not exported, and listed in the project's README: packages installed from
 a local file; files whose content Lemano does not keep (too large, binary,
 excluded); firewall rules other than ufw's plain rules and firewalld's
-services, ports and rich rules; mounts whose options hold a password; a
-folder of 10 or more files no package owns (copy by hand).
+services, ports and rich rules; mounts whose options hold a password; mounts
+of a local disk; a program a written unit starts that cannot be read, with
+the service named; symbolic links; a folder of 10 or more files no package
+owns (copy by hand). ufw's own state files are never exported: their rules
+are tasks.
 
 ## Several hosts
 

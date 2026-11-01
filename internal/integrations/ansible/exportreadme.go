@@ -8,6 +8,65 @@ import (
 	"strings"
 )
 
+// sourceSection says which system and release each host's project comes
+// from: package sources name their release, so on another release they
+// mix the two at the next upgrade.
+func sourceSection(w func(string, ...any), plans []*hostExport) {
+	wrote := false
+	for _, h := range plans {
+		if f := h.host.Facts; f != nil && f.OS != nil {
+			if !wrote {
+				w("## Where it comes from\n\n")
+				wrote = true
+			}
+			w("- %s: %s (`%s` %s)\n", h.host.Host, f.OS.PrettyName, f.OS.ID, f.OS.VersionID)
+		}
+	}
+	if !wrote {
+		return
+	}
+	w("\nThe package sources in `roles/package_sources` name that release. On\n")
+	w("another release they run, but later upgrades would mix the two: edit them\n")
+	w("to name the new release before you apply the project.\n\n")
+}
+
+// sshSection says what happens to the play's own connection when the
+// exported SSH port is not the one the machine listens on now.
+func sshSection(w func(string, ...any), plans []*hostExport) {
+	var lines []string
+	rhel := false
+	for _, h := range plans {
+		ports, _ := sshPorts(h.host.Facts)
+		custom := false
+		var s []string
+		for _, p := range ports {
+			s = append(s, fmt.Sprint(p))
+			custom = custom || p != 22
+		}
+		if !custom {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("- %s: %s\n", h.host.Host, strings.Join(s, ", ")))
+		rhel = rhel || h.host.Facts.Family == "rhel"
+	}
+	if len(lines) == 0 {
+		return
+	}
+	w("## The SSH port\n\nThe SSH server of the exported hosts listens on:\n\n%s\n", strings.Join(lines, ""))
+	w("On a new machine that listens elsewhere, connect the first run to the port\n")
+	w("it has now. The play tests the configuration, moves the server to the port\n")
+	w("above, checks that it listens there, and enables the firewall last. It keeps\n")
+	w("working over the connection it already has. Afterwards the old port is\n")
+	w("closed: set `ansible_port` in your inventory to the new one, and accept the\n")
+	w("host key for that port (OpenSSH records a host key per port). If the\n")
+	w("connection drops during the first run, do the same and run the play again.\n\n")
+	if rhel {
+		w("With SELinux enforcing, sshd can bind only ports labelled `ssh_port_t`:\n")
+		w("before the first run, label the port (`semanage port -a -t ssh_port_t -p tcp\n")
+		w("PORT`). Lemano does not read these labels.\n\n")
+	}
+}
+
 // readme writes the project's README: how to run it, what each role
 // holds, the secrets to provide and what was not exported.
 func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportSummary, posix bool) []byte {
@@ -33,6 +92,13 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	w("To apply the project to another machine, give an inventory that names it\n")
 	w("with the exported host's name: host_vars/ and host_files/ are found beside\n")
 	w("site.yml.\n\n")
+	w("`--check` writes nothing, so on a new machine a task can fail only because\n")
+	w("what an earlier task would have done is not there yet (a package from a\n")
+	w("source not yet written, a group from a package), or because a variable below\n")
+	w("is not defined yet. Those failures are shown and counted as ignored; a real\n")
+	w("run stops at any failure.\n\n")
+	sourceSection(w, plans)
+	sshSection(w, plans)
 
 	w("## Roles\n\n| Role | What it holds | Hosts |\n|---|---|---|\n")
 	for _, role := range sum.Roles {
@@ -98,7 +164,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 		"No repository can install these: install them from their files yourself.",
 		func(n NotExported) bool { return n.Why == NotExportedLocalPackage })
 	section("Files to copy by hand",
-		"Lemano does not keep the content of these files (too large, binary, or\nexcluded by the target): copy them from the host.",
+		"Lemano does not keep the content of these files (too large, binary, or\nexcluded by the target), or does not read them: copy them from the host.",
 		func(n NotExported) bool { return n.Copy })
 	section("Other objects", "",
 		func(n NotExported) bool { return !n.Copy && n.Why != NotExportedLocalPackage })

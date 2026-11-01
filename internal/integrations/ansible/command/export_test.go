@@ -24,6 +24,10 @@ type exportFake struct {
 	asked v1alpha1.ContentMode
 }
 
+func (f *exportFake) GetTarget(_ context.Context, _ v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
+	return &v1alpha1.Target{}, nil
+}
+
 func (f *exportFake) GetObjects(_ context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
 	file := func(p, mode string) v1alpha1.ObjectItem {
 		return v1alpha1.ObjectItem{Kind: "File", ID: p, Status: map[string]any{"type": "file", "owner": "root", "group": "root",

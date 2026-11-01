@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package ansible
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/opafra/lemano/api/v1alpha1"
+)
+
+func freshObj(kind, id string, status map[string]any) v1alpha1.ObjectItem {
+	return v1alpha1.ObjectItem{Kind: kind, ID: id, Status: status}
+}
+
+func freshFile(p, mode, ownership string) v1alpha1.ObjectItem {
+	return freshObj("File", p, map[string]any{"type": "file", "owner": "root", "group": "root", "mode": mode, "ownership": ownership})
+}
+
+func freshExport(t *testing.T, facts *v1alpha1.Facts, contents map[string]string, items ...v1alpha1.ObjectItem) *Project {
+	t.Helper()
+	c := map[string]v1alpha1.FileContent{}
+	for p, s := range contents {
+		c[p] = v1alpha1.FileContent{Data: []byte(s)}
+	}
+	p, err := Export([]ExportHost{{Host: "web1", Objects: &v1alpha1.ObjectList{Target: "web1", Items: items}, Contents: c, Facts: facts}}, ExportOptions{All: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// sshFacts says sshd listens on port on every address.
+func sshFacts(port string) *v1alpha1.Facts {
+	return &v1alpha1.Facts{Family: "debian", OS: &v1alpha1.OS{ID: "ubuntu", VersionID: "24.04", PrettyName: "Ubuntu 24.04 LTS"},
+		SSH: &v1alpha1.SSH{Effective: map[string][]string{"port": {port}, "listenaddress": {"0.0.0.0:" + port, "[::]:" + port}}}}
+}
+
+// The package sources come before the packages, and the cache is refreshed
+// before the packages are installed.
+func TestExportSourcesBeforePackages(t *testing.T) {
+	p := freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": "Types: deb\n", "/etc/apt/keyrings/x.asc": "key\n"},
+		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"), freshFile("/etc/apt/keyrings/x.asc", "0644", "none"),
+		freshObj("Package", "x-ce", map[string]any{"manual": true}))
+	if got := p.Summary.Roles; !slices.Equal(got, []string{rolePackageSources, rolePackages}) {
+		t.Errorf("roles = %q", got)
+	}
+	tasks := string(p.Files["roles/package_sources/tasks/main.yml"])
+	write, flush := strings.Index(tasks, "Write /etc/apt/sources.list.d/x.sources"), strings.Index(tasks, "flush_handlers")
+	if write < 0 || flush < write {
+		t.Errorf("no flush after the writes:\n%s", tasks)
+	}
+	if !strings.Contains(tasks, "notify: "+notifyRefreshCache) {
+		t.Errorf("a source does not refresh the cache:\n%s", tasks)
+	}
+	h := string(p.Files["roles/package_sources/handlers/main.yml"])
+	for _, s := range []string{"ansible.builtin.apt:", "ansible.builtin.dnf:", "update_cache: true"} {
+		if !strings.Contains(h, s) {
+			t.Errorf("handlers lack %q:\n%s", s, h)
+		}
+	}
+	site := string(p.Files["site.yml"])
+	if !strings.Contains(site, "ignore_errors: '{{ ansible_check_mode }}'") {
+		t.Errorf("check mode stops at what an earlier role would have done:\n%s", site)
+	}
+	src := site[strings.Index(site, "role: package_sources"):strings.Index(site, "role: packages")]
+	if strings.Contains(src, "ignore_errors") {
+		t.Errorf("the sources' own failures are ignored:\n%s", site)
+	}
+}
+
+// An ID in the system range is not pinned; a regular one is.
+func TestExportSystemIDs(t *testing.T) {
+	p := freshExport(t, nil, nil,
+		freshObj("User", "op", map[string]any{"uid": 1001, "gid": 1001, "home": "/home/op", "shell": "/bin/bash", "groups": []any{"docker"}}),
+		freshObj("User", "svc", map[string]any{"uid": 990, "gid": 988, "home": "/var/svc", "shell": "/bin/bash", "system": true}),
+		freshObj("Group", "op", map[string]any{"gid": 1001}),
+		freshObj("Group", "docker", map[string]any{"gid": 988, "members": []any{"op"}}))
+	d := string(p.Files["roles/users/defaults/main.yml"])
+	for _, s := range []string{"uid: 1001", "gid: 1001"} {
+		if !strings.Contains(d, s) {
+			t.Errorf("a regular ID is not kept (%s):\n%s", s, d)
+		}
+	}
+	for _, s := range []string{"988", "990"} {
+		if strings.Contains(d, s) {
+			t.Errorf("a system ID %s is pinned:\n%s", s, d)
+		}
+	}
+	if strings.Count(d, "system: true") != 2 {
+		t.Errorf("the system account and group are not marked:\n%s", d)
+	}
+	if !slices.Contains(p.Exported["web1"], "Group/docker") {
+		t.Errorf("exported = %v", p.Exported["web1"])
+	}
+}
+
+func sshObjects() []v1alpha1.ObjectItem {
+	return []v1alpha1.ObjectItem{
+		freshFile("/etc/ssh/sshd_config", "0644", "package"),
+		freshObj("FirewallRule", "in/tcp/2222", map[string]any{"backend": "ufw", "entry": "rule", "enabled": true, "action": "accept", "direction": "in",
+			"protocol": "tcp", "port": "2222", "expression": "allow tcp 2222 0.0.0.0/0 any 0.0.0.0/0 in"}),
+	}
+}
+
+// The SSH server's configuration is tested, written and in effect before
+// the firewall is on.
+func TestExportSSHBeforeFirewall(t *testing.T) {
+	items := sshObjects()
+	items[0].Status["packageModified"] = true
+	p := freshExport(t, sshFacts("2222"), nil, items...)
+	if got := p.Summary.Roles; !slices.Equal(got, []string{roleSSHServer, roleFirewall}) {
+		t.Fatalf("roles = %q", got)
+	}
+	tasks := string(p.Files["roles/ssh_server/tasks/main.yml"])
+	for _, s := range []string{"validate: /usr/sbin/sshd -t -f %s", "notify: " + notifySSHServer, "flush_handlers", "ansible.builtin.wait_for:"} {
+		if !strings.Contains(tasks, s) {
+			t.Errorf("ssh_server tasks lack %q:\n%s", s, tasks)
+		}
+	}
+	if strings.Index(tasks, "flush_handlers") > strings.Index(tasks, "wait_for") {
+		t.Errorf("the port is waited for before the handlers ran:\n%s", tasks)
+	}
+	h := string(p.Files["roles/ssh_server/handlers/main.yml"])
+	last := -1
+	for _, s := range []string{"/usr/sbin/sshd -t", "daemon_reload: true", "register: ssh_server_socket", "state: stopped", ".socket'", "state: restarted"} {
+		i := strings.Index(h[max(last, 0):], s)
+		if i < 0 {
+			t.Fatalf("handlers lack %q after the steps before it:\n%s", s, h)
+		}
+		last = max(last, 0) + i
+	}
+	if !strings.Contains(string(p.Files["roles/ssh_server/defaults/main.yml"]), "- 2222") {
+		t.Errorf("no port:\n%s", p.Files["roles/ssh_server/defaults/main.yml"])
+	}
+	if !strings.Contains(string(p.Files["roles/firewall/tasks/main.yml"]), "Enable ufw") {
+		t.Errorf("ufw not enabled:\n%s", p.Files["roles/firewall/tasks/main.yml"])
+	}
+	readme := string(p.Files["README.md"])
+	for _, s := range []string{"## The SSH port", "web1: 2222", "`ansible_port`"} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q", s)
+		}
+	}
+}
+
+// ufw is left off when no exported rule lets in the SSH server's port.
+func TestExportUfwOffWithoutSSHRule(t *testing.T) {
+	p := freshExport(t, sshFacts("2200"), nil, sshObjects()[1])
+	if strings.Contains(string(p.Files["roles/firewall/tasks/main.yml"]), "Enable ufw") {
+		t.Errorf("ufw enabled with the SSH port shut:\n%s", p.Files["roles/firewall/tasks/main.yml"])
+	}
+	if !strings.Contains(string(p.Files["README.md"]), NotExportedUfwSSH) {
+		t.Error("the README does not say why")
+	}
+}
+
+// ufw's state files are not written back; its custom rules go out, and
+// reload ufw.
+func TestExportUfwFiles(t *testing.T) {
+	content := map[string]string{"/etc/ufw/before.rules": "*filter\n", "/etc/ufw/ufw.conf": "ENABLED=yes\n", "/etc/ufw/user.rules": "x\n"}
+	var items []v1alpha1.ObjectItem
+	for _, p := range []string{"/etc/ufw/before.rules", "/etc/ufw/ufw.conf", "/etc/ufw/user.rules", "/etc/ufw/user6.rules"} {
+		it := freshFile(p, "0644", "package")
+		it.Status["packageModified"] = true
+		items = append(items, it)
+	}
+	for _, all := range []bool{false, true} {
+		c := map[string]v1alpha1.FileContent{}
+		for p, s := range content {
+			c[p] = v1alpha1.FileContent{Data: []byte(s)}
+		}
+		p, err := Export([]ExportHost{{Host: "web1", Objects: &v1alpha1.ObjectList{Items: items}, Contents: c}}, ExportOptions{All: all})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for f, b := range p.Files {
+			for _, s := range []string{"ufw.conf", "user.rules", "user6.rules"} {
+				if strings.Contains(f, s) || strings.Contains(string(b), s) {
+					t.Errorf("all=%v: %s holds %s", all, f, s)
+				}
+			}
+		}
+		tasks := string(p.Files["roles/firewall/tasks/main.yml"])
+		if !strings.Contains(tasks, "Write /etc/ufw/before.rules") || !strings.Contains(tasks, "notify: "+notifyReloadUfw) {
+			t.Errorf("all=%v: custom rules:\n%s", all, tasks)
+		}
+		if !strings.Contains(string(p.Files["roles/firewall/handlers/main.yml"]), "state: reloaded") {
+			t.Errorf("all=%v: no reload", all)
+		}
+	}
+}
+
+// A local disk's mount is not exported; a network mount, tmpfs and a bind
+// mount are.
+func TestExportMounts(t *testing.T) {
+	m := func(id, dev, fstype string) v1alpha1.ObjectItem {
+		return freshObj("Mount", id, map[string]any{"inFstab": true, "mounted": true,
+			"fstab": map[string]any{"device": dev, "fstype": fstype, "options": "defaults"}})
+	}
+	p := freshExport(t, nil, nil, m("/", "UUID=abc", "ext4"), m("/boot/efi", "/dev/disk/by-uuid/E6", "vfat"), m("/data", "LABEL=data", "xfs"),
+		m("/srv", "nas:/srv", "nfs4"), m("/scratch", "tmpfs", "tmpfs"))
+	hv := string(p.Files["host_vars/web1.yml"])
+	for _, s := range []string{"UUID=abc", "by-uuid", "LABEL=data"} {
+		if strings.Contains(hv, s) {
+			t.Errorf("a local disk is exported (%s):\n%s", s, hv)
+		}
+	}
+	for _, s := range []string{"nas:/srv", "src: tmpfs"} {
+		if !strings.Contains(hv, s) {
+			t.Errorf("%s is not exported:\n%s", s, hv)
+		}
+	}
+	readme := string(p.Files["README.md"])
+	if !strings.Contains(readme, "Mount//data: "+NotExportedMountDisk) {
+		t.Errorf("README lacks the local disk:\n%s", readme)
+	}
+	// The boot mounts are not even forgotten: nothing to say about them.
+	if strings.Contains(readme, "Mount//boot/efi") {
+		t.Errorf("README lists a boot mount:\n%s", readme)
+	}
+}
+
+func TestMountOfTheImage(t *testing.T) {
+	items := []v1alpha1.ObjectItem{freshObj("Mount", "/data", map[string]any{"inFstab": true})}
+	objs := &v1alpha1.ObjectList{Items: items}
+	state := func(ex Explain) int {
+		return CompareExplained("h", objs, nil, nil, "", ex).Counts.Forgotten
+	}
+	if n := state(Explain{}); n != 1 {
+		t.Errorf("without a fresh pass: %d forgotten, want 1", n)
+	}
+	if n := state(Explain{Image: true, TimesRead: true, FirstBoot: 100, ImageFiles: map[string]bool{}}); n != 1 {
+		t.Errorf("fstab changed after the first boot: %d forgotten, want 1", n)
+	}
+	if n := state(Explain{Image: true, TimesRead: true, FirstBoot: 100, ImageFiles: map[string]bool{"/etc/fstab": true}}); n != 0 {
+		t.Errorf("fstab of the image: %d forgotten, want 0", n)
+	}
+}
+
+func TestUnitExecs(t *testing.T) {
+	got := unitExecs([]byte(`[Service]
+ExecStartPre=-/usr/local/sbin/pre --x
+ExecStart=/usr/local/sbin/app "a b"
+ExecStart=
+ExecStop=@/opt/stop stop
+ExecReload=$CMD
+ExecStartPost=relative
+#ExecStart=/not/this
+Environment=ExecStart=/not/that
+ExecStart=/usr/local/sbin/app again
+`))
+	want := []string{"/usr/local/sbin/pre", "/usr/local/sbin/app", "/opt/stop"}
+	if !slices.Equal(got, want) {
+		t.Errorf("unitExecs = %q, want %q", got, want)
+	}
+}
+
+// What a written unit runs goes with its service, with its mode; what
+// cannot go is listed with the service named.
+func TestExportWhatAServiceRuns(t *testing.T) {
+	unit := "/etc/systemd/system/app.service"
+	service := freshObj("Service", "app.service", map[string]any{"fragmentPath": unit, "activeState": "active", "unitFileState": "enabled"})
+	bin := freshFile("/usr/local/sbin/big", "0755", "none")
+	objs := []v1alpha1.ObjectItem{service, freshFile(unit, "0644", "none"), freshFile("/usr/local/sbin/app", "0750", "none"), bin,
+		freshFile("/usr/local/sbin/owned", "0755", "package")}
+	text := "[Service]\nExecStartPre=/usr/local/sbin/big\nExecStart=/usr/local/sbin/app\nExecStartPost=/usr/local/sbin/owned\nExecStopPost=/usr/bin/true\nExecStop=/opt/app/stop\n"
+
+	list := &v1alpha1.ObjectList{Items: objs}
+	first := ExportPaths(list, Explain{}, ExportOptions{})
+	if !slices.Contains(first, unit) {
+		t.Fatalf("paths = %q", first)
+	}
+	more := ExportExecPaths(list, Explain{}, ExportOptions{}, map[string]v1alpha1.FileContent{unit: {Data: []byte(text)}})
+	if !slices.Equal(more, []string{"/usr/local/sbin/app", "/usr/local/sbin/big"}) {
+		t.Errorf("programs to read = %q", more)
+	}
+
+	p, err := Export([]ExportHost{{Host: "web1", Objects: list, Contents: map[string]v1alpha1.FileContent{
+		unit:                  {Data: []byte(text)},
+		"/usr/local/sbin/app": {Reason: v1alpha1.ContentNotShownSecret, SecretRule: "credential"},
+		"/usr/local/sbin/big": {Reason: v1alpha1.ContentNotShownBinary},
+	}}}, ExportOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tasks := string(p.Files["roles/app/tasks/main.yml"])
+	if !strings.Contains(tasks, "dest: /usr/local/sbin/app") || !strings.Contains(tasks, `mode: "0750"`) {
+		t.Errorf("the program is not written with its mode:\n%s", tasks)
+	}
+	if strings.Index(tasks, "/usr/local/sbin/app") > strings.Index(tasks, "Set the state of app") {
+		t.Errorf("the service starts before its program is there:\n%s", tasks)
+	}
+	if !strings.Contains(string(p.Files["roles/app/defaults/main.yml"]), "app_content_usr_local_sbin_app") {
+		t.Errorf("a program that looks like it holds secrets is not a variable:\n%s", p.Files["roles/app/defaults/main.yml"])
+	}
+	readme := string(p.Files["README.md"])
+	for _, s := range []string{"File//usr/local/sbin/big: the service app runs it", "File//opt/app/stop: the service app runs it"} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q:\n%s", s, readme)
+		}
+	}
+	if strings.Contains(readme, "Nothing was left out") {
+		t.Error("the README says nothing was left out")
+	}
+	if strings.Contains(readme, "/usr/bin/true") || strings.Contains(readme, "sbin/owned") {
+		t.Errorf("a package's program is listed:\n%s", readme)
+	}
+}
+
+// A handler restarts only what the export records as running.
+func TestExportHandlerOfAStoppedService(t *testing.T) {
+	unit := "/etc/systemd/system/app.service"
+	p := freshExport(t, nil, map[string]string{unit: "[Service]\n"}, freshFile(unit, "0644", "none"),
+		freshObj("Service", "app.service", map[string]any{"fragmentPath": unit, "activeState": "inactive", "unitFileState": "disabled"}))
+	h := string(p.Files["roles/app/handlers/main.yml"])
+	if !strings.Contains(h, "when: app_state == 'started'") {
+		t.Errorf("the handler can start a stopped service:\n%s", h)
+	}
+	if !strings.Contains(string(p.Files["roles/app/defaults/main.yml"]), "app_state: stopped") {
+		t.Errorf("defaults:\n%s", p.Files["roles/app/defaults/main.yml"])
+	}
+}
+
+func TestExportStatesTheRelease(t *testing.T) {
+	p := freshExport(t, sshFacts("22"), map[string]string{"/etc/apt/sources.list": "deb x noble main\n"}, freshFile("/etc/apt/sources.list", "0644", "none"))
+	readme := string(p.Files["README.md"])
+	for _, s := range []string{"web1: Ubuntu 24.04 LTS (`ubuntu` 24.04)", "name that release"} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q:\n%s", s, readme)
+		}
+	}
+	if strings.Contains(readme, "## The SSH port") {
+		t.Error("a section about the SSH port on port 22")
+	}
+}

@@ -177,6 +177,7 @@ func TestExportLayout(t *testing.T) {
 		"requirements.yml", // no zone file: the zone's rules are tasks
 		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",
+		"roles/firewall/defaults/main.yml", "roles/firewall/tasks/main.yml",
 		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/tasks/main.yml",
 		"roles/packages/defaults/main.yml", "roles/packages/tasks/main.yml",
 		"roles/system/defaults/main.yml", "roles/system/files/etc/sysctl.d/90-app.conf", "roles/system/handlers/main.yml",
@@ -188,7 +189,7 @@ func TestExportLayout(t *testing.T) {
 	if !slices.Equal(names, want) {
 		t.Errorf("files:\n got %q\nwant %q", names, want)
 	}
-	if got := p.Summary.Roles; !slices.Equal(got, []string{"packages", "users", "nginx", "system", "files"}) {
+	if got := p.Summary.Roles; !slices.Equal(got, []string{"packages", "users", "files", "nginx", "system", "firewall"}) {
 		t.Errorf("roles = %q", got)
 	}
 	site := string(p.Files["site.yml"])
@@ -294,11 +295,11 @@ func TestExportServiceRole(t *testing.T) {
 
 func TestExportFirewallRules(t *testing.T) {
 	p := mustExport(t, ExportOptions{}, fixtureHost("web1"))
-	tasks := string(p.Files["roles/system/tasks/main.yml"])
+	tasks := string(p.Files["roles/firewall/tasks/main.yml"])
 	for _, s := range []string{"community.general.ufw:", "ansible.posix.firewalld:", "permanent: true", "name: '{{ item.name | default(omit) }}'",
 		"route: '{{ item.route | default(omit) }}'", "default: '{{ item.default }}'"} {
 		if !strings.Contains(tasks, s) {
-			t.Errorf("system tasks lack %q:\n%s", s, tasks)
+			t.Errorf("firewall tasks lack %q:\n%s", s, tasks)
 		}
 	}
 	// One ufw rule of the host is left out: ufw stays off.
@@ -308,13 +309,13 @@ func TestExportFirewallRules(t *testing.T) {
 	if !strings.Contains(string(p.Files["README.md"]), "FirewallRule/ufw: "+NotExportedUfwOff) {
 		t.Error("the README does not say why ufw is left off")
 	}
-	d := string(p.Files["roles/system/defaults/main.yml"])
+	d := string(p.Files["roles/firewall/defaults/main.yml"])
 	var defaults map[string]any
-	if err := yaml.Unmarshal(p.Files["roles/system/defaults/main.yml"], &defaults); err != nil {
+	if err := yaml.Unmarshal(p.Files["roles/firewall/defaults/main.yml"], &defaults); err != nil {
 		t.Fatal(err)
 	}
 	rules := map[string]string{}
-	for _, r := range defaults["system_ufw_rules"].([]any) {
+	for _, r := range defaults["firewall_ufw_rules"].([]any) {
 		m := r.(map[string]any)
 		dir, port := fmt.Sprint(m["direction"]), fmt.Sprint(m["port"])
 		if m["route"] == true {
@@ -331,7 +332,7 @@ func TestExportFirewallRules(t *testing.T) {
 		t.Errorf("ufw rules = %v, want %v", rules, want)
 	}
 	var pols []string
-	for _, r := range defaults["system_ufw_policies"].([]any) {
+	for _, r := range defaults["firewall_ufw_policies"].([]any) {
 		m := r.(map[string]any)
 		pols = append(pols, fmt.Sprint(m["direction"], "=", m["default"]))
 	}
@@ -340,7 +341,7 @@ func TestExportFirewallRules(t *testing.T) {
 	}
 	for _, s := range []string{"from_ip: 10.0.0.0/8", "port: \"6000:6010\"", "rule: limit", "comment: x11", "service: https", "zone: public"} {
 		if !strings.Contains(d, s) {
-			t.Errorf("system defaults lack %q:\n%s", s, d)
+			t.Errorf("firewall defaults lack %q:\n%s", s, d)
 		}
 	}
 	readme := string(p.Files["README.md"])
@@ -370,7 +371,7 @@ func TestExportEnablesUfwLast(t *testing.T) {
 	}
 	h.Objects = &v1alpha1.ObjectList{Target: "web1", Generation: 4, Items: items}
 	p := mustExport(t, ExportOptions{}, h)
-	tasks := string(p.Files["roles/system/tasks/main.yml"])
+	tasks := string(p.Files["roles/firewall/tasks/main.yml"])
 	rules, pols, on := strings.Index(tasks, "Add the ufw rules"), strings.Index(tasks, "Set the ufw default policies"), strings.Index(tasks, "Enable ufw")
 	if rules < 0 || pols <= rules || on <= pols {
 		t.Errorf("ufw tasks at %d, %d, %d: want the rules, then the policies, then Enable:\n%s", rules, pols, on, tasks)

@@ -54,11 +54,13 @@ The hosts are the inventory's (-i, repeatable; without, Ansible's
 configured inventory), narrowed by --limit as Ansible takes it. A host
 must have been read before (lemano ansible discover).
 
-The roles are grouped by function: packages (installed by hand), users
-(accounts, groups, authorized keys, sudo rules), one role per service
-whose unit or drop-in was written on the host, system (kernel settings,
-cron files, mounts) and files (other configuration files changed or
-added). By default only what matters on a host is exported, as lemano
+The roles are grouped by function, in the order they run: package_sources
+(sources, keys), packages (installed by hand), users (accounts, groups,
+authorized keys, sudo rules), checkouts, files (other configuration files
+changed or added), one role per service whose unit or drop-in was written
+on the host, system (kernel settings, cron files, network mounts),
+ssh_server and firewall, last since they can cut the play's connection.
+By default only what matters on a host is exported, as lemano
 ansible check lists it as forgotten; --all exports every object. Files
 the system writes are never exported.
 
@@ -73,8 +75,8 @@ README. With --with-secrets it is written as an Ansible Vault value,
 encrypted with a password asked without echo or read from
 --vault-password-file. Passwords of accounts are never exported.
 
-Packages installed from local files, and files whose content Lemano does
-not keep, are listed in the README.
+Packages installed from local files, mounts of a local disk, and files
+whose content Lemano does not keep, are listed in the README.
 
 Exit codes: 0 the project was written; 7 a host could not be exported
 (the others were); 2 a usage error, such as an --out folder that is not
@@ -255,8 +257,24 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 			}
 			contents = got.Files
 		}
+		// The programs the written units start: known once the units are
+		// read.
+		if more := ansible.ExportExecPaths(objs, ex, opts, contents); len(more) > 0 {
+			got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: target, Generation: &gen, Paths: more, Content: mode})
+			if err != nil {
+				report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Inventory, Target: target, Reason: errorText(err), ErrorReason: apiReason(err)})
+				continue
+			}
+			for p, fc := range got.Files {
+				contents[p] = fc
+			}
+		}
+		var facts *v1alpha1.Facts
+		if t, err := c.GetTarget(ctx, v1alpha1.GetTargetRequest{Name: target}); err == nil && t != nil && t.Status != nil {
+			facts = t.Status.Facts
+		}
 		hosts = append(hosts, ansible.ExportHost{Host: h.Inventory, Objects: objs, Contents: contents,
-			Address: h.Address, Port: h.Port, User: h.User, Explain: ex})
+			Address: h.Address, Port: h.Port, User: h.User, Explain: ex, Facts: facts})
 	}
 	for _, n := range report.NotRead {
 		msg := fmt.Sprintf("lemano ansible: %s not exported: %s", n.Host, n.Reason)
