@@ -318,11 +318,14 @@ const (
 	// ApprovalAutoConfirm: the trial was kept with --auto-confirm, once
 	// the fresh login worked.
 	ApprovalAutoConfirm = "auto-confirm"
+	// ApprovalExpectPlan: the command was given the digest of a plan that
+	// was shown, and the plan it built had that digest.
+	ApprovalExpectPlan = "expect-plan"
 )
 
 func validApproval(a string) bool {
 	switch a {
-	case "", ApprovalTyped, ApprovalAutoApprove, ApprovalAutoConfirm:
+	case "", ApprovalTyped, ApprovalAutoApprove, ApprovalAutoConfirm, ApprovalExpectPlan:
 		return true
 	}
 	return false

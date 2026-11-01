@@ -32,6 +32,9 @@ const (
 type revertPlan struct {
 	api   *v1alpha1.RevertPlan
 	steps []revertStep
+	// files is, for each file the revert sends to the host, what the plan
+	// digest holds of it, by the change's ID.
+	files map[string]*digestFile
 }
 
 // revertStep is one change sent to the host. index is its place in the
@@ -82,7 +85,7 @@ type planInput struct {
 func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, error) {
 	p := &revertPlan{api: &v1alpha1.RevertPlan{
 		Target: in.n.Target, To: in.n.Seq, Live: in.liveAt, Privilege: "root", Changes: []v1alpha1.RevertChange{},
-	}}
+	}, files: map[string]*digestFile{}}
 	if in.userOnly {
 		p.api.Privilege = "user"
 	}
@@ -346,6 +349,7 @@ func (pl *planner) file(ctx context.Context, fp string) (*v1alpha1.RevertChange,
 	}
 	if c.Op == v1alpha1.OpDelete {
 		step.op = stepDelete
+		pl.plan.files[key] = &digestFile{Before: digestStateOf(lSt)}
 		return c, step, nil
 	}
 	blob, ok, err := pl.contentOf(ctx, nSt, lSt)
@@ -362,6 +366,7 @@ func (pl *planner) file(ctx context.Context, fp string) (*v1alpha1.RevertChange,
 	if !validMode(step.mode) || !validAccount(step.owner) || !validAccount(step.group) {
 		return skip(v1alpha1.SkipNotStored)
 	}
+	pl.plan.files[key] = &digestFile{Before: digestStateOf(lSt), After: digestStateOf(nSt), Blob: blob.String()}
 	return c, step, nil
 }
 

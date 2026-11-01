@@ -22,7 +22,9 @@ import (
 // lock.
 type RevertPrompter interface {
 	// ApproveRevert is shown the plan and says how it was approved
-	// (v1alpha1.ApprovalTyped or ApprovalAutoApprove), or "" for no.
+	// (v1alpha1.ApprovalTyped, ApprovalAutoApprove or ApprovalExpectPlan),
+	// or "" for no. A request with an ExpectPlan is asked only when the
+	// plan has that digest.
 	ApproveRevert(ctx context.Context, plan *v1alpha1.RevertPlan) (string, error)
 	// KeepTrial is asked once a fresh login after a trial's write
 	// succeeded, and says how the change was kept
@@ -56,6 +58,9 @@ func checkRevert(req v1alpha1.RevertRequest) (revertOptions, error) {
 	}
 	if !req.Content.Valid() {
 		return o, invalidf("unknown content mode %q", req.Content)
+	}
+	if req.ExpectPlan != "" && !v1alpha1.ValidPlanDigest(req.ExpectPlan) {
+		return o, invalidf("%q is not a plan digest: want hmac-sha256: and 64 lowercase hexadecimal digits, as a revert prints it", req.ExpectPlan)
 	}
 	for _, p := range req.Paths {
 		if !path.IsAbs(p) || path.Clean(p) != p || strings.ContainsAny(p, "\x00\n") {
@@ -199,8 +204,22 @@ func (e *Engine) Revert(ctx context.Context, in RevertInput, ui RevertPrompter) 
 	if err := e.decideTrial(plan, req, opts, userOnly); err != nil {
 		return resp, err
 	}
+	digest, err := e.planDigest(plan, n.TargetUID, req.DeleteAdded)
+	if err != nil {
+		return resp, err
+	}
+	plan.api.PlanDigest = digest
 	if plan.api.Pending() == 0 || req.DryRun {
 		return resp, nil
+	}
+	if req.ExpectPlan != "" && req.ExpectPlan != digest {
+		// What was approved is not what this run would do: nothing is
+		// written, and the plan above is the one to approve.
+		return resp, &v1alpha1.Error{
+			Reason:  v1alpha1.ReasonConfirmationRequired,
+			Message: fmt.Sprintf("the plan of the revert of %s to generation %d changed since it was approved: nothing was written", t.Name, req.To),
+			Target:  t.Name,
+		}
 	}
 	approval, err := ui.ApproveRevert(ctx, plan.api)
 	if err != nil {
@@ -210,9 +229,17 @@ func (e *Engine) Revert(ctx context.Context, in RevertInput, ui RevertPrompter) 
 	case "":
 		resp.Cancelled = true
 		return resp, nil
-	case v1alpha1.ApprovalTyped, v1alpha1.ApprovalAutoApprove:
+	case v1alpha1.ApprovalTyped, v1alpha1.ApprovalAutoApprove, v1alpha1.ApprovalExpectPlan:
 	default:
 		return resp, fmt.Errorf("unknown approval %q", approval)
+	}
+	// The record says what approved the plan: the digest when one was
+	// given, and nothing else may claim to be it.
+	if req.ExpectPlan != "" {
+		approval = v1alpha1.ApprovalExpectPlan
+	}
+	if approval == v1alpha1.ApprovalExpectPlan && req.ExpectPlan != digest {
+		return resp, fmt.Errorf("approval %q without the digest of this plan", approval)
 	}
 	resp.Approval = approval
 	return resp, e.writeRevert(ctx, log, conn, before, latest, n, plan, opts, ui, approval, resp)

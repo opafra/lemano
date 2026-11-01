@@ -82,7 +82,9 @@ type Interface interface {
 // RevertPrompter answers what a revert asks.
 type RevertPrompter interface {
 	// ApproveRevert is shown the plan and says how it was approved
-	// (v1alpha1.ApprovalTyped or ApprovalAutoApprove), or "" for no.
+	// (v1alpha1.ApprovalTyped, ApprovalAutoApprove or ApprovalExpectPlan),
+	// or "" for no. A request with an ExpectPlan is asked only when the
+	// plan has that digest.
 	ApproveRevert(ctx context.Context, plan *v1alpha1.RevertPlan) (string, error)
 	// KeepTrial is asked once the fresh login after a trial's write
 	// succeeded, and says how the change was kept

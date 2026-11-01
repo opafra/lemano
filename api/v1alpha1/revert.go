@@ -64,6 +64,26 @@ type RevertRequest struct {
 	// Content says which content changes the plan spells out: ContentNone,
 	// ContentSafe or ContentAll, with the rules of a diff.
 	Content ContentMode `json:"content,omitempty"`
+	// ExpectPlan is the PlanDigest of a plan someone approved. Giving it is
+	// the approval: the revert reads the host, builds its plan, and writes
+	// only if the plan has this digest. Otherwise nothing is written and
+	// the error has the reason ConfirmationRequired.
+	ExpectPlan string `json:"expectPlan,omitempty"`
+}
+
+// ValidPlanDigest reports whether s has the form of a plan digest:
+// "hmac-sha256:" and 64 lowercase hexadecimal digits.
+func ValidPlanDigest(s string) bool {
+	hexDigits, ok := strings.CutPrefix(s, "hmac-sha256:")
+	if !ok || len(hexDigits) != 64 {
+		return false
+	}
+	for _, c := range hexDigits {
+		if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+			return false
+		}
+	}
+	return true
 }
 
 // The reasons a change of a revert is skipped before anything is written.
@@ -225,6 +245,16 @@ type RevertPlan struct {
 	KindsNotRead []string `json:"kindsNotRead,omitempty"`
 	// Trial is set when the revert runs as a trial.
 	Trial *TrialPlan `json:"trial,omitempty"`
+	// PlanDigest identifies what this revert would do on the host: the
+	// target, the generation, the options that change the writes, and for
+	// each change its kind, path or key, action, and the keyed hashes of
+	// the content before and after, with mode and owner. It holds nothing
+	// that moves when something else changes on the host (times, pass
+	// IDs, the live generation number, objects the revert does not touch).
+	// "hmac-sha256:" followed by 64 hexadecimal digits, keyed with the
+	// store's hash key, so it says nothing about the content of a file.
+	// Pass it back as ExpectPlan to approve exactly this plan.
+	PlanDigest string `json:"planDigest,omitempty"`
 }
 
 // Pending counts the changes the revert would attempt.
@@ -298,6 +328,9 @@ const (
 	// ApprovalAutoConfirm: the trial was kept with --auto-confirm, once
 	// the fresh login worked.
 	ApprovalAutoConfirm = "auto-confirm"
+	// ApprovalExpectPlan: the command was given the digest of a plan that
+	// was shown (--expect-plan), and the plan it built had that digest.
+	ApprovalExpectPlan = "expect-plan"
 )
 
 // ApprovalText says an approval in words.
@@ -309,6 +342,8 @@ func ApprovalText(a string) string {
 		return "--auto-approve"
 	case ApprovalAutoConfirm:
 		return "--auto-confirm"
+	case ApprovalExpectPlan:
+		return "--expect-plan (the plan shown earlier, unchanged)"
 	}
 	return a
 }
@@ -330,8 +365,8 @@ type RevertResponse struct {
 	// Status is the recorded generation's status: complete, partial or
 	// failed.
 	Status string `json:"status,omitempty"`
-	// Approval says how the plan was approved: ApprovalTyped or
-	// ApprovalAutoApprove.
+	// Approval says how the plan was approved: ApprovalTyped,
+	// ApprovalAutoApprove or ApprovalExpectPlan.
 	Approval string `json:"approval,omitempty"`
 	// Trial is set when the revert ran as a trial.
 	Trial *TrialStatus `json:"trial,omitempty"`
