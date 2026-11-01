@@ -410,7 +410,14 @@ var systemFiles = []string{
 	"/etc/hostname", "/etc/hosts", "/etc/resolv.conf", "/etc/machine-id", "/etc/adjtime", "/etc/mtab",
 	"/etc/localtime", "/etc/timezone", "/etc/ld.so.cache", "/etc/fstab", "/etc/.pwd.lock", "/etc/shells",
 	"/etc/sudoers", "/etc/crontab", "/etc/hostid", "/etc/.updated", "/etc/locale.conf", "/etc/default/locale",
+	// ufw writes these from its rules and its state, which the FirewallRule
+	// kind holds: written back as files they undo the rules, and ufw.conf's
+	// ENABLED=yes before ufw has started makes its next command fail.
+	ufwConf, "/etc/ufw/user.rules", "/etc/ufw/user6.rules",
 }
+
+// ufwConf holds whether ufw is on.
+const ufwConf = "/etc/ufw/ufw.conf"
 
 // systemDirs are folders of /etc whose files the system writes for
 // itself (links that select alternatives, enabled units, generated
@@ -420,7 +427,13 @@ var systemDirs = []string{
 	"/etc/rc2.d/", "/etc/rc3.d/", "/etc/rc4.d/", "/etc/rc5.d/", "/etc/rc6.d/", "/etc/rcS.d/",
 	"/etc/sudoers.d/", "/etc/cron.d/", "/etc/cron.daily/", "/etc/cron.hourly/", "/etc/cron.weekly/",
 	"/etc/cron.monthly/", "/etc/sysctl.d/", "/etc/pki/", "/etc/udev/hwdb.bin", "/etc/selinux/",
-	"/etc/dnf/protected.d/", "/etc/apt/trusted.gpg.d/", "/etc/ssh/ssh_host_",
+	"/etc/dnf/protected.d/", "/etc/ssh/ssh_host_",
+}
+
+// isLocalProgram reports whether a file is in the places an administrator
+// installs programs by hand.
+func isLocalProgram(p string) bool {
+	return strings.HasPrefix(p, "/usr/local/bin/") || strings.HasPrefix(p, "/usr/local/sbin/")
 }
 
 // localUnits is where units written or overridden on the host live.
@@ -439,6 +452,7 @@ func Meaningful(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem) (
 const (
 	reasonImagePackage = "part of the system image (first installed before the first boot)"
 	reasonImageFile    = "part of the system image (created and last changed before the first boot)"
+	reasonImageMount   = "part of the system image (in an /etc/fstab last changed before the first boot)"
 	// unexplained follows the reason of an object that the first boot
 	// could not explain for lack of evidence: it stays listed.
 	unexplainedPackage = "; could not be explained: no first-install time an upgrade keeps"
@@ -505,6 +519,10 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 			why += reasonAddedTo + pkg
 		}
 		return true, why + unexplained
+	case it.Kind == "Mount" && !notRead && firstBoot > 0 && ex.ImageFiles["/etc/fstab"]:
+		// The fstab line came with the system image: fstab was not changed
+		// since.
+		return false, reasonImageMount
 	}
 	return m, why
 }
@@ -615,6 +633,9 @@ func meaningfulKind(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectIte
 		}
 		return true, "a version-control checkout"
 	case "Mount":
+		if slices.Contains(bootMounts, it.ID) {
+			return false, "the file systems the machine boots from"
+		}
 		if in, _ := statusBool(it, "inFstab"); in {
 			return true, "a mount in /etc/fstab"
 		}
@@ -649,7 +670,7 @@ func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 	switch t := statusString(it, "type"); {
 	case t == "dir":
 		return false, "folders"
-	case !strings.HasPrefix(p, "/etc/"):
+	case !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p):
 		return false, "files outside /etc as their package ships them"
 	}
 	if slices.Contains(systemFiles, p) || strings.HasPrefix(p, "/etc/firewalld/") && strings.HasSuffix(p, ".old") {
@@ -657,7 +678,9 @@ func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 		return false, "files the system writes, or other kinds hold"
 	}
 	for _, d := range systemDirs {
-		if strings.HasPrefix(p, d) {
+		// A key a package source needs is not one of the certificates the
+		// system holds.
+		if strings.HasPrefix(p, d) && !strings.HasPrefix(p, "/etc/pki/rpm-gpg/") {
 			return false, "files the system writes, or other kinds hold"
 		}
 	}

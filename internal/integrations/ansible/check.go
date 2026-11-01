@@ -187,6 +187,9 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 		claims = cronClaims(a)
 	case short == "ufw" || short == "firewalld" || short == "iptables":
 		switch c := a["comment"]; {
+		case short == "ufw" && a["state"] != "":
+			// Whether ufw is on: the line of ufw's own file that holds it.
+			claims = []Claim{{Kind: "File", ID: ufwConf, Part: true}}
 		case c != "":
 			claims = []Claim{{Kind: "FirewallRule", Comment: c, Absent: absent}}
 		case short == "ufw" && firstOf(a, "default", "policy") != "":

@@ -79,7 +79,8 @@ func TestClaims(t *testing.T) {
 				"direction": "forward", "protocol": "tcp", "port": "80", "source": "", "destination": ""}}}, ""},
 		{"ufw default policy", TaskResult{Action: "community.general.ufw", Args: map[string]string{"default": "deny", "direction": "incoming"}},
 			[]Claim{{Kind: "FirewallRule", Fields: map[string]string{"backend": "ufw", "entry": "policy", "chain": "incoming", "policy": "drop"}}}, ""},
-		{"ufw state only", TaskResult{Action: "community.general.ufw", Args: map[string]string{"state": "enabled"}}, nil, NotTrackedNoName},
+		{"ufw state only", TaskResult{Action: "community.general.ufw", Args: map[string]string{"state": "enabled"}},
+			[]Claim{{Kind: "File", ID: ufwConf, Part: true}}, ""},
 		{"firewalld service", TaskResult{Action: "ansible.posix.firewalld", Args: map[string]string{"zone": "dmz", "service": "https"}},
 			[]Claim{{Kind: "FirewallRule", Fields: map[string]string{"backend": "firewalld", "entry": "rule", "zone": "dmz", "expression": "service https"}},
 				{Kind: "File", ID: "/etc/firewalld/zones/dmz.xml", Part: true}}, ""},
@@ -327,7 +328,16 @@ func TestMeaningfulRules(t *testing.T) {
 		{item("Mount", "/proc", map[string]any{"inFstab": false}), false},
 		{item("User", "app", map[string]any{"uid": float64(998), "system": true, "shell": "/bin/bash"}), true},
 		{item("File", "/etc/alternatives/editor", map[string]any{"type": "link", "ownership": "none"}), false},
-		{item("File", "/usr/local/bin/x", map[string]any{"type": "file", "ownership": "none"}), false},
+		{item("File", "/usr/local/bin/x", map[string]any{"type": "file", "ownership": "none"}), true},
+		{item("File", "/usr/local/lib/x", map[string]any{"type": "file", "ownership": "none"}), false},
+		{item("File", "/etc/ufw/user.rules", map[string]any{"type": "file", "ownership": "none"}), false},
+		{item("File", "/etc/ufw/ufw.conf", map[string]any{"type": "file", "ownership": "package", "packageModified": true}), false},
+		{item("File", "/etc/ufw/before.rules", map[string]any{"type": "file", "ownership": "package", "packageModified": true}), true},
+		{item("File", "/etc/pki/rpm-gpg/RPM-GPG-KEY-x", map[string]any{"type": "file", "ownership": "none"}), true},
+		{item("File", "/etc/pki/tls/x", map[string]any{"type": "file", "ownership": "none"}), false},
+		{item("Mount", "/", map[string]any{"inFstab": true}), false},
+		{item("Mount", "/boot/efi", map[string]any{"inFstab": true}), false},
+		{item("Mount", "/data", map[string]any{"inFstab": true}), true},
 	}
 	for _, c := range cases {
 		if got, why := Meaningful(&c.it, byID); got != c.want || why == "" {
