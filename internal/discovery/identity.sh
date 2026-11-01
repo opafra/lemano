@@ -284,7 +284,7 @@ dnf_updates() {
 # (Debian's stable-security, Ubuntu's noble-security and the ESM archives).
 # On the RHEL family the counts come from dnf's cache (dnf_updates).
 if command -v apt-get >/dev/null 2>&1; then
-	if v=$(lemano_with_timeout 30 apt-get -s -q -o Dir::Log::Planner= -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= upgrade 2>/dev/null); then
+	if v=$(lemano_apt_run 30 apt-get -s -q -o Dir::Log::Planner= upgrade 2>/dev/null); then
 		counts=$(printf '%s\n' "$v" | awk '
 			/^Inst / {
 				pending++

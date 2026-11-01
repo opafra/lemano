@@ -14,8 +14,9 @@
 #
 # Nothing is written on the host. apt-mark and apt-cache rebuild apt's
 # cache files under /var/cache/apt when they run as root and the files
-# are out of date, unless the cache files are turned off, which they are
-# here. dnf never runs as root: it writes its history database and its
+# are out of date. lemano_apt_run therefore reads a current cache as an
+# ordinary account, which cannot write one, and turns the cache files off
+# when the cache is not current. dnf never runs as root: it writes its history database and its
 # logs even when it only reads from its cache. lemano_dnf_run runs it as
 # an ordinary account, whose only trace is a small folder under /var/tmp;
 # without such an account, or without a cache, candidate is recorded as
@@ -67,7 +68,7 @@ read_debian() {
 
 	manual_ok=1
 	rc=0
-	manual=$(lemano_with_timeout "$tool_time" apt-mark -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= showmanual 2>/dev/null) || rc=$?
+	manual=$(lemano_apt_run "$tool_time" apt-mark showmanual 2>/dev/null) || rc=$?
 	if [ "$rc" -ne 0 ]; then
 		manual_ok=0
 		manual=
@@ -86,7 +87,7 @@ read_debian() {
 	policy=
 	if [ -n "$names" ]; then
 		rc=0
-		policy=$(printf '%s\n' "$names" | lemano_with_timeout "$tool_time" xargs apt-cache -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= policy 2>/dev/null) || rc=$?
+		policy=$(printf '%s\n' "$names" | lemano_apt_run "$tool_time" -x apt-cache policy 2>/dev/null) || rc=$?
 		if [ "$rc" -ne 0 ]; then
 			policy_ok=0
 			policy=

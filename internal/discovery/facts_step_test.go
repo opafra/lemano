@@ -26,13 +26,16 @@ type stepEnv struct {
 	Tools map[string]string
 	// Files maps a path under the root to its content.
 	Files map[string]string
+	// Old lists paths under the root (files or folders) whose modification
+	// time is set to 2001 after the files are written.
+	Old []string
 	// Env holds extra environment variables, as NAME=value.
 	Env []string
 }
 
 var factsBasicTools = []string{
 	"sh", "awk", "sed", "grep", "base64", "tr", "sort", "cut", "uniq", "cat", "wc",
-	"head", "tail", "date", "id", "timeout", "env", "readlink", "basename", "dirname", "touch",
+	"head", "tail", "date", "id", "timeout", "env", "readlink", "basename", "dirname", "touch", "find",
 }
 
 type stepFacts struct {
@@ -79,6 +82,12 @@ func runFactsStep(t *testing.T, env stepEnv) stepFacts {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Date(2001, 1, 1, 0, 0, 0, 0, time.UTC)
+	for _, path := range env.Old {
+		if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(path)), old, old); err != nil {
 			t.Fatal(err)
 		}
 	}

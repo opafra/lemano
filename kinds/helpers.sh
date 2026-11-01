@@ -18,6 +18,7 @@
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
 #   lemano_dnf_run ARG...                        run dnf from its cache, never as root
+#   lemano_apt_run SECONDS [-x] TOOL ARG...      run an apt tool, reading apt's binary cache when current
 #   lemano_first_boot                            the time of the first boot, and its source
 #   lemano_checkouts PLACE...                    version-control checkouts under PLACEs
 #   lemano_git_index FILE                        the entries of a git index
@@ -193,6 +194,16 @@ lemano_dnf_run() {
 		return "$lemano_dnf_rc"
 	fi
 	command -v setpriv >/dev/null 2>&1 || return 125
+	lemano_pick_account || return 125
+	lemano_dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$lemano_dnf_uid" --regid="$lemano_dnf_gid" --init-groups -- dnf -C -q --setopt=logfilelevel=0 "$@" 2>&1) || lemano_dnf_rc=$?
+	return "$lemano_dnf_rc"
+}
+
+# lemano_pick_account: chooses the ordinary account a root step hands a
+# read to (the login user, else nobody) and leaves its numeric IDs in
+# lemano_dnf_uid and lemano_dnf_gid. Returns 1 when no such account exists.
+# shellcheck disable=SC2034 # the IDs are read by the callers
+lemano_pick_account() {
 	lemano_dnf_uid=0
 	for lemano_dnf_account in "${SUDO_USER:-}" nobody; do
 		[ -n "$lemano_dnf_account" ] || continue
@@ -203,9 +214,79 @@ lemano_dnf_run() {
 		*) break ;;
 		esac
 	done
-	[ "$lemano_dnf_uid" != 0 ] || return 125
-	lemano_dnf_out=$(lemano_with_timeout 30 env HOME=/ setpriv --reuid="$lemano_dnf_uid" --regid="$lemano_dnf_gid" --init-groups -- dnf -C -q --setopt=logfilelevel=0 "$@" 2>&1) || lemano_dnf_rc=$?
-	return "$lemano_dnf_rc"
+	[ "$lemano_dnf_uid" != 0 ]
+}
+
+# lemano_apt_run SECONDS [-x] TOOL ARG...: runs an apt tool (apt-mark,
+# apt-cache, apt-get) with a time limit and prints its output. With -x the
+# tool runs under xargs, fed from the standard input (read once). Nothing
+# is written on the host, and the output is the same either way:
+#
+#   - apt keeps a binary cache of its package lists in /var/cache/apt. Run
+#     as root with the cache current it is read; run as root with the cache
+#     stale, apt writes a new one. Without a cache apt parses every list
+#     again, which costs seconds on a host with many lists and is repeated
+#     by each tool. So when the cache is current (nothing in dpkg's status
+#     or the lists is newer than it) the tool is run as an ordinary
+#     account, which can read the cache but cannot write: a stale one is
+#     then rebuilt in memory, as a user's own apt would.
+#   - Otherwise, or when that run fails (a file only root reads), the tool
+#     runs as before, with its cache files turned off.
+lemano_apt_run() {
+	lemano_ap_t=$1
+	shift
+	lemano_ap_x=0
+	lemano_ap_in=
+	if [ "$1" = -x ]; then
+		lemano_ap_x=1
+		shift
+		lemano_ap_in=$(cat) || lemano_ap_in=
+	fi
+	lemano_ap_tool=$1
+	shift
+	if lemano_apt_cache_current; then
+		lemano_ap_pre=
+		lemano_ap_ok=1
+		if [ "$(id -u)" = 0 ]; then
+			lemano_ap_ok=0
+			if command -v setpriv >/dev/null 2>&1 && lemano_pick_account; then
+				lemano_ap_pre="setpriv --reuid=$lemano_dnf_uid --regid=$lemano_dnf_gid --init-groups --"
+				lemano_ap_ok=1
+			fi
+		fi
+		if [ "$lemano_ap_ok" = 1 ]; then
+			lemano_ap_rc=0
+			# shellcheck disable=SC2086 # lemano_ap_pre is a list of words
+			if [ "$lemano_ap_x" = 1 ]; then
+				lemano_ap_out=$(printf '%s\n' "$lemano_ap_in" | lemano_with_timeout "$lemano_ap_t" xargs $lemano_ap_pre "$lemano_ap_tool" "$@" 2>/dev/null) || lemano_ap_rc=$?
+			else
+				lemano_ap_out=$(lemano_with_timeout "$lemano_ap_t" $lemano_ap_pre "$lemano_ap_tool" "$@" 2>/dev/null) || lemano_ap_rc=$?
+			fi
+			case $lemano_ap_rc in
+			0)
+				printf '%s\n' "$lemano_ap_out"
+				return 0
+				;;
+			124 | 137) return "$lemano_ap_rc" ;;
+			esac
+		fi
+	fi
+	if [ "$lemano_ap_x" = 1 ]; then
+		printf '%s\n' "$lemano_ap_in" | lemano_with_timeout "$lemano_ap_t" xargs "$lemano_ap_tool" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= "$@"
+	else
+		lemano_with_timeout "$lemano_ap_t" "$lemano_ap_tool" -o Dir::Cache::pkgcache= -o Dir::Cache::srcpkgcache= "$@"
+	fi
+}
+
+# lemano_apt_cache_current: returns 0 when apt's binary cache exists and
+# nothing it was built from looks newer: dpkg's status file, the lists
+# folder and the files in it. It is only a guide to which way is faster; a
+# wrong answer never changes what the tools print.
+lemano_apt_cache_current() {
+	lemano_ac_file=${LEMANO_ROOT:-}/var/cache/apt/pkgcache.bin
+	[ -r "$lemano_ac_file" ] || return 1
+	lemano_ac_newer=$(find "${LEMANO_ROOT:-}/var/lib/dpkg/status" "${LEMANO_ROOT:-}/var/lib/apt/lists" -maxdepth 1 -newer "$lemano_ac_file" -print -quit 2>/dev/null) || return 1
+	[ -z "$lemano_ac_newer" ]
 }
 
 # lemano_first_boot: prints the time of the host's first boot, in
