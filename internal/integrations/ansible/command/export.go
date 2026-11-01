@@ -240,7 +240,7 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 		target := m[0][1]
 		objs, err := c.GetObjects(ctx, v1alpha1.ObjectsRequest{Name: target, IncludeStatus: true})
 		if err != nil {
-			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Inventory, Target: target, Reason: errorText(err)})
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Inventory, Target: target, Reason: errorText(err), ErrorReason: apiReason(err)})
 			continue
 		}
 		gen := objs.Generation
@@ -250,7 +250,7 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 		if len(paths) > 0 {
 			got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: target, Generation: &gen, Paths: paths, Content: mode})
 			if err != nil {
-				report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Inventory, Target: target, Reason: errorText(err)})
+				report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Inventory, Target: target, Reason: errorText(err), ErrorReason: apiReason(err)})
 				continue
 			}
 			contents = got.Files

@@ -334,7 +334,7 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 		}
 		objs, err := c.GetObjects(ctx, v1alpha1.ObjectsRequest{Name: target, IncludeStatus: true})
 		if err != nil {
-			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Target: target, Reason: errorText(err), Cause: causeOf(errorText(err))})
+			report.NotRead = append(report.NotRead, RecordHostResult{Host: h.Host, Target: target, Reason: errorText(err), Cause: causeOf(errorText(err)), ErrorReason: apiReason(err)})
 			continue
 		}
 		var diff *v1alpha1.Diff

@@ -446,7 +446,7 @@ func discoverWaiting(ctx context.Context, c client.Interface, folder string, p p
 			Filename: folder, Names: []string{p.target}, Run: run, AcceptNewHostKey: acceptNewKey,
 		})
 		if err != nil {
-			return RecordHostResult{Host: p.host, Target: p.target, Reason: errorText(err)}
+			return RecordHostResult{Host: p.host, Target: p.target, Reason: errorText(err), ErrorReason: apiReason(err)}
 		}
 		if len(r.Results) != 1 {
 			return RecordHostResult{Host: p.host, Target: p.target, Reason: "no pass was taken"}
@@ -539,8 +539,27 @@ func passFailure(target string, e *v1alpha1.Error) (reason, fix string) {
 
 // storeError explains a store that cannot be opened.
 func storeError(err error) error {
-	return fmt.Errorf("the store cannot be opened (%s): set LEMANO_PASSPHRASE or keep the key file in place, "+
-		"run lemano init once, or set LEMANO_STORE for another store", errorText(err))
+	return &explainedError{err: err, msg: fmt.Sprintf("the store cannot be opened (%s): set LEMANO_PASSPHRASE or keep the key file in place, "+
+		"run lemano init once, or set LEMANO_STORE for another store", errorText(err))}
+}
+
+// explainedError says more than the error it wraps, which stays in the
+// chain: the exit code and the reason of an API error are kept.
+type explainedError struct {
+	err error
+	msg string
+}
+
+func (e *explainedError) Error() string { return e.msg }
+func (e *explainedError) Unwrap() error { return e.err }
+
+// apiReason is the reason of an error of the API in err's chain, or "".
+func apiReason(err error) v1alpha1.Reason {
+	var ae *v1alpha1.Error
+	if errors.As(err, &ae) {
+		return ae.Reason
+	}
+	return ""
 }
 
 func errorText(err error) string {
