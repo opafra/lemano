@@ -209,6 +209,15 @@ you confirm it after a fresh login. See the
 
 Run `bin/lemano --help` for every command and the exit codes.
 
+## Use with a coding agent
+
+An agent skill in [`skills/lemano`](skills/lemano) teaches a coding agent
+the commands, the JSON output and the exit codes of Lemano, and the rules
+for using them: it records servers freely, and asks you before it writes on one.
+[Using Lemano from a coding agent](docs/guides/agents.md) has the install
+commands for Claude Code, Codex and other agents, a prompt to paste, and
+questions to start with.
+
 ## How it works
 
 - **Agentless.** Each pass opens one SSH session and sends a POSIX `sh`
@@ -329,6 +338,8 @@ folder:
 - the JSON Schemas in `schemas/` and the kind scripts in `kinds/`:
   [Apache License 2.0](schemas/LICENSE) (`Apache-2.0`), so that other
   tools can use them freely;
+- the agent skill in `skills/`: [Apache License 2.0](skills/LICENSE)
+  (`Apache-2.0`), so that it can be copied into your own projects;
 - the Ansible collection in `integrations/ansible/collection/`:
   [GNU General Public License v3.0 or later](integrations/ansible/collection/COPYING)
   (`GPL-3.0-or-later`), the licence Ansible's collection rules ask of

@@ -1,0 +1,20 @@
+{
+  "skills": [
+    {
+      "name": "lemano",
+      "description": "Operates the Lemano CLI, which reads Linux servers over SSH without an agent, keeps their state as numbered hash-chained generations, shows what changed and when, compares servers with Ansible playbooks, and reverts files and kernel parameters. Use when the user asks what changed on a server, why a file or package changed, whether servers match their Ansible roles, what is on a server that no playbook manages, or to put a file back to an earlier state; or when the user mentions lemano, generations, discover, drift or a server's history.",
+      "files": [
+        "SKILL.md",
+        "references/ansible-check.md",
+        "references/ansible-codify.md",
+        "references/ansible-export.md",
+        "references/ansible-hosts.md",
+        "references/ansible-record.md",
+        "references/commands.md",
+        "references/gotchas.md",
+        "references/json-and-exit-codes.md",
+        "references/revert.md"
+      ]
+    }
+  ]
+}
