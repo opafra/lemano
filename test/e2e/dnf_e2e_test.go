@@ -153,9 +153,11 @@ func TestDnfPendingUpdates(t *testing.T) {
 	// The one accepted write: the folder of the login user's own dnf,
 	// created by the first pass and reused by every other, so that two
 	// passes add at most its creation (about 13 KB) and a few KB of log.
+	// The package and fact steps run at the same time and both call dnf,
+	// so a host's first pass can create the folder twice.
 	kb, folders := dnfFolder(t, r, h.conn.User)
-	if folders != 1 {
-		t.Errorf("%d dnf folders of %s under /var/tmp, want one reused by every pass", folders, h.conn.User)
+	if folders < 1 || folders > 2 {
+		t.Errorf("%d dnf folders of %s under /var/tmp, want one or two reused by every pass", folders, h.conn.User)
 	}
 	if kb-kbBefore > 40 {
 		t.Errorf("two passes grew the dnf folder of %s by %d KB, want its creation and a little log", h.conn.User, kb-kbBefore)

@@ -149,7 +149,8 @@ account.
 
 This is the one write Lemano accepts on a host: run as an ordinary user,
 dnf keeps a folder of its own, `/var/tmp/dnf-<user>-<random>/`, holding
-its lock and its logs. It is created at the first pass (about 13 KB),
+its lock and its logs. It is created at the first pass (about 13 KB; two
+steps call dnf at the same time, so a first pass can create two),
 reused by the next ones, and grows by under 1 KB of log for each pass: dnf
 is run with `--setopt=logfilelevel=0`, which keeps its main log to critical
 errors (about a seventh of the growth by default, measured on Rocky 9).
