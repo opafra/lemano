@@ -9,7 +9,8 @@ The absolute path.
 
 ## Where it reads
 
-- all of `/etc` and `/usr/local/etc`;
+- all of `/etc` and `/usr/local/etc`, and the programs installed by hand in
+  `/usr/local/bin` and `/usr/local/sbin`;
 - the cron spool: `/var/spool/cron/crontabs` (Debian family), else
   `/var/spool/cron` (RHEL family);
 - each user's `authorized_keys` files, at the paths sshd uses

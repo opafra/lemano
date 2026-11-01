@@ -199,7 +199,8 @@ system's package manager.
 [Details](../../kinds/file/README.md). A file, directory or symbolic link
 in the configuration locations, with its content stored encrypted.
 
-- **Reads:** all of `/etc` and `/usr/local/etc`, the cron spool, each
+- **Reads:** all of `/etc` and `/usr/local/etc`, `/usr/local/bin` and
+  `/usr/local/sbin`, the cron spool, each
   user's `authorized_keys` files, the paths the target adds in
   `spec.discovery.includePaths`, and any file the package manager reports
   as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a

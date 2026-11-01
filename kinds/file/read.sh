@@ -4,7 +4,8 @@
 # The File kind's read step. With LEMANO_OP=discover it prints one object
 # per file, directory and symbolic link in the configuration locations:
 #
-#   - all of /etc and /usr/local/etc;
+#   - all of /etc and /usr/local/etc, and the programs installed by hand
+#     in /usr/local/bin and /usr/local/sbin;
 #   - the cron spool (/var/spool/cron/crontabs, else /var/spool/cron);
 #   - each user's authorized_keys files, at the paths sshd uses;
 #   - the paths the target adds (LEMANO_INCLUDE_PATHS);
@@ -405,7 +406,7 @@ if [ -d "$root/var/spool/cron/crontabs" ]; then
 elif [ -d "$root/var/spool/cron" ]; then
 	spool=/var/spool/cron
 fi
-places="/etc$nl/usr/local/etc"
+places="/etc$nl/usr/local/etc$nl/usr/local/bin$nl/usr/local/sbin"
 if [ -n "$spool" ]; then
 	places="$places$nl$spool"
 fi
