@@ -73,8 +73,8 @@ Then it asks: "` + revertQuestion + `"
 Any other answer cancels (exit code 1). --auto-approve skips the question;
 --dry-run shows the preview and stops. Without a terminal to ask on, or
 with -o json or -o yaml, and without --auto-approve, the command shows the
-same preview as --dry-run, writes nothing and records nothing, and fails
-with exit code 9 (ConfirmationRequired); its error holds the command that
+same preview as --dry-run, writes nothing on the server and records no
+revert, and fails with exit code 9 (ConfirmationRequired); its error holds the command that
 approves the changes shown: yours plus --auto-approve.
 
 Each file is written to a temporary file beside it, with its final mode

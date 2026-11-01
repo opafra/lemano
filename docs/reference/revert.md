@@ -70,8 +70,8 @@ Any other answer cancels, with exit code 1, and nothing is written.
 - `--auto-approve` writes without asking.
 - Without a terminal to ask on (cron, a pipeline, a script or an agent),
   or with `-o json` or `-o yaml`, and without `--auto-approve`, the
-  command shows the same preview as `--dry-run`, writes nothing, records
-  nothing and fails with exit code 9 (`ConfirmationRequired`). Its error
+  command shows the same preview as `--dry-run`, writes nothing on the server,
+  records no revert and fails with exit code 9 (`ConfirmationRequired`). Its error
   holds the command that approves the changes shown: yours plus
   `--auto-approve`. A plan with nothing to revert needs no approval and
   exits 0. See [scripting](../guides/scripting.md).

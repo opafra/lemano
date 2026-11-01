@@ -171,6 +171,23 @@ printf '%[3]s = 1\n' >%[4]s && sysctl -w %[3]s=1 >/dev/null`, d, marker, key, sy
 	if !strings.Contains(plan.Stdout, "+open-one") || !strings.Contains(plan.Stdout, `"reason": "restricted"`) {
 		t.Errorf("revert --dry-run -o json lacks the content of open.conf or the reason for secret.conf:\n%s", plan.Stdout)
 	}
+	// With nobody to ask (these tests have no terminal) and no
+	// --auto-approve, the revert shows the same plan, writes nothing and
+	// exits 9; the error says how to approve.
+	confirm := r.revert(9, n, d+"/open.conf", "-o", "json")
+	for _, want := range []string{`"formatVersion": "1.0"`, "+open-one"} {
+		if !strings.Contains(confirm.Stdout, want) {
+			t.Errorf("revert without approval lacks %q on standard output:\n%s", want, confirm.Stdout)
+		}
+	}
+	for _, want := range []string{`"reason":"ConfirmationRequired"`, `"exitCode":9`, "--auto-approve"} {
+		if !strings.Contains(confirm.Stderr, want) {
+			t.Errorf("revert without approval lacks %q on standard error:\n%s", want, confirm.Stderr)
+		}
+	}
+	if got := h.content(d + "/open.conf"); got != "open-two\n" {
+		t.Errorf("revert without approval wrote %q", got)
+	}
 	out := r.revert(0, n, d+"/open.conf", d+"/secret.conf", d+"/gone.conf", d+"/added.conf",
 		"--sysctl", key, "--delete-added", "--auto-approve")
 	// The preview shows the lines of the world-readable file and says why

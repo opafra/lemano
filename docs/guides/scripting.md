@@ -83,8 +83,9 @@ keeps working.
 `lemano revert` is the one command that writes on a server. Without a
 terminal to ask on, or with `-o json`, and without `--auto-approve` or
 `--dry-run`, it does what `--dry-run` does: it reads the host, prints the
-plan on standard output in the chosen format, writes nothing and records
-nothing, and then fails with exit code 9 and the reason
+plan on standard output in the chosen format, writes nothing on the server
+and records no revert (the fresh reading is recorded like any `--dry-run`'s),
+and then fails with exit code 9 and the reason
 `ConfirmationRequired`. The hint holds the command that approves the
 changes shown: yours plus `--auto-approve`.
 
