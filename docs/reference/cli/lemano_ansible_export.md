@@ -22,8 +22,10 @@ ansible check lists it as forgotten; --all exports every object. Files
 the system writes are never exported.
 
 With several hosts, what they all share stays in the role; what differs
-goes to host_vars/HOST.yml and host_files/HOST/. Host names, network
-configuration and fstab always stay per host.
+goes to host_vars/HOST.yml and host_files/HOST/. Host names and fstab
+always stay per host. The network configuration (netplan, interfaces,
+NetworkManager connections) is never exported: it names the hardware and
+addresses of one machine, and is listed under "Not exported".
 
 The content of a file that may hold secrets (one that only some users
 can read, or that holds keys, commands or sudo rules) is never written in

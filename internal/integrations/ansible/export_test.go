@@ -173,7 +173,7 @@ func TestExportLayout(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := []string{
-		"README.md", "group_vars/all.yml", "host_files/web1/etc/network/interfaces", "host_vars/web1.yml", "inventory.yml",
+		"README.md", "group_vars/all.yml", "host_vars/web1.yml", "inventory.yml",
 		"requirements.yml", // no zone file: the zone's rules are tasks
 		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",
@@ -490,8 +490,8 @@ func TestExportTwoHosts(t *testing.T) {
 		if _, ok := p.Files["host_files/"+h+"/etc/app/app.conf"]; !ok {
 			t.Errorf("the differing file is not in host_files/%s", h)
 		}
-		if _, ok := p.Files["host_files/"+h+"/etc/network/interfaces"]; !ok {
-			t.Errorf("the network file of %s is shared, not per host", h)
+		if _, ok := p.Files["host_files/"+h+"/etc/network/interfaces"]; ok {
+			t.Errorf("the network file of %s is exported", h)
 		}
 	}
 	if _, ok := p.Files["roles/files/files/etc/app/app.conf"]; ok {

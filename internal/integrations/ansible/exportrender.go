@@ -845,7 +845,7 @@ func roleDescription(role string) string {
 func roleComment(role string) string {
 	c := roleDescription(role) + ", as Lemano last saw them."
 	if role == roleSystem || role == roleFiles {
-		c += "\nFiles that describe one machine (host name, network, fstab) are\nnever shared: they are written per host from host_files/."
+		c += "\nFiles that describe one machine (host name, hosts, fstab) are\nnever shared: they are written per host from host_files/."
 	}
 	return c
 }

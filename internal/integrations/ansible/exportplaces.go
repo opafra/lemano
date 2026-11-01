@@ -36,7 +36,7 @@ func isPackageSource(p string) bool {
 	if p == "/etc/yum.conf" {
 		return true
 	}
-	for _, d := range []string{"/etc/apt/", "/etc/yum.repos.d/", "/etc/dnf/", "/etc/yum/", "/etc/pki/rpm-gpg/"} {
+	for _, d := range []string{"/etc/apt/", "/etc/yum.repos.d/", "/etc/dnf/", "/etc/yum/", "/etc/pki/rpm-gpg/", "/usr/share/keyrings/"} {
 		if strings.HasPrefix(p, d) {
 			return true
 		}
@@ -181,4 +181,40 @@ func ufwRuleLetsIn(rules []any, port int) bool {
 		}
 	}
 	return false
+}
+
+// sourceKeys returns the absolute paths of the keys that a package source
+// file names, one-line (a signed-by option in brackets) or in its
+// Signed-By field, without repeats.
+func sourceKeys(src []byte) []string {
+	var out []string
+	add := func(s string) {
+		for _, w := range strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == '\t' || r == ',' }) {
+			if strings.HasPrefix(w, "/") && !strings.Contains(w, "..") && !slices.Contains(out, w) {
+				out = append(out, w)
+			}
+		}
+	}
+	field := false
+	for _, line := range strings.Split(string(src), "\n") {
+		low := strings.ToLower(line)
+		switch {
+		case strings.HasPrefix(low, "signed-by:"):
+			field = true
+			add(line[len("signed-by:"):])
+			continue
+		case field && (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")):
+			add(line)
+			continue
+		}
+		field = false
+		if k := strings.Index(low, "signed-by="); k >= 0 {
+			v := line[k+len("signed-by="):]
+			if e := strings.IndexAny(v, "] \t"); e >= 0 {
+				v = v[:e]
+			}
+			add(v)
+		}
+	}
+	return out
 }

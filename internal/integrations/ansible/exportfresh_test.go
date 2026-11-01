@@ -336,3 +336,102 @@ func TestExportStatesTheRelease(t *testing.T) {
 		t.Error("a section about the SSH port on port 22")
 	}
 }
+
+func TestSourceKeys(t *testing.T) {
+	deb822 := "Types: deb\nURIs: https://r.example/apt\nSigned-By: /usr/share/keyrings/a.gpg,\n /etc/apt/keyrings/b.gpg\nSuites: stable\n"
+	oneLine := "deb [arch=amd64 signed-by=/usr/share/keyrings/c.gpg] https://r.example/apt stable main\n" +
+		"deb [signed-by=/usr/share/keyrings/c.gpg] https://r.example/apt stable main\n" +
+		"deb [signed-by=/etc/apt/../x.gpg] https://r.example/apt stable main\n" +
+		"deb https://r.example/apt stable main\n"
+	if got, want := sourceKeys([]byte(deb822)), []string{"/usr/share/keyrings/a.gpg", "/etc/apt/keyrings/b.gpg"}; !slices.Equal(got, want) {
+		t.Errorf("deb822 = %q, want %q", got, want)
+	}
+	if got, want := sourceKeys([]byte(oneLine)), []string{"/usr/share/keyrings/c.gpg"}; !slices.Equal(got, want) {
+		t.Errorf("one-line = %q, want %q", got, want)
+	}
+}
+
+// A binary public key is written as it is, with its source and before the
+// cache is refreshed; a keyring with a secret key is not, and a key a
+// source names that is not exported is listed with that source.
+func TestExportBinaryKeys(t *testing.T) {
+	pub := string([]byte{0x99, 0x00, 0x02, 0xff, 0x00, 0xb4, 0x01, 'a'})
+	src := "Types: deb\nSigned-By: /usr/share/keyrings/x.gpg\n"
+	p := freshExport(t, nil, map[string]string{
+		"/etc/apt/sources.list.d/x.sources": src, "/etc/apt/keyrings/y.gpg": pub, "/usr/share/keyrings/x.gpg": pub,
+	},
+		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"), freshFile("/etc/apt/keyrings/y.gpg", "0644", "none"),
+		freshFile("/usr/share/keyrings/x.gpg", "0644", "none"), freshFile("/etc/apt/trusted.gpg.d/z.gpg", "0644", "none"))
+	for _, k := range []string{"/etc/apt/keyrings/y.gpg", "/usr/share/keyrings/x.gpg"} {
+		if got := p.Files["roles/package_sources/files"+k]; string(got) != pub {
+			t.Errorf("%s = %q, want the key byte for byte", k, got)
+		}
+	}
+	tasks := string(p.Files["roles/package_sources/tasks/main.yml"])
+	if !strings.Contains(tasks, "Write /usr/share/keyrings/x.gpg") || strings.Contains(tasks, "content:") {
+		t.Errorf("the key is not written by copying the file:\n%s", tasks)
+	}
+	readme := string(p.Files["README.md"])
+	// z.gpg has no content kept (a secret key, or not a key): named.
+	if !strings.Contains(readme, "File//etc/apt/trusted.gpg.d/z.gpg") {
+		t.Errorf("README lacks the key not exported:\n%s", readme)
+	}
+	if strings.Contains(readme, "names") && strings.Contains(readme, "x.gpg: the key") {
+		t.Errorf("an exported key is listed as not exported:\n%s", readme)
+	}
+	// A source whose key was not read.
+	p = freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": src},
+		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"))
+	readme = string(p.Files["README.md"])
+	if !strings.Contains(readme, "File//usr/share/keyrings/x.gpg: the key that the source /etc/apt/sources.list.d/x.sources names") {
+		t.Errorf("README lacks the key the source names:\n%s", readme)
+	}
+	// A key a package owns comes with the package.
+	p = freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": src},
+		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"), freshFile("/usr/share/keyrings/x.gpg", "0644", "package"))
+	if strings.Contains(string(p.Files["README.md"]), "x.gpg") {
+		t.Errorf("a key of a package is listed:\n%s", p.Files["README.md"])
+	}
+}
+
+// The network configuration is not exported, whatever the host holds, and
+// the README says so.
+func TestExportNetworkConfigIsNotExported(t *testing.T) {
+	paths := []string{"/etc/netplan/50-cloud-init.yaml", "/etc/network/interfaces", "/etc/network/interfaces.d/eth0",
+		"/etc/sysconfig/network-scripts/ifcfg-eth0", "/etc/NetworkManager/system-connections/wired.nmconnection", "/etc/systemd/network/10-eth.network"}
+	contents := map[string]string{}
+	var items []v1alpha1.ObjectItem
+	for _, p := range paths {
+		contents[p] = "match: macaddress: 00:11\n"
+		items = append(items, freshFile(p, "0644", "none"))
+	}
+	p := freshExport(t, nil, contents, items...)
+	readme := string(p.Files["README.md"])
+	for _, f := range paths {
+		if _, ok := p.Files["host_files/web1"+f]; ok {
+			t.Errorf("%s is exported", f)
+		}
+		if !strings.Contains(readme, "File/"+f+": "+NotExportedNetwork) {
+			t.Errorf("README lacks %s:\n%s", f, readme)
+		}
+	}
+}
+
+func TestExportSSHConfigNotifies(t *testing.T) {
+	f := freshFile("/etc/ssh/sshd_config", "0644", "package")
+	f.Status["packageModified"] = true
+	p := freshExport(t, sshFacts("22"), nil, f)
+	tasks := string(p.Files["roles/ssh_server/tasks/main.yml"])
+	i := strings.Index(tasks, "Write /etc/ssh/sshd_config")
+	if i < 0 {
+		t.Fatalf("no task writes the SSH configuration:\n%s", tasks)
+	}
+	// The task that writes it asks for the handler, before the next task.
+	task := tasks[i:]
+	if j := strings.Index(task[1:], "- name:"); j >= 0 {
+		task = task[:j+1]
+	}
+	if !strings.Contains(task, "notify: "+notifySSHServer) {
+		t.Errorf("the task that writes the SSH configuration does not notify the handler:\n%s", task)
+	}
+}

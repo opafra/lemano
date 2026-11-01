@@ -110,8 +110,9 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	}
 	w("\nWhat every host of a role shares is in the role (`files/`, `defaults/main.yml`).\n")
 	w("What differs between hosts is in `host_vars/HOST.yml` and `host_files/HOST/`.\n")
-	w("Files that describe one machine (host name, hosts, network configuration,\n")
-	w("fstab) always stay per host.\n\n")
+	w("Files that describe one machine (host name, hosts, fstab) always stay per\n")
+	w("host. The network configuration is not exported: it names the hardware and\n")
+	w("addresses of one machine and could cut another off the network.\n\n")
 
 	w("## Secrets\n\n")
 	if len(sum.Secrets) == 0 {

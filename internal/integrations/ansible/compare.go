@@ -670,7 +670,7 @@ func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 	switch t := statusString(it, "type"); {
 	case t == "dir":
 		return false, "folders"
-	case !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p):
+	case !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p) && !strings.HasPrefix(p, "/usr/share/keyrings/"):
 		return false, "files outside /etc as their package ships them"
 	}
 	if slices.Contains(systemFiles, p) || strings.HasPrefix(p, "/etc/firewalld/") && strings.HasSuffix(p, ".old") {

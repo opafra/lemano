@@ -98,6 +98,7 @@ const (
 	NotExportedNoFile      = "the file that holds it is not in Lemano's records"
 	NotExportedCheckout    = "a checkout with no git remote or commit to clone from"
 	NotExportedLink        = "a symbolic link: the project does not make links, make it by hand"
+	NotExportedNetwork     = "the network configuration of this machine: it names its hardware and addresses, which another machine does not have; write the new machine's own"
 )
 
 // NotExported is an object left out of an export.
@@ -133,8 +134,27 @@ const (
 // hostSpecific are the files that describe one machine: they always stay
 // per host, whatever the other hosts hold.
 var hostSpecific = []string{
-	"/etc/hostname", "/etc/hosts", "/etc/fstab", "/etc/network/", "/etc/netplan/",
-	"/etc/NetworkManager/system-connections/", "/etc/sysconfig/network-scripts/", "/etc/systemd/network/",
+	"/etc/hostname", "/etc/hosts", "/etc/fstab",
+}
+
+// networkConfig is the configuration of a machine's network. It names
+// hardware (a MAC address, an interface name) and addresses of this
+// machine, so written on another one it can cut that machine off the
+// network: it is never exported.
+var networkConfig = []string{
+	"/etc/netplan/", "/etc/network/interfaces", "/etc/NetworkManager/system-connections/",
+	"/etc/sysconfig/network", "/etc/systemd/network/",
+}
+
+// isNetworkConfig reports whether a file is part of a machine's network
+// configuration.
+func isNetworkConfig(p string) bool {
+	for _, n := range networkConfig {
+		if strings.HasPrefix(p, n) {
+			return true
+		}
+	}
+	return false
 }
 
 func isHostSpecific(p string) bool {
@@ -303,6 +323,10 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	fileOf := func(p string) (fileItem, bool) {
 		it := h.byID["File/"+p]
 		if it == nil || statusString(it, "type") != "file" {
+			return fileItem{}, false
+		}
+		if isNetworkConfig(p) {
+			notExported("File/"+p, NotExportedNetwork, false)
 			return fileItem{}, false
 		}
 		f := fileItem{Path: p, Owner: statusString(it, "owner"), Group: statusString(it, "group"), Mode: statusString(it, "mode"),
@@ -728,9 +752,36 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		r.lists["groups"] = append(r.lists["groups"], g)
 		h.exported = append(h.exported, "Group/"+it.ID)
 	}
+	h.checkSourceKeys(notExported)
 	sort.Strings(h.exported)
 	h.exported = slices.Compact(h.exported)
 	return h
+}
+
+// checkSourceKeys names the keys that a package source written by the
+// export needs and that the project does not carry: without one the
+// package cache cannot be refreshed. A key a package owns comes with it.
+func (h *hostExport) checkSourceKeys(notExported func(id, why string, copyByHand bool)) {
+	r := h.roles[rolePackageSources]
+	if r == nil {
+		return
+	}
+	for _, f := range r.files {
+		for _, k := range sourceKeys(f.Data) {
+			it := h.byID["File/"+k]
+			if it != nil && statusString(it, "ownership") == "package" {
+				continue
+			}
+			if slices.Contains(h.exported, "File/"+k) {
+				continue
+			}
+			why := "the key that the source " + f.Path + " names: without it the package cache cannot be refreshed; copy it by hand"
+			if it == nil {
+				why += " (it is not in Lemano's records)"
+			}
+			notExported("File/"+k, why, true)
+		}
+	}
 }
 
 // addUnitExecs adds to a service's role the programs a written unit
@@ -863,7 +914,7 @@ func firewallItem(it *v1alpha1.ObjectItem) (list string, item map[string]any, wh
 // rules leave out: never the files the system writes for itself.
 func exportableFile(it *v1alpha1.ObjectItem) bool {
 	p := it.ID
-	if !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p) || slices.Contains(systemFiles, p) {
+	if !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p) && !strings.HasPrefix(p, "/usr/share/keyrings/") || slices.Contains(systemFiles, p) {
 		return false
 	}
 	for _, d := range systemDirs {

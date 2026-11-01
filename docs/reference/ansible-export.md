@@ -144,9 +144,22 @@ role reads through `playbook_dir`. A role only some hosts need runs where
 `host_roles` (in `host_vars/HOST.yml`) names it.
 
 Files that describe one machine always stay per host, even when they are
-identical: `/etc/hostname`, `/etc/hosts`, `/etc/fstab`, and the network
-configuration (`/etc/network/`, `/etc/netplan/`, NetworkManager
-connections, `/etc/sysconfig/network-scripts/`, `/etc/systemd/network/`).
+identical: `/etc/hostname`, `/etc/hosts` and `/etc/fstab`.
+
+The network configuration (`/etc/netplan/`, `/etc/network/interfaces*`,
+NetworkManager connections, `/etc/sysconfig/network*`,
+`/etc/systemd/network/`) is never exported: it names the hardware (a MAC
+address, an interface name) and the addresses of one machine, and written
+on another it can cut that machine off the network. It is listed under
+"Not exported".
+
+A package source's signing key is exported with the source when no
+package owns it: the keys in `/etc/apt/keyrings/`, `/etc/apt/trusted.gpg.d/`
+and `/usr/share/keyrings/` (and a key a source names there) are public by
+design and are written byte for byte before the package cache is
+refreshed. A file in those folders that is not made only of public keys is
+never exported. A key a source names that cannot be exported is listed
+under "Not exported" with the source that needs it.
 
 ## Secrets
 
