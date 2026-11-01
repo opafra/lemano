@@ -115,6 +115,12 @@ func Run(ctx context.Context, args []string, opts Options) int {
 	return code
 }
 
+// Command returns the root of the command tree, to write its reference
+// pages from. Nothing is run.
+func Command(version string) *cobra.Command {
+	return (&app{opts: Options{Version: version}}).rootCommand()
+}
+
 // wantsHelp reports whether args may print the root command's help.
 func wantsHelp(args []string) bool {
 	if len(args) == 0 || args[0] == "help" {

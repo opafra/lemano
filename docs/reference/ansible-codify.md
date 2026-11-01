@@ -1,5 +1,7 @@
 # lemano ansible codify
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_codify.md).
+
 ```text
 lemano ansible codify PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                       [--only NAME]... [--skip NAME]...

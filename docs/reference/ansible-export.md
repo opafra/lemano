@@ -1,5 +1,7 @@
 # lemano ansible export
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_export.md).
+
 ```text
 lemano ansible export --out DIR [-i INVENTORY]... [--limit PATTERN]
                       [--all] [--pin-versions]

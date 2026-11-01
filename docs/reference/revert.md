@@ -1,5 +1,7 @@
 # `lemano revert`
 
+The flags and examples of the command are also on its [generated page](cli/lemano_revert.md).
+
 ```
 lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
               [--dry-run] [--auto-approve] [--trial[=DURATION]] [--no-trial]
@@ -66,9 +68,13 @@ Any other answer cancels, with exit code 1, and nothing is written.
 
 - `--dry-run` shows the preview and stops.
 - `--auto-approve` writes without asking.
-- Without a terminal to ask on (cron, a pipeline) and without
-  `--auto-approve`, the command refuses before it connects (exit code 2).
-- With `-o json` or `-o yaml`, give `--dry-run` or `--auto-approve`.
+- Without a terminal to ask on (cron, a pipeline, a script or an agent),
+  or with `-o json` or `-o yaml`, and without `--auto-approve`, the
+  command shows the same preview as `--dry-run`, writes nothing, records
+  nothing and fails with exit code 9 (`ConfirmationRequired`). Its error
+  holds the command that approves the changes shown: yours plus
+  `--auto-approve`. A plan with nothing to revert needs no approval and
+  exits 0. See [scripting](../guides/scripting.md).
 
 The lock is held from the fresh pass to the end, so no other Lemano
 command reads or writes the target in between. The revert's generation
@@ -197,9 +203,10 @@ anyone in the pass that follows.
 |---|---|
 | 0 | every change was applied; or `--dry-run`; or nothing differs |
 | 1 | the revert was cancelled, or a trial was not kept (undone at once) |
-| 2 | no terminal to ask on, or a wrong command line |
+| 2 | a wrong command line |
 | 3 | the target could not be reached, or the fresh login of a trial failed (the change is undone) |
 | 5 | another command holds the target's lock |
 | 7 | at least one change was not applied: a file changed since the preview, a failed check, no answer from the server |
+| 9 | nobody to approve it: no terminal, or `-o json`/`-o yaml`, and no `--auto-approve`; the preview was shown and nothing was written |
 
 See [exit codes](exit-codes.md) for the others.

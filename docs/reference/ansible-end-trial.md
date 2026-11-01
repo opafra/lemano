@@ -1,5 +1,7 @@
 # lemano ansible end-trial
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_end-trial.md).
+
 ```text
 lemano ansible end-trial [-i INVENTORY]... HOST --undo|--keep [--trial ID]
 ```

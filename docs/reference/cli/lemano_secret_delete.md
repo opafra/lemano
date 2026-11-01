@@ -1,0 +1,34 @@
+# lemano secret delete
+
+Remove a stored secret
+
+## Synopsis
+
+```
+lemano secret delete NAME
+```
+
+## Examples
+
+```sh
+lemano secret delete ssh/web-07-sudo
+lemano secret list
+```
+
+## Flags inherited from parent commands
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--log-level` | string | `warn` | log level on standard error: debug, info, warn or error |
+| `--password-prompt` |  |  | ask on the terminal for the login password of each target whose file names none |
+| `--ssh-config` | string |  | ssh configuration file that targets' connection settings are read from, or none to read none (default $LEMANO_SSH_CONFIG, else the files ssh reads) |
+| `--store` | string |  | path of the store (default $LEMANO_STORE, else $XDG_DATA_HOME/lemano/lemano.db) |
+| `--sudo-password-prompt` |  |  | ask on the terminal for the sudo password of each target whose file names none |
+
+## Exit codes
+
+See [exit codes](../exit-codes.md).
+
+## See also
+
+- [lemano secret](lemano_secret.md): the parent command

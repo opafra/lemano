@@ -1,0 +1,40 @@
+# lemano version
+
+Print the version of Lemano and of its formats
+
+## Synopsis
+
+```
+lemano version
+```
+
+## Examples
+
+```sh
+lemano version
+lemano version -o json
+```
+
+## Flags
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `-o`, `--output` | string |  | output format: json or yaml (default: a table for people) |
+
+## Flags inherited from parent commands
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--log-level` | string | `warn` | log level on standard error: debug, info, warn or error |
+| `--password-prompt` |  |  | ask on the terminal for the login password of each target whose file names none |
+| `--ssh-config` | string |  | ssh configuration file that targets' connection settings are read from, or none to read none (default $LEMANO_SSH_CONFIG, else the files ssh reads) |
+| `--store` | string |  | path of the store (default $LEMANO_STORE, else $XDG_DATA_HOME/lemano/lemano.db) |
+| `--sudo-password-prompt` |  |  | ask on the terminal for the sudo password of each target whose file names none |
+
+## Exit codes
+
+See [exit codes](../exit-codes.md).
+
+## See also
+
+- [lemano](lemano.md): the parent command

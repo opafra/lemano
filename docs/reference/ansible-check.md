@@ -1,5 +1,7 @@
 # lemano ansible check
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_check.md).
+
 ```text
 lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                      [--allow-unsafe-tasks] [--no-refresh] [-o json|yaml]

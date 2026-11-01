@@ -1,5 +1,7 @@
 # lemano ansible import
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_import.md).
+
 ```text
 lemano ansible import [-i INVENTORY]... [--limit PATTERN] [--from-json FILE]
                              [--out FILE] [--prune] [-o json|yaml]

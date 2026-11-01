@@ -1,5 +1,7 @@
 # lemano ansible discover
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_discover.md).
+
 ```text
 lemano ansible discover [-i INVENTORY]... [HOST]... [lemano discover flags]
 ```

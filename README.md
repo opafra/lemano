@@ -263,6 +263,10 @@ is not supported there, which does not make the pass partial.
 
 - [Kinds](docs/reference/kinds.md): the eleven kinds a pass reads, what each
   reads, what it hides, and what needs root
+- [Scripts and agents](docs/guides/scripting.md): JSON output, the error
+  object, exit codes, and how a revert is approved without a terminal
+- [Command reference](docs/reference/cli/index.md): one page per command,
+  written from the commands' own help
 - [Scheduling](docs/guides/scheduling.md): the discovery interval, a
   systemd timer and a cron line, and blind windows
 - [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts,

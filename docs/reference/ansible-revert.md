@@ -1,5 +1,7 @@
 # lemano ansible revert
 
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_revert.md).
+
 ```text
 lemano ansible revert [-i INVENTORY]... HOST --to SEQ [PATH]... [lemano revert flags]
 ```

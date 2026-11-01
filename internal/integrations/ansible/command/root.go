@@ -160,6 +160,12 @@ type app struct {
 	started bool
 }
 
+// Command returns the root of the command tree, whose one command is
+// "ansible", to write the reference pages from. Nothing is run.
+func Command(version string) *cobra.Command {
+	return (&app{opts: Options{Version: version}}).rootCommand()
+}
+
 // stdinIsTerminal reports whether there is a terminal to ask on.
 func (a *app) stdinIsTerminal() bool {
 	if a.opts.StdinIsTerminal != nil {

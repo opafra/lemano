@@ -2,7 +2,9 @@
 
 `lemano` exits with a code that says what kind of failure happened, so a
 script can tell an unreachable host from a held lock or a broken history.
-`lemano --help` lists the same codes.
+`lemano --help` lists the same codes. With `-o json`, a failure also prints
+a JSON error object that carries the code and a `reason` a script can test:
+see [scripting](../guides/scripting.md).
 
 | Code | Meaning |
 |---|---|
@@ -15,10 +17,11 @@ script can tell an unreachable host from a held lock or a broken history.
 | 6 | Integrity: the recorded history does not verify, or is corrupt. |
 | 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count. Also `lemano ansible import`, when at least one host could not be imported (a host that is not reached over SSH does not count), after the targets were printed or written. Also `revert`, when at least one change was not applied (a file changed since the preview, a failed check). Also `lemano ansible check` and `codify`, when a host could not be read or compared. |
 | 8 | Changed: only with `--detailed-exitcode`. `discover`: at least one generation was written and nothing failed. `summary`: at least one target needs attention (a condition, not read as expected, or changed; see [summary](summary.md)). `lemano ansible check`: something is drifted, missing or forgotten (see [ansible check](ansible-check.md)). |
+| 9 | Confirmation required: `revert` (and `lemano ansible revert`) would write and there is nobody to approve it (no terminal, or `-o json`/`-o yaml`, and no `--auto-approve`). It showed the same preview as `--dry-run`, wrote nothing and recorded nothing; the error holds the command that approves the changes shown. |
 | 130 | Interrupted (Ctrl-C). |
 
 With several targets the highest failure code is returned. A failure
-(1 to 7, 130) always takes precedence over 8, so a change never hides one.
+(1 to 7, 9, 130) always takes precedence over 8, so a change never hides one.
 Without `--detailed-exitcode`, a `discover` that wrote generations and
 failed nowhere exits 0.
 
