@@ -443,7 +443,14 @@ IFS=$nl
 for entry in $users; do
 	IFS=$saved_ifs
 	user=${entry%%:*}
-	home=$(printf '%s\n' "$entry" | awk -F: '{ print $6 }')
+	# The sixth field of the passwd line, without a process of its own.
+	case $entry in
+	*:*:*:*:*:*)
+		home=${entry#*:*:*:*:*:}
+		home=${home%%:*}
+		;;
+	*) home= ;;
+	esac
 	case $home in
 	/*) ;;
 	*) continue ;;
@@ -453,21 +460,27 @@ for entry in $users; do
 	fi
 	for pattern in $key_files; do
 		[ "$pattern" != none ] || continue
-		p=$(printf '%s\n' "$pattern" | awk -v h="$home" -v u="$user" '{
-			out = ""
-			for (i = 1; i <= length($0); i++) {
-				c = substr($0, i, 1)
-				if (c == "%" && i < length($0)) {
-					d = substr($0, ++i, 1)
-					if (d == "h") c = h
-					else if (d == "u") c = u
-					else if (d == "%") c = "%"
-					else c = "%" d
+		# Only a pattern with a "%" needs the expansion below.
+		case $pattern in
+		*%*)
+			p=$(printf '%s\n' "$pattern" | awk -v h="$home" -v u="$user" '{
+				out = ""
+				for (i = 1; i <= length($0); i++) {
+					c = substr($0, i, 1)
+					if (c == "%" && i < length($0)) {
+						d = substr($0, ++i, 1)
+						if (d == "h") c = h
+						else if (d == "u") c = u
+						else if (d == "%") c = "%"
+						else c = "%" d
+					}
+					out = out c
 				}
-				out = out c
-			}
-			print out
-		}')
+				print out
+			}')
+			;;
+		*) p=$pattern ;;
+		esac
 		case $p in
 		/*) ;;
 		*) p=$home/$p ;;
