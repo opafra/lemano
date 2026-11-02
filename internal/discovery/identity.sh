@@ -365,10 +365,53 @@ elif v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null) && [ -n "$v" ]; then
 	else
 		fail ssh.permitRootLogin "sshd -T did not report permitrootlogin"
 	fi
-	fact ssh.effective "$(printf '%s\n' "$v" | awk '
+	# When systemd's socket for sshd is active, it owns the listening
+	# sockets and sshd only inherits them: the Port and ListenAddress
+	# settings sshd -T prints are then not where the server listens. The
+	# addresses are those of the socket unit as systemd merged them from its
+	# files and drop-ins (a reset by an empty assignment included), and they
+	# stand in for sshd's own port and listenaddress settings. A wildcard
+	# IPv6 address takes IPv4 only when the socket is not IPv6-only, so that
+	# setting is sent as socketbindipv6only. A socket that is enabled but
+	# not active is not used: then the service listens by its own
+	# configuration, which sshd -T prints.
+	sock_listen=
+	sock_v6=
+	for u in ssh.socket sshd.socket; do
+		if [ -z "$sock_listen" ] && systemctl is-active --quiet "$u" 2>/dev/null; then
+			sock_show=$(systemctl show -p Listen -p BindIPv6Only "$u" 2>/dev/null) || sock_show=
+			sock_listen=$(printf '%s
+' "$sock_show" | awk '
+				sub(/^Listen=/, "") && $2 == "(Stream)" && $1 ~ /^(\[[0-9a-fA-F:.]*\]|[0-9.]+):[0-9]+$/ { print $1 }
+			')
+			sock_v6=$(printf '%s
+' "$sock_show" | awk -F= '$1 == "BindIPv6Only" { print $2; exit }')
+		fi
+	done
+	fact ssh.effective "$(printf '%s\n' "$v" | LEMANO_SOCK_LISTEN="$sock_listen" LEMANO_SOCK_V6="$sock_v6" awk '
+		BEGIN {
+			n = split(ENVIRON["LEMANO_SOCK_LISTEN"], addrs, "\n")
+		}
 		NF >= 2 && $1 ~ /^[a-z0-9]+$/ {
 			key = $1
+			if (n > 0 && (key == "port" || key == "listenaddress")) {
+				next
+			}
 			print key " " substr($0, length(key) + 2)
+		}
+		END {
+			if (n > 0 && ENVIRON["LEMANO_SOCK_V6"] != "") {
+				print "socketbindipv6only " ENVIRON["LEMANO_SOCK_V6"]
+			}
+			for (i = 1; i <= n; i++) {
+				port = addrs[i]
+				sub(/^.*:/, "", port)
+				print "listenaddress " addrs[i]
+				if (!(port in seen)) {
+					seen[port] = 1
+					print "port " port
+				}
+			}
 		}
 	')"
 else
