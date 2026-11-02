@@ -44,6 +44,25 @@ rm -rf $d/p
 	printf 'Filename: ./lemano-demo_1.0_all.deb\nSize: %s\nSHA256: %s\n\n' \
 		"$(stat -c %s $d/lemano-demo_1.0_all.deb)" "$(sha256sum $d/lemano-demo_1.0_all.deb | cut -d' ' -f1)"
 } >$d/Packages
+# The same repository laid out by release, as a third-party repository that
+# names the release and the architecture of the host: the suite is the
+# host's codename and the source lists its architecture.
+cn=$(. /etc/os-release; echo $VERSION_CODENAME)
+arch=$(dpkg --print-architecture)
+for suite in "$cn" "$cn-updates"; do
+	mkdir -p $d/dists/$suite/main/binary-$arch
+	cp $d/Packages $d/dists/$suite/main/binary-$arch/Packages
+printf 'Origin: lab\nSuite: %s\nCodename: %s\nArchitectures: %s\nComponents: main\nDate: Mon, 02 Nov 2026 00:00:00 UTC\nSHA256:\n %s %s main/binary-%s/Packages\n' \
+	"$suite" "$suite" "$arch" "$(sha256sum $d/Packages | cut -d' ' -f1)" "$(stat -c %s $d/Packages)" "$arch" >$d/dists/$suite/Release
+done
+`
+
+// freshRelease is the source of the release-named repository, on the source
+// host alone: the new machine gets it from the exported project.
+const freshRelease = `cn=$(. /etc/os-release; echo $VERSION_CODENAME)
+arch=$(dpkg --print-architecture)
+printf 'Types: deb\nURIs: file:/var/lemano-repo\nSuites: %s %s-updates\nComponents: main\nArchitectures: %s\nTrusted: yes\n' "$cn" "$cn" "$arch" >/etc/apt/sources.list.d/lemano-rel.sources
+apt-get -q update >/dev/null
 `
 
 // freshSource sets up the source host as a person would.
@@ -86,7 +105,7 @@ ufw --force enable >/dev/null
 // second run in the same lab needs them clean.
 const freshUndo = `ufw --force reset >/dev/null || true
 rm -f /etc/ufw/*.rules.* /etc/systemd/system/ssh.socket.d/zz-where-it-listens.conf /etc/systemd/system/lemano-*.service /usr/local/sbin/lemano-demo-run
-rm -f /etc/apt/sources.list.d/lemano-demo.list /etc/apt/lemano-demo.note /etc/apt/keyrings/lemano-demo.gpg /usr/share/keyrings/lemano-demo2.gpg /etc/netplan/60-lemano-demo.yaml
+rm -f /etc/apt/sources.list.d/lemano-demo.list /etc/apt/sources.list.d/lemano-rel.sources /etc/apt/lemano-demo.note /etc/apt/keyrings/lemano-demo.gpg /usr/share/keyrings/lemano-demo2.gpg /etc/netplan/60-lemano-demo.yaml
 sed -i '/custom rule of this host/d' /etc/ufw/before.rules
 systemctl stop lemano-demo.service 2>/dev/null || true
 apt-get -q -y purge lemano-demo >/dev/null 2>&1 || true
@@ -128,6 +147,7 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 	fresh.cleanup(freshUndo)
 	src.root(freshRepo)
 	fresh.root(freshRepo + "groupadd -g 988 takenid\n")
+	src.root(freshRelease)
 	src.root(freshSource)
 	src.target.Port = freshPort
 	waitPort(t, src.target.Host, freshPort)
@@ -178,6 +198,12 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 			t.Errorf("the key %s is not exported: %v", k, err)
 		}
 	}
+	// A source that names the host's release and architecture is a template
+	// that names the new machine's release, without the architecture.
+	tpl := readFile(t, filepath.Join(out, "roles/package_sources/templates/etc/apt/sources.list.d/lemano-rel.sources.j2"))
+	if !strings.Contains(tpl, "Suites: {{ ansible_facts.distribution_release }} {{ ansible_facts.distribution_release }}-updates") || strings.Contains(tpl, "Architectures") {
+		t.Errorf("the release source:\n%s", tpl)
+	}
 	if !strings.Contains(readme, "File//etc/netplan/60-lemano-demo.yaml") {
 		t.Errorf("README does not name the network configuration")
 	}
@@ -225,6 +251,11 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 		if got := strings.TrimSpace(fresh.root(c.script)); got != c.want {
 			t.Errorf("%s: %q, want %q", c.script, got, c.want)
 		}
+	}
+	// The new machine's source names its own release. Both lab hosts run the
+	// same release: another release and another CPU are for a real server.
+	if got := strings.TrimSpace(fresh.root(`. /etc/os-release; grep -c "^Suites: $VERSION_CODENAME $VERSION_CODENAME-updates$" /etc/apt/sources.list.d/lemano-rel.sources; grep -c Architectures /etc/apt/sources.list.d/lemano-rel.sources || true`)); got != "1\n0" {
+		t.Errorf("the release source on the new machine: %q", got)
 	}
 	for _, k := range []string{"/etc/apt/keyrings/lemano-demo.gpg", "/usr/share/keyrings/lemano-demo2.gpg"} {
 		sum := "sha256sum " + k + " | cut -d' ' -f1"
@@ -276,7 +307,8 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 	}
 	for _, id := range []string{"Package/lemano-demo", "Group/lemanodemo", "User/deployer", "Service/lemano-demo",
 		"File//usr/local/sbin/lemano-demo-run", "File//etc/systemd/system/ssh.socket.d/zz-where-it-listens.conf",
-		"File//etc/apt/keyrings/lemano-demo.gpg", "File//usr/share/keyrings/lemano-demo2.gpg"} {
+		"File//etc/apt/keyrings/lemano-demo.gpg", "File//usr/share/keyrings/lemano-demo2.gpg",
+		"File//etc/apt/sources.list.d/lemano-rel.sources"} {
 		if states[id] != "inSync" {
 			t.Errorf("%s is %q on the new machine, want inSync", id, states[id])
 		}
