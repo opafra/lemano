@@ -16,7 +16,9 @@ The absolute path.
 - each user's `authorized_keys` files, at the paths sshd uses
   (`AuthorizedKeysFile` from `sshd -T`, which needs root; without root,
   sshd's default `.ssh/authorized_keys .ssh/authorized_keys2`);
-- the signing keys that a package source names by path (`Signed-By`, `signed-by=`), only those files;
+- the signing keys that a package source names (`Signed-By`, `signed-by=`) directly in
+  `/usr/share/keyrings/` when no package owns them: only those files, never the folder.
+  A key a package owns, and any other path a source names, is not read;
 - the paths the target adds in `spec.discovery.includePaths`;
 - any file a package installed that differs from the package's copy,
   wherever it is, for example a vendor unit edited in

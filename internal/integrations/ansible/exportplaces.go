@@ -218,3 +218,11 @@ func sourceKeys(src []byte) []string {
 	}
 	return out
 }
+
+// inKeyringFolder reports whether a path is a file directly in
+// /usr/share/keyrings/, the one place outside /etc where the File kind
+// reads the signing keys that a source names and no package owns.
+func inKeyringFolder(p string) bool {
+	rest, ok := strings.CutPrefix(p, "/usr/share/keyrings/")
+	return ok && rest != "" && !strings.Contains(rest, "/")
+}

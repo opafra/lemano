@@ -775,9 +775,14 @@ func (h *hostExport) checkSourceKeys(notExported func(id, why string, copyByHand
 			if slices.Contains(h.exported, "File/"+k) {
 				continue
 			}
+			if it == nil && inKeyringFolder(k) {
+				// The kind reads every key there that no package owns: no
+				// record means a package's key, which comes with it.
+				continue
+			}
 			why := "the key that the source " + f.Path + " names: without it the package cache cannot be refreshed; copy it by hand"
 			if it == nil {
-				why += " (it is not in Lemano's records)"
+				why += " (Lemano does not read that place)"
 			}
 			notExported("File/"+k, why, true)
 		}

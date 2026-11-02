@@ -379,12 +379,18 @@ func TestExportBinaryKeys(t *testing.T) {
 	if strings.Contains(readme, "names") && strings.Contains(readme, "x.gpg: the key") {
 		t.Errorf("an exported key is listed as not exported:\n%s", readme)
 	}
-	// A source whose key was not read.
+	// A key under /usr/share/keyrings with no record is a package's: the
+	// kind reads every one that no package owns.
 	p = freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": src},
 		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"))
-	readme = string(p.Files["README.md"])
-	if !strings.Contains(readme, "File//usr/share/keyrings/x.gpg: the key that the source /etc/apt/sources.list.d/x.sources names") {
-		t.Errorf("README lacks the key the source names:\n%s", readme)
+	if strings.Contains(string(p.Files["README.md"]), "x.gpg") {
+		t.Errorf("a key with no record under /usr/share/keyrings is listed:\n%s", p.Files["README.md"])
+	}
+	// A key elsewhere is not read: it is named with its source.
+	p = freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": "Types: deb\nSigned-By: /opt/k/x.gpg\n"},
+		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"))
+	if !strings.Contains(string(p.Files["README.md"]), "File//opt/k/x.gpg: the key that the source /etc/apt/sources.list.d/x.sources names") {
+		t.Errorf("README lacks the key the source names:\n%s", p.Files["README.md"])
 	}
 	// A key a package owns comes with the package.
 	p = freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": src},
@@ -433,5 +439,16 @@ func TestExportSSHConfigNotifies(t *testing.T) {
 	}
 	if !strings.Contains(task, "notify: "+notifySSHServer) {
 		t.Errorf("the task that writes the SSH configuration does not notify the handler:\n%s", task)
+	}
+}
+
+func TestInKeyringFolder(t *testing.T) {
+	for p, want := range map[string]bool{
+		"/usr/share/keyrings/a.gpg": true, "/usr/share/keyrings/": false, "/usr/share/keyrings/sub/a.gpg": false,
+		"/opt/a.gpg": false, "/etc/apt/keyrings/a.gpg": false,
+	} {
+		if got := inKeyringFolder(p); got != want {
+			t.Errorf("inKeyringFolder(%q) = %v, want %v", p, got, want)
+		}
 	}
 }

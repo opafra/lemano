@@ -8,7 +8,8 @@
 #     in /usr/local/bin and /usr/local/sbin;
 #   - the cron spool (/var/spool/cron/crontabs, else /var/spool/cron);
 #   - each user's authorized_keys files, at the paths sshd uses;
-#   - the signing keys that a package source names by path, only those files;
+#   - the signing keys that a package source names directly in
+#     /usr/share/keyrings when no package owns them, only those files;
 #   - the paths the target adds (LEMANO_INCLUDE_PATHS);
 #   - any file the package manager reports as changed or missing,
 #     wherever it is.
@@ -514,11 +515,10 @@ done
 IFS=$saved_ifs
 set +f
 
-# The signing keys the package sources name, wherever they are: a source
-# that names a key by path needs that file on the machine. One no package
-# owns is part of the configuration like any other file; one a package
-# owns is read for its record only, its content is not fetched. Only the
-# named files are read, never the folder around them.
+# The signing keys the package sources name directly in /usr/share/keyrings
+# that no package owns: part of the configuration like any other file. A
+# key a package owns, and any other path a source names, is not read. One
+# ownership query covers all the candidates.
 source_keys=$(
 	for f in "$root"/etc/apt/sources.list "$root"/etc/apt/sources.list.d/*; do
 		[ -f "$f" ] || continue
@@ -539,19 +539,52 @@ source_keys=$(
 			print s
 		}
 	' | awk '
-		/^\// && !/\.\./ && !/^\/etc\// && !/^\/usr\/local\/(etc|bin|sbin)\// && !seen[$0]++
+		/^\/usr\/share\/keyrings\/[^\/]+$/ && !/\.\./ && !seen[$0]++
 	'
 )
 if [ -n "$source_keys" ]; then
+	candidates=
 	set -f
 	IFS=$nl
 	for p in $source_keys; do
 		if [ -f "$root$p" ] || [ -h "$root$p" ]; then
-			places="$places$nl$p"
+			candidates="$candidates$nl$p"
 		fi
 	done
 	IFS=$saved_ifs
 	set +f
+	candidates=${candidates#"$nl"}
+	source_keys=
+	if [ -n "$candidates" ]; then
+		case $adapter in
+		debian)
+			# dpkg-query -S answers "package: path" for each file a
+			# package owns.
+			owned=$(printf '%s\n' "$candidates" | awk '{ gsub(/[][*?\\]/, "\\\\&"); print }' | tr '\n' '\0' |
+				lemano_with_timeout "$verify_time" xargs -0 dpkg-query -S 2>/dev/null |
+				awk '(k = index($0, ": /")) > 0 { print substr($0, k + 2) }') || owned=
+			source_keys=$(printf '%s\n' "$candidates" | awk -v owned="$owned" '
+				BEGIN { n = split(owned, o, "\n"); for (i = 1; i <= n; i++) have[o[i]] = 1 }
+				!($0 in have)')
+			;;
+		rhel)
+			# rpm answers "file PATH is not owned by any package" for
+			# each file no package owns.
+			source_keys=$(printf '%s\n' "$candidates" | tr '\n' '\0' |
+				lemano_with_timeout "$verify_time" xargs -0 rpm -qf --qf '%{NAME}\n' -- 2>&1 |
+				awk '/^file .* is not owned by any package$/ { print substr($0, 6, length($0) - 33) }') || source_keys=
+			;;
+		esac
+	fi
+	if [ -n "$source_keys" ]; then
+		set -f
+		IFS=$nl
+		for p in $source_keys; do
+			places="$places$nl$p"
+		done
+		IFS=$saved_ifs
+		set +f
+	fi
 fi
 
 # The changed files outside the places walked, each read on its own.
