@@ -49,8 +49,13 @@
   "notListed": [
     {
       "kind": "File",
+      "reason": "a source of the distribution itself (its key belongs to a package)",
+      "count": 1
+    },
+    {
+      "kind": "File",
       "reason": "part of the system image (created and last changed before the first boot)",
-      "count": 23
+      "count": 22
     },
     {
       "kind": "File",

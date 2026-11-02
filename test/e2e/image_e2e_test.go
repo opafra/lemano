@@ -162,12 +162,14 @@ func forgottenGolden(t *testing.T, r command.CheckReport) string {
 		}
 	}
 	sort.Slice(out.Forgotten, func(i, j int) bool { return out.Forgotten[i].ID < out.Forgotten[j].ID })
-	// The counts of packages, and of the files the chain explains; the
+	// The counts of packages, and of the files the chain explains or that
+	// are the distribution's own sources; the
 	// others (kernel settings, firewall rules) follow the lab's kernel.
 	var counted []any
 	for _, n := range r.Hosts[0].NotListed {
 		if n.Kind == "Package" || n.Kind == "File" && (strings.HasPrefix(n.Reason, "part of the system image") ||
-			strings.HasPrefix(n.Reason, "used by the container") || strings.HasPrefix(n.Reason, "made by the scripts")) {
+			strings.HasPrefix(n.Reason, "used by the container") || strings.HasPrefix(n.Reason, "made by the scripts") ||
+			strings.HasPrefix(n.Reason, "a source of the distribution")) {
 			counted = append(counted, n)
 		}
 	}

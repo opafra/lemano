@@ -364,7 +364,16 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 			diff = d
 		}
 		byHost[h.Host] = h.Tasks
-		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, explainFor(rules, read, h.Host)))
+		ex := explainFor(rules, read, h.Host)
+		// The few package source files, from the stored generation: whether
+		// one is the distribution's own needs what it names.
+		if paths := ansible.SourcePaths(objs); len(paths) > 0 {
+			gen := objs.Generation
+			if got, err := c.GetContents(ctx, v1alpha1.ContentsRequest{Name: target, Generation: &gen, Paths: paths, Content: v1alpha1.ContentSafe}); err == nil {
+				ex.DistroSources = ansible.DistroSources(objs, got.Files)
+			}
+		}
+		report.Hosts = append(report.Hosts, ansible.CompareExplained(h.Host, objs, h.Tasks, diff, req.Selection, ex))
 	}
 	if req.Selection == "" {
 		report.Roles = ansible.RolesCoverage(byHost)

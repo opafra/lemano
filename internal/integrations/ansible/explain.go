@@ -132,6 +132,9 @@ type Explain struct {
 	FirstBoot  int64
 	ImageFiles map[string]bool
 	BirthTimes bool
+	// DistroSources are the package source files that are the
+	// distribution's own (see DistroSources): they are not forgotten.
+	DistroSources map[string]bool
 }
 
 // explainer is an Explain applied to one generation.

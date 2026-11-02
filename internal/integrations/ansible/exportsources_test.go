@@ -155,3 +155,34 @@ func TestExportAdaptsSources(t *testing.T) {
 		t.Errorf("README:\n%s", readme)
 	}
 }
+
+// A customised source of the distribution is not forgotten in a check, and
+// is counted with its reason: check and export decide through one function.
+func TestCheckCountsDistroSource(t *testing.T) {
+	f := freshFile("/etc/apt/sources.list.d/dist.sources", "0644", "none")
+	third := freshFile("/etc/apt/sources.list.d/third.sources", "0644", "none")
+	objs := &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{f, third, freshFile("/etc/apt/keyrings/t.asc", "0644", "none")}}
+	contents := map[string]v1alpha1.FileContent{
+		"/etc/apt/sources.list.d/dist.sources":  {Data: []byte("Types: deb\nSuites: zebra\nSigned-By: /usr/share/keyrings/dist.gpg\n")},
+		"/etc/apt/sources.list.d/third.sources": {Data: []byte("Types: deb\nSuites: zebra\nSigned-By: /etc/apt/keyrings/t.asc\n")},
+	}
+	ex := Explain{DistroSources: DistroSources(objs, contents)}
+	hc := CompareExplained("web1", objs, nil, nil, "", ex)
+	states := map[string]string{}
+	for _, o := range hc.Objects {
+		states[o.ID] = o.State
+	}
+	if states["File//etc/apt/sources.list.d/dist.sources"] != "" {
+		t.Errorf("the distribution's source is listed: %+v", hc.Objects)
+	}
+	if states["File//etc/apt/sources.list.d/third.sources"] != StateForgotten {
+		t.Errorf("the third-party source is not forgotten: %+v", hc.Objects)
+	}
+	counted := false
+	for _, n := range hc.NotListed {
+		counted = counted || n.Kind == "File" && n.Reason == reasonDistroSource && n.Count == 1
+	}
+	if !counted {
+		t.Errorf("not counted under its reason: %+v", hc.NotListed)
+	}
+}

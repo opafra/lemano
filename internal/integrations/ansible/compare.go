@@ -478,6 +478,9 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 	if !m {
 		return m, why
 	}
+	if it.Kind == "File" && ex.DistroSources[it.ID] {
+		return false, reasonDistroSource
+	}
 	// The first boot and the files' times come from the comparison's own
 	// fresh pass: they are volatile. Without one, the image rule is off
 	// and says so when the comparison asked for it.
@@ -530,9 +533,10 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 // Reasons of the package-script rule and of a file added next to a
 // package's files.
 const (
-	reasonScriptOf = "made by the scripts of the package "
-	reasonMountOf  = "used by the container "
-	reasonAddedTo  = ", added next to the files of the package "
+	reasonDistroSource = "a source of the distribution itself (its key belongs to a package)"
+	reasonScriptOf     = "made by the scripts of the package "
+	reasonMountOf      = "used by the container "
+	reasonAddedTo      = ", added next to the files of the package "
 )
 
 // reasonManual is the reason a package installed by hand is listed.

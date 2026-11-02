@@ -93,13 +93,19 @@ func hasActiveSource(src []byte) bool {
 //     cannot be told from a third party's, and is treated as one. A source
 //     that turns the check off (`trusted=yes`) is never the distribution's.
 func (h *hostExport) distroSource(p string, src []byte) bool {
+	return isDistroSource(h.byID, p, src)
+}
+
+// isDistroSource is distroSource on the objects of a host by identity: export,
+// check and codify decide through it, so that they give the same answer.
+func isDistroSource(byID map[string]*v1alpha1.ObjectItem, p string, src []byte) bool {
 	if !isAptSource(p) || !hasActiveSource(src) {
 		return false
 	}
 	keys := sourceKeys(src)
 	if len(keys) > 0 {
 		for _, k := range keys {
-			it := h.byID["File/"+k]
+			it := byID["File/"+k]
 			switch {
 			case it != nil && statusString(it, "ownership") == "package":
 			case it == nil && inKeyringFolder(k):
@@ -113,7 +119,7 @@ func (h *hostExport) distroSource(p string, src []byte) bool {
 	if low := strings.ToLower(string(src)); strings.Contains(low, "trusted=yes") || strings.Contains(low, "trusted: yes") {
 		return false
 	}
-	for id, it := range h.byID {
+	for id, it := range byID {
 		if it.Kind != "File" {
 			continue
 		}
@@ -124,6 +130,34 @@ func (h *hostExport) distroSource(p string, src []byte) bool {
 		}
 	}
 	return true
+}
+
+// SourcePaths returns the package source files of a host that a decision
+// on the distribution's own sources needs the content of.
+func SourcePaths(objs *v1alpha1.ObjectList) []string {
+	var out []string
+	for _, it := range objs.Items {
+		if it.Kind == "File" && isAptSource(it.ID) && statusString(&it, "type") == "file" {
+			out = append(out, it.ID)
+		}
+	}
+	return out
+}
+
+// DistroSources returns, among the source files given with their content,
+// those that are the distribution's own.
+func DistroSources(objs *v1alpha1.ObjectList, contents map[string]v1alpha1.FileContent) map[string]bool {
+	byID := map[string]*v1alpha1.ObjectItem{}
+	for i := range objs.Items {
+		byID[objs.Items[i].Kind+"/"+objs.Items[i].ID] = &objs.Items[i]
+	}
+	out := map[string]bool{}
+	for p, c := range contents {
+		if c.Data != nil && isDistroSource(byID, p, c.Data) {
+			out[p] = true
+		}
+	}
+	return out
 }
 
 // adaptSource returns the content of a package source written for the
