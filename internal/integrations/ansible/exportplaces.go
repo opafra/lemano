@@ -57,13 +57,26 @@ func sshUnit(unit string) bool {
 	return u == "ssh" || u == "sshd"
 }
 
+// isSSHSocketFile reports whether a file written on the host defines or
+// overrides the socket of the SSH server: the unit itself or a drop-in.
+// No Service object holds it (sockets are not read as services), so the
+// files of the folder of local units cannot be left to the services.
+func isSSHSocketFile(p string) bool {
+	for _, u := range []string{"ssh.socket", "sshd.socket"} {
+		if p == localUnits+u || strings.HasPrefix(p, localUnits+u+".d/") {
+			return true
+		}
+	}
+	return false
+}
+
 // isSSHServerFile reports whether a file decides what the SSH server
-// listens on: its configuration, or a drop-in of its socket or service.
+// listens on: its configuration, its socket, or a drop-in of its service.
 func isSSHServerFile(p string) bool {
-	if isSSHConfig(p) {
+	if isSSHConfig(p) || isSSHSocketFile(p) {
 		return true
 	}
-	for _, d := range []string{"ssh.socket.d/", "sshd.socket.d/", "ssh.service.d/", "sshd.service.d/"} {
+	for _, d := range []string{"ssh.service.d/", "sshd.service.d/"} {
 		if strings.HasPrefix(p, localUnits+d) {
 			return true
 		}
@@ -142,9 +155,12 @@ func unitExecs(unit []byte) []string {
 	return out
 }
 
-// sshPorts returns the ports sshd's effective configuration listens on,
-// and whether it listens on every address, so that a connection from the
-// host itself reaches them.
+// sshPorts returns the ports the SSH server listens on, and whether a
+// connection from the host itself, over IPv4 on the loopback, reaches
+// every one of them. A port is reached when a wildcard IPv4 address names
+// it, or a wildcard IPv6 address does on a socket that is not IPv6-only:
+// an IPv6 wildcard of an IPv6-only socket does not accept IPv4. An address
+// of one interface does not reach the loopback.
 func sshPorts(f *v1alpha1.Facts) (ports []int, everywhere bool) {
 	if f == nil || f.SSH == nil {
 		return nil, false
@@ -154,11 +170,16 @@ func sshPorts(f *v1alpha1.Facts) (ports []int, everywhere bool) {
 			ports = append(ports, n)
 		}
 	}
+	addrs := f.SSH.Effective["listenaddress"]
+	if len(addrs) == 0 {
+		return ports, true
+	}
+	v6Only := slices.Contains(f.SSH.Effective["socketbindipv6only"], "ipv6-only")
 	everywhere = true
-	for _, a := range f.SSH.Effective["listenaddress"] {
-		if !strings.HasPrefix(a, "0.0.0.0:") && !strings.HasPrefix(a, "[::]:") {
-			everywhere = false
-		}
+	for _, p := range ports {
+		suffix := ":" + strconv.Itoa(p)
+		reached := slices.Contains(addrs, "0.0.0.0"+suffix) || !v6Only && slices.Contains(addrs, "[::]"+suffix)
+		everywhere = everywhere && reached
 	}
 	return ports, everywhere
 }

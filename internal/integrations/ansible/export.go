@@ -923,7 +923,7 @@ func exportableFile(it *v1alpha1.ObjectItem) bool {
 		return false
 	}
 	for _, d := range systemDirs {
-		if strings.HasPrefix(p, d) {
+		if strings.HasPrefix(p, d) && !isSSHSocketFile(p) {
 			return false
 		}
 	}
