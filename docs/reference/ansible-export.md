@@ -130,9 +130,33 @@ exported: the rules and the state they hold are tasks, and written back they
 would undo those tasks. Its custom rules (`before.rules`, `after.rules`) go out
 in the firewall role, and reload ufw when they change.
 
-The README also says which system and release each host runs. Package sources
-name their release: on another release they run, but later upgrades would mix
-the two, so edit them first.
+## Another release or another CPU
+
+The project can be applied to a machine of another release or architecture
+of the same family. The README says which system, release and architecture
+each host was read from, and the first task of the play prints them beside
+the new machine's when they differ; it never stops the play.
+
+- A package source of the distribution itself is not copied: the new machine
+  keeps the sources its image came with. A source counts as the distribution's
+  when a package owns the key that signs it. A source naming no key is
+  verified by the keys apt trusts for every source; it counts as the
+  distribution's when a package owns all of them and the source does not turn
+  the check off (`trusted=yes`). It is listed under "Not exported"; redo a
+  hand-made change in it on the new machine.
+- In other sources, a suite equal to the exported host's codename, or that
+  codename and a suffix such as `-updates`, is written as the new machine's
+  release (`ansible_facts.distribution_release`), and an `Architectures:`
+  field or `arch=` option naming only the exported host's architecture is
+  dropped. Other suites (`stable`) and everything else are kept as they were.
+  Such a file is a template. In dnf repository files, a literal architecture
+  or release in an address is written from the new machine's facts;
+  `$basearch` and `$releasever` stay.
+
+Not promised: a third-party repository may not publish the new release or CPU;
+a compiled program under `/usr/local` is not exported and runs on its own CPU
+only; with `--pin-versions` the versions may not exist on another release; a
+move between families is not supported.
 
 ## Several hosts
 
