@@ -127,6 +127,7 @@
             "id": { "type": "string", "minLength": 1 },
             "idLike": { "type": "array", "items": { "type": "string", "minLength": 1 } },
             "versionId": { "type": "string", "minLength": 1 },
+            "versionCodename": { "type": "string", "minLength": 1 },
             "prettyName": { "type": "string", "minLength": 1 }
           }
         },

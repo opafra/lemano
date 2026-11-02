@@ -18,6 +18,7 @@ const (
 	FactOSVersionID        = "os.versionId"
 	FactOSIDLike           = "os.idLike"
 	FactOSPrettyName       = "os.prettyName"
+	FactOSVersionCodename  = "os.versionCodename"
 	FactFamily             = "family"
 	FactArch               = "arch"
 	FactKernelRunning      = "kernel.running"
@@ -115,7 +116,7 @@ const (
 func CountedFacts() []string {
 	return []string{
 		FactMachineAppID, FactHostKeySHA256, FactHostname,
-		FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName,
+		FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName, FactOSVersionCodename,
 		FactFamily, FactArch, FactKernelRunning, FactKernelInstalled,
 		FactVirtualization, FactCPUs, FactMemoryBytes, FactSSHPermitRootLogin,
 	}

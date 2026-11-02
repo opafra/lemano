@@ -29,6 +29,7 @@
       "id": "debian",
       "idLike": [],
       "versionId": "12",
+      "versionCodename": "bookworm",
       "prettyName": "Debian GNU/Linux 12 (bookworm)"
     },
     "ssh": {

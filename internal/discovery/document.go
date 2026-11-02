@@ -179,10 +179,13 @@ type VolatileState struct {
 
 // OS holds the operating system's identification from os-release.
 type OS struct {
-	ID         string   `json:"id"`
-	IDLike     []string `json:"idLike"`
-	VersionID  string   `json:"versionId,omitempty"`
-	PrettyName string   `json:"prettyName"`
+	ID        string   `json:"id"`
+	IDLike    []string `json:"idLike"`
+	VersionID string   `json:"versionId,omitempty"`
+	// VersionCodename is os-release's VERSION_CODENAME, empty when the
+	// distribution sets none.
+	VersionCodename string `json:"versionCodename,omitempty"`
+	PrettyName      string `json:"prettyName"`
 }
 
 // Kernel describes the running kernel and the installed ones.

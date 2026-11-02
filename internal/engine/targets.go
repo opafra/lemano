@@ -359,7 +359,7 @@ func apiFacts(f discovery.Facts) *v1alpha1.Facts {
 		out.SSH = &v1alpha1.SSH{PermitRootLogin: f.SSH.PermitRootLogin, Effective: f.SSH.Effective}
 	}
 	if f.OS != nil {
-		out.OS = &v1alpha1.OS{ID: f.OS.ID, IDLike: slices.Clone(f.OS.IDLike), VersionID: f.OS.VersionID, PrettyName: f.OS.PrettyName}
+		out.OS = &v1alpha1.OS{ID: f.OS.ID, IDLike: slices.Clone(f.OS.IDLike), VersionID: f.OS.VersionID, VersionCodename: f.OS.VersionCodename, PrettyName: f.OS.PrettyName}
 		if out.OS.IDLike == nil {
 			out.OS.IDLike = []string{}
 		}

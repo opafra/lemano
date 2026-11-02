@@ -95,7 +95,7 @@ else
 	osr=/usr/lib/os-release
 fi
 if ! command -v awk >/dev/null 2>&1; then
-	for f in os.id os.versionId os.idLike os.prettyName; do
+	for f in os.id os.versionId os.idLike os.prettyName os.versionCodename; do
 		fail "$f" "awk not found"
 	done
 elif [ -r "$osr" ]; then
@@ -103,8 +103,9 @@ elif [ -r "$osr" ]; then
 	fact os.versionId "$(os_value VERSION_ID "$osr")"
 	fact os.idLike "$(os_value ID_LIKE "$osr")"
 	fact os.prettyName "$(os_value PRETTY_NAME "$osr")"
+	fact os.versionCodename "$(os_value VERSION_CODENAME "$osr")"
 else
-	for f in os.id os.versionId os.idLike os.prettyName; do
+	for f in os.id os.versionId os.idLike os.prettyName os.versionCodename; do
 		fail "$f" "cannot read $osr"
 	done
 fi

@@ -345,7 +345,7 @@ func (b *builder) fact(name string, value []byte) {
 		list := strings.Fields(string(value))
 		slices.Sort(list)
 		b.installed = slices.Compact(list)
-	case FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName:
+	case FactOSID, FactOSVersionID, FactOSIDLike, FactOSPrettyName, FactOSVersionCodename:
 		if !utf8.Valid(value) {
 			b.addError("fact", name, "not valid UTF-8")
 			return
@@ -487,10 +487,11 @@ func (b *builder) finish() *Document {
 	if len(b.os) > 0 {
 		// os-release's documented defaults for keys that are not set.
 		o := &OS{
-			ID:         b.os[FactOSID],
-			IDLike:     strings.Fields(b.os[FactOSIDLike]),
-			VersionID:  b.os[FactOSVersionID],
-			PrettyName: b.os[FactOSPrettyName],
+			ID:              b.os[FactOSID],
+			IDLike:          strings.Fields(b.os[FactOSIDLike]),
+			VersionID:       b.os[FactOSVersionID],
+			VersionCodename: b.os[FactOSVersionCodename],
+			PrettyName:      b.os[FactOSPrettyName],
 		}
 		if o.ID == "" {
 			o.ID = "linux"

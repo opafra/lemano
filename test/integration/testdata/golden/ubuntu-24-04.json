@@ -31,6 +31,7 @@
         "debian"
       ],
       "versionId": "24.04",
+      "versionCodename": "noble",
       "prettyName": "Ubuntu 24.04.5 LTS"
     },
     "ssh": {
