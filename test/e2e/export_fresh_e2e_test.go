@@ -72,7 +72,10 @@ printf '# a custom rule of this host\n' >>/etc/ufw/before.rules
 ufw allow %[1]d/tcp >/dev/null
 ufw default deny incoming >/dev/null
 
-printf 'Port %[1]d\n' >/etc/ssh/sshd_config.d/10-port.conf
+# systemd's socket decides where sshd listens, so sshd -T still says 22: the
+# port is set by a drop-in of the socket, under a name nothing knows.
+mkdir -p /etc/systemd/system/ssh.socket.d
+printf '[Socket]\nListenStream=\nListenStream=0.0.0.0:%[1]d\nListenStream=[::]:%[1]d\n' >/etc/systemd/system/ssh.socket.d/zz-where-it-listens.conf
 systemctl daemon-reload
 ufw --force enable >/dev/null
 # Answers the test, then moves the port: the test's own connection ends.
@@ -82,7 +85,7 @@ ufw --force enable >/dev/null
 // freshUndo puts a host back: the two hosts are for this test alone, but a
 // second run in the same lab needs them clean.
 const freshUndo = `ufw --force reset >/dev/null || true
-rm -f /etc/ufw/*.rules.* /etc/ssh/sshd_config.d/10-port.conf /etc/systemd/system/lemano-*.service /usr/local/sbin/lemano-demo-run
+rm -f /etc/ufw/*.rules.* /etc/systemd/system/ssh.socket.d/zz-where-it-listens.conf /etc/systemd/system/lemano-*.service /usr/local/sbin/lemano-demo-run
 rm -f /etc/apt/sources.list.d/lemano-demo.list /etc/apt/lemano-demo.note /etc/apt/keyrings/lemano-demo.gpg /usr/share/keyrings/lemano-demo2.gpg /etc/netplan/60-lemano-demo.yaml
 sed -i '/custom rule of this host/d' /etc/ufw/before.rules
 systemctl stop lemano-demo.service 2>/dev/null || true
@@ -272,7 +275,7 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"Package/lemano-demo", "Group/lemanodemo", "User/deployer", "Service/lemano-demo",
-		"File//usr/local/sbin/lemano-demo-run", "File//etc/ssh/sshd_config.d/10-port.conf",
+		"File//usr/local/sbin/lemano-demo-run", "File//etc/systemd/system/ssh.socket.d/zz-where-it-listens.conf",
 		"File//etc/apt/keyrings/lemano-demo.gpg", "File//usr/share/keyrings/lemano-demo2.gpg"} {
 		if states[id] != "inSync" {
 			t.Errorf("%s is %q on the new machine, want inSync", id, states[id])
