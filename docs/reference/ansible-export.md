@@ -144,6 +144,8 @@ the new machine's when they differ; it never stops the play.
   distribution's when a package owns all of them and the source does not turn
   the check off (`trusted=yes`). It is listed under "Not exported"; redo a
   hand-made change in it on the new machine.
+  `lemano ansible check` and `codify` use the same rule: such a source is
+  counted as part of the distribution, never listed as forgotten.
 - In other sources, a suite equal to the exported host's codename, or that
   codename and a suffix such as `-updates`, is written as the new machine's
   release (`ansible_facts.distribution_release`), and an `Architectures:`
