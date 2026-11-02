@@ -47,7 +47,14 @@ rm -rf $d/p
 `
 
 // freshSource sets up the source host as a person would.
-var freshSource = fmt.Sprintf(`printf 'deb [trusted=yes] file:/var/lemano-repo ./\n' >/etc/apt/sources.list.d/lemano-demo.list
+var freshSource = fmt.Sprintf(`# Two binary public keys (a public key packet and a user ID, as a dearmored
+# keyring holds them): one in a folder of keys, one that only the source names.
+mkdir -p /etc/apt/keyrings /usr/share/keyrings /etc/netplan
+printf '\231\000\002\377\000\264\001a' >/etc/apt/keyrings/lemano-demo.gpg
+printf '\231\000\002\376\000\264\001b' >/usr/share/keyrings/lemano-demo2.gpg
+printf 'network:\n  version: 2\n  ethernets:\n    ens99:\n      match:\n        macaddress: 00:11:22:33:44:55\n' >/etc/netplan/60-lemano-demo.yaml
+chmod 0600 /etc/netplan/60-lemano-demo.yaml
+printf 'deb [trusted=yes signed-by=/usr/share/keyrings/lemano-demo2.gpg] file:/var/lemano-repo ./\n' >/etc/apt/sources.list.d/lemano-demo.list
 printf '# the key of the demo source\n' >/etc/apt/lemano-demo.note
 apt-get -q update >/dev/null
 groupadd -g 988 lemanodemo
@@ -76,7 +83,7 @@ ufw --force enable >/dev/null
 // second run in the same lab needs them clean.
 const freshUndo = `ufw --force reset >/dev/null || true
 rm -f /etc/ufw/*.rules.* /etc/ssh/sshd_config.d/10-port.conf /etc/systemd/system/lemano-*.service /usr/local/sbin/lemano-demo-run
-rm -f /etc/apt/sources.list.d/lemano-demo.list /etc/apt/lemano-demo.note
+rm -f /etc/apt/sources.list.d/lemano-demo.list /etc/apt/lemano-demo.note /etc/apt/keyrings/lemano-demo.gpg /usr/share/keyrings/lemano-demo2.gpg /etc/netplan/60-lemano-demo.yaml
 sed -i '/custom rule of this host/d' /etc/ufw/before.rules
 systemctl stop lemano-demo.service 2>/dev/null || true
 apt-get -q -y purge lemano-demo >/dev/null 2>&1 || true
@@ -161,6 +168,19 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 			t.Errorf("ufw's own state file %s is exported", f)
 		}
 	}
+	// The keys are written as files, byte for byte, with the source; the
+	// network configuration is left out and named.
+	for _, k := range []string{"roles/package_sources/files/etc/apt/keyrings/lemano-demo.gpg", "roles/package_sources/files/usr/share/keyrings/lemano-demo2.gpg"} {
+		if _, err := os.Stat(filepath.Join(out, k)); err != nil {
+			t.Errorf("the key %s is not exported: %v", k, err)
+		}
+	}
+	if !strings.Contains(readme, "File//etc/netplan/60-lemano-demo.yaml") {
+		t.Errorf("README does not name the network configuration")
+	}
+	if got := readFile(t, filepath.Join(out, "roles/package_sources/tasks/main.yml")); strings.Contains(got, "netplan") {
+		t.Errorf("a task writes the network configuration:\n%s", got)
+	}
 	if u := readFile(t, filepath.Join(out, "roles", "users", "defaults", "main.yml")); strings.Contains(u, "988") || !strings.Contains(u, "uid: 1500") {
 		t.Errorf("IDs of the users role:\n%s", u)
 	}
@@ -203,6 +223,15 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.script, got, c.want)
 		}
 	}
+	for _, k := range []string{"/etc/apt/keyrings/lemano-demo.gpg", "/usr/share/keyrings/lemano-demo2.gpg"} {
+		sum := "sha256sum " + k + " | cut -d' ' -f1"
+		if want, got := strings.TrimSpace(src.root(sum)), strings.TrimSpace(fresh.root(sum)); want == "" || got != want {
+			t.Errorf("key %s: %q on the new machine, want %q", k, got, want)
+		}
+	}
+	if got := strings.TrimSpace(fresh.root("ls /etc/netplan | grep -c lemano-demo || true")); got != "0" {
+		t.Errorf("the network configuration reached the new machine: %q", got)
+	}
 	if g := strings.TrimSpace(fresh.root("getent group lemanodemo | cut -d: -f3")); g == "988" || g == "" {
 		t.Errorf("the system group's ID on the new machine: %q", g)
 	}
@@ -243,7 +272,8 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"Package/lemano-demo", "Group/lemanodemo", "User/deployer", "Service/lemano-demo",
-		"File//usr/local/sbin/lemano-demo-run", "File//etc/ssh/sshd_config.d/10-port.conf"} {
+		"File//usr/local/sbin/lemano-demo-run", "File//etc/ssh/sshd_config.d/10-port.conf",
+		"File//etc/apt/keyrings/lemano-demo.gpg", "File//usr/share/keyrings/lemano-demo2.gpg"} {
 		if states[id] != "inSync" {
 			t.Errorf("%s is %q on the new machine, want inSync", id, states[id])
 		}
