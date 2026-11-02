@@ -181,11 +181,14 @@ type fileItem struct {
 	Validate, Notify string
 	// HostOnly is set for a file that describes the machine.
 	HostOnly bool
+	// Template is set when Data is a Jinja template: it names the new
+	// machine's release or architecture from Ansible's facts.
+	Template bool
 }
 
 func (f fileItem) same(g fileItem) bool {
 	return f.Path == g.Path && f.Owner == g.Owner && f.Group == g.Group && f.Mode == g.Mode &&
-		string(f.Data) == string(g.Data) && f.Secret == g.Secret
+		string(f.Data) == string(g.Data) && f.Secret == g.Secret && f.Template == g.Template
 }
 
 // dirItem is a folder a role makes before writing files in it.
@@ -350,6 +353,9 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			// A variable the user defines.
 		case !f.Secret && ok && c.Data != nil:
 			f.Data = c.Data
+			if isPackageSource(p) {
+				f.Data, f.Template = adaptSource(p, c.Data, eh.Facts)
+			}
 		default:
 			reason := c.Reason
 			if !ok {
@@ -537,6 +543,10 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			switch {
 			case isPackageSource(it.ID):
+				if c, ok := eh.Contents[it.ID]; ok && h.distroSource(it.ID, c.Data) {
+					notExported(id, NotExportedDistroSource, false)
+					continue
+				}
 				role, notify = rolePackageSources, notifyRefreshCache
 			case isSSHServerFile(it.ID):
 				role, notify = roleSSHServer, notifySSHServer

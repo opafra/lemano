@@ -277,6 +277,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		var sharedFiles []fileItem
 		hostFiles := map[string][]any{}
 		hostSecrets := map[string][]any{}
+		hostTemplates := map[string][]any{}
 		for _, path := range paths {
 			pf := byPath[path]
 			first := pf.files[hs[0].host.Host]
@@ -306,7 +307,11 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			if shared {
 				sharedFiles = append(sharedFiles, first)
 				if !first.Secret {
-					p.Files["roles/"+role+"/files"+path] = first.Data
+					if first.Template {
+						p.Files["roles/"+role+"/templates"+path+".j2"] = first.Data
+					} else {
+						p.Files["roles/"+role+"/files"+path] = first.Data
+					}
 					sum.SharedFiles++
 				}
 				continue
@@ -325,8 +330,13 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					hostSecrets[h.host.Host] = append(hostSecrets[h.host.Host], item)
 					continue
 				}
-				p.Files["host_files/"+h.host.Host+f.Path] = f.Data
-				hostFiles[h.host.Host] = append(hostFiles[h.host.Host], item)
+				if f.Template {
+					p.Files["host_files/"+h.host.Host+f.Path+".j2"] = f.Data
+					hostTemplates[h.host.Host] = append(hostTemplates[h.host.Host], item)
+				} else {
+					p.Files["host_files/"+h.host.Host+f.Path] = f.Data
+					hostFiles[h.host.Host] = append(hostFiles[h.host.Host], item)
+				}
 				sum.HostFiles++
 			}
 		}
@@ -337,8 +347,14 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			if l := hostSecrets[h.host.Host]; len(l) > 0 {
 				hv.set(h.host.Host, role+"_host_secret_files", l)
 			}
+			if l := hostTemplates[h.host.Host]; len(l) > 0 {
+				hv.set(h.host.Host, role+"_host_templates", l)
+			}
 		}
-		anyHostFiles, anyHostSecrets := len(hostFiles) > 0, len(hostSecrets) > 0
+		anyHostFiles, anyHostSecrets, anyHostTemplates := len(hostFiles) > 0, len(hostSecrets) > 0, len(hostTemplates) > 0
+		if anyHostTemplates {
+			defaults = append(defaults, kv{role + "_host_templates", []any{}})
+		}
 		if anyHostFiles {
 			defaults = append(defaults, kv{role + "_host_files", []any{}})
 		}
@@ -408,13 +424,21 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			if f.Secret {
 				args = append(args, kv{"content", "{{ " + role + "_content_" + slug(f.Path) + " }}"})
 			} else {
-				args = append(args, kv{"src", strings.TrimPrefix(f.Path, "/")})
+				src := strings.TrimPrefix(f.Path, "/")
+				if f.Template {
+					src += ".j2"
+				}
+				args = append(args, kv{"src", src})
 			}
 			args = append(args, kv{"dest", f.Path}, kv{"owner", f.Owner}, kv{"group", f.Group}, kv{"mode", f.Mode})
 			if f.Validate != "" {
 				args = append(args, kv{"validate", f.Validate})
 			}
-			t := omap{{"name", "Write " + f.Path}, {"ansible.builtin.copy", args}}
+			module := "ansible.builtin.copy"
+			if f.Template {
+				module = "ansible.builtin.template"
+			}
+			t := omap{{"name", "Write " + f.Path}, {module, args}}
 			if n := fileNotify(f); n != "" {
 				t = append(t, kv{"notify", n})
 			}
@@ -440,6 +464,16 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					{"dest", "{{ item.path }}"}, {"owner", "{{ item.owner }}"}, {"group", "{{ item.group }}"}, {"mode", "{{ item.mode }}"},
 					{"validate", "{{ item.validate | default(omit) }}"}}},
 				{"loop", "{{ " + role + "_host_files }}"}, {"loop_control", omap{{"label", "{{ item.path }}"}}}}
+			if loopNotify != "" {
+				t = append(t, kv{"notify", loopNotify})
+			}
+			tasks = append(tasks, t)
+		}
+		if anyHostTemplates {
+			t := omap{{"name", "Write the sources that name the release or the architecture and differ between hosts"},
+				{"ansible.builtin.template", omap{{"src", "{{ playbook_dir }}/host_files/{{ inventory_hostname }}{{ item.path }}.j2"},
+					{"dest", "{{ item.path }}"}, {"owner", "{{ item.owner }}"}, {"group", "{{ item.group }}"}, {"mode", "{{ item.mode }}"}}},
+				{"loop", "{{ " + role + "_host_templates }}"}, {"loop_control", omap{{"label", "{{ item.path }}"}}}}
 			if loopNotify != "" {
 				t = append(t, kv{"notify", loopNotify})
 			}
@@ -626,7 +660,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		// publishing, and their licence is the user's to choose.
 		// The tasks each host runs, as a check sees them.
 		for _, h := range hs {
-			p.Tasks[h.host.Host] = append(p.Tasks[h.host.Host], hostTasks(role, h, sharedFiles, hostFiles[h.host.Host], hostSecrets[h.host.Host], h.roles[role].lists)...)
+			p.Tasks[h.host.Host] = append(p.Tasks[h.host.Host], hostTasks(role, h, sharedFiles, append(append([]any{}, hostFiles[h.host.Host]...), hostTemplates[h.host.Host]...), hostSecrets[h.host.Host], h.roles[role].lists)...)
 		}
 	}
 
@@ -660,8 +694,35 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			hv[h.host.Host] = append(omap{{"host_roles", mine}}, hv[h.host.Host]...)
 		}
 	}
-	p.Files["site.yml"] = yamlDoc("Applies the configuration exported from the hosts of inventory.yml.",
-		[]any{omap{{"name", "Apply the exported configuration"}, {"hosts", "all"}, {"become", true}, {"roles", play}}})
+	var pre []any
+	haveSource := false
+	for _, h := range plans {
+		if f := h.host.Facts; f != nil && f.OS != nil {
+			src := omap{{"distribution", f.OS.PrettyName}, {"version", f.OS.VersionID}, {"codename", f.OS.VersionCodename}, {"architecture", f.Arch}}
+			hv.set(h.host.Host, "export_source", src)
+			haveSource = true
+		}
+	}
+	if haveSource {
+		// Shown, never a stop: the user sees what the project was read from.
+		// Short lines: the generated files pass the linter's line length.
+		cond := "export_source is defined and (\n" +
+			"  (export_source.version | string) != (ansible_facts.distribution_version | default(''))\n" +
+			"  or export_source.architecture != (ansible_facts.architecture | default('')))"
+		pre = []any{omap{{"name", "Show where the project comes from when this machine differs"},
+			{"ansible.builtin.debug", omap{{"msg", []any{
+				"Exported from {{ export_source.distribution }} ({{ export_source.architecture }}), applied to",
+				"{{ ansible_facts.distribution | default('?') }} {{ ansible_facts.distribution_version | default('?') }}",
+				"({{ ansible_facts.architecture | default('?') }}). Package sources follow this machine; see README.md."}}}},
+			{"when", rawNode{&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.LiteralStyle, Value: cond}}},
+			{"failed_when", false}, {"tags", "always"}}}
+	}
+	site := omap{{"name", "Apply the exported configuration"}, {"hosts", "all"}, {"become", true}}
+	if len(pre) > 0 {
+		site = append(site, kv{"pre_tasks", pre})
+	}
+	site = append(site, kv{"roles", play})
+	p.Files["site.yml"] = yamlDoc("Applies the configuration exported from the hosts of inventory.yml.", []any{site})
 	inv := omap{}
 	for _, h := range plans {
 		vars := omap{}

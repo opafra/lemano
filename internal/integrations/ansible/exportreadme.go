@@ -8,9 +8,8 @@ import (
 	"strings"
 )
 
-// sourceSection says which system and release each host's project comes
-// from: package sources name their release, so on another release they
-// mix the two at the next upgrade.
+// sourceSection says which system, release and architecture each host's
+// project comes from, and what the project does not promise on another.
 func sourceSection(w func(string, ...any), plans []*hostExport) {
 	wrote := false
 	for _, h := range plans {
@@ -19,15 +18,35 @@ func sourceSection(w func(string, ...any), plans []*hostExport) {
 				w("## Where it comes from\n\n")
 				wrote = true
 			}
-			w("- %s: %s (`%s` %s)\n", h.host.Host, f.OS.PrettyName, f.OS.ID, f.OS.VersionID)
+			codename := ""
+			if f.OS.VersionCodename != "" {
+				codename = ", " + f.OS.VersionCodename
+			}
+			w("- %s: %s (`%s` %s%s), architecture `%s`\n", h.host.Host, f.OS.PrettyName, f.OS.ID, f.OS.VersionID, codename, f.Arch)
 		}
 	}
 	if !wrote {
 		return
 	}
-	w("\nThe package sources in `roles/package_sources` name that release. On\n")
-	w("another release they run, but later upgrades would mix the two: edit them\n")
-	w("to name the new release before you apply the project.\n\n")
+	w("\nThe project can be applied to a machine of another release or of another\n")
+	w("architecture of the same family. The first task of the play shows both when\n")
+	w("they differ. What follows the machine:\n\n")
+	w("- The sources of the distribution itself are not copied: the new machine\n")
+	w("  keeps those its image came with. If you changed one by hand, change it\n")
+	w("  again on the new machine.\n")
+	w("- In the other package sources, a suite that names the release the host runs\n")
+	w("  (or that release and a suffix, such as `-updates`) is written with the new\n")
+	w("  machine's release, and an architecture list that names only the exported\n")
+	w("  host's architecture is dropped. Anything else stays as it was exported.\n\n")
+	w("What cannot be promised:\n\n")
+	w("- A third-party repository may not publish packages for the new release or\n")
+	w("  the new architecture: the package manager then reports the missing\n")
+	w("  packages or the missing index.\n")
+	w("- A compiled program (for example under `/usr/local`) runs on the CPU\n")
+	w("  architecture it was built for only. Such programs are not exported.\n")
+	w("- Package versions: with `--pin-versions` the versions exist only on the\n")
+	w("  release they come from.\n")
+	w("- A move between families (for example Ubuntu to Rocky) is not supported.\n\n")
 }
 
 // sshSection says what happens to the play's own connection when the
@@ -165,7 +184,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 		"No repository can install these: install them from their files yourself.",
 		func(n NotExported) bool { return n.Why == NotExportedLocalPackage })
 	section("Files to copy by hand",
-		"Lemano does not keep the content of these files (too large, binary, or\nexcluded by the target), or does not read them: copy them from the host.",
+		"Lemano does not keep the content of these files (too large, binary, or\nexcluded by the target), or does not read them: copy them from the host.\nA compiled program runs only on the CPU architecture it was built for.",
 		func(n NotExported) bool { return n.Copy })
 	section("Other objects", "",
 		func(n NotExported) bool { return !n.Copy && n.Why != NotExportedLocalPackage })

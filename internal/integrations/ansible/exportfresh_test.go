@@ -41,7 +41,7 @@ func sshFacts(port string) *v1alpha1.Facts {
 // The package sources come before the packages, and the cache is refreshed
 // before the packages are installed.
 func TestExportSourcesBeforePackages(t *testing.T) {
-	p := freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": "Types: deb\n", "/etc/apt/keyrings/x.asc": "key\n"},
+	p := freshExport(t, nil, map[string]string{"/etc/apt/sources.list.d/x.sources": "Types: deb\nSigned-By: /etc/apt/keyrings/x.asc\n", "/etc/apt/keyrings/x.asc": "key\n"},
 		freshFile("/etc/apt/sources.list.d/x.sources", "0644", "none"), freshFile("/etc/apt/keyrings/x.asc", "0644", "none"),
 		freshObj("Package", "x-ce", map[string]any{"manual": true}))
 	if got := p.Summary.Roles; !slices.Equal(got, []string{rolePackageSources, rolePackages}) {
@@ -327,7 +327,7 @@ func TestExportHandlerOfAStoppedService(t *testing.T) {
 func TestExportStatesTheRelease(t *testing.T) {
 	p := freshExport(t, sshFacts("22"), map[string]string{"/etc/apt/sources.list": "deb x noble main\n"}, freshFile("/etc/apt/sources.list", "0644", "none"))
 	readme := string(p.Files["README.md"])
-	for _, s := range []string{"web1: Ubuntu 24.04 LTS (`ubuntu` 24.04)", "name that release"} {
+	for _, s := range []string{"web1: Ubuntu 24.04 LTS (`ubuntu` 24.04), architecture", "A move between families"} {
 		if !strings.Contains(readme, s) {
 			t.Errorf("README lacks %q:\n%s", s, readme)
 		}
