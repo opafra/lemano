@@ -1,0 +1,110 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The landing page. Every statement here must be true of the code on main;
+the example output is copied from the README's quick start.
+*/ -}}
+{{ define "main" }}
+{{- $install := "git clone https://github.com/opafra/lemano.git\ncd lemano\nmake build" -}}
+{{- $example := `$ lemano discover -f targets --accept-new-host-key
+TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
+web-01   changed   0            root        first discovery; pinned SHA256:Ax4w84I5lO17nCN4oIWc/AlyfILs0uECccTPrbBxq1Y
+
+$ lemano discover -f targets
+TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
+web-01   changed   1            root        changed: hostname; objects: 0 added, 0 removed, 1 changed
+
+$ lemano diff web-01 0 1
+web-01: generation 0 -> 1
+
+Facts:
+  ~ hostname: "web-01" -> "web-01-old"
+
+Objects:
+  ~ Sysctl/kernel.hostname
+      ~ status.live: "web-01" -> "web-01-old"
+
+$ lemano verify web-01
+web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no errors were found` -}}
+{{- $features := slice
+  (dict
+    "title" "Discover and keep history"
+    "text" "One SSH session per pass, a POSIX shell script on standard input, nothing installed. Packages, files, services, users, SSH keys, sudo rules, cron jobs, firewall rules, kernel parameters and mounts become numbered generations, hash-chained so that `lemano verify` finds any change to the history."
+    "link" "/docs/reference/kinds/"
+    "more" "The eleven kinds")
+  (dict
+    "title" "Drift and attribution"
+    "text" "`lemano diff` shows what changed field by field, and the lines of a file where its content is safe to show. Accept a baseline and see what is in sync, changed, added or missing. `lemano summary` says what changed since yesterday, who did it, and what needs you."
+    "link" "/docs/guides/daily-summary/"
+    "more" "The daily summary")
+  (dict
+    "title" "Check and codify against Ansible"
+    "text" "`lemano ansible check` shows what your playbook would change and what is on each host that no role manages. `codify` proposes the role edits that keep a change made on the server, `export` writes a ready-to-run project, and the callback records what each playbook run changed."
+    "link" "/docs/guides/checking-servers-against-your-roles/"
+    "more" "Checking servers against your roles")
+  (dict
+    "title" "Revert, with a trial"
+    "text" "`lemano revert` reads the server again, shows the plan and asks before it writes. A file edited since the preview is refused, never overwritten. A revert of sshd, sudoers, PAM or firewall files runs as a trial that the server undoes by itself unless you confirm it after a fresh login."
+    "link" "/docs/reference/revert/"
+    "more" "The revert reference")
+-}}
+<div class="lm-home hx:mx-auto hextra-max-page-width">
+  <main id="content" class="hx:w-full hx:min-w-0">
+    <section class="lm-hero">
+      <p class="lm-badge">Early development: no release yet</p>
+      <h1 class="lm-title">Know what changed on your Linux servers, and put it back.</h1>
+      <p class="lm-lead">Lemano reads your servers over SSH, installs nothing on them, and keeps each state it finds as a numbered generation in a local, encrypted, verifiable store. It shows what changed and when, compares servers with your Ansible playbooks, and reverts files and kernel parameters.</p>
+      <div class="lm-actions">
+        <a class="lm-button lm-button-primary" href="{{ relURL "docs/getting-started/" }}">Get started</a>
+        <a class="lm-button" href="{{ relURL "docs/" }}">Read the docs</a>
+        <a class="lm-button" href="{{ site.Params.repository }}" rel="noopener">GitHub</a>
+      </div>
+      <div class="lm-install">
+        <p class="lm-label">Build from source (Go 1.27.3 or later)</p>
+        {{ transform.Highlight $install "sh" }}
+      </div>
+    </section>
+
+    {{- /* The demo recording comes with the first release; until then this is an empty, labelled frame. */}}
+    <section class="lm-demo" aria-label="Demo recording, not yet available">
+      <div class="lm-demo-frame">
+        <p class="lm-demo-tag">Placeholder</p>
+        <p>A recording of a first discovery, a diff and a revert will go here.</p>
+      </div>
+    </section>
+
+    <section class="lm-section">
+      <h2 class="lm-h2">What you see after the first reads</h2>
+      <p class="lm-text">A first pass pins the host key and records generation 0. A later pass writes a new generation only when something changed; here, the host name. Then the two generations are compared and the history is verified.</p>
+      <div class="lm-example">
+        {{ transform.Highlight $example "text" }}
+      </div>
+      <p class="lm-text lm-small">From the <a href="{{ relURL "docs/getting-started/" }}">getting started</a> page.</p>
+    </section>
+
+    <section class="lm-section">
+      <h2 class="lm-h2">What it does</h2>
+      <div class="lm-grid">
+        {{- range $features }}
+        <a class="lm-card" href="{{ relURL (strings.TrimPrefix "/" .link) }}">
+          <h3>{{ .title }}</h3>
+          <p>{{ .text | markdownify }}</p>
+          <span class="lm-more">{{ .more }} &rarr;</span>
+        </a>
+        {{- end }}
+      </div>
+    </section>
+
+    <section class="lm-section lm-facts">
+      <ul>
+        <li><strong>Agentless.</strong> Lemano writes nothing on a server unless you run <code>lemano revert</code>.</li>
+        <li><strong>Host keys pinned.</strong> A changed key is always refused.</li>
+        <li><strong>Secrets stay out.</strong> Credentials are references, never values; file content is encrypted in the store.</li>
+        <li><strong>Tested on</strong> Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</li>
+        <li><strong>Open source.</strong> The engine and CLI are under the GNU AGPL v3.0 only.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+{{ end }}

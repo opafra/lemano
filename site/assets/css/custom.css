@@ -1,0 +1,241 @@
+/*
+ * SPDX-FileCopyrightText: The Lemano Authors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * Styles of the landing page. Colours come from the theme's variables, so
+ * light and dark follow the theme toggle.
+ */
+
+.lm-home {
+  --lm-border: #e5e7eb;
+  --lm-muted: #4b5563;
+  --lm-surface: #f9fafb;
+  --lm-accent: hsl(var(--primary-hue) var(--primary-saturation) 45%);
+  padding: 0 max(env(safe-area-inset-left), 1rem);
+}
+
+.dark .lm-home {
+  --lm-border: #262626;
+  --lm-muted: #a3a3a3;
+  --lm-surface: #171717;
+  --lm-accent: hsl(var(--primary-hue) var(--primary-saturation) 65%);
+}
+
+.lm-hero {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 3rem 0 2rem;
+  text-align: center;
+}
+
+.lm-badge {
+  display: inline-block;
+  margin: 0 0 1.25rem;
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--lm-border);
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  color: var(--lm-muted);
+}
+
+.lm-title {
+  margin: 0;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.lm-lead {
+  margin: 1.25rem auto 0;
+  max-width: 44rem;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  color: var(--lm-muted);
+}
+
+.lm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.lm-button {
+  display: inline-block;
+  padding: 0.65rem 1.4rem;
+  border: 1px solid var(--lm-border);
+  border-radius: 9999px;
+  font-weight: 500;
+  transition: border-color 0.15s ease-in;
+}
+
+.lm-button:hover {
+  border-color: var(--lm-accent);
+}
+
+.lm-button-primary {
+  border-color: transparent;
+  background: hsl(var(--primary-hue) var(--primary-saturation) 45%);
+  color: #fff;
+}
+
+.lm-button-primary:hover {
+  background: hsl(var(--primary-hue) var(--primary-saturation) 38%);
+}
+
+.lm-install {
+  max-width: 34rem;
+  margin: 2.25rem auto 0;
+  text-align: left;
+}
+
+.lm-label {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--lm-muted);
+}
+
+.lm-install pre,
+.lm-example pre {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  border: 1px solid var(--lm-border);
+  border-radius: 0.75rem;
+  background: var(--lm-surface);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.lm-demo {
+  max-width: 56rem;
+  margin: 1rem auto 0;
+}
+
+.lm-demo-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 16 / 9;
+  padding: 1.5rem;
+  border: 2px dashed var(--lm-border);
+  border-radius: 1rem;
+  text-align: center;
+  color: var(--lm-muted);
+}
+
+.lm-demo-tag {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lm-section {
+  max-width: 64rem;
+  margin: 4rem auto 0;
+}
+
+.lm-h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.lm-text {
+  max-width: 48rem;
+  margin: 0 0 1.25rem;
+  line-height: 1.6;
+  color: var(--lm-muted);
+}
+
+.lm-small {
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.lm-small a,
+.lm-more {
+  color: var(--lm-accent);
+}
+
+.lm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 720px) {
+  .lm-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lm-hero {
+    padding-top: 2rem;
+  }
+}
+
+.lm-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.5rem;
+  border: 1px solid var(--lm-border);
+  border-radius: 1rem;
+  transition: border-color 0.15s ease-in;
+}
+
+.lm-card:hover {
+  border-color: var(--lm-accent);
+}
+
+.lm-card h3 {
+  margin: 0 0 0.6rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.lm-card p {
+  flex: 1;
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  color: var(--lm-muted);
+}
+
+.lm-card code,
+.lm-facts code {
+  font-size: 0.85em;
+  padding: 0.1em 0.3em;
+  border-radius: 0.3em;
+  background: var(--lm-surface);
+}
+
+.lm-more {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.lm-facts {
+  margin-bottom: 4rem;
+}
+
+.lm-facts ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.75rem 2rem;
+  margin: 0;
+  padding: 1.5rem;
+  list-style: none;
+  border-top: 1px solid var(--lm-border);
+  color: var(--lm-muted);
+  line-height: 1.55;
+}
+
+.lm-facts strong {
+  color: inherit;
+  font-weight: 600;
+}
