@@ -29,6 +29,7 @@ A host with no target is named on standard error and left out (exit 7).
 ```text
 DIR/
   README.md            how to run it, the secrets to provide, what was left out
+  ansible.cfg          Ansible's default SSH arguments plus keepalives
   site.yml             one play, every role, tagged role_NAME
   inventory.yml        the hosts, with the address, port and user Ansible uses
   group_vars/all.yml
@@ -109,6 +110,10 @@ system writes for itself, which are never exported.
 
 Not exported, and listed in the project's README:
 
+- application data and containers: the containers a host runs and the data
+  of its applications (databases, volumes, uploads) are not moved and need
+  their own backup and restore; the README names the containers whose
+  mounted folders Lemano read, and the end line says so;
 - packages installed from a local file (`dpkg -i`, `rpm -i`): no
   repository can install them;
 - files whose content Lemano does not keep (larger than the content limit,
@@ -219,6 +224,7 @@ lemano ansible: exported 2 hosts into ./ansible-web
   shared: 14 files, 6 packages; per host: 3 files (host_files/), 4 values (host_vars/)
   not exported: 2 packages installed from local files, 1 file whose content is not kept (see README.md)
   secrets: 2 files left as variables (see README.md, or rerun with --with-secrets for a faithful copy)
+  Lemano moves configuration, not application data
 next: ansible-playbook -i ./ansible-web/inventory.yml ./ansible-web/site.yml --check
 ```
 
