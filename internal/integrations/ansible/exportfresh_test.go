@@ -472,3 +472,24 @@ func TestInKeyringFolder(t *testing.T) {
 		}
 	}
 }
+
+// The README says what does not move: containers by name and group, and the
+// data of applications; a host with none says that only configuration moves.
+func TestExportSaysWhatDoesNotMove(t *testing.T) {
+	none := freshExport(t, nil, nil)
+	if r := string(none.Files["README.md"]); !strings.Contains(r, "Lemano moves configuration, not application data.") {
+		t.Errorf("README lacks the sentence:\n%s", r)
+	}
+	p := freshExport(t, nil, nil,
+		freshObj("ContainerMount", "web/etc/x", map[string]any{"container": "web", "project": "stack", "source": "/srv/x", "destination": "/etc/x"}),
+		freshObj("ContainerMount", "db/var/y", map[string]any{"container": "db", "source": "/srv/y", "destination": "/var/y"}))
+	r := string(p.Files["README.md"])
+	for _, s := range []string{"2 containers (db, web)", "in the groups stack", "not moved: each needs its own backup", "will\nnot answer on a new machine"} {
+		if !strings.Contains(r, s) {
+			t.Errorf("README lacks %q:\n%s", s, r)
+		}
+	}
+	if p.Summary.Containers != 2 {
+		t.Errorf("Containers = %d", p.Summary.Containers)
+	}
+}

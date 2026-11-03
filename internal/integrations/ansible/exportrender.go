@@ -176,6 +176,10 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	}
 	roles = roleOrder(roles)
 	sum.Roles = roles
+	for _, h := range plans {
+		n, _ := containersOf(h)
+		sum.Containers += len(n)
+	}
 	hv := exportVars{}
 	secrets := map[string]*SecretVar{}
 	needPosix, needGeneral := false, false

@@ -79,6 +79,9 @@ type ExportSummary struct {
 	NotExported []NotExported `json:"notExported,omitempty"`
 	// Secrets lists the variables that hold a secret file's content.
 	Secrets []SecretVar `json:"secrets,omitempty"`
+	// Containers counts the containers whose folders Lemano read; they and
+	// their data are not moved.
+	Containers int `json:"containers,omitempty"`
 	// Vaulted is set when the secrets are written as Vault values.
 	Vaulted bool `json:"vaulted,omitempty"`
 }

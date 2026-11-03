@@ -5,6 +5,7 @@ package ansible
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -118,6 +119,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	w("run stops at any failure.\n\n")
 	sourceSection(w, plans)
 	sshSection(w, plans)
+	dataSection(w, plans)
 
 	w("## Roles\n\n| Role | What it holds | Hosts |\n|---|---|---|\n")
 	for _, role := range sum.Roles {
@@ -193,4 +195,58 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	section("Other objects", "",
 		func(n NotExported) bool { return !n.Copy && n.Why != NotExportedLocalPackage })
 	return []byte(b.String())
+}
+
+// containersOf returns, for one host, the names of the containers Lemano
+// read bind mounts of, and the compose projects (clusters) they belong to.
+func containersOf(h *hostExport) (names, projects []string) {
+	seenN, seenP := map[string]bool{}, map[string]bool{}
+	for id, o := range h.byID {
+		if !strings.HasPrefix(id, "ContainerMount/") {
+			continue
+		}
+		if n := statusString(o, "container"); n != "" && !seenN[n] {
+			seenN[n] = true
+			names = append(names, n)
+		}
+		if p := statusString(o, "project"); p != "" && !seenP[p] {
+			seenP[p] = true
+			projects = append(projects, p)
+		}
+	}
+	sort.Strings(names)
+	sort.Strings(projects)
+	return names, projects
+}
+
+// dataSection says what the project does not move: the containers a host
+// runs and the data of its applications.
+func dataSection(w func(string, ...any), plans []*hostExport) {
+	w("## Application data\n\n")
+	found := false
+	for _, h := range plans {
+		names, projects := containersOf(h)
+		if len(names) == 0 {
+			continue
+		}
+		found = true
+		list := strings.Join(names, ", ")
+		if len(names) > 10 {
+			list = strings.Join(names[:10], ", ") + fmt.Sprintf(" and %d more", len(names)-10)
+		}
+		w("- %s: %d containers (%s)", h.host.Host, len(names), list)
+		if len(projects) > 0 {
+			w(", in the groups %s", strings.Join(projects, ", "))
+		}
+		w("\n")
+	}
+	if !found {
+		w("Lemano moves configuration, not application data.\n\n")
+		return
+	}
+	w("\nThe containers above are not recreated, and their data (databases,\n")
+	w("volumes, uploads) is not moved: each needs its own backup and restore.\n")
+	w("Lemano reads the folders a container mounts from the host, not its\n")
+	w("volumes, networks or images. The ports these applications listen on will\n")
+	w("not answer on a new machine until you have restored them.\n\n")
 }

@@ -380,6 +380,11 @@ func exportText(out string, s ansible.ExportSummary) string {
 			fmt.Fprintf(&b, "  secrets: %s left as variables%s (see README.md, or rerun with --with-secrets for a faithful copy)\n", plural(n, "file", "files"), heldBack(s.Secrets))
 		}
 	}
+	if s.Containers > 0 {
+		fmt.Fprintf(&b, "  not moved: %s and the data of the applications (see README.md): back them up and restore them apart\n", plural(s.Containers, "container", "containers"))
+	} else {
+		fmt.Fprintf(&b, "  Lemano moves configuration, not application data\n")
+	}
 	vault := ""
 	if s.Vaulted {
 		vault = " --ask-vault-pass"
