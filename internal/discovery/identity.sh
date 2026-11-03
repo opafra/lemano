@@ -190,7 +190,7 @@ for ce in docker podman; do
 	ce_swarm=0
 	[ "$(lemano_with_timeout 10 "$ce" info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null </dev/null)" = active ] && ce_swarm=1
 	ce_vol=$(lemano_with_timeout 10 "$ce" volume ls -q 2>/dev/null </dev/null | wc -l | tr -d ' ')
-	ce_net=$(lemano_with_timeout 10 "$ce" network ls --format '{{.Name}}' 2>/dev/null </dev/null | grep -vxE 'bridge|host|none|podman|docker_gwbridge|ingress' | wc -l | tr -d ' ')
+	ce_net=$(lemano_with_timeout 10 "$ce" network ls --format '{{.Name}}' 2>/dev/null </dev/null | grep -cvxE 'bridge|host|none|podman|docker_gwbridge|ingress')
 	ce_tab=$(printf '\t')
 	fact containers "$ce$ce_tab$ce_n$ce_tab$ce_swarm$ce_tab$ce_vol$ce_tab$ce_net$ce_tab$ce_list$ce_tab$ce_groups"
 	break
