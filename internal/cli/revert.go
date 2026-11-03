@@ -516,6 +516,9 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 				continue
 			}
 			_, _ = fmt.Fprintf(out, "  ~ %s\n", changeName(c))
+			if c.Note != "" {
+				_, _ = fmt.Fprintf(out, "%s%s\n", indent, escapeControl(c.Note))
+			}
 		}
 	}
 	if len(p.NotReverted) > 0 || len(p.KindsNotRead) > 0 {

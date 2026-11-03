@@ -552,3 +552,67 @@ func TestRevertCLILockout(t *testing.T) {
 		t.Errorf("the trial's outcome is %q, want undone or reverted", outcome)
 	}
 }
+
+// A revert of a file that decides where the SSH server listens restarts it
+// in the same step, inside the trial: a reload would not move a listener.
+// (a) a drop-in of the SSH service with only a comment is put back, the
+// server restarts, the fresh login passes and the change is kept; (b) a
+// drop-in that moves the server to another port is put back, the fresh login
+// on the target's port fails, and the host undoes it: SSH answers on the
+// earlier port again.
+func TestRevertCLISSHUnitDropIn(t *testing.T) {
+	slowScenario(t)
+	t.Parallel()
+	leaseExclusive(t, hostRevertLockout)
+	r := newRevertCLI(t, hostRevertLockout, "", nil)
+	h := r.h.with(t)
+	const dir = "/etc/systemd/system/ssh.service.d"
+	const note = dir + "/00-lemano-revert-cli-note.conf"
+	const moved = dir + "/00-lemano-revert-cli-moved.conf"
+	h.cleanup("rm -f " + note + " " + moved + " && rmdir " + dir + " 2>/dev/null; systemctl daemon-reload && systemctl restart ssh.service")
+
+	// (a) recorded while present, removed, then put back by the revert.
+	h.root("mkdir -p " + dir + " && printf '# a comment only\n' >" + note)
+	n := r.discover()
+	h.root("rm " + note)
+	r.discover()
+	out := r.revert(0, n, note, "--trial=1m", "--auto-approve", "--auto-confirm")
+	if !strings.Contains(out.Stdout, "restarts the SSH server") {
+		t.Errorf("the plan does not say the SSH server restarts:\n%s", out.Stdout)
+	}
+	if got := strings.TrimSpace(h.root("test -f " + note + " && echo present || echo absent")); got != "present" {
+		t.Errorf("(a) the drop-in was not put back: %q", got)
+	}
+	if left := h.trialLeftovers(); left != "" {
+		t.Errorf("(a) the trial left: %q", left)
+	}
+
+	// (b) a drop-in that moves the listener, recorded while not in force.
+	h.root("printf '[Service]\nExecStart=\nExecStart=/usr/sbin/sshd -D -p 2299\n' >" + moved)
+	m := r.discover()
+	h.root("rm " + moved)
+	r.discover()
+	start := time.Now()
+	out = r.revert(3, m, moved, "--trial=1m", "--auto-approve", "--auto-confirm")
+	if !strings.Contains(out.Stdout, "The fresh login after the write failed") || !strings.Contains(out.Stdout, "undone at once") {
+		t.Errorf("(b) revert output:\n%s\n%s", out.Stdout, out.Stderr)
+	}
+	deadline := start.Add(2 * time.Minute)
+	for {
+		got, err := h.rootCtx(t.Context(), "test -e "+moved+" && echo present || echo absent")
+		if err == nil && strings.TrimSpace(got) == "absent" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("(b) the moved listener was not undone (last %q, %v)", got, err)
+		}
+		time.Sleep(2 * time.Second)
+	}
+	if got := strings.TrimSpace(h.root("ss -ltn | grep -c ':2299 ' || true")); got != "0" {
+		t.Errorf("(b) the server still listens on the moved port: %q", got)
+	}
+	if left := h.trialLeftovers(); left != "" {
+		t.Errorf("(b) the trial left: %q", left)
+	}
+	r.discover()
+}
