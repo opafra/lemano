@@ -115,7 +115,7 @@ func TestTrialArmsAndUndoRestores(t *testing.T) {
 		if h.read(stale) != "changed after the preview\n" {
 			t.Error("the undo touched a file the revert did not write")
 		}
-		wantCalls := "sysctl -w net.ipv4.ip_forward=0\nsshd -t\nsystemctl reload -- ssh.service\n"
+		wantCalls := "sysctl -w net.ipv4.ip_forward=0\nsshd -t\nsystemctl daemon-reload\nsystemctl is-active --quiet ssh.socket\nsystemctl restart -- ssh.service\n"
 		if h.calls() != wantCalls {
 			t.Errorf("calls during the undo:\n%s\nwant:\n%s", h.calls(), wantCalls)
 		}

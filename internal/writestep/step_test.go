@@ -366,7 +366,7 @@ func TestSysctlAndReload(t *testing.T) {
 			t.Errorf("%+v", a)
 		}
 	}
-	wantCalls := "sysctl -w net.ipv4.ip_forward=1\nsysctl -w net.ipv4.tcp_rmem=4096 131072 6291456\nsshd -t\nsystemctl reload -- ssh.service\nsystemctl reload -- nginx.service\n"
+	wantCalls := "sysctl -w net.ipv4.ip_forward=1\nsysctl -w net.ipv4.tcp_rmem=4096 131072 6291456\nsshd -t\nsystemctl daemon-reload\nsystemctl is-active --quiet ssh.socket\nsystemctl stop -- ssh.service\nsystemctl restart -- ssh.socket\nsystemctl reload -- nginx.service\n"
 	if h.calls() != wantCalls {
 		t.Errorf("calls:\n%s\nwant:\n%s", h.calls(), wantCalls)
 	}

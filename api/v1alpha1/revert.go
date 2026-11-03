@@ -192,6 +192,10 @@ type RevertChange struct {
 	// Validator is the check the host runs on the new file before it
 	// replaces the live one: "sshd" or "sudoers".
 	Validator string `json:"validator,omitempty"`
+	// Note says something to know about the change, in a fixed text: the
+	// SSH server is restarted because a file that decides where it
+	// listens is reverted.
+	Note string `json:"note,omitempty"`
 	// Access marks a file that controls access to the host.
 	Access bool `json:"access,omitempty"`
 	// Result is ResultApplied, ResultSkipped, ResultFailed or

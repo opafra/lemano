@@ -449,11 +449,18 @@ lemano_w_reload() {
 		;;
 	esac
 	lemano_wr_rc=0
-	lemano_with_timeout 30 systemctl reload -- "$1" >/dev/null 2>&1 || lemano_wr_rc=$?
+	case $1 in
+	ssh.service | sshd.service)
+		lemano_wf_restart_ssh "$1" || lemano_wr_rc=$?
+		;;
+	*)
+		lemano_with_timeout 30 systemctl reload -- "$1" >/dev/null 2>&1 || lemano_wr_rc=$?
+		;;
+	esac
 	if [ "$lemano_wr_rc" = 0 ]; then
 		lemano_w_answer R "$1" applied "" ""
 	else
-		lemano_w_answer R "$1" failed "" "systemctl reload failed (exit status $lemano_wr_rc)"
+		lemano_w_answer R "$1" failed "" "the reload or restart failed (exit status $lemano_wr_rc)"
 	fi
 }
 

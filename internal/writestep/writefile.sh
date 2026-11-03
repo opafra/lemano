@@ -347,3 +347,22 @@ lemano_delete_file() {
 	lemano_fsync "$lemano_wf_dir" || lemano_wf_reason="the folder could not be flushed to disk"
 	return 0
 }
+
+# lemano_wf_restart_ssh UNIT: makes the SSH server take its files into
+# account, including where it listens. A plain reload does not move a
+# socket: systemd's generator must run again, and with the socket active the
+# service is stopped and the socket restarted, which binds the new address;
+# otherwise the service is restarted. Sessions already open keep running (the
+# service's processes are not killed with it). It returns 1 when a command
+# failed.
+lemano_wf_restart_ssh() {
+	lemano_wf_sock=${1%.service}.socket
+	lemano_with_timeout 30 systemctl daemon-reload </dev/null >/dev/null 2>&1 || return 1
+	if systemctl is-active --quiet "$lemano_wf_sock" </dev/null 2>&1; then
+		lemano_with_timeout 30 systemctl stop -- "$1" </dev/null >/dev/null 2>&1 || return 1
+		lemano_with_timeout 30 systemctl restart -- "$lemano_wf_sock" </dev/null >/dev/null 2>&1 || return 1
+	else
+		lemano_with_timeout 30 systemctl restart -- "$1" </dev/null >/dev/null 2>&1 || return 1
+	fi
+	return 0
+}

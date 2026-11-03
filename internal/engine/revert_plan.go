@@ -161,6 +161,7 @@ func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, err
 	if err := pl.reloads(ctx); err != nil {
 		return nil, err
 	}
+	pl.listenRestart()
 	if err := pl.usedBy(ctx); err != nil {
 		return nil, err
 	}
@@ -759,4 +760,48 @@ func accessFile(p string) bool {
 	}
 	base := path.Base(p)
 	return base == "authorized_keys" || base == "authorized_keys2"
+}
+
+// sshListenNote is said in the plan for the restart of the SSH server.
+const sshListenNote = "restarts the SSH server because a file that decides where it listens is reverted; if the port changes, the fresh login on the target's port fails and the change is undone, otherwise change the target's port afterwards"
+
+// listenRestart adds (for the socket and unit files; the configuration is
+// reloaded only when asked, as before) the restart of the SSH server when the plan writes or
+// deletes a file that decides where it listens (its socket, its unit): a
+// plain reload does not move a socket. It runs as part of the same write
+// step, so a trial covers it.
+func (pl *planner) listenRestart() {
+	touched := false
+	for _, st := range pl.plan.steps {
+		if (st.op == stepWrite || st.op == stepDelete) && files.SSHListenFile(st.name) && !files.SSHConfigFile(st.name) {
+			touched = true
+		}
+	}
+	if !touched {
+		return
+	}
+	name := ""
+	for _, n := range []string{"ssh", "sshd"} {
+		if _, ok := pl.in.live[objectKey(serviceKind, n)]; ok {
+			name = n
+			break
+		}
+	}
+	if name == "" {
+		return
+	}
+	id := objectKey(serviceKind, name)
+	for i, c := range pl.plan.api.Changes {
+		if c.ID == id {
+			pl.plan.api.Changes[i].Note = sshListenNote
+			return
+		}
+	}
+	c := v1alpha1.RevertChange{ID: id, Op: v1alpha1.OpReload, Note: sshListenNote}
+	if pl.in.userOnly {
+		c.Skip = v1alpha1.SkipNeedsRoot
+		pl.add(c, nil)
+		return
+	}
+	pl.add(c, &revertStep{op: stepReload, name: name + ".service"})
 }

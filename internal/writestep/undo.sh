@@ -145,7 +145,17 @@ while read -r lemano_undo_unit; do
 		[ "$lemano_undo_sshd_ok" = 1 ] || continue
 		;;
 	esac
-	if ! systemctl reload -- "$lemano_undo_unit" </dev/null >/dev/null; then
+	case $lemano_undo_unit in
+	ssh.service | sshd.service)
+		lemano_undo_ok=0
+		lemano_wf_restart_ssh "$lemano_undo_unit" </dev/null || lemano_undo_ok=1
+		;;
+	*)
+		lemano_undo_ok=0
+		systemctl reload -- "$lemano_undo_unit" </dev/null >/dev/null || lemano_undo_ok=1
+		;;
+	esac
+	if [ "$lemano_undo_ok" != 0 ]; then
 		lemano_undo_log "could not reload $lemano_undo_unit"
 		lemano_undo_failed=1
 	fi

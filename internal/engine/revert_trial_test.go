@@ -5,6 +5,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,5 +174,29 @@ func TestAccessFiles(t *testing.T) {
 		if accessFile(p) {
 			t.Errorf("%s gets a trial", p)
 		}
+	}
+}
+
+// Reverting a file that decides where the SSH server listens runs as a
+// trial and restarts the server in the same write step, with no --reload.
+func TestRevertOfSocketDropInRestartsSSH(t *testing.T) {
+	h, host, _ := newRevertHarness(t)
+	const dropin = "/etc/systemd/system/ssh.socket.d/listen.conf"
+	host.set(dropin, "[Socket]\nListenStream=\nListenStream=22\n", "0644")
+	host.services["ssh"] = "/usr/lib/systemd/system/ssh.service"
+	discoverSim(t, h)
+	host.set(dropin, "[Socket]\nListenStream=\nListenStream=2222\n", "0644")
+	discoverSim(t, h)
+	p := &prompts{approve: true, keep: true}
+	resp := h.revert(t, v1alpha1.RevertRequest{To: 0}, p)
+	if resp.Plan.Trial == nil {
+		t.Fatal("no trial for a socket drop-in")
+	}
+	c := change(t, resp.Plan, "Service/ssh")
+	if c.Op != v1alpha1.OpReload || c.Note == "" {
+		t.Errorf("service change = %+v, want a restart with a note about the port", c)
+	}
+	if rec := string(host.calls("write")[0].stdin); !strings.HasSuffix(rec, "R\tssh.service\n") {
+		t.Errorf("records = %q, want the restart of ssh.service last", rec)
 	}
 }
