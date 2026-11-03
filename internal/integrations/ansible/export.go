@@ -305,6 +305,21 @@ func (h *hostExport) chooseForgotten(notExported func(id, why string, copyByHand
 			h.forgotten[o.ID] = true
 		}
 	}
+	// The check counts the network configuration under a reason, not as
+	// forgotten; the export still says it is left out.
+	var net []string
+	for id, o := range h.byID {
+		if o.Kind != "File" || !isNetworkConfig(o.ID) || statusString(o, "type") != "file" {
+			continue
+		}
+		if m, _ := statusBool(o, "packageModified"); statusString(o, "ownership") == "none" || m {
+			net = append(net, id)
+		}
+	}
+	sort.Strings(net)
+	for _, id := range net {
+		notExported(id, NotExportedNetwork, false)
+	}
 	for _, f := range hc.Folders {
 		notExported("File/"+f.Path, fmt.Sprintf("a folder of %s owned by no package: copy or deploy it by hand", plural(f.Files, "file")), true)
 	}

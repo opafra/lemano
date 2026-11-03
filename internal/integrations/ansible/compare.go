@@ -436,6 +436,12 @@ func isLocalProgram(p string) bool {
 	return strings.HasPrefix(p, "/usr/local/bin/") || strings.HasPrefix(p, "/usr/local/sbin/")
 }
 
+// Reasons a file is counted and not listed.
+const (
+	reasonNetworkConfig      = "the network configuration of this machine (rewritten at boot, never exported)"
+	reasonMissingPackageFile = "a file its package ships that is missing on the host (nothing to export)"
+)
+
 // localUnits is where units written or overridden on the host live.
 const localUnits = "/etc/systemd/system/"
 
@@ -687,6 +693,18 @@ func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 		if strings.HasPrefix(p, d) && !strings.HasPrefix(p, "/etc/pki/rpm-gpg/") && !isSSHSocketFile(p) {
 			return false, "files the system writes, or other kinds hold"
 		}
+	}
+	// A tool rewrites the network configuration at each boot, and it names
+	// the hardware of one machine: the export never writes it, so it is
+	// counted under this reason, not forgotten.
+	if isNetworkConfig(p) {
+		return false, reasonNetworkConfig
+	}
+	// A file its package ships and the host no longer has cannot be
+	// exported or codified: there is no content. A removal that happens
+	// later still shows in diff and history.
+	if statusString(it, "type") == "missing" {
+		return false, reasonMissingPackageFile
 	}
 	if m, _ := statusBool(it, "packageModified"); m {
 		return true, "changed from its package's copy"

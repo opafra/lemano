@@ -338,6 +338,9 @@ func TestMeaningfulRules(t *testing.T) {
 		{item("Mount", "/", map[string]any{"inFstab": true}), false},
 		{item("Mount", "/boot/efi", map[string]any{"inFstab": true}), false},
 		{item("Mount", "/data", map[string]any{"inFstab": true}), true},
+		{item("File", "/etc/netplan/50-cloud-init.yaml", map[string]any{"type": "file", "ownership": "none"}), false},
+		{item("File", "/etc/apparmor.d/disable", map[string]any{"type": "missing", "ownership": "package", "packageModified": true}), false},
+		{item("File", "/etc/ufw/before.rules", map[string]any{"type": "file", "ownership": "package", "packageModified": true}), true},
 	}
 	for _, c := range cases {
 		if got, why := Meaningful(&c.it, byID); got != c.want || why == "" {
