@@ -49,6 +49,12 @@ golangci-lint.
 | `make test-e2e-docker` | Runs the end-to-end tests in a container on the lab's network |
 | `make test-e2e-ansible-docker` | Runs every end-to-end test in a container on the lab's network that also has `ansible-core`, so that the tests that use a real Ansible run |
 | `make check` | Runs every check except the lab and the integration tests |
+| `make site` | Builds the website into `site/public` (needs Hugo extended 0.169.0 or later and Go); fails on any warning and on a link to a docs page that does not exist |
+| `make site-serve` | Serves the website at `http://localhost:1313` and rebuilds it on every change |
+
+The website's documentation pages are read from `docs/` when the site is
+built: edit the files in `docs/`, never a copy. A link from one docs page
+to another is a relative link to its `.md` file, as GitHub reads it.
 
 ### The test lab
 

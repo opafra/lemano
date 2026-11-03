@@ -100,6 +100,7 @@ Packages marked *planned* do not exist yet.
 | `test/integration` | Integration tests of the engine's packages against the lab, behind the `integration` build tag. |
 | `test/e2e` | End-to-end tests of the built `lemano` binary against the lab: exit codes, `-o json` output and the files it writes. Behind the `e2e` build tag. |
 | `docs` | User and contributor documentation. |
+| `site` | The website, built with Hugo: the landing, install, community, security and blog pages, and the pages of `docs/`, read from `docs/` at build time. A module of its own (`site/go.mod`) that holds only the theme. |
 
 ## Core and integrations
 
