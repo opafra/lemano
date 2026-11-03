@@ -52,6 +52,10 @@ enableGitInfo = false
     source = "../skills/lemano"
     target = "static/.well-known/skills/lemano"
 
+# Blog posts carry tags; no other taxonomy.
+[taxonomies]
+  tag = "tags"
+
 [outputs]
   home = ["html", "llms"]
   section = ["html"]
