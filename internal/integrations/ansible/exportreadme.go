@@ -108,6 +108,12 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	}
 	w("ansible-playbook -i inventory.yml site.yml --check --diff%s\n", vault)
 	w("ansible-playbook -i inventory.yml site.yml%s\n```\n\n", vault)
+	w("`ansible.cfg` keeps Ansible's default SSH arguments and adds keepalives, so a\n")
+	w("connection that goes quiet stays open and a dead one fails in about a minute.\n")
+	w("Ansible uses it when you run it from this folder; a file named by\n")
+	w("`ANSIBLE_CONFIG` takes precedence, and then your own settings apply.\n")
+	w("If a task fails with a lost connection, nothing is half-applied that a second\n")
+	w("run does not finish: run the play again.\n\n")
 	w("Each role has the tag `role_NAME`: `--tags role_users` applies the users role alone.\n")
 	w("To apply the project to another machine, give an inventory that names it\n")
 	w("with the exported host's name: host_vars/ and host_files/ are found beside\n")

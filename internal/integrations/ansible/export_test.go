@@ -173,7 +173,7 @@ func TestExportLayout(t *testing.T) {
 	}
 	sort.Strings(names)
 	want := []string{
-		"README.md", "group_vars/all.yml", "host_vars/web1.yml", "inventory.yml",
+		"README.md", "ansible.cfg", "group_vars/all.yml", "host_vars/web1.yml", "inventory.yml",
 		"requirements.yml", // no zone file: the zone's rules are tasks
 		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",

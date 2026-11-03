@@ -493,3 +493,17 @@ func TestExportSaysWhatDoesNotMove(t *testing.T) {
 		t.Errorf("Containers = %d", p.Summary.Containers)
 	}
 }
+
+// ansible.cfg keeps Ansible's default SSH arguments and adds keepalives.
+func TestExportWritesKeepalives(t *testing.T) {
+	p := freshExport(t, nil, nil)
+	cfg := string(p.Files["ansible.cfg"])
+	for _, s := range []string{"-C -o ControlMaster=auto -o ControlPersist=60s", "ServerAliveInterval=15", "ServerAliveCountMax=4"} {
+		if !strings.Contains(cfg, s) {
+			t.Errorf("ansible.cfg lacks %q:\n%s", s, cfg)
+		}
+	}
+	if !strings.Contains(string(p.Files["README.md"]), "run the play again") {
+		t.Error("README does not say the play is safe to run again")
+	}
+}

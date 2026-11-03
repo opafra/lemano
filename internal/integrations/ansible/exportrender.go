@@ -735,6 +735,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		site = append(site, kv{"pre_tasks", pre})
 	}
 	site = append(site, kv{"roles", play})
+	p.Files["ansible.cfg"] = []byte(ansibleCfg)
 	p.Files["site.yml"] = yamlDoc("Applies the configuration exported from the hosts of inventory.yml.", []any{site})
 	inv := omap{}
 	for _, h := range plans {
@@ -991,3 +992,12 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 	}
 	return out
 }
+
+// ansibleCfg keeps Ansible's default SSH arguments (compression and a shared
+// connection) and adds keepalives: an idle or address-translated connection
+// stays open, and a dead one ends the task with an error in about a minute
+// instead of waiting for a result that never comes.
+const ansibleCfg = "# Written by lemano ansible export. Ansible reads it when you run it from this\n" +
+	"# folder, unless ANSIBLE_CONFIG names another file.\n" +
+	"[ssh_connection]\n" +
+	"ssh_args = -C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=15 -o ServerAliveCountMax=4\n"
