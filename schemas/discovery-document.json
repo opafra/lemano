@@ -208,6 +208,22 @@
             }
           }
         },
+        "containers": {
+          "description": "The running containers a container engine's command line lists: the distinct images (at most 10, moreImages counts the rest), the compose projects, whether the engine is a swarm member, and the counts of named volumes and networks. Volatile: shown with the pass, never a reason for a generation. Absent without an engine.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["engine", "running", "volumes", "networks"],
+          "properties": {
+            "engine": { "enum": ["docker", "podman"] },
+            "running": { "type": "integer", "minimum": 0 },
+            "images": { "type": "array", "items": { "type": "string" } },
+            "moreImages": { "type": "integer", "minimum": 1 },
+            "groups": { "type": "array", "items": { "type": "string" } },
+            "cluster": { "type": "boolean" },
+            "volumes": { "type": "integer", "minimum": 0 },
+            "networks": { "type": "integer", "minimum": 0 }
+          }
+        },
         "firstBoot": {
           "description": "When the host first booted, in seconds since the epoch, and what marks it: machine-id (when systemd wrote the ID into /etc/machine-id: its modification time, never its birth, which is the image's build), cloud-init (the creation of its instance folder, or its boot-finished file) or installer (the creation of the Debian installer's log folder), the earliest of them. Absent when nothing marks it.",
           "type": "object",

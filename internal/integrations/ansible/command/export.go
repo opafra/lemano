@@ -276,7 +276,8 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 			facts = t.Status.Facts
 		}
 		hosts = append(hosts, ansible.ExportHost{Host: h.Inventory, Objects: objs, Contents: contents,
-			Address: h.Address, Port: h.Port, User: h.User, Explain: ex, Facts: facts})
+			Address: h.Address, Port: h.Port, User: h.User, Explain: ex, Facts: facts,
+			Containers: read[h.Inventory].Containers, ContainersRead: read[h.Inventory].Recorded})
 	}
 	for _, n := range report.NotRead {
 		msg := fmt.Sprintf("lemano ansible: %s not exported: %s", n.Host, n.Reason)

@@ -484,7 +484,7 @@ func TestExportSaysWhatDoesNotMove(t *testing.T) {
 		freshObj("ContainerMount", "web/etc/x", map[string]any{"container": "web", "project": "stack", "source": "/srv/x", "destination": "/etc/x"}),
 		freshObj("ContainerMount", "db/var/y", map[string]any{"container": "db", "source": "/srv/y", "destination": "/var/y"}))
 	r := string(p.Files["README.md"])
-	for _, s := range []string{"2 containers (db, web)", "in the groups stack", "not moved: each needs its own backup", "will\nnot answer on a new machine"} {
+	for _, s := range []string{"2 containers with folders mounted from the host (db, web)", "in the groups stack", "is not moved: each needs its own backup", "will not answer on a new machine"} {
 		if !strings.Contains(r, s) {
 			t.Errorf("README lacks %q:\n%s", s, r)
 		}
@@ -523,5 +523,48 @@ func TestExportEmptySecretFileIsWrittenEmpty(t *testing.T) {
 	}
 	if _, ok := p.Files["roles/files/files/etc/security/opasswd"]; !ok {
 		t.Errorf("the empty file is not written: %v", p.Files)
+	}
+}
+
+// With every content asked for, a secret whose content cannot be given is not
+// a variable to define and not counted as encrypted: it is named as left out.
+func TestExportUnreadableSecretWithVaultIsNamed(t *testing.T) {
+	item := freshFile("/etc/app/secret.conf", "0600", "none")
+	vault := func([]byte) (string, error) { return "!vault |\n  x", nil }
+	p, err := Export([]ExportHost{{Host: "web1", Objects: &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{item}},
+		Contents: map[string]v1alpha1.FileContent{"/etc/app/secret.conf": {Reason: v1alpha1.ContentNotShownSecret}}}}, ExportOptions{All: true, Vault: vault})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Summary.Secrets) != 0 {
+		t.Errorf("counted as a secret variable: %+v", p.Summary.Secrets)
+	}
+	if !strings.Contains(string(p.Files["README.md"]), "File//etc/app/secret.conf: content not kept") {
+		t.Errorf("README does not name it:\n%s", p.Files["README.md"])
+	}
+}
+
+// The fresh read of a container engine is used when there is one; without a
+// fresh pass the README says it is not known.
+func TestExportUsesTheFreshContainerRead(t *testing.T) {
+	h := ExportHost{Host: "web1", Objects: &v1alpha1.ObjectList{Target: "web1"}, ContainersRead: true,
+		Containers: &ContainerFacts{Engine: "docker", Running: 3, Images: []string{"nginx:1", "pg:16"}, MoreImages: 2, Groups: []string{"stack"}, Cluster: true, Volumes: 4, Networks: 1}}
+	p, err := Export([]ExportHost{h}, ExportOptions{All: false})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := string(p.Files["README.md"])
+	for _, s := range []string{"3 running containers from the images nginx:1, pg:16 and 2 more", "in the groups stack", "member of a cluster", "4 named volumes, 1 networks"} {
+		if !strings.Contains(r, s) {
+			t.Errorf("README lacks %q:\n%s", s, r)
+		}
+	}
+	if p.Summary.Containers != 3 {
+		t.Errorf("Containers = %d", p.Summary.Containers)
+	}
+	h.Containers, h.ContainersRead = nil, false
+	p, _ = Export([]ExportHost{h}, ExportOptions{All: false})
+	if !strings.Contains(string(p.Files["README.md"]), "were not read (`--no-refresh`)") {
+		t.Errorf("README does not say the containers are unknown:\n%s", p.Files["README.md"])
 	}
 }

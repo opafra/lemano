@@ -226,34 +226,68 @@ func containersOf(h *hostExport) (names, projects []string) {
 	return names, projects
 }
 
+// containerCount is how many containers a host runs, from the fresh read,
+// or else how many Lemano has bind-mount records of.
+func containerCount(h *hostExport) int {
+	if c := h.host.Containers; c != nil {
+		return c.Running
+	}
+	n, _ := containersOf(h)
+	return len(n)
+}
+
 // dataSection says what the project does not move: the containers a host
-// runs and the data of its applications.
+// runs, their cluster, volumes and networks, and the data of applications.
 func dataSection(w func(string, ...any), plans []*hostExport) {
 	w("## Application data\n\n")
-	found := false
+	found, unknown := false, false
 	for _, h := range plans {
+		c := h.host.Containers
 		names, projects := containersOf(h)
-		if len(names) == 0 {
-			continue
+		switch {
+		case c != nil && (c.Running > 0 || c.Volumes > 0):
+			found = true
+			list := strings.Join(c.Images, ", ")
+			if c.MoreImages > 0 {
+				list += fmt.Sprintf(" and %d more", c.MoreImages)
+			}
+			w("- %s (%s): %d running containers", h.host.Host, c.Engine, c.Running)
+			if list != "" {
+				w(" from the images %s", list)
+			}
+			if len(c.Groups) > 0 {
+				w(", in the groups %s", strings.Join(c.Groups, ", "))
+			}
+			if c.Cluster {
+				w(", the engine is a member of a cluster")
+			}
+			w("; %d named volumes, %d networks\n", c.Volumes, c.Networks)
+		case len(names) > 0:
+			found = true
+			list := strings.Join(names, ", ")
+			if len(names) > 10 {
+				list = strings.Join(names[:10], ", ") + fmt.Sprintf(" and %d more", len(names)-10)
+			}
+			w("- %s: %d containers with folders mounted from the host (%s)", h.host.Host, len(names), list)
+			if len(projects) > 0 {
+				w(", in the groups %s", strings.Join(projects, ", "))
+			}
+			w("\n")
+		case c == nil && !h.host.ContainersRead:
+			unknown = true
 		}
-		found = true
-		list := strings.Join(names, ", ")
-		if len(names) > 10 {
-			list = strings.Join(names[:10], ", ") + fmt.Sprintf(" and %d more", len(names)-10)
-		}
-		w("- %s: %d containers (%s)", h.host.Host, len(names), list)
-		if len(projects) > 0 {
-			w(", in the groups %s", strings.Join(projects, ", "))
-		}
-		w("\n")
 	}
 	if !found {
+		if unknown {
+			w("The containers of the hosts were not read (`--no-refresh`): this is not known.\n")
+			w("Lemano moves configuration, not application data.\n\n")
+			return
+		}
 		w("Lemano moves configuration, not application data.\n\n")
 		return
 	}
 	w("\nThe containers above are not recreated, and their data (databases,\n")
 	w("volumes, uploads) is not moved: each needs its own backup and restore.\n")
-	w("Lemano reads the folders a container mounts from the host, not its\n")
-	w("volumes, networks or images. The ports these applications listen on will\n")
-	w("not answer on a new machine until you have restored them.\n\n")
+	w("The ports these applications listen on will not answer on a new machine\n")
+	w("until you have restored them.\n\n")
 }

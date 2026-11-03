@@ -170,6 +170,33 @@ if [ -n "$fb" ]; then
 fi
 unset fb
 
+# The running containers, by what a container engine's command line says
+# (read only; images and project names only: no names, IDs, states, times,
+# environment or command lines). Without an engine, or when it does not
+# answer, nothing is sent.
+for ce in docker podman; do
+	command -v "$ce" >/dev/null 2>&1 || continue
+	ce_images=$(lemano_with_timeout 10 "$ce" ps --format '{{.Image}}' 2>/dev/null </dev/null) || continue
+	ce_n=0
+	ce_list=
+	if [ -n "$ce_images" ]; then
+		ce_n=$(printf '%s\n' "$ce_images" | wc -l | tr -d ' ')
+		ce_list=$(printf '%s\n' "$ce_images" | sort -u | tr '\n' ',')
+		ce_list=${ce_list%,}
+	fi
+	ce_groups=$(lemano_with_timeout 10 "$ce" ps --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null </dev/null | sort -u | tr '\n' ',')
+	ce_groups=${ce_groups#,}
+	ce_groups=${ce_groups%,}
+	ce_swarm=0
+	[ "$(lemano_with_timeout 10 "$ce" info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null </dev/null)" = active ] && ce_swarm=1
+	ce_vol=$(lemano_with_timeout 10 "$ce" volume ls -q 2>/dev/null </dev/null | wc -l | tr -d ' ')
+	ce_net=$(lemano_with_timeout 10 "$ce" network ls --format '{{.Name}}' 2>/dev/null </dev/null | grep -vxE 'bridge|host|none|podman|docker_gwbridge|ingress' | wc -l | tr -d ' ')
+	ce_tab=$(printf '\t')
+	fact containers "$ce$ce_tab$ce_n$ce_tab$ce_swarm$ce_tab$ce_vol$ce_tab$ce_net$ce_tab$ce_list$ce_tab$ce_groups"
+	break
+done
+unset ce ce_images ce_n ce_list ce_groups ce_swarm ce_vol ce_net ce_tab
+
 up=
 if [ -r /proc/uptime ]; then
 	read -r up _ </proc/uptime || :
@@ -381,12 +408,10 @@ elif v=$(lemano_with_timeout 20 "$sshd_bin" -T 2>/dev/null) && [ -n "$v" ]; then
 	for u in ssh.socket sshd.socket; do
 		if [ -z "$sock_listen" ] && systemctl is-active --quiet "$u" 2>/dev/null; then
 			sock_show=$(systemctl show -p Listen -p BindIPv6Only "$u" 2>/dev/null) || sock_show=
-			sock_listen=$(printf '%s
-' "$sock_show" | awk '
+			sock_listen=$(printf '%s\n' "$sock_show" | awk '
 				sub(/^Listen=/, "") && $2 == "(Stream)" && $1 ~ /^(\[[0-9a-fA-F:.]*\]|[0-9.]+):[0-9]+$/ { print $1 }
 			')
-			sock_v6=$(printf '%s
-' "$sock_show" | awk -F= '$1 == "BindIPv6Only" { print $2; exit }')
+			sock_v6=$(printf '%s\n' "$sock_show" | awk -F= '$1 == "BindIPv6Only" { print $2; exit }')
 		fi
 	done
 	fact ssh.effective "$(printf '%s\n' "$v" | LEMANO_SOCK_LISTEN="$sock_listen" LEMANO_SOCK_V6="$sock_v6" awk '

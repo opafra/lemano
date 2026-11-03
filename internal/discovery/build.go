@@ -403,6 +403,37 @@ func (b *builder) fact(name string, value []byte) {
 		default:
 			b.addError("fact", name, "not a known source")
 		}
+	case FactContainers:
+		parts := strings.Split(string(value), "\t")
+		if len(parts) != 7 {
+			b.addError("fact", name, "not a container summary")
+			return
+		}
+		c := &Containers{Engine: parts[0], Cluster: parts[2] == "1"}
+		var e1, e2, e3 error
+		c.Running, e1 = strconv.Atoi(parts[1])
+		c.Volumes, e2 = strconv.Atoi(parts[3])
+		c.Networks, e3 = strconv.Atoi(parts[4])
+		if e1 != nil || e2 != nil || e3 != nil || c.Engine == "" {
+			b.addError("fact", name, "not a container summary")
+			return
+		}
+		for _, im := range strings.Split(parts[5], ",") {
+			if im == "" {
+				continue
+			}
+			if len(c.Images) < 10 {
+				c.Images = append(c.Images, im)
+			} else {
+				c.MoreImages++
+			}
+		}
+		for _, g := range strings.Split(parts[6], ",") {
+			if g != "" {
+				c.Groups = append(c.Groups, g)
+			}
+		}
+		f.Containers = c
 	case FactUnfinishedTrials:
 		for _, id := range strings.Fields(string(value)) {
 			if len(id) < 8 || len(id) > 32 || strings.ContainsFunc(id, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') }) {

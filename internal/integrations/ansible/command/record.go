@@ -187,6 +187,8 @@ type RecordHostResult struct {
 	// FirstBoot is the time of the host's first boot the pass read, in
 	// seconds; 0 when nothing marks it. Volatile too.
 	FirstBoot int64 `json:"firstBoot,omitempty"`
+	// Containers is what the host's container engine listed, volatile.
+	Containers *ansible.ContainerFacts `json:"containers,omitempty"`
 	// Reason says why the host was not recorded, or what went wrong;
 	// Fix what to do about it, when there is something to do.
 	Reason string `json:"reason,omitempty"`
@@ -510,6 +512,14 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 			out.FirstBoot = t
 		case float64:
 			out.FirstBoot = int64(t)
+		}
+		if raw, ok := r.Volatile.Facts["containers"]; ok {
+			if b, err := json.Marshal(raw); err == nil {
+				var c ansible.ContainerFacts
+				if json.Unmarshal(b, &c) == nil && c.Engine != "" {
+					out.Containers = &c
+				}
+			}
 		}
 		for id, v := range r.Volatile.Objects {
 			p, ok := strings.CutPrefix(id, "File/")

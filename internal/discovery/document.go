@@ -116,11 +116,32 @@ type Facts struct {
 	// FirstBoot is when the host first booted, as what marks it says;
 	// nil when nothing does.
 	FirstBoot *FirstBoot `json:"firstBoot,omitempty"`
+	// Containers is what a container engine's command line lists as
+	// running: volatile (images and members change without the host's
+	// configuration changing), shown with the pass, never a reason for a
+	// generation. nil when there is no engine or it cannot be asked.
+	Containers *Containers `json:"containers,omitempty"`
 	// UnfinishedTrials lists the IDs of the trials of a revert whose
 	// folder is still on the host with nothing left to finish them: no
 	// timer, no confirmation (a reboot during the window). Volatile: it
 	// is reported with the pass and turned into a condition of the target.
 	UnfinishedTrials []string `json:"unfinishedTrials,omitempty"`
+}
+
+// Containers summarises the running containers of a host: no names, IDs,
+// states, times, environment or command lines.
+type Containers struct {
+	Engine  string `json:"engine"`
+	Running int    `json:"running"`
+	// Images are the distinct images, capped; MoreImages counts the rest.
+	Images     []string `json:"images,omitempty"`
+	MoreImages int      `json:"moreImages,omitempty"`
+	// Groups are the compose projects the containers belong to.
+	Groups []string `json:"groups,omitempty"`
+	// Cluster is set when the engine is a member of a swarm.
+	Cluster  bool `json:"cluster,omitempty"`
+	Volumes  int  `json:"volumes"`
+	Networks int  `json:"networks"`
 }
 
 // FirstBoot is the time of a host's first boot, in seconds since the

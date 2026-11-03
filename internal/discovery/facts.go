@@ -37,6 +37,10 @@ const (
 	// on the host marks its first boot.
 	FactFirstBoot       = "firstBoot"
 	FactFirstBootSource = "firstBootSource"
+	// FactContainers is sent only when a container engine answers: engine,
+	// running containers, swarm member (0 or 1), volumes, networks, images
+	// and compose projects (the last two comma-separated), tab-separated.
+	FactContainers = "containers"
 	// FactUnfinishedTrials is sent only when there is such a trial.
 	FactUnfinishedTrials = "lemano.unfinishedTrials"
 )
@@ -130,7 +134,7 @@ func CountedFacts() []string {
 // a generation; a changed boot ID tells the engine the host rebooted.
 func VolatileFacts() []string {
 	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
-		FactFirstBoot, FactFirstBootSource}
+		FactFirstBoot, FactFirstBootSource, FactContainers}
 }
 
 // IsVolatile reports whether the named fact is volatile.
@@ -148,6 +152,7 @@ func (f Facts) Counted() Facts {
 	c.Updates = nil
 	c.UnfinishedTrials = nil
 	c.FirstBoot = nil
+	c.Containers = nil
 	if f.OS != nil {
 		o := *f.OS
 		o.IDLike = append([]string{}, f.OS.IDLike...)

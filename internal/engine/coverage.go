@@ -185,6 +185,10 @@ func apiVolatile(f discovery.Facts, objects map[string]map[string]any) *v1alpha1
 		v.Facts[discovery.FactFirstBoot] = f.FirstBoot.Time
 		v.Facts[discovery.FactFirstBootSource] = f.FirstBoot.Source
 	}
+	if c := f.Containers; c != nil {
+		v.Facts[discovery.FactContainers] = map[string]any{"engine": c.Engine, "running": c.Running, "images": c.Images,
+			"moreImages": c.MoreImages, "groups": c.Groups, "cluster": c.Cluster, "volumes": c.Volumes, "networks": c.Networks}
+	}
 	if len(objects) > 0 {
 		v.Objects = objects
 	}

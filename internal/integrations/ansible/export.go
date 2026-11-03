@@ -46,6 +46,11 @@ type ExportHost struct {
 	Address string
 	Port    int
 	User    string
+	// Containers is what the fresh pass read of the host's container
+	// engine; ContainersRead says whether there was a fresh pass (without
+	// one nothing is known, which the README says).
+	Containers     *ContainerFacts
+	ContainersRead bool
 	// Explain is what explains the host's objects, as for a check: what
 	// a fresh pass read, and the rules of package scripts.
 	Explain Explain
@@ -374,7 +379,7 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 				return fileItem{}, false
 			}
 			f.Vaulted = v
-		case f.Secret && (!ok || c.Data == nil) && (c.Reason == "" || v1alpha1.ContentHidden(c.Reason)):
+		case f.Secret && opts.Vault == nil && (!ok || c.Data == nil) && (c.Reason == "" || v1alpha1.ContentHidden(c.Reason)):
 			// A variable the user defines.
 		case !f.Secret && ok && c.Data != nil:
 			f.Data = c.Data
@@ -1091,4 +1096,17 @@ func Export(hosts []ExportHost, opts ExportOptions) (*Project, error) {
 		plans = append(plans, planHost(eh, opts, &sum))
 	}
 	return render(plans, sum)
+}
+
+// ContainerFacts is what a container engine's command line listed as
+// running on a host: volatile, read by the fresh pass, never stored.
+type ContainerFacts struct {
+	Engine     string   `json:"engine"`
+	Running    int      `json:"running"`
+	Images     []string `json:"images,omitempty"`
+	MoreImages int      `json:"moreImages,omitempty"`
+	Groups     []string `json:"groups,omitempty"`
+	Cluster    bool     `json:"cluster,omitempty"`
+	Volumes    int      `json:"volumes"`
+	Networks   int      `json:"networks"`
 }
