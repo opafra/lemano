@@ -7,7 +7,10 @@ BIN     := bin/lemano
 # Pinned tool versions, run without being added to go.mod.
 GOVULNCHECK_VERSION := v1.9.0
 
-.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers docs check clean
+# The address the website is built for: make site SITE_URL=https://example.org/
+SITE_URL ?= http://localhost:1313/
+
+.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -76,6 +79,12 @@ headers: ## Check that source files carry the licence header
 
 docs: ## Write the reference page of every command under docs/reference/cli
 	go run ./cmd/gendocs
+
+site: ## Build the website into site/public (needs Hugo extended and Go); fails on any warning or broken link
+	cd site && hugo --gc --minify --panicOnWarning --printPathWarnings --baseURL "$(SITE_URL)"
+
+site-serve: ## Serve the website at http://localhost:1313 and rebuild it on every change
+	cd site && hugo server --panicOnWarning
 
 test-collection: ## Run the unit tests of the Ansible collection's plugin (needs python3 and ansible-core)
 	python3 -m py_compile integrations/ansible/collection/plugins/callback/record.py internal/integrations/ansible/scan.py

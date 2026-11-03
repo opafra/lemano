@@ -1,0 +1,128 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The base URL is set at build time (make site SITE_URL=...), so the site
+# can move without editing this file.
+baseURL = "http://localhost:1313/"
+title = "Lemano"
+locale = "en"
+enableRobotsTXT = true
+enableGitInfo = false
+
+[module]
+  [module.hugoVersion]
+    extended = true
+    min = "0.169.0"
+
+  [[module.imports]]
+    path = "github.com/imfing/hextra"
+
+  # The documentation lives in ../docs, where it is read on GitHub too.
+  # It is mounted, never copied: content/docs/_content.gotmpl turns each
+  # file into a page.
+  [[module.mounts]]
+    source = "content"
+    target = "content"
+  [[module.mounts]]
+    source = "layouts"
+    target = "layouts"
+  [[module.mounts]]
+    source = "assets"
+    target = "assets"
+  [[module.mounts]]
+    source = "static"
+    target = "static"
+  [[module.mounts]]
+    source = "i18n"
+    target = "i18n"
+  [[module.mounts]]
+    source = "../docs"
+    target = "assets/repository/docs"
+  [[module.mounts]]
+    source = "../README.md"
+    target = "assets/repository/README.md"
+  [[module.mounts]]
+    source = "../SECURITY.md"
+    target = "assets/repository/SECURITY.md"
+  # Agent skills discovery: the index and the files it lists.
+  [[module.mounts]]
+    source = "../docs/well-known"
+    target = "static/.well-known"
+  [[module.mounts]]
+    source = "../skills/lemano"
+    target = "static/.well-known/skills/lemano"
+
+[outputs]
+  home = ["html", "llms"]
+  section = ["html"]
+  page = ["html"]
+
+[markup]
+  [markup.goldmark.renderer]
+    # The docs hold no raw HTML; keep it that way.
+    unsafe = false
+  [markup.highlight]
+    noClasses = false
+
+[menus]
+  [[menus.main]]
+    name = "Docs"
+    pageRef = "/docs"
+    weight = 1
+  [[menus.main]]
+    name = "Install"
+    pageRef = "/install"
+    weight = 2
+  [[menus.main]]
+    name = "Blog"
+    pageRef = "/blog"
+    weight = 3
+  [[menus.main]]
+    name = "Community"
+    pageRef = "/community"
+    weight = 4
+  [[menus.main]]
+    name = "Security"
+    pageRef = "/security"
+    weight = 5
+  [[menus.main]]
+    name = "GitHub"
+    weight = 6
+    url = "https://github.com/opafra/lemano"
+    [menus.main.params]
+      icon = "github"
+
+[params]
+  description = "Lemano keeps a history of your Linux servers: what is on each one, what changed, and when. Agentless, over SSH, in an encrypted, verifiable store."
+  repository = "https://github.com/opafra/lemano"
+  displayUpdatedDate = false
+
+  [params.navbar]
+    displayTitle = true
+    displayLogo = false
+
+  [params.footer]
+    displayCopyright = true
+    displayPoweredBy = false
+
+  [params.page]
+    width = "wide"
+    # "Copy page" and a link to the Markdown version of each page.
+    [params.page.contextMenu]
+      enable = true
+
+  [params.theme]
+    default = "system"
+    displayToggle = true
+
+  # Search loads its library from a third-party server at build time;
+  # the site loads nothing from third parties, so it stays off.
+  [params.search]
+    enable = false
+
+  [params.editURL]
+    enable = false
+
+  [params.blog]
+    [params.blog.list]
+      displayTags = true

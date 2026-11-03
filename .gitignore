@@ -12,3 +12,8 @@
 
 # The test lab's throwaway keys and target files
 /lab/.state/
+
+# Website build outputs
+/site/public/
+/site/resources/
+/site/.hugo_build.lock
