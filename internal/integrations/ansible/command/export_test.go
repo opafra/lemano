@@ -160,3 +160,26 @@ func TestVaultPasswordFile(t *testing.T) {
 		t.Errorf("passwords that differ gave %v", err)
 	}
 }
+
+func TestHeldBackNamesOnlyThePresentCategories(t *testing.T) {
+	sv := func(roles ...string) []ansible.SecretVar {
+		var out []ansible.SecretVar
+		for _, r := range roles {
+			out = append(out, ansible.SecretVar{Role: r})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		in   []ansible.SecretVar
+		want string
+	}{
+		{sv("files"), ""},
+		{sv("firewall"), ", including firewall configuration"},
+		{sv("ssh_server"), ", including SSH configuration"},
+		{sv("firewall", "files", "ssh_server"), ", including firewall and SSH configuration"},
+	} {
+		if got := heldBack(c.in); got != c.want {
+			t.Errorf("heldBack = %q, want %q", got, c.want)
+		}
+	}
+}

@@ -95,6 +95,10 @@ it; the README lists each variable. With `--with-secrets` it is written in
 `--with-secrets` unless the human asks**, and never put the vault password
 on a command line.
 
+When the human's goal is moving a server, tell them that the files left as
+variables include real configuration such as firewall and SSH files, and that
+`--with-secrets` gives a faithful copy; let them decide.
+
 ## Exit codes
 
 | Code | Meaning |

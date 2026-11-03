@@ -28,7 +28,7 @@ lemano ansible: exported 2 hosts into ./ansible-web
   roles: packages, users, files, nginx, system
   shared: 14 files, 6 packages; per host: 3 files (host_files/), 4 values (host_vars/)
   not exported: 2 packages installed from local files, 1 file whose content is not kept (see README.md)
-  secrets: 2 files left as variables (see README.md, or rerun with --with-secrets)
+  secrets: 2 files left as variables (see README.md, or rerun with --with-secrets for a faithful copy)
 next: ansible-playbook -i ./ansible-web/inventory.yml ./ansible-web/site.yml --check
 ```
 

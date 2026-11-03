@@ -292,7 +292,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 				defaults = append(defaults, kv{varName, "{{ undef(hint='" + contentHint(path, "see README.md") + "') }}"})
 				s := secrets[varName]
 				if s == nil {
-					s = &SecretVar{Name: varName, Path: path}
+					s = &SecretVar{Name: varName, Path: path, Role: role}
 					secrets[varName] = s
 				}
 				for _, h := range hs {

@@ -377,7 +377,7 @@ func exportText(out string, s ansible.ExportSummary) string {
 		if s.Vaulted {
 			fmt.Fprintf(&b, "  secrets: %s encrypted with Ansible Vault (see README.md)\n", plural(n, "file", "files"))
 		} else {
-			fmt.Fprintf(&b, "  secrets: %s left as variables (see README.md, or rerun with --with-secrets)\n", plural(n, "file", "files"))
+			fmt.Fprintf(&b, "  secrets: %s left as variables%s (see README.md, or rerun with --with-secrets for a faithful copy)\n", plural(n, "file", "files"), heldBack(s.Secrets))
 		}
 	}
 	vault := ""
@@ -387,4 +387,24 @@ func exportText(out string, s ansible.ExportSummary) string {
 	fmt.Fprintf(&b, "next: ansible-playbook -i %s %s --check%s\n",
 		filepath.ToSlash(filepath.Join(out, "inventory.yml")), filepath.ToSlash(filepath.Join(out, "site.yml")), vault)
 	return b.String()
+}
+
+// heldBack names the kinds of configuration among the secret files, from
+// the roles they are in, so that a reader sees that more than keys is held
+// back.
+func heldBack(secrets []ansible.SecretVar) string {
+	var fw, ssh bool
+	for _, s := range secrets {
+		fw = fw || s.Role == "firewall"
+		ssh = ssh || s.Role == "ssh_server"
+	}
+	switch {
+	case fw && ssh:
+		return ", including firewall and SSH configuration"
+	case fw:
+		return ", including firewall configuration"
+	case ssh:
+		return ", including SSH configuration"
+	}
+	return ""
 }

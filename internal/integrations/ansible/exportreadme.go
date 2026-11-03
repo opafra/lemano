@@ -150,6 +150,10 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 			w("value encrypted with `ansible-vault encrypt_string`, or export again with\n")
 			w("`--with-secrets` to have them written encrypted.\n\n")
 		}
+		w("These are real configuration files (the firewall and the SSH server\n")
+		w("among them), not only keys: a wrong value changes how the server behaves.\n")
+		w("A default filled in just to get past the play silently loses the\n")
+		w("original. For a faithful move, export with `--with-secrets`.\n\n")
 		w("| Variable | File | Hosts |\n|---|---|---|\n")
 		for _, s := range sum.Secrets {
 			w("| `%s` | %s | %s |\n", s.Name, s.Path, strings.Join(s.Hosts, ", "))

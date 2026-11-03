@@ -115,8 +115,10 @@ type NotExported struct {
 // SecretVar is a variable that holds the content of a file that may hold
 // secrets.
 type SecretVar struct {
-	Name  string   `json:"name"`
-	Path  string   `json:"path"`
+	Name string `json:"name"`
+	Path string `json:"path"`
+	// Role is the role whose task writes the file.
+	Role  string   `json:"role,omitempty"`
 	Hosts []string `json:"hosts"`
 }
 
