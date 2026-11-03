@@ -579,17 +579,26 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 				}
 				args = append(args, kv{"enabled", ref})
 			}
-			if stateAll {
-				defaults = append(defaults, kv{role + "_state", svc.State})
-			} else {
-				for _, h := range hs {
-					if s := h.roles[role].service; s != nil {
-						hv.set(h.host.Host, role+"_state", s.State)
-						sum.HostValues++
-					}
+			hasState := false
+			for _, h := range hs {
+				if s := h.roles[role].service; s != nil && s.State != "" {
+					hasState = true
 				}
 			}
-			args = append(args, kv{"state", "{{ " + role + "_state }}"})
+			if hasState {
+				if stateAll {
+					defaults = append(defaults, kv{role + "_state", svc.State})
+				} else {
+					for _, h := range hs {
+						if s := h.roles[role].service; s != nil {
+							hv.set(h.host.Host, role+"_state", s.State)
+							sum.HostValues++
+						}
+					}
+				}
+				// An empty value means no state: the unit is only enabled.
+				args = append(args, kv{"state", "{{ " + role + "_state | default(omit, true) }}"})
+			}
 			if reload {
 				args = append(args, kv{"daemon_reload", true})
 			}
@@ -619,12 +628,12 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			default:
 				tasks = append(tasks, setState)
 			}
-			if role != roleSSHServer {
+			if role != roleSSHServer && hasState {
 				// Only what the export records as running: restarting a
 				// stopped service would start it.
 				handlers = append(handlers, omap{{"name", notify},
 					{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}},
-					{"when", role + "_state == 'started'"}})
+					{"when", "(" + role + "_state | default('')) == 'started'"}})
 			}
 		}
 		if ref, ok := listRef["sysctl_files"]; ok && sysctlNotify {

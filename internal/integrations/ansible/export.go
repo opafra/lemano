@@ -425,9 +425,14 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			svc.Enabled = &f
 		}
 		svc.Masked = statusString(it, "unitFileState") == "masked"
-		svc.State = "stopped"
-		if statusString(it, "activeState") == "active" {
+		// A unit that is enabled and not running (a boot-time oneshot that
+		// has not run since the last boot) keeps no state: stopping it would
+		// undo what the boot does, and it reads as drifted after a reboot.
+		switch {
+		case statusString(it, "activeState") == "active":
 			svc.State = "started"
+		case svc.Enabled == nil || !*svc.Enabled:
+			svc.State = "stopped"
 		}
 		notify := "Restart " + strings.TrimSuffix(it.ID, ".service")
 		if role == roleSSHServer {

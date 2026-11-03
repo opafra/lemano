@@ -316,11 +316,31 @@ func TestExportHandlerOfAStoppedService(t *testing.T) {
 	p := freshExport(t, nil, map[string]string{unit: "[Service]\n"}, freshFile(unit, "0644", "none"),
 		freshObj("Service", "app.service", map[string]any{"fragmentPath": unit, "activeState": "inactive", "unitFileState": "disabled"}))
 	h := string(p.Files["roles/app/handlers/main.yml"])
-	if !strings.Contains(h, "when: app_state == 'started'") {
+	if !strings.Contains(h, "app_state | default('')) == 'started'") {
 		t.Errorf("the handler can start a stopped service:\n%s", h)
 	}
 	if !strings.Contains(string(p.Files["roles/app/defaults/main.yml"]), "app_state: stopped") {
 		t.Errorf("defaults:\n%s", p.Files["roles/app/defaults/main.yml"])
+	}
+}
+
+// A unit that is enabled and not running keeps no state: stopping it would
+// undo what the boot does and read as drift after a reboot.
+func TestExportEnabledNotRunningKeepsNoState(t *testing.T) {
+	unit := "/etc/systemd/system/once.service"
+	p := freshExport(t, nil, map[string]string{unit: "[Service]\nType=oneshot\n"}, freshFile(unit, "0644", "none"),
+		freshObj("Service", "once.service", map[string]any{"fragmentPath": unit, "activeState": "inactive", "unitFileState": "enabled"}))
+	all := ""
+	for k, v := range p.Files {
+		if strings.HasPrefix(k, "roles/once/") {
+			all += string(v)
+		}
+	}
+	if strings.Contains(all, "once_state") || strings.Contains(all, "state: stopped") || strings.Contains(all, "state: started") {
+		t.Errorf("an enabled unit that is not running gets a state:\n%s", all)
+	}
+	if !strings.Contains(all, "once_enabled: true") {
+		t.Errorf("the unit is not kept enabled:\n%s", all)
 	}
 }
 
