@@ -362,6 +362,11 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		switch {
 		case eh.Contents == nil:
 			// Planning which contents to read.
+		case ok && c.Reason == "" && len(c.Data) == 0:
+			// Data is omitted when empty: nothing to hide, and a variable
+			// the user must define would stop the play for no reason.
+			f.Secret = false
+			f.Data = []byte{}
 		case f.Secret && opts.Vault != nil && ok && c.Data != nil:
 			v, err := opts.Vault(c.Data)
 			if err != nil {
@@ -573,9 +578,9 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 					continue
 				}
 				role, notify = rolePackageSources, notifyRefreshCache
-			case isSSHServerFile(it.ID):
+			case files.SSHServerFile(it.ID):
 				role, notify = roleSSHServer, notifySSHServer
-				if isSSHConfig(it.ID) {
+				if files.SSHConfigFile(it.ID) {
 					validate = "/usr/sbin/sshd -t -f %s"
 				}
 			case isFirewallFile(it.ID):
@@ -958,7 +963,7 @@ func exportableFile(it *v1alpha1.ObjectItem) bool {
 		return false
 	}
 	for _, d := range systemDirs {
-		if strings.HasPrefix(p, d) && !isSSHSocketFile(p) {
+		if strings.HasPrefix(p, d) && !files.SSHSocketFile(p) {
 			return false
 		}
 	}

@@ -27,7 +27,7 @@ func CheckText(playbooks []string, selection string, hosts []HostCheck, roles []
 	switch {
 	case selection != "":
 		fmt.Fprintf(&b, "forgotten: not listed, %s; coverage not computed\n", SelectionText(selection))
-	case len(playbooks) > 0:
+	case len(playbooks) > 0 && len(hosts) > 0:
 		names := make([]string, len(playbooks))
 		for i, p := range playbooks {
 			names[i] = path.Base(p)

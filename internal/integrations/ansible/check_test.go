@@ -348,3 +348,14 @@ func TestMeaningfulRules(t *testing.T) {
 		}
 	}
 }
+
+// With no host compared there is nothing to call forgotten.
+func TestCheckTextNoForgottenHeaderWithoutHosts(t *testing.T) {
+	got := CheckText([]string{"fail.yml"}, "", nil, nil, []string{"web1: the play failed"}, nil, nil)
+	if strings.Contains(got, "forgotten") {
+		t.Errorf("forgotten header with no compared host:\n%s", got)
+	}
+	if !strings.Contains(CheckText([]string{"a.yml"}, "", []HostCheck{{Host: "h"}}, nil, nil, nil, nil), "managed by none of a.yml") {
+		t.Error("header missing with a compared host")
+	}
+}

@@ -507,3 +507,21 @@ func TestExportWritesKeepalives(t *testing.T) {
 		t.Error("README does not say the play is safe to run again")
 	}
 }
+
+// An empty file has no Data (it is omitted when empty): it is written empty,
+// not left as a variable the user must define and not counted as encrypted.
+func TestExportEmptySecretFileIsWrittenEmpty(t *testing.T) {
+	item := freshFile("/etc/security/opasswd", "0600", "none")
+	vault := func([]byte) (string, error) { return "!vault |\n  x", nil }
+	p, err := Export([]ExportHost{{Host: "web1", Objects: &v1alpha1.ObjectList{Target: "web1", Items: []v1alpha1.ObjectItem{item}},
+		Contents: map[string]v1alpha1.FileContent{"/etc/security/opasswd": {}}}}, ExportOptions{All: true, Vault: vault})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Summary.Secrets) != 0 {
+		t.Errorf("an empty file is a secret variable: %+v", p.Summary.Secrets)
+	}
+	if _, ok := p.Files["roles/files/files/etc/security/opasswd"]; !ok {
+		t.Errorf("the empty file is not written: %v", p.Files)
+	}
+}
