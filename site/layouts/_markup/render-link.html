@@ -1,0 +1,43 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+Links in the repository's Markdown are relative to the file, as GitHub
+reads them. A page made from a repository file has that file's path in
+.Params.source; its links are resolved against it:
+- a Markdown file under docs/ becomes the link to its page, and the build
+  fails if no page has that file, so a broken link is never published;
+- README.md's own links to docs/ resolve the same way;
+- any other file of the repository links to it on GitHub.
+Links in the site's own pages are left as written.
+*/ -}}
+{{- $dest := .Destination -}}
+{{- $repo := site.Params.repository -}}
+{{- $source := .PageInner.Params.source -}}
+{{- $u := urls.Parse $dest -}}
+{{- $fragment := cond (ne $u.Fragment "") (printf "#%s" $u.Fragment) "" -}}
+{{- if and $source (not $u.IsAbs) (ne $u.Path "") (not (hasPrefix $u.Path "/")) -}}
+  {{- $target := path.Join (path.Dir $source) $u.Path -}}
+  {{- if or (hasPrefix $target "../") (eq $target "..") -}}
+    {{- errorf "%s: the link %q points outside the repository" $source $dest -}}
+  {{- end -}}
+  {{- if and (hasPrefix $target "docs/") (hasSuffix $target ".md") -}}
+    {{- $pagePath := strings.TrimSuffix ".md" $target -}}
+    {{- $pagePath = strings.TrimSuffix "/index" $pagePath -}}
+    {{- with site.GetPage (printf "/%s" $pagePath) -}}
+      {{- $dest = printf "%s%s" .RelPermalink $fragment -}}
+    {{- else -}}
+      {{- errorf "%s: broken link %q: no page has %s" $source $dest $target -}}
+    {{- end -}}
+  {{- else if eq $target "SECURITY.md" -}}
+    {{- $dest = printf "%s%s" (site.GetPage "/security").RelPermalink $fragment -}}
+  {{- else -}}
+    {{- $kind := cond (eq (path.Ext $target) "") "tree" "blob" -}}
+    {{- $dest = printf "%s/%s/main/%s%s" $repo $kind $target $fragment -}}
+  {{- end -}}
+{{- else if hasPrefix $dest "/" -}}
+  {{- $dest = relURL (strings.TrimPrefix "/" $dest) -}}
+{{- end -}}
+{{- $external := hasPrefix $dest "http" -}}
+<a href="{{ $dest | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}{{ if $external }} rel="noopener"{{ end }}>{{ .Text | safeHTML }}</a>
+{{- /* chomp trailing newline */ -}}

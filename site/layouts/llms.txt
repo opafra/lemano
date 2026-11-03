@@ -1,0 +1,39 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+llms.txt: the site's pages for language models, each linked to its
+Markdown version. No build time is written, so an unchanged site gives an
+unchanged file.
+*/ -}}
+# {{ site.Title }}
+
+> {{ site.Params.description }}
+
+Every page below is plain Markdown. The agent skill index is at
+{{ "/.well-known/skills/index.json" | absURL }}.
+
+{{ template "lm-entries" (dict "pages" (slice (site.GetPage "/install") (site.GetPage "/security") (site.GetPage "/community"))) }}
+{{- with site.GetPage "/docs" }}
+{{ template "lm-tree" (dict "section" . "level" 2) }}
+{{- end }}
+
+{{- define "lm-entries" -}}
+## Site
+{{ range .pages }}
+- [{{ .Title }}]({{ with .OutputFormats.Get "markdown" }}{{ .Permalink }}{{ end }})
+{{- end }}
+{{- end -}}
+
+{{- define "lm-tree" -}}
+{{ strings.Repeat .level "#" }} {{ .section.Title }}
+{{ with .section.OutputFormats.Get "markdown" }}
+- [{{ $.section.Title }}]({{ .Permalink }})
+{{- end }}
+{{- range .section.RegularPages }}
+- [{{ .Title }}]({{ with .OutputFormats.Get "markdown" }}{{ .Permalink }}{{ else }}{{ .Permalink }}{{ end }})
+{{- end }}
+{{ range .section.Sections }}
+{{ template "lm-tree" (dict "section" . "level" (add $.level 1)) }}
+{{- end }}
+{{- end -}}

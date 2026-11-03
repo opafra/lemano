@@ -1,0 +1,83 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+Turns the Markdown files of the repository's docs/ folder into pages, so
+that docs/ stays the only copy of the documentation. A file's first
+heading becomes the page title (without code marks, which a title cannot
+show) and is removed from the body. index.md
+becomes the page of its folder. The getting-started page is the README's
+quick start.
+*/ -}}
+
+{{- $titles := dict
+  "guides" "Guides"
+  "reference" "Reference"
+  "reference/cli" "Command reference"
+  "developer-guide" "Developer guide"
+-}}
+{{- $weights := dict
+  "guides" 20
+  "reference" 30
+  "reference/cli" 90
+  "developer-guide" 40
+-}}
+
+{{- /* Folders become sections. */ -}}
+{{- range $dir, $title := $titles -}}
+  {{- $index := resources.Get (printf "repository/docs/%s/index.md" $dir) -}}
+  {{- $page := dict
+    "kind" "section"
+    "path" $dir
+    "title" $title
+    "weight" (index $weights $dir)
+    "outputs" (slice "html" "markdown")
+    "params" (dict "source" (printf "docs/%s/index.md" $dir))
+  -}}
+  {{- with $index -}}
+    {{- $title := index (index (findRESubmatch `\A# ([^\n]+)\n` .Content 1) 0) 1 -}}
+    {{- $body := replaceRE `\A# [^\n]*\n+` "" .Content 1 -}}
+    {{- $page = merge $page (dict
+      "title" $title
+      "content" (dict "mediaType" "text/markdown" "value" $body)
+    ) -}}
+  {{- end -}}
+  {{- $.AddPage $page -}}
+{{- end -}}
+
+{{- /* Every other Markdown file becomes a page. */ -}}
+{{- range resources.Match "repository/docs/**.md" -}}
+  {{- $rel := strings.TrimPrefix "/" .Name | strings.TrimPrefix "repository/docs/" -}}
+  {{- if ne (path.Base $rel) "index.md" -}}
+    {{- $match := findRESubmatch `\A# ([^\n]+)\n` .Content 1 -}}
+    {{- if not $match -}}
+      {{- errorf "docs/%s does not start with a level-one heading" $rel -}}
+    {{- end -}}
+    {{- $body := replaceRE `\A# [^\n]*\n+` "" .Content 1 -}}
+    {{- $.AddPage (dict
+      "kind" "page"
+      "path" (strings.TrimSuffix ".md" $rel)
+      "title" (replace (index (index $match 0) 1) "`" "")
+      "outputs" (slice "html" "markdown")
+      "content" (dict "mediaType" "text/markdown" "value" $body)
+      "params" (dict "source" (printf "docs/%s" $rel))
+    ) -}}
+  {{- end -}}
+{{- end -}}
+
+{{- /* Getting started: the README's quick start, read from the README. */ -}}
+{{- with resources.Get "repository/README.md" -}}
+  {{- $quick := index (findRESubmatch `(?s)\n## Quick start\n(.*?)\n## ` .Content 1) 0 -}}
+  {{- if not $quick -}}
+    {{- errorf "the README has no Quick start section followed by another section" -}}
+  {{- end -}}
+  {{- $.AddPage (dict
+    "kind" "page"
+    "path" "getting-started"
+    "title" "Getting started"
+    "weight" 10
+    "outputs" (slice "html" "markdown")
+    "content" (dict "mediaType" "text/markdown" "value" (index $quick 1))
+    "params" (dict "source" "README.md")
+  ) -}}
+{{- end -}}

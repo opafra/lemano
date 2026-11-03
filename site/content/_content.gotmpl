@@ -1,0 +1,19 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The security page is the repository's SECURITY.md, read from the file, with
+a pointer to the security model in the docs.
+*/ -}}
+{{- with resources.Get "repository/SECURITY.md" -}}
+  {{- $body := replaceRE `\A# [^\n]*\n+` "" .Content 1 -}}
+  {{- $body = printf "%s\n## Security model\n\nWhat Lemano trusts, what it stores, what it runs on your machine and on your servers, and what it never honours: see [Security](docs/security.md) in the documentation.\n" $body -}}
+  {{- $.AddPage (dict
+    "kind" "page"
+    "path" "security"
+    "title" "Security"
+    "outputs" (slice "html" "markdown")
+    "content" (dict "mediaType" "text/markdown" "value" $body)
+    "params" (dict "source" "SECURITY.md")
+  ) -}}
+{{- end -}}
