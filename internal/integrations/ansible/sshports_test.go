@@ -35,18 +35,3 @@ func TestSSHPorts(t *testing.T) {
 		})
 	}
 }
-
-func TestSSHSocketFiles(t *testing.T) {
-	for p, want := range map[string]bool{
-		"/etc/systemd/system/ssh.socket.d/any-name.conf": true,
-		"/etc/systemd/system/sshd.socket.d/x.conf":       true,
-		"/etc/systemd/system/ssh.socket":                 true,
-		"/etc/systemd/system/other.socket.d/x.conf":      false,
-		"/etc/systemd/system/ssh.service.d/x.conf":       false,
-		"/etc/systemd/system/ssh.socket.wants/x":         false,
-	} {
-		if got := isSSHSocketFile(p); got != want {
-			t.Errorf("isSSHSocketFile(%q) = %v, want %v", p, got, want)
-		}
-	}
-}

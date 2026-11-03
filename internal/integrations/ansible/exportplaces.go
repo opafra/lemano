@@ -44,44 +44,11 @@ func isPackageSource(p string) bool {
 	return false
 }
 
-// isSSHConfig reports whether a file is read by sshd itself, which can
-// test it before it is put in place.
-func isSSHConfig(p string) bool {
-	return p == "/etc/ssh/sshd_config" || strings.HasPrefix(p, "/etc/ssh/sshd_config.d/")
-}
-
 // sshUnit reports whether a service is the SSH server: the Debian family
 // names its unit ssh, the RHEL family sshd.
 func sshUnit(unit string) bool {
 	u := strings.TrimSuffix(unit, ".service")
 	return u == "ssh" || u == "sshd"
-}
-
-// isSSHSocketFile reports whether a file written on the host defines or
-// overrides the socket of the SSH server: the unit itself or a drop-in.
-// No Service object holds it (sockets are not read as services), so the
-// files of the folder of local units cannot be left to the services.
-func isSSHSocketFile(p string) bool {
-	for _, u := range []string{"ssh.socket", "sshd.socket"} {
-		if p == localUnits+u || strings.HasPrefix(p, localUnits+u+".d/") {
-			return true
-		}
-	}
-	return false
-}
-
-// isSSHServerFile reports whether a file decides what the SSH server
-// listens on: its configuration, its socket, or a drop-in of its service.
-func isSSHServerFile(p string) bool {
-	if isSSHConfig(p) || isSSHSocketFile(p) {
-		return true
-	}
-	for _, d := range []string{"ssh.service.d/", "sshd.service.d/"} {
-		if strings.HasPrefix(p, localUnits+d) {
-			return true
-		}
-	}
-	return false
 }
 
 // isFirewallFile reports whether a file is a firewall's own configuration.

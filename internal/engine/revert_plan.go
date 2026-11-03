@@ -754,6 +754,9 @@ func accessFile(p string) bool {
 		"/etc/hosts.allow", "/etc/hosts.deny":
 		return true
 	}
+	if files.SSHListenFile(p) {
+		return true
+	}
 	base := path.Base(p)
 	return base == "authorized_keys" || base == "authorized_keys2"
 }

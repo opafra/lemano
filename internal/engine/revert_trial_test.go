@@ -162,6 +162,8 @@ func TestAccessFiles(t *testing.T) {
 		"/etc/pam.d/sshd", "/etc/nftables.conf", "/etc/ufw/user.rules", "/root/.ssh/authorized_keys",
 		"/etc/passwd", "/etc/shadow", "/etc/group", "/etc/gshadow", "/etc/nsswitch.conf",
 		"/etc/security/access.conf", "/etc/security/limits.d/90.conf", "/etc/hosts.allow", "/etc/hosts.deny",
+		"/etc/systemd/system/ssh.socket.d/listen.conf", "/etc/systemd/system/ssh.socket", "/etc/systemd/system/sshd.socket.d/x.conf",
+		"/etc/systemd/system/ssh.service.d/x.conf", "/etc/systemd/system/sshd.service",
 	} {
 		if !accessFile(p) {
 			t.Errorf("%s gets no trial", p)

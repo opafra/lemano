@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/files"
 )
 
 // HostCheck is the comparison of one host with the tasks of a check-mode
@@ -690,7 +691,7 @@ func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 	for _, d := range systemDirs {
 		// A key a package source needs is not one of the certificates the
 		// system holds; the SSH server's socket is held by no other kind.
-		if strings.HasPrefix(p, d) && !strings.HasPrefix(p, "/etc/pki/rpm-gpg/") && !isSSHSocketFile(p) {
+		if strings.HasPrefix(p, d) && !strings.HasPrefix(p, "/etc/pki/rpm-gpg/") && !files.SSHSocketFile(p) {
 			return false, "files the system writes, or other kinds hold"
 		}
 	}
