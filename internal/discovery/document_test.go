@@ -64,11 +64,13 @@ func TestCountedAndVolatileFacts(t *testing.T) {
 		OS:     &OS{ID: "debian", IDLike: []string{}, PrettyName: "Debian"},
 		Family: FamilyDebian, Arch: "x86_64", Kernel: &Kernel{Running: "6.1"},
 		BootAppID: "b", UptimeSeconds: &up,
+		Containers: &Containers{Engine: "docker", Running: 3, Images: []string{"a:1"}, Volumes: 2, Networks: 4},
 	}
 	got := f.Counted()
 	want := f
 	want.BootAppID = ""
 	want.UptimeSeconds = nil
+	want.Containers = nil
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("Counted() mismatch (-want +got):\n%s", diff)
 	}
