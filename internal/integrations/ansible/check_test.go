@@ -359,3 +359,27 @@ func TestCheckTextNoForgottenHeaderWithoutHosts(t *testing.T) {
 		t.Error("header missing with a compared host")
 	}
 }
+
+// The network configuration and a package file that is missing are counted
+// under a reason with the count visible in the report, never forgotten; the
+// export and codify choose through the same comparison.
+func TestCheckCountsNetworkAndMissingFilesUnderReasons(t *testing.T) {
+	items := []v1alpha1.ObjectItem{
+		item("File", "/etc/netplan/50-cloud-init.yaml", map[string]any{"type": "file", "ownership": "none"}),
+		item("File", "/etc/apparmor.d/disable", map[string]any{"type": "missing", "ownership": "package", "packageModified": true}),
+	}
+	hc := CompareExplained("h", &v1alpha1.ObjectList{Target: "h", Items: items}, nil, nil, "", Explain{})
+	if hc.Counts.Forgotten != 0 {
+		t.Errorf("forgotten = %d: %+v", hc.Counts.Forgotten, hc.Objects)
+	}
+	got := map[string]int{}
+	for _, r := range hc.NotListed {
+		got[r.Reason] = r.Count
+	}
+	if got[reasonNetworkConfig] != 1 || got[reasonMissingPackageFile] != 1 {
+		t.Errorf("not listed = %+v", hc.NotListed)
+	}
+	if !strings.Contains(CheckText([]string{"a.yml"}, "", []HostCheck{hc}, nil, nil, nil, nil), reasonNetworkConfig) {
+		t.Error("the report does not show the counts")
+	}
+}
