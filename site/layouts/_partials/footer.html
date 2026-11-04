@@ -1,0 +1,47 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The site's footer: the mark, three columns of links, the theme switch
+and the copyright line.
+*/ -}}
+{{- $repo := site.Params.repository -}}
+{{- $cols := slice
+  (dict "title" "Docs" "links" (slice
+    (dict "name" "Getting started" "url" ("docs/getting-started/" | relURL))
+    (dict "name" "Guides" "url" ("docs/guides/" | relURL))
+    (dict "name" "Reference" "url" ("docs/reference/" | relURL))
+    (dict "name" "Commands" "url" ("docs/reference/cli/" | relURL))))
+  (dict "title" "Community" "links" (slice
+    (dict "name" "Discussions" "url" (printf "%s/discussions" $repo))
+    (dict "name" "Issues" "url" (printf "%s/issues" $repo))
+    (dict "name" "Contributing" "url" (printf "%s/blob/main/CONTRIBUTING.md" $repo))
+    (dict "name" "Blog" "url" ("blog/" | relURL))))
+  (dict "title" "Project" "links" (slice
+    (dict "name" "Source on GitHub" "url" $repo)
+    (dict "name" "Install" "url" ("install/" | relURL))
+    (dict "name" "Security" "url" ("security/" | relURL))
+    (dict "name" "Licence" "url" (printf "%s/blob/main/LICENSE" $repo))))
+-}}
+<footer class="lm-footer hextra-footer hx:print:bg-transparent">
+  <div class="lm-footer-inner hextra-max-footer-width">
+    <div class="lm-footer-brand">
+      <a class="lm-brand" href="{{ site.Home.RelPermalink }}">{{ partial "mark.html" 24 }}<span class="lm-wordmark">lemano</span></a>
+      <p>A history of your Linux servers, read over SSH.</p>
+      {{- if site.Params.theme.displayToggle | default true }}
+      <div class="lm-footer-switch">{{ partial "theme-toggle.html" }}</div>
+      {{- end }}
+    </div>
+    {{- range $cols }}
+    <nav class="lm-footer-col" aria-label="{{ .title }}">
+      <h2>{{ .title }}</h2>
+      <ul>
+        {{- range .links }}
+        <li><a href="{{ .url }}">{{ .name }}</a></li>
+        {{- end }}
+      </ul>
+    </nav>
+    {{- end }}
+  </div>
+  <div class="lm-footer-legal hextra-max-footer-width">{{ T "copyright" | markdownify }}</div>
+</footer>

@@ -1,70 +1,70 @@
 # Design of the website
 
-The home page shows Lemano the way it is used: in a terminal. The
-documentation pages keep the theme's own design, with Lemano's mark and
-accent colour only.
+The documentation pages keep the theme's own design with Lemano's mark,
+accent colour and footer. The home page is a page of its own,
+`layouts/home.html` with `assets/css/home.css`, loaded on the home page
+only.
 
 ## Mark and wordmark (temporary)
 
-`static/images/lemano-mark.svg`: three bars stacked, the newest
-generation on top at full strength and the older ones fainter. One colour
-(`#2e9e6c`), no gradient, readable at 16 px; it is also the favicon. The
-wordmark is "lemano" in lowercase, bold, set in the theme's font. Both
-are temporary until a designer makes the real ones.
-
-They appear in the navigation, the footer, the favicon and above the home
-page's main heading.
+`layouts/_partials/mark.html` (inline, takes the colour of its text) and
+`static/images/lemano-mark.svg` (the favicon): three bars stacked, the
+newest generation on top at full strength and the older ones fainter.
+One colour, no gradient, readable at 16 px. The wordmark is "lemano" in
+lowercase, extra bold, in the theme's font. Both are temporary until a
+designer makes the real ones. They appear in the navigation, the footer,
+the favicon and, large, beside the home page's headline.
 
 ## Colour
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `--night` | `#0f2219` | `#0f2219` | the hero, the Ansible band and the closing band |
-| `--band-1` | `#ffffff` | `#111312` | light bands |
-| `--band-2` | `#f1f5f3` | `#1a1d1b` | alternate light bands |
-| `--ink` / `--ink-2` | `#111816` / `#44514b` | `#e9efeb` / `#a5b4ad` | text |
-| `--green` | `#1f7a52` | `#4fd18f` | links on light bands |
-| `--green-hi` | `#4fd18f` | `#4fd18f` | the main action and links on dark bands |
-| `--term` | `#070c0a` | `#070c0a` | terminal background |
+The home page has three palettes, chosen with `params.home.palette`
+(`a`, `b` or `c`; `a` by default) until one is kept:
 
-In terminals: prompt and added lines `#6fdc9e`, changed `#f2bb5c`,
-removed `#ff8f80`, dim `#8a9a92`, text `#e3ebe6`. The documentation uses
-the theme's palette with the primary hue set to green (153°).
+| Palette | Hero | Accent |
+|---|---|---|
+| a | navy `#06111f` to `#0d2442` | blue `#3b82f6` |
+| b | charcoal `#121110` to `#24201b` | amber `#f5a623` |
+| c | black `#090909` to `#1b1b1b` | signal orange `#ff5c29` |
 
-No gradients, glows, glass or purple.
+The hero has two soft radial lights in the accent's hue on its base
+colour. No gradient text and no glow. The documentation's primary hue is
+blue (217°).
+
+Terminals are dark in both themes: text `#e6e9ef`, prompt and added
+lines `#7ee0a1`, changed `#f5c26b`, removed `#ff8f86`, dim `#8b95a5`.
 
 ## Type
 
-IBM Plex Sans for the home page's text and headings, IBM Plex Mono for
-its terminals, both from `static/fonts/` under the SIL Open Font License
-1.1. The documentation keeps the theme's fonts. Nothing is loaded from
-another server.
+The theme's font for text; IBM Plex Mono for terminals, from
+`static/fonts/` under the SIL Open Font License 1.1. Nothing is loaded
+from another server.
 
 ## Structure of the home page
 
-Full-width bands, alternating dark and light:
-
-1. Dark hero: the mark, a short headline, one line, a main action and a
-   distinct second one, and one large centred terminal, wide enough that
-   no line is cut.
-2. Each problem in its own band: a heading that starts with a verb, two
-   or three lines, and a real terminal beside it, sides alternating. A
-   terminal with long lines gets the full width under its text.
-3. Install steps, each beside its terminal.
-4. A short list of questions that open in place.
-5. A dark closing band with one action.
+1. Hero band: headline, one line, a filled main action and an outlined
+   second one, the mark large on the right, then one large centred
+   terminal with real output.
+2. A grid of nine short cards, each with one line icon from the theme's
+   set: what Lemano covers.
+3. Two sections of text beside a terminal, on alternating backgrounds.
+4. Install: three numbered cards, then the commands in terminals.
+5. Questions that open in place.
+6. A closing band in the hero's colours with one action.
+7. The footer: mark, one line, the theme switch, and three columns of
+   links (Docs, Community, Project).
 
 ## The terminal
 
-A dark panel with a title bar naming what runs, the prompt, the command
-and its output. The output is real, copied from Lemano's documentation
-and trimmed with `...` where lines are left out; never invented or edited.
-Lines keep Lemano's markers: `~` changed, `+` added, `-` removed.
-Commands can be copied with one click. On a phone a terminal scrolls
-sideways rather than wrapping.
+A dark panel with a title bar (three dots and what runs), the prompt,
+the command and its output, outlined and shadowed so that it stands out
+on any band. The output is real, copied from Lemano's documentation and
+trimmed with `...`; never invented or edited. Lines keep Lemano's
+markers: `~` changed, `+` added, `-` removed. Commands can be copied
+with one click. On a phone a terminal scrolls sideways rather than
+wrapping.
 
 ## Never
 
-Placeholder frames, badges above the main heading, rows of numbers,
-logos of other companies, testimonials, fade-in effects, emoji, numbers
-that were not measured, and claims the code does not make true.
+Placeholder frames, badges above the headline, rows of numbers, logos of
+other companies, testimonials, fade-in effects, emoji, numbers that were
+not measured, and claims the code does not make true.

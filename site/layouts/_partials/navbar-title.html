@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 The temporary mark and the "lemano" wordmark (see DESIGN.md).
 */ -}}
-<a class="lm-brand hx:flex hx:items-center hx:hover:opacity-75 hx:ltr:mr-auto hx:rtl:ml-auto" href="{{ site.Home.RelPermalink }}" aria-label="{{ site.Title }}, home">
-  <img class="hx:mr-2 hx:block" src="{{ "images/lemano-mark.svg" | relURL }}" alt="" height="22" width="22" />
+<a class="lm-brand hx:flex hx:items-center hx:gap-2 hx:hover:opacity-75 hx:ltr:mr-auto hx:rtl:ml-auto" href="{{ site.Home.RelPermalink }}" aria-label="{{ site.Title }}, home">
+  {{ partial "mark.html" 24 }}
   <span class="lm-wordmark hx:select-none">lemano</span>
 </a>

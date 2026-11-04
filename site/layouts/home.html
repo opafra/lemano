@@ -88,97 +88,113 @@ Created the key file at /home/you/.config/lemano/key (mode 0600)
 $ bin/lemano discover -f targets --accept-new-host-key
 TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
 web-01   changed   0            root        first discovery; pinned SHA256:Ax4w84I5lO17nCN4oIWc/AlyfILs0uECccTPrbBxq1Y` -}}
-<div class="lm-home">
+{{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
+{{- $icon := `height=1.15em class="hx:inline-block hx:align-middle"` -}}
+{{- $features := slice
+  (dict "icon" "server" "title" "Agentless, over SSH" "text" "One SSH session per pass sends a POSIX shell script on standard input. Nothing is installed on the server.")
+  (dict "icon" "clock" "title" "Numbered generations" "text" "Each state a pass finds is kept as a generation, written only when something changed, with the passes in between.")
+  (dict "icon" "shield-check" "title" "A history you can verify" "text" "Each generation records the hash of the one before it; `lemano verify` finds any change to the history.")
+  (dict "icon" "switch-horizontal" "title" "Field-level diffs" "text" "Any two generations compared field by field, with the lines of a file where its content is safe to show.")
+  (dict "icon" "user" "title" "Who changed it" "text" "Changes grouped by who made them, when the server's logs tell: package logs, sudo, auditd.")
+  (dict "icon" "clipboard-check" "title" "Check against Ansible" "text" "See what your playbooks would change, and what is on each host that no role manages.")
+  (dict "icon" "pencil-alt" "title" "Codify and export" "text" "Propose role edits that keep a change made by hand, or write a host as a ready-to-run Ansible project.")
+  (dict "icon" "reply" "title" "Revert, with a trial" "text" "Put files and kernel parameters back after you read the plan; access files run as a trial the server undoes unless you confirm.")
+  (dict "icon" "lock-closed" "title" "Encrypted, local store" "text" "One SQLite file on your machine; content encrypted with keys sealed by your key file; credentials are references.")
+-}}
+{{- $palette := site.Params.home.palette | default "a" -}}
+<div class="lm-home" data-palette="{{ $palette }}">
 
-  <section class="lm-band lm-band-night lm-hero">
-    <div class="lm-inner">
-      <img class="lm-hero-mark" src="{{ "images/lemano-mark.svg" | relURL }}" alt="" width="56" height="56" />
-      <h1 class="lm-h1">Know what changed on your Linux servers</h1>
-      <p class="lm-lead">Lemano reads your servers over SSH, with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
-      <p class="lm-actions">
-        <a class="lm-btn" href="#install">Build it from source</a>
-        <a class="lm-btn lm-btn-ghost" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
-      </p>
+  <section class="lm-hero" id="content">
+    <div class="lm-hero-inner">
+      <div class="lm-hero-text">
+        <h1>Know what changed on your Linux servers.</h1>
+        <p>Lemano reads your servers over SSH with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
+        <p class="lm-actions">
+          <a class="lm-btn lm-btn-primary" href="#install">{{ partial "utils/icon.html" (dict "name" "terminal" "attributes" $icon) }} Build it from source</a>
+          <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">{{ partial "utils/icon.html" (dict "name" "book-open" "attributes" $icon) }} Read the quick start</a>
+        </p>
+        <p class="lm-hero-note">Reading a server changes nothing in its configuration; only <code>lemano revert</code> writes.</p>
+      </div>
+      <div class="lm-hero-art" aria-hidden="true">{{ partial "mark.html" 220 }}</div>
+    </div>
+    <div class="lm-hero-shot">
       {{ partial "terminal.html" (dict "title" "a pass after someone renamed web-01" "text" $hero) }}
-      <p class="lm-note">Reading a server changes nothing in its configuration; only <code>lemano revert</code> writes.</p>
     </div>
   </section>
 
-  <section class="lm-band">
-    <div class="lm-inner lm-row">
-      <div class="lm-text">
-        <h2 class="lm-h2">Find out who changed a server</h2>
-        <p>Run a pass every hour from a timer. A generation is written only when something changed, and <code>lemano summary</code> says what changed since yesterday and, when the server's logs tell, who did it.</p>
+  <section class="lm-section">
+    <div class="lm-section-inner">
+      <h2 class="lm-title">Everything a server holds, on record</h2>
+      <p class="lm-subtitle">Packages, files, services, users, keys, sudo rules, cron jobs, firewall rules, kernel parameters and mounts, read on every pass.</p>
+      <div class="lm-grid">
+        {{- range $features }}
+        <div class="lm-card">
+          <h3>{{ partial "utils/icon.html" (dict "name" .icon "attributes" $icon) }} {{ .title }}</h3>
+          <p>{{ .text | markdownify }}</p>
+        </div>
+        {{- end }}
+      </div>
+    </div>
+  </section>
+
+  <section class="lm-section lm-section-alt">
+    <div class="lm-section-inner lm-split">
+      <div class="lm-split-text">
+        <h2>Find out who changed a server</h2>
+        <p>Run a pass every hour from a timer. <code>lemano summary</code> says what changed since yesterday and, when the server's logs tell, who did it.</p>
         <p><a class="lm-more" href="{{ relURL "docs/guides/daily-summary/" }}">Seeing what changed every day</a></p>
       </div>
       {{ partial "terminal.html" (dict "title" "the morning after" "text" $summary) }}
     </div>
   </section>
 
-  <section class="lm-band lm-band-night lm-wide">
-    <div class="lm-inner">
-      <div class="lm-text">
-        <h2 class="lm-h2">See what no playbook manages</h2>
-        <p><code>lemano ansible check</code> runs your playbooks in check mode and compares them with what each host holds now: what drifted and who changed it, what is missing, and what is on the host that no role manages.</p>
-        <p><a class="lm-more" href="{{ relURL "docs/guides/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
-      </div>
-      {{ partial "terminal.html" (dict "title" "a check against the playbooks" "text" $check) }}
-    </div>
-  </section>
-
-  <section class="lm-band lm-band-2">
-    <div class="lm-inner lm-row lm-row-flip">
-      <div class="lm-text">
-        <h2 class="lm-h2">Put a file back, after you read the plan</h2>
+  <section class="lm-section">
+    <div class="lm-section-inner lm-split lm-split-flip">
+      <div class="lm-split-text">
+        <h2>Put a file back, after you read the plan</h2>
         <p><code>lemano revert</code> reads the server again, shows what it will change and asks. Just before each write the server checks the file still matches the preview; a file edited in between is refused.</p>
-        <p>Reverts of sshd, sudoers, PAM or firewall files run as a trial that the server undoes by itself unless you confirm after a fresh login.</p>
         <p><a class="lm-more" href="{{ relURL "docs/reference/revert/" }}">How a revert works</a></p>
       </div>
       {{ partial "terminal.html" (dict "title" "putting /etc/hosts back" "text" $revert) }}
     </div>
   </section>
 
-  <section class="lm-band" id="install">
-    <div class="lm-inner">
-      <div class="lm-center">
-        <h2 class="lm-h2">Read your first server</h2>
-        <p>There is no release yet: build from source with Go 1.27.3 or later.</p>
+  <section class="lm-section lm-section-alt" id="install">
+    <div class="lm-section-inner">
+      <h2 class="lm-title">Read your first server</h2>
+      <p class="lm-subtitle">There is no release yet: build from source with Go 1.27.3 or later.</p>
+      <div class="lm-grid lm-grid-3">
+        <div class="lm-card">
+          <h3><span class="lm-step">1</span> Build</h3>
+          <p>Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</p>
+        </div>
+        <div class="lm-card">
+          <h3><span class="lm-step">2</span> Describe a server</h3>
+          <p>A target file names the host, the user and a key file; the key is never copied into the store. See <a href="{{ relURL "docs/reference/targets/" }}">target files</a>.</p>
+        </div>
+        <div class="lm-card">
+          <h3><span class="lm-step">3</span> Read it</h3>
+          <p>Create the store and its key, then run the first pass. It pins the host key; a changed key is always refused.</p>
+        </div>
       </div>
-      <ol class="lm-steps">
-        <li>
-          <div><h3>Build</h3>
-          <p>Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</p></div>
-          {{ partial "terminal.html" (dict "title" "build" "text" $build) }}
-        </li>
-        <li>
-          <div><h3>Describe a server</h3>
-          <p>The credential names a key file; it is never copied into the store.</p></div>
-          {{ partial "terminal.html" (dict "title" "targets/web-01.yaml" "text" $target) }}
-        </li>
-        <li>
-          <div><h3>Read it</h3>
-          <p>Create the store and its key, then run the first pass. It pins the host key; a changed key is always refused.</p></div>
-          {{ partial "terminal.html" (dict "title" "first discovery" "text" $first) }}
-        </li>
-      </ol>
+      <div class="lm-install-shot">
+        {{ partial "terminal.html" (dict "title" "build" "text" $build) }}
+        {{ partial "terminal.html" (dict "title" "first discovery" "text" $first) }}
+      </div>
     </div>
   </section>
 
-  <section class="lm-band lm-band-2">
-    <div class="lm-inner">
-      <h2 class="lm-h2 lm-center">Questions</h2>
+  <section class="lm-section">
+    <div class="lm-section-inner lm-narrow">
+      <h2 class="lm-title">Questions</h2>
       <div class="lm-faq">
-        <details>
-          <summary>What does it read?</summary>
-          <p>Packages, configuration files, services, users and groups, SSH authorized keys, sudo rules, cron jobs, firewall rules, kernel parameters and mounts, with facts such as the operating system, the kernel and pending updates. Each pass opens one SSH session and sends a POSIX <code>sh</code> script on standard input.</p>
-        </details>
         <details>
           <summary>What does it write on my servers?</summary>
           <p>Reading a server changes nothing in its configuration; only <code>lemano revert</code> writes, and only the files and kernel parameters you revert. On Red Hat family servers, pending updates are counted with <code>dnf -C</code> run as an ordinary account, which keeps a small folder of its own in <code>/var/tmp</code>.</p>
         </details>
         <details>
           <summary>Where does the data live, and what about secrets?</summary>
-          <p>In one SQLite file on the machine that runs Lemano. File content is encrypted with keys sealed by your key file or passphrase, and each generation records the hash of the one before it, so <code>lemano verify</code> finds any change to the history. Target files hold references to credentials, never their values, and the server's raw machine ID and boot ID are never stored.</p>
+          <p>In one SQLite file on the machine that runs Lemano. File content is encrypted with keys sealed by your key file or passphrase. Target files hold references to credentials, never their values, and the server's raw machine ID and boot ID are never stored.</p>
         </details>
         <details>
           <summary>Which systems?</summary>
@@ -192,11 +208,11 @@ web-01   changed   0            root        first discovery; pinned SHA256:Ax4w8
     </div>
   </section>
 
-  <section class="lm-band lm-band-night lm-end">
-    <div class="lm-inner">
-      <h2 class="lm-h2">Start with one server</h2>
+  <section class="lm-closing">
+    <div class="lm-section-inner">
+      <h2>Start with one server</h2>
       <p>Build Lemano, point it at a server you know, and change something by hand.</p>
-      <p class="lm-actions"><a class="lm-btn" href="{{ relURL "docs/getting-started/" }}">Follow the quick start</a></p>
+      <p class="lm-actions"><a class="lm-btn lm-btn-primary" href="{{ relURL "docs/getting-started/" }}">{{ partial "utils/icon.html" (dict "name" "book-open" "attributes" $icon) }} Follow the quick start</a></p>
     </div>
   </section>
 

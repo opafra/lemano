@@ -2,24 +2,61 @@
  * SPDX-FileCopyrightText: The Lemano Authors
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Every page: the theme's look with Lemano's accent colour and wordmark.
- * The home page's own design is in home.css (see site/DESIGN.md).
+ * Every page: the theme's look with Lemano's accent colour, the mark and
+ * the footer. The home page's own design is in home.css (see
+ * site/DESIGN.md).
  */
 
 :root {
-  --primary-hue: 153deg;
-  --primary-saturation: 55%;
-  --primary-lightness: 40%;
+  --primary-hue: 217deg;
+  --primary-saturation: 80%;
+  --primary-lightness: 50%;
 }
 
 .dark {
-  --primary-hue: 153deg;
-  --primary-saturation: 50%;
-  --primary-lightness: 55%;
+  --primary-hue: 214deg;
+  --primary-saturation: 90%;
+  --primary-lightness: 62%;
 }
 
-.lm-wordmark {
-  font-size: 1.2rem;
-  font-weight: 700;
-  letter-spacing: -0.03em;
+.lm-brand { display: inline-flex; align-items: center; gap: 0.5rem; }
+.lm-mark { color: #2f6fde; flex: none; }
+.dark .lm-mark { color: #6a9cf5; }
+.lm-wordmark { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.04em; }
+
+/* Footer */
+.lm-footer {
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  background: #f6f7f9;
+  color: #4b5563;
+  font-size: 0.9rem;
+}
+.dark .lm-footer { border-color: rgba(255, 255, 255, 0.08); background: #0e0f12; color: #9aa3b2; }
+.lm-footer-inner {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, 1fr);
+  gap: 2rem;
+  margin: 0 auto;
+  padding: 3.5rem max(env(safe-area-inset-right), 1.5rem) 2rem max(env(safe-area-inset-left), 1.5rem);
+}
+.lm-footer-brand p { margin: 0.75rem 0 1rem; max-width: 22rem; }
+.lm-footer .lm-wordmark { color: #111827; }
+.dark .lm-footer .lm-wordmark { color: #f3f4f6; }
+.lm-footer-col h2 { margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; color: #111827; }
+.dark .lm-footer-col h2 { color: #f3f4f6; }
+.lm-footer-col ul { margin: 0; padding: 0; list-style: none; }
+.lm-footer-col li { margin: 0 0 0.5rem; }
+.lm-footer-col a:hover { color: #111827; text-decoration: underline; }
+.dark .lm-footer-col a:hover { color: #f3f4f6; }
+.lm-footer-legal {
+  margin: 0 auto;
+  padding: 1.25rem max(env(safe-area-inset-right), 1.5rem) calc(1.5rem + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 1.5rem);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  font-size: 0.78rem;
+}
+.dark .lm-footer-legal { border-color: rgba(255, 255, 255, 0.06); }
+.lm-footer-legal a { text-decoration: underline; }
+@media (max-width: 767px) {
+  .lm-footer-inner { grid-template-columns: repeat(2, 1fr); }
+  .lm-footer-brand { grid-column: 1 / -1; }
 }
