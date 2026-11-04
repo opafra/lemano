@@ -8,8 +8,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
