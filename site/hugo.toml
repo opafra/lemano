@@ -101,6 +101,11 @@ enableGitInfo = false
   repository = "https://github.com/opafra/lemano"
   displayUpdatedDate = false
 
+  # The home page's palette: a (navy, blue), b (charcoal, amber) or
+  # c (black, orange); see DESIGN.md.
+  [params.home]
+    palette = "a"
+
   [params.navbar]
     # The mark and wordmark come from layouts/_partials/navbar-title.html.
     displayTitle = true

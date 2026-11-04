@@ -48,6 +48,7 @@
   --accent-text: var(--accent-text-dark);
 }
 
+.lm-home[data-palette="a"] { --term: #111b2c; --term-bar: #1b273b; }
 .lm-home[data-palette="b"] { --term: #1b1916; --term-bar: #26231f; }
 .lm-home[data-palette="c"] { --term: #151515; --term-bar: #222222; }
 .lm-hero-art .lm-mark { color: var(--hero-accent); }
