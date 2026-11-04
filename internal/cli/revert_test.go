@@ -368,7 +368,7 @@ func TestRevertPlanTextFilteredHeader(t *testing.T) {
 func TestRevertTrialMessagesMatchTheHost(t *testing.T) {
 	expires := time.Date(2026, 10, 27, 15, 0, 0, 0, time.UTC)
 	run := func(mod func(*v1alpha1.TrialStatus)) (int, string, string) {
-		c := &fakeClient{t: t, revert: func(ctx context.Context, _ v1alpha1.RevertRequest, p client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+		c := &fakeClient{t: t, revert: func(_ context.Context, _ v1alpha1.RevertRequest, _ client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
 			plan := samplePlan()
 			plan.Trial = &v1alpha1.TrialPlan{Window: "5m0s"}
 			seq := int64(6)
