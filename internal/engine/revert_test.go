@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/canonical"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
@@ -505,5 +506,48 @@ func TestRevertCreatedFileContentFollowsTheDiffRules(t *testing.T) {
 	all := h.revert(t, v1alpha1.RevertRequest{To: 0, DryRun: true, Content: v1alpha1.ContentAll}, &prompts{}).Plan
 	if c := change(t, all, "File//etc/app/closed.conf"); c.Content == nil || !strings.Contains(c.Content.Unified, "+token=first-secret") {
 		t.Errorf("closed.conf with all content = %+v, want its lines", c.Content)
+	}
+}
+
+// Naming something that is not a file or a kernel parameter is refused
+// with the kind named and what the command covers.
+func TestRevertNameOfAnotherKind(t *testing.T) {
+	in := planInput{
+		n:    store.Generation{Seq: 3, Objects: map[string]canonical.Digest{"Package/tree": {}}},
+		live: map[string]canonical.Digest{"Service/tree": {}},
+	}
+	err := notRevertableErr(in, "tree", "a file")
+	for _, want := range []string{"Package or Service object", "not a file", "files and kernel parameters only", "packages, users, groups, services, firewall rules and mounts are not reverted"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want one saying %q", err, want)
+		}
+	}
+	err = notRevertableErr(in, "/usr/bin/tree", "a file")
+	for _, want := range []string{"neither generation 3 nor the live host has a file /usr/bin/tree", "files and kernel parameters only", "packages, users"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want one saying %q", err, want)
+		}
+	}
+}
+
+// Paths and keys are a filter: only those are considered, and with
+// --delete-added only the added files among the named paths are deleted.
+func TestRevertFilterNarrows(t *testing.T) {
+	h, _ := setupChanged(t)
+	whole := h.revert(t, v1alpha1.RevertRequest{To: 0, DryRun: true, DeleteAdded: true}, &prompts{}).Plan
+	if whole.Filtered {
+		t.Error("a revert of everything is marked as filtered")
+	}
+	if c := change(t, whole, "File//etc/added.conf"); c.Skip != "" {
+		t.Errorf("added.conf = %+v, want it to be deleted by --delete-added", c)
+	}
+
+	byPath := h.revert(t, v1alpha1.RevertRequest{To: 0, DryRun: true, DeleteAdded: true, Paths: []string{"/etc/hosts"}}, &prompts{}).Plan
+	if !byPath.Filtered || len(byPath.Changes) != 1 || byPath.Changes[0].ID != "File//etc/hosts" {
+		t.Errorf("a named path: filtered %v, changes %+v, want /etc/hosts alone", byPath.Filtered, byPath.Changes)
+	}
+	added := h.revert(t, v1alpha1.RevertRequest{To: 0, DryRun: true, DeleteAdded: true, Paths: []string{"/etc/added.conf"}}, &prompts{}).Plan
+	if len(added.Changes) != 1 || added.Changes[0].Op != v1alpha1.OpDelete || added.Changes[0].Skip != "" {
+		t.Errorf("a named added file: %+v, want it deleted and nothing else", added.Changes)
 	}
 }

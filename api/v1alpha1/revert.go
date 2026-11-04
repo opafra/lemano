@@ -238,6 +238,9 @@ type RevertPlan struct {
 	Live int64 `json:"live"`
 	// Privilege is what the writes run as: root or user.
 	Privilege string `json:"privilege"`
+	// Filtered is set when the request named paths or kernel parameters:
+	// only those were considered, and nothing else was looked at.
+	Filtered bool `json:"filtered,omitempty"`
 	// Changes are the files, then the kernel parameters, then the
 	// reloads.
 	Changes []RevertChange `json:"changes"`

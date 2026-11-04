@@ -91,6 +91,7 @@ func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, err
 	}
 	pl := &planner{e: e, in: in, plan: p, records: map[string]map[string]any{}}
 	whole := len(in.req.Paths) == 0 && len(in.req.SysctlKeys) == 0
+	p.api.Filtered = !whole
 
 	var paths, keys []string
 	if whole {
@@ -104,7 +105,7 @@ func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, err
 		for _, raw := range in.req.Paths {
 			if _, inN := in.n.Objects[objectKey(fileKind, raw)]; !inN {
 				if _, inLive := in.live[objectKey(fileKind, raw)]; !inLive {
-					return nil, invalidf("neither generation %d nor the live host has a file %s that Lemano reads", in.n.Seq, raw)
+					return nil, notRevertableErr(in, raw, "a file")
 				}
 			}
 			paths = append(paths, raw)
@@ -113,7 +114,7 @@ func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, err
 			_, inN := in.n.Objects[objectKey(sysctlKind, key)]
 			_, inLive := in.live[objectKey(sysctlKind, key)]
 			if !inN && !inLive {
-				return nil, invalidf("neither generation %d nor the live host has the kernel parameter %s", in.n.Seq, key)
+				return nil, notRevertableErr(in, key, "the kernel parameter")
 			}
 			keys = append(keys, key)
 		}
@@ -171,6 +172,30 @@ func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, err
 	}
 	p.api.NotReverted = nr
 	return p, nil
+}
+
+// notRevertableErr explains why a path or key named in a request cannot be
+// reverted. This command reverts files and kernel parameters only: when
+// the name is that of an object of another kind, the answer names the
+// kind; in every case it says what the command covers.
+func notRevertableErr(in planInput, name, what string) error {
+	var kinds []string
+	for _, objs := range []map[string]canonical.Digest{in.n.Objects, in.live} {
+		for key := range objs {
+			kind, id, _ := strings.Cut(key, "/")
+			if id == name && kind != fileKind && kind != sysctlKind && !slices.Contains(kinds, kind) {
+				kinds = append(kinds, kind)
+			}
+		}
+	}
+	slices.Sort(kinds)
+	const covers = "this command reverts files and kernel parameters only; " +
+		"packages, users, groups, services, firewall rules and mounts are not reverted"
+	if len(kinds) > 0 {
+		return invalidf("%s is a %s object, not %s: %s", name, strings.Join(kinds, " or "), what, covers)
+	}
+	return invalidf("neither generation %d nor the live host has %s %s that Lemano reads; %s",
+		in.n.Seq, what, name, covers)
 }
 
 // planner holds what planning reads, records by object hash included.

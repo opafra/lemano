@@ -46,10 +46,13 @@ func (a *app) revertCommand() *cobra.Command {
 generation SEQ recorded them. This is the only command that writes on a
 server; discover, diff and the others only read.
 
-With paths or --sysctl keys, only those are reverted; with neither, every
-file and kernel parameter that differs between generation SEQ and the live
-host. Other kinds (packages, services, users, ...) are not reverted in this
-version: the preview lists those that differ.
+With paths or --sysctl keys, only those are reverted and nothing else is
+considered (they are a filter, and so for --delete-added: it deletes only
+the added files among the paths you named); with neither, every file and
+kernel parameter that differs between generation SEQ and the live host.
+Other kinds (packages, users, groups, services, firewall rules, mounts, ...)
+are not reverted by this command: the preview lists those that differ, and
+a name that is not a file or a kernel parameter is refused with that said.
 
 The revert takes the target's lock and runs a fresh pass, recorded as
 discover records it: the preview is the difference between that live state
@@ -227,7 +230,7 @@ text output, at a terminal.`,
 	f.Int64Var(&to, "to", 0, "the generation to go back to (required)")
 	f.StringVarP(&req.Filename, "filename", "f", "", "target file or directory of target files (default the current directory)")
 	f.StringArrayVar(&req.SysctlKeys, "sysctl", nil, "a kernel parameter to revert, live and at boot (repeatable)")
-	f.BoolVar(&req.DeleteAdded, "delete-added", false, "delete the files that the generation did not have")
+	f.BoolVar(&req.DeleteAdded, "delete-added", false, "delete the files that the generation did not have (only among the named paths, if any)")
 	f.BoolVar(&req.DryRun, "dry-run", false, "show the preview and write nothing")
 	f.BoolVar(&autoApprove, "auto-approve", false, "write without asking, whatever plan the run builds")
 	f.StringVar(&expectPlan, "expect-plan", "", "approve the plan with this digest, as a preview printed it: write only if the plan is unchanged")
@@ -443,6 +446,9 @@ func changeName(c v1alpha1.RevertChange) string {
 // the kinds not reverted, the trial.
 func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 	_, _ = fmt.Fprintf(out, "%s: revert to generation %d (live state read just now, generation %d)\n", p.Target, p.To, p.Live)
+	if p.Filtered {
+		_, _ = fmt.Fprintln(out, "Only the paths and keys you named are considered.")
+	}
 	var fileChanges, sysctls, reloads []v1alpha1.RevertChange
 	for _, c := range p.Changes {
 		switch {
@@ -522,7 +528,7 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 		}
 	}
 	if len(p.NotReverted) > 0 || len(p.KindsNotRead) > 0 {
-		_, _ = fmt.Fprintln(out, "\nNot reverted in this version:")
+		_, _ = fmt.Fprintln(out, "\nOther kinds that differ, not reverted by this command:")
 		for _, k := range p.NotReverted {
 			_, _ = fmt.Fprintf(out, "  %s: %d added, %d removed, %d changed since generation %d\n", k.Kind, k.Added, k.Removed, k.Changed, p.To)
 		}

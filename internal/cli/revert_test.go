@@ -146,7 +146,7 @@ func TestRevertPreview(t *testing.T) {
 		"  ~ /etc/app/secret.conf\n      ~ status.mode: \"0640\" -> \"0600\"\n      ~ content changes (not shown: the file may hold secrets, it is not world-readable)\n",
 		"  ! /etc/added.conf: not reverted: added since that generation; kept (delete it with --delete-added)\n",
 		"      ~ live: \"1\" -> \"0\" (set with sysctl -w)\n      ~ at boot: \"1\" -> \"0\" (by reverting /etc/sysctl.d/90-forward.conf)\n",
-		"Not reverted in this version:\n  Package: 0 added, 0 removed, 2 changed since generation 3\n",
+		"Other kinds that differ, not reverted by this command:\n  Package: 0 added, 0 removed, 2 changed since generation 3\n",
 		"Plan: 3 to revert, 1 not reverted, as root.\nPlan digest: " + samplePlanDigest + "\n",
 		"Dry run: nothing was written.\n",
 	} {
@@ -346,5 +346,19 @@ func TestRevertExpectPlanTrialNeedsConfirmation(t *testing.T) {
 	code, _, stderr := runInput(t, trial, "", false, "revert", "web-07", "--to", "3", "--expect-plan", samplePlanDigest)
 	if code != ExitUsage || !strings.Contains(stderr, "--auto-confirm") {
 		t.Errorf("exit %d, %s", code, stderr)
+	}
+}
+
+// A filtered plan says so in its header.
+func TestRevertPlanTextFilteredHeader(t *testing.T) {
+	var b strings.Builder
+	printRevertPlan(&b, &v1alpha1.RevertPlan{Target: "web-07", To: 3, Live: 5, Privilege: "root", Filtered: true, Changes: []v1alpha1.RevertChange{}})
+	if !strings.Contains(b.String(), "Only the paths and keys you named are considered.\n") {
+		t.Errorf("the header lacks the filter line:\n%s", b.String())
+	}
+	b.Reset()
+	printRevertPlan(&b, &v1alpha1.RevertPlan{Target: "web-07", To: 3, Live: 5, Privilege: "root", Changes: []v1alpha1.RevertChange{}})
+	if strings.Contains(b.String(), "Only the paths") {
+		t.Errorf("an unfiltered plan has the filter line:\n%s", b.String())
 	}
 }
