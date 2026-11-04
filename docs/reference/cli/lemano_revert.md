@@ -9,10 +9,13 @@ Put the files and kernel parameters (sysctl) of a target back to how
 generation SEQ recorded them. This is the only command that writes on a
 server; discover, diff and the others only read.
 
-With paths or --sysctl keys, only those are reverted; with neither, every
-file and kernel parameter that differs between generation SEQ and the live
-host. Other kinds (packages, services, users, ...) are not reverted in this
-version: the preview lists those that differ.
+With paths or --sysctl keys, only those are reverted and nothing else is
+considered (they are a filter, and so for --delete-added: it deletes only
+the added files among the paths you named); with neither, every file and
+kernel parameter that differs between generation SEQ and the live host.
+Other kinds (packages, users, groups, services, firewall rules, mounts, ...)
+are not reverted by this command: the preview lists those that differ, and
+a name that is not a file or a kernel parameter is refused with that said.
 
 The revert takes the target's lock and runs a fresh pass, recorded as
 discover records it: the preview is the difference between that live state
@@ -77,7 +80,7 @@ configuration, sudoers, /etc/pam.d, /etc/security, firewall rules,
 authorized_keys, /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow,
 /etc/nsswitch.conf, /etc/hosts.allow, /etc/hosts.deny) runs as a trial, as
 does any revert with --trial: before writing, the host keeps a copy of
-each file and a timer that puts them back when the window ends (10m by
+each file and a timer that puts them back when the window ends (5m by
 default, 1m to 60m). After the write Lemano logs in again over a new
 connection (tried again for up to 20s while sshd reloads); if that works
 it asks "Keep these changes? Only 'yes' will be accepted."
@@ -131,7 +134,7 @@ lemano revert web-07 --to 12 --delete-added --auto-approve --no-trial
 |---|---|---|---|
 | `--auto-approve` |  |  | write without asking, whatever plan the run builds |
 | `--auto-confirm` |  |  | keep a trial's changes once the fresh login worked, without asking |
-| `--delete-added` |  |  | delete the files that the generation did not have |
+| `--delete-added` |  |  | delete the files that the generation did not have (only among the named paths, if any) |
 | `--dry-run` |  |  | show the preview and write nothing |
 | `--expect-plan` | string |  | approve the plan with this digest, as a preview printed it: write only if the plan is unchanged |
 | `-f`, `--filename` | string |  | target file or directory of target files (default the current directory) |
@@ -142,7 +145,7 @@ lemano revert web-07 --to 12 --delete-added --auto-approve --no-trial
 | `--show-secrets` |  |  | also show the content of files that only some users can read or that look like they hold secrets |
 | `--sysctl` | stringArray |  | a kernel parameter to revert, live and at boot (repeatable) |
 | `--to` | int64 | `0` | the generation to go back to (required) |
-| `--trial` | string |  | write as a trial that the host undoes after DURATION unless confirmed (default 10m, from 1m to 60m) |
+| `--trial` | string |  | write as a trial that the host undoes after DURATION unless confirmed (default 5m, from 1m to 60m) |
 
 ## Flags inherited from parent commands
 

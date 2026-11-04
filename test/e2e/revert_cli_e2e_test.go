@@ -594,7 +594,9 @@ func TestRevertCLISSHUnitDropIn(t *testing.T) {
 	r.discover()
 	start := time.Now()
 	out = r.revert(3, m, moved, "--trial=1m", "--auto-approve", "--auto-confirm")
-	if !strings.Contains(out.Stdout, "The fresh login after the write failed") || !strings.Contains(out.Stdout, "undone at once") {
+	// The host sees that the server moved off the target's port and undoes the
+	// change itself, before any login is tried.
+	if !strings.Contains(out.Stdout, "and undid the changes at once") {
 		t.Errorf("(b) revert output:\n%s\n%s", out.Stdout, out.Stderr)
 	}
 	deadline := start.Add(2 * time.Minute)
@@ -643,15 +645,15 @@ func TestRevertCLISSHSocketDropIn(t *testing.T) {
 	start := time.Now()
 	out := r.revert(3, m, moved, "--trial=1m", "--auto-approve", "--auto-confirm")
 	t.Logf("revert output:\n%s\n%s", out.Stdout, out.Stderr)
-	if !strings.Contains(out.Stdout, "undone at once") {
-		t.Errorf("the output does not say the change was undone at once:\n%s", out.Stdout)
+	if !strings.Contains(out.Stdout, "and undid the changes at once") {
+		t.Errorf("the output does not say the change was undone by the host at once:\n%s", out.Stdout)
 	}
-	if strings.Contains(out.Stdout, "could not be undone at once") {
+	if strings.Contains(out.Stdout, "The fresh login after the write failed") {
 		t.Errorf("the output claims the undo failed:\n%s", out.Stdout)
 	}
 	// SSH answers on the target's port again within seconds, not at the
 	// end of the window.
-	deadline := start.Add(40 * time.Second)
+	deadline := start.Add(30 * time.Second)
 	for {
 		got, err := h.rootCtx(t.Context(), "test -e "+moved+" && echo present || echo absent")
 		if err == nil && strings.TrimSpace(got) == "absent" {

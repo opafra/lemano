@@ -21,10 +21,17 @@ a server; every other command only reads.
 | Paths | those files only |
 | `--sysctl KEY` | that parameter's live value, and the files that set it at boot |
 
-Only regular files and kernel parameters are reverted in this version.
-The preview lists the other kinds that differ (packages, services, users,
-...) under "Not reverted in this version", and directories and symbolic
-links as not reverted; nothing is ignored without a word.
+Paths and `--sysctl` keys are a filter: only those are considered, and
+nothing else is looked at. `--delete-added` then deletes only the added
+files among the paths you named. The plan says so in its header ("Only the
+paths and keys you named are considered").
+
+This command reverts regular files and kernel parameters only. A name that
+is not one of them (a package, a user, a service) is refused with its kind
+named. The preview lists the other kinds that differ (packages, users,
+groups, services, firewall rules, mounts) under "Other kinds that differ,
+not reverted by this command", and directories and symbolic links as not
+reverted; nothing is ignored without a word.
 
 For each file:
 
@@ -182,21 +189,28 @@ below, firewall rule files (`/etc/nftables.conf`, `/etc/ufw`,
    (`systemd-run`, or `at` without systemd) that runs the script when the
    window ends: 5 minutes by default, from 1 to 60 minutes. With neither,
    the trial is refused and nothing is written.
-2. After writing, Lemano opens a **new connection**, a fresh login through
+2. When the revert restarts the SSH server (a file that decides where it
+   listens), the server checks, on the host, that it listens on the port
+   (and the IP address) the target connects to, provided it listened there
+   before. If not, the host undoes the trial at once, restoring the files
+   and restarting the server as the write did, without waiting for a login
+   that cannot happen. A target reached through a jump host or a proxy
+   command is not checked this way.
+3. After writing, Lemano opens a **new connection**, a fresh login through
    the same route (jump hosts, proxy command), and runs a command with the
    same privilege. A change that cut access is caught here. A connection
    refused or cut (sshd refuses connections for a moment while it
    reloads) is tried again for up to 20 seconds; a refused login is not.
-3. If the login works, it asks: `Keep these changes? Only 'yes' will be
+4. If the login works, it asks: `Keep these changes? Only 'yes' will be
    accepted.` (`--auto-confirm` answers yes once the login worked). On yes,
    the server stops the timer and removes the folder, and the generation
    records how it was kept (`typed` or `auto-confirm`).
-4. On any other answer, the change is undone at once through the fresh
+5. On any other answer, the change is undone at once through the fresh
    connection. When the fresh login failed, it is undone at once through
    the connection that wrote, which sshd keeps open. The undo checks
    sshd's configuration and sudoers before any reload, and removes the
    folder; the outcome `undone` is recorded.
-5. When neither connection works, the server's timer undoes the change
+6. When neither connection works, the server's timer undoes the change
    when the window ends, and the next pass after it records the outcome.
 
 A write that changed nothing (every file changed since the preview, for
