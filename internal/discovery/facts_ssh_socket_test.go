@@ -22,6 +22,7 @@ func TestFactsSSHSocket(t *testing.T) {
 		{"several ports, both families", "ssh.socket", "Listen=0.0.0.0:2200 (Stream)\nListen=[::]:2200 (Stream)\nListen=0.0.0.0:2201 (Stream)\n", "permitrootlogin no\nlistenaddress 0.0.0.0:2200\nport 2200\nlistenaddress [::]:2200\nlistenaddress 0.0.0.0:2201\nport 2201"},
 		{"an address with a port", "sshd.socket", "Listen=10.0.0.5:2222 (Stream)\n", "permitrootlogin no\nlistenaddress 10.0.0.5:2222\nport 2222"},
 		{"other kinds of listener are ignored", "ssh.socket", "Listen=/run/ssh.sock (Stream)\nListen=[::]:2222 (Datagram)\nListen=[::]:2223 (Stream)\n", "permitrootlogin no\nlistenaddress [::]:2223\nport 2223"},
+		{"a reset, then both families on one port", "ssh.socket", "Listen=0.0.0.0:24713 (Stream)\nListen=[::]:24713 (Stream)\n", "permitrootlogin no\nlistenaddress 0.0.0.0:24713\nport 24713\nlistenaddress [::]:24713"},
 		{"the socket is not active", "", "Listen=[::]:2222 (Stream)\n", plain},
 		{"the socket holds nothing usable", "ssh.socket", "", plain},
 	}
@@ -61,5 +62,28 @@ esac`
 				t.Errorf("ssh.effective = %q, want %q", g, want)
 			}
 		})
+	}
+}
+
+// TestFactsContainerEngineWithoutNetworks: a container engine that has
+// only its default networks makes the count of the others zero, and the
+// command that counts them then exits with a failure. That must not stop
+// the step: every fact after the container read, the SSH settings
+// included, is still reported.
+func TestFactsContainerEngineWithoutNetworks(t *testing.T) {
+	const docker = `case "$1" in
+info) echo inactive ;;
+network) printf 'bridge\nhost\nnone\n' ;;
+esac`
+	const sshd = `printf 'port 22\npermitrootlogin no\n'`
+	got := runFactsStep(t, stepEnv{Tools: map[string]string{"docker": docker, "sshd": sshd, "id": "echo 0"}})
+	if g, want := got.Values["containers"], "docker\t0\t0\t0\t0\t\t"; g != want {
+		t.Errorf("containers = %q, want %q", g, want)
+	}
+	if got.Values[FactSSHEffective] != "port 22\npermitrootlogin no" {
+		t.Errorf("ssh.effective = %q, not reported after the container read", got.Values[FactSSHEffective])
+	}
+	if got.Values[FactSSHPermitRootLogin] != "no" {
+		t.Errorf("ssh.permitRootLogin = %q", got.Values[FactSSHPermitRootLogin])
 	}
 }
