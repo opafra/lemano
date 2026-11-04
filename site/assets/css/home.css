@@ -98,7 +98,7 @@
   box-shadow: inset 0 0 0 1px #3b5148;
 }
 .lm-btn-ghost:hover { background: var(--night-2); }
-.lm-hero .lm-term { max-width: 1040px; margin: 64px auto 0; text-align: left; }
+.lm-hero .lm-term { max-width: 1100px; margin: 64px auto 0; text-align: left; }
 .lm-note { margin: 20px auto 0; color: var(--night-ink-2); font-size: 0.95rem; }
 .lm-note code { color: var(--night-ink); }
 
@@ -162,7 +162,7 @@
   line-height: 1.65;
   background: transparent;
 }
-.lm-hero .lm-term-body { font-size: 0.9rem; padding: 22px 26px 26px; }
+.lm-hero .lm-term-body { font-size: 0.98rem; padding: 24px 28px 28px; }
 .lm-term-body code { font-size: inherit; background: none; padding: 0; color: inherit; }
 .lm-cmd { color: #ffffff; font-weight: 600; }
 .lm-prompt { color: var(--term-add); user-select: none; }
