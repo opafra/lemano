@@ -631,12 +631,20 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			default:
 				tasks = append(tasks, setState)
 			}
-			if role != roleSSHServer && hasState {
+			switch {
+			case role == roleSSHServer || notify == "":
+			case hasState:
 				// Only what the export records as running: restarting a
 				// stopped service would start it.
 				handlers = append(handlers, omap{{"name", notify},
 					{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}},
 					{"when", "(" + role + "_state | default('')) == 'started'"}})
+			default:
+				// A unit that is only enabled is never restarted, but the
+				// tasks that write its files still notify: systemd must read
+				// the new unit before its next start.
+				handlers = append(handlers, omap{{"name", notify},
+					{"ansible.builtin.systemd_service", omap{{"daemon_reload", true}}}})
 			}
 		}
 		if ref, ok := listRef["sysctl_files"]; ok && sysctlNotify {

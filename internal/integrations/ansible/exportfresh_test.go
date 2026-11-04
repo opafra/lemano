@@ -342,6 +342,57 @@ func TestExportEnabledNotRunningKeepsNoState(t *testing.T) {
 	if !strings.Contains(all, "once_enabled: true") {
 		t.Errorf("the unit is not kept enabled:\n%s", all)
 	}
+	if strings.Contains(all, "state: restarted") {
+		t.Errorf("an enabled unit that is not running is restarted:\n%s", all)
+	}
+	notifiesHandled(t, p.Files)
+}
+
+// Every handler a task notifies exists in the project: Ansible stops a
+// play at a notify it cannot resolve, for a service in any state.
+func TestExportNotifiesHaveHandlers(t *testing.T) {
+	unit := "/etc/systemd/system/app.service"
+	for _, st := range []map[string]any{
+		{"fragmentPath": unit, "activeState": "active", "unitFileState": "enabled"},
+		{"fragmentPath": unit, "activeState": "inactive", "unitFileState": "enabled"},
+		{"fragmentPath": unit, "activeState": "inactive", "unitFileState": "disabled"},
+	} {
+		p := freshExport(t, sshFacts("22"), map[string]string{unit: "[Service]\n"}, freshFile(unit, "0644", "none"),
+			freshObj("Service", "app.service", st))
+		notifiesHandled(t, p.Files)
+	}
+}
+
+// notifiesHandled fails the test when a task of the project notifies a
+// handler that no handler file names or listens for.
+func notifiesHandled(t *testing.T, files map[string][]byte) {
+	t.Helper()
+	have := map[string]bool{}
+	for k, v := range files {
+		if !strings.HasSuffix(k, "/handlers/main.yml") {
+			continue
+		}
+		for _, line := range strings.Split(string(v), "\n") {
+			line = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "- "))
+			for _, key := range []string{"name: ", "listen: "} {
+				if n, ok := strings.CutPrefix(line, key); ok {
+					have[strings.Trim(n, `'"`)] = true
+				}
+			}
+		}
+	}
+	for k, v := range files {
+		if !strings.HasSuffix(k, "/tasks/main.yml") {
+			continue
+		}
+		for _, line := range strings.Split(string(v), "\n") {
+			if n, ok := strings.CutPrefix(strings.TrimSpace(line), "notify: "); ok {
+				if n = strings.Trim(n, `'"`); !have[n] {
+					t.Errorf("%s notifies %q, which no handler names", k, n)
+				}
+			}
+		}
+	}
 }
 
 func TestExportStatesTheRelease(t *testing.T) {
