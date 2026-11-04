@@ -1,0 +1,11 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The home page's own styles; the documentation keeps the theme's.
+*/ -}}
+{{- if .IsHome -}}
+  {{- with resources.Get "css/home.css" | minify | fingerprint -}}
+    <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" />
+  {{- end -}}
+{{- end -}}

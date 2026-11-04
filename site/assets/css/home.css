@@ -1,0 +1,261 @@
+/*
+ * SPDX-FileCopyrightText: The Lemano Authors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * The home page only; see site/DESIGN.md.
+ */
+
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 700; font-display: swap; src: url("../fonts/ibm-plex-sans-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url("../fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url("../fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2"); }
+
+:root {
+  --night: #0f2219;
+  --night-2: #173126;
+  --night-ink: #eef3f0;
+  --night-ink-2: #a8b8b0;
+  --band-1: #ffffff;
+  --band-2: #f1f5f3;
+  --ink: #111816;
+  --ink-2: #44514b;
+  --line: #d9e2dd;
+  --green: #1f7a52;
+  --green-hi: #4fd18f;
+  --term: #070c0a;
+  --term-line: #2e463b;
+  --term-ink: #e3ebe6;
+  --term-dim: #8a9a92;
+  --term-add: #6fdc9e;
+  --term-chg: #f2bb5c;
+  --term-del: #ff8f80;
+}
+
+.dark {
+  --band-1: #111312;
+  --band-2: #1a1d1b;
+  --ink: #e9efeb;
+  --ink-2: #a5b4ad;
+  --line: #24302b;
+  --green: #4fd18f;
+}
+
+/* The navigation sits on the hero's dark band. */
+.hextra-nav-container-blur {
+  background: var(--night) !important;
+  box-shadow: none !important;
+}
+.hextra-nav-container nav,
+.hextra-nav-container nav a,
+.hextra-nav-container nav button {
+  color: var(--night-ink) !important;
+}
+
+.lm-home {
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.lm-home code, .lm-home pre { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+
+.lm-band { padding: 104px 24px; background: var(--band-1); }
+.lm-band-2 { background: var(--band-2); }
+.lm-band-night { background: var(--night); color: var(--night-ink); }
+.lm-inner { max-width: 1180px; margin: 0 auto; }
+
+/* Hero */
+.lm-hero { padding-top: 88px; padding-bottom: 96px; text-align: center; }
+.lm-h1 {
+  margin: 0 auto;
+  max-width: 18ch;
+  font-size: clamp(2.6rem, 6.4vw, 4.6rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.lm-h1 em { font-style: normal; color: var(--green-hi); }
+.lm-lead {
+  max-width: 54ch;
+  margin: 24px auto 0;
+  font-size: 1.2rem;
+  color: var(--night-ink-2);
+}
+.lm-actions { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 36px; }
+.lm-btn {
+  display: inline-block;
+  padding: 12px 22px;
+  border-radius: 6px;
+  font-weight: 600;
+  background: var(--green-hi);
+  color: #06140d;
+}
+.lm-btn:hover { background: #7fe3ae; }
+.lm-btn-ghost {
+  background: transparent;
+  color: var(--night-ink);
+  box-shadow: inset 0 0 0 1px #3b5148;
+}
+.lm-btn-ghost:hover { background: var(--night-2); }
+.lm-hero .lm-term { max-width: 1040px; margin: 64px auto 0; text-align: left; }
+.lm-note { margin: 20px auto 0; color: var(--night-ink-2); font-size: 0.95rem; }
+.lm-note code { color: var(--night-ink); }
+
+/* Sections */
+.lm-h2 {
+  margin: 0 0 16px;
+  font-size: clamp(1.75rem, 3.4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+.lm-text p { margin: 0 0 16px; color: var(--ink-2); max-width: 44ch; }
+.lm-band-night .lm-text p { color: var(--night-ink-2); }
+.lm-text p code {
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.lm-band-night .lm-text p code { background: var(--night-2); color: var(--night-ink); }
+.lm-more { color: var(--green); font-weight: 600; }
+.lm-band-night .lm-more { color: var(--green-hi); }
+.lm-more::after { content: " \2192"; }
+
+.lm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: center;
+}
+.lm-row-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); }
+.lm-row-flip .lm-text { order: 2; }
+
+.lm-wide .lm-text { text-align: center; }
+.lm-wide .lm-text p { margin-left: auto; margin-right: auto; max-width: 62ch; }
+.lm-wide .lm-term { margin-top: 40px; }
+
+/* The terminal */
+.lm-term {
+  margin: 0;
+  min-width: 0;
+  border-radius: 10px;
+  background: var(--term);
+  color: var(--term-ink);
+  box-shadow: 0 0 0 1px var(--term-line);
+  overflow: hidden;
+}
+.lm-term-bar {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--term-line);
+  color: var(--term-dim);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78rem;
+}
+.lm-term-body {
+  margin: 0;
+  padding: 18px 20px 20px;
+  overflow-x: auto;
+  white-space: pre;
+  font-size: 0.82rem;
+  line-height: 1.65;
+  background: transparent;
+}
+.lm-hero .lm-term-body { font-size: 0.9rem; padding: 22px 26px 26px; }
+.lm-term-body code { font-size: inherit; background: none; padding: 0; color: inherit; }
+.lm-cmd { color: #ffffff; font-weight: 600; }
+.lm-prompt { color: var(--term-add); user-select: none; }
+.lm-dim { color: var(--term-dim); }
+.lm-chg { color: var(--term-chg); }
+.lm-add { color: var(--term-add); }
+.lm-del { color: var(--term-del); }
+.lm-copy {
+  margin-left: 12px;
+  padding: 0 7px;
+  border: 1px solid var(--term-line);
+  border-radius: 4px;
+  background: none;
+  color: var(--term-dim);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 400;
+  vertical-align: 1px;
+  cursor: pointer;
+  user-select: none;
+}
+.lm-copy:hover { color: var(--term-ink); border-color: var(--term-dim); }
+
+/* Install */
+.lm-steps {
+  max-width: 1180px;
+  margin: 48px auto 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.lm-steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+  gap: 40px;
+  align-items: start;
+  padding: 28px 0;
+  border-top: 1px solid var(--line);
+}
+.lm-steps li:first-child { border-top: 0; }
+.lm-steps h3 { margin: 0 0 6px; font-size: 1.1rem; font-weight: 600; }
+.lm-steps h3::before {
+  content: counter(step);
+  display: inline-block;
+  width: 1.6em;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  color: var(--band-1);
+  font-size: 0.85em;
+  text-align: center;
+}
+.lm-steps p { margin: 0; color: var(--ink-2); }
+.lm-center { text-align: center; }
+.lm-center p { color: var(--ink-2); margin: 0 auto; max-width: 60ch; }
+
+/* Questions */
+.lm-faq { max-width: 820px; margin: 40px auto 0; }
+.lm-faq details { border-top: 1px solid var(--line); }
+.lm-faq details:last-child { border-bottom: 1px solid var(--line); }
+.lm-faq summary {
+  padding: 18px 0;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.lm-faq summary::-webkit-details-marker { display: none; }
+.lm-faq summary::after { content: "+"; color: var(--green); font-weight: 400; }
+.lm-faq details[open] summary::after { content: "\2212"; }
+.lm-faq p { margin: 0 0 20px; color: var(--ink-2); }
+.lm-faq code { font-size: 0.88em; }
+
+/* Closing band */
+.lm-end { text-align: center; }
+.lm-end p { color: var(--night-ink-2); margin: 0 auto; max-width: 52ch; }
+
+@media (max-width: 960px) {
+  .lm-band { padding: 72px 20px; }
+  .lm-row, .lm-row-flip { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .lm-row-flip .lm-text { order: 0; }
+  .lm-text p { max-width: 62ch; }
+  .lm-steps li { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 520px) {
+  .lm-band { padding: 56px 16px; }
+  .lm-hero { padding-top: 48px; }
+  .lm-term-body, .lm-hero .lm-term-body { font-size: 0.72rem; padding: 14px; }
+  .lm-btn { width: 100%; text-align: center; }
+}
+.lm-steps .lm-term-body { font-size: 0.76rem; }
+.lm-hero-mark { display: block; margin: 0 auto 28px; }
+@media (max-width: 520px) { .lm-hero-mark { width: 44px; height: 44px; margin-bottom: 20px; } }

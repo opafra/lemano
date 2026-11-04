@@ -1,67 +1,70 @@
 # Design of the website
 
-Lemano keeps a record of servers. The site looks like a record: paper,
-ink, ruled lines, and the terminal where the record is read. The home page
-follows this file; the documentation pages keep the theme's own design.
+The home page shows Lemano the way it is used: in a terminal. The
+documentation pages keep the theme's own design, with Lemano's mark and
+accent colour only.
+
+## Mark and wordmark (temporary)
+
+`static/images/lemano-mark.svg`: three bars stacked, the newest
+generation on top at full strength and the older ones fainter. One colour
+(`#2e9e6c`), no gradient, readable at 16 px; it is also the favicon. The
+wordmark is "lemano" in lowercase, bold, set in the theme's font. Both
+are temporary until a designer makes the real ones.
+
+They appear in the navigation, the footer, the favicon and above the home
+page's main heading.
 
 ## Colour
 
-Two colours carry meaning, as they do in Lemano's output: green for what
-is in sync or verified, amber for what changed. Nothing else is coloured.
-
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `--paper` | `#f6f3ec` | `#101315` | page background |
-| `--ink` | `#17191c` | `#ebe7de` | headings and body text |
-| `--ink-2` | `#474c53` | `#a9adb2` | secondary text (7:1 or more on paper) |
-| `--rule` | `#d8d2c4` | `#2b3035` | ruled lines between sections |
-| `--green` | `#1c6a4e` | `#7ccfa4` | links, the main action, "verified" |
-| `--term` | `#15191d` | `#181d21` | terminal background |
-| `--term-ink` | `#e4e0d6` | `#e4e0d6` | terminal text |
+| `--night` | `#0f2219` | `#0f2219` | the hero, the Ansible band and the closing band |
+| `--band-1` | `#ffffff` | `#111312` | light bands |
+| `--band-2` | `#f1f5f3` | `#1a1d1b` | alternate light bands |
+| `--ink` / `--ink-2` | `#111816` / `#44514b` | `#e9efeb` / `#a5b4ad` | text |
+| `--green` | `#1f7a52` | `#4fd18f` | links on light bands |
+| `--green-hi` | `#4fd18f` | `#4fd18f` | the main action and links on dark bands |
+| `--term` | `#070c0a` | `#070c0a` | terminal background |
 
-In the terminal: prompt and added lines `#8fd1a6`, changed lines
-`#e8b562`, removed lines `#f0907f`, comments and dim output `#949ba3`.
-Every text colour has a contrast of 4.5:1 or more on its background.
+In terminals: prompt and added lines `#6fdc9e`, changed `#f2bb5c`,
+removed `#ff8f80`, dim `#8a9a92`, text `#e3ebe6`. The documentation uses
+the theme's palette with the primary hue set to green (153°).
 
-No gradients, glows, glass or shadows. No purple.
+No gradients, glows, glass or purple.
 
 ## Type
 
-- **IBM Plex Sans** for text and headings: 400 for text, 600 for
-  headings, 700 for the main heading. Text at 17 px with a line height of
-  1.6.
-- **IBM Plex Mono** for terminals, commands and file names.
-- Both are served from `static/fonts/` under the SIL Open Font License
-  1.1 (the licence files are beside them). Nothing is loaded from another
-  server.
-- Headings are short and start with a verb. No labels in capitals above
-  headings, no italic accent words.
+IBM Plex Sans for the home page's text and headings, IBM Plex Mono for
+its terminals, both from `static/fonts/` under the SIL Open Font License
+1.1. The documentation keeps the theme's fonts. Nothing is loaded from
+another server.
 
-## Spacing
+## Structure of the home page
 
-A 4 px base: 4, 8, 12, 16, 24, 32, 48, 72, 112. Sections are 112 px apart
-on a wide screen and 72 px on a phone. The text column is at most 36
-characters wide in a two-column row and 60 elsewhere.
+Full-width bands, alternating dark and light:
 
-## The one layout primitive: the terminal
+1. Dark hero: the mark, a short headline, one line, a main action and a
+   distinct second one, and one large centred terminal, wide enough that
+   no line is cut.
+2. Each problem in its own band: a heading that starts with a verb, two
+   or three lines, and a real terminal beside it, sides alternating. A
+   terminal with long lines gets the full width under its text.
+3. Install steps, each beside its terminal.
+4. A short list of questions that open in place.
+5. A dark closing band with one action.
 
-Every claim on the home page is shown by a terminal: a dark panel with a
-title bar naming what runs, the prompt, the command and its output.
+## The terminal
 
-- The output is real: copied from Lemano's documentation, which records
-  real runs, and trimmed with `...` where lines are left out. Never
-  invented, never edited to look better.
-- Lines keep Lemano's own markers: `~` changed (amber), `+` added
-  (green), `-` removed (red).
-- Commands can be copied with one click; the prompt and output are not
-  copied.
-- Text sits on one side of the terminal and the sides alternate down the
-  page. On a phone the terminal comes after its text, full width, and
-  scrolls sideways rather than wrapping.
+A dark panel with a title bar naming what runs, the prompt, the command
+and its output. The output is real, copied from Lemano's documentation
+and trimmed with `...` where lines are left out; never invented or edited.
+Lines keep Lemano's markers: `~` changed, `+` added, `-` removed.
+Commands can be copied with one click. On a phone a terminal scrolls
+sideways rather than wrapping.
 
 ## Never
 
 Placeholder frames, badges above the main heading, rows of numbers,
-logos, testimonials, icon cards, coloured borders on blocks, borders
-around every block, fade-in effects, emoji, numbers that were not
-measured, and claims the code does not make true.
+logos of other companies, testimonials, fade-in effects, emoji, numbers
+that were not measured, and claims the code does not make true.

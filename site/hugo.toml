@@ -102,6 +102,7 @@ enableGitInfo = false
   displayUpdatedDate = false
 
   [params.navbar]
+    # The mark and wordmark come from layouts/_partials/navbar-title.html.
     displayTitle = true
     displayLogo = false
 
