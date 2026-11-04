@@ -1,0 +1,54 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+Resolves a link written in a repository file, relative to that file as
+GitHub reads it. Arguments: source (the file's path in the repository),
+dest (the link), markdown (true for the Markdown version of a page).
+- a Markdown file under docs/ becomes its page's address (absolute in the
+  Markdown version), and the build fails if no page has it;
+- SECURITY.md becomes the security page;
+- any other file of the repository becomes its address on GitHub.
+Absolute links, anchors and links of pages that are not repository files
+are returned as written.
+*/ -}}
+{{- $dest := .dest -}}
+{{- $source := .source -}}
+{{- $md := .markdown | default false -}}
+{{- $repo := site.Params.repository -}}
+{{- $u := urls.Parse $dest -}}
+{{- $fragment := cond (ne $u.Fragment "") (printf "#%s" $u.Fragment) "" -}}
+{{- if and $source (not $u.IsAbs) (ne $u.Path "") (not (hasPrefix $u.Path "/")) -}}
+  {{- $target := path.Join (path.Dir $source) $u.Path -}}
+  {{- if or (hasPrefix $target "../") (eq $target "..") -}}
+    {{- errorf "%s: the link %q points outside the repository" $source $dest -}}
+  {{- end -}}
+  {{- $page := false -}}
+  {{- if and (hasPrefix $target "docs/") (hasSuffix $target ".md") -}}
+    {{- $pagePath := strings.TrimSuffix ".md" $target | strings.TrimSuffix "/index" -}}
+    {{- with site.GetPage (printf "/%s" $pagePath) -}}
+      {{- $page = . -}}
+    {{- else -}}
+      {{- errorf "%s: broken link %q: no page has %s" $source $dest $target -}}
+    {{- end -}}
+  {{- else if eq $target "SECURITY.md" -}}
+    {{- $page = site.GetPage "/security" -}}
+  {{- end -}}
+  {{- if $page -}}
+    {{- if $md -}}
+      {{- $dest = printf "%s%s" ($page.OutputFormats.Get "markdown").Permalink $fragment -}}
+    {{- else -}}
+      {{- $dest = printf "%s%s" $page.RelPermalink $fragment -}}
+    {{- end -}}
+  {{- else -}}
+    {{- $kind := cond (eq (path.Ext $target) "") "tree" "blob" -}}
+    {{- $dest = printf "%s/%s/main/%s%s" $repo $kind $target $fragment -}}
+  {{- end -}}
+{{- else if hasPrefix $dest "/" -}}
+  {{- if $md -}}
+    {{- $dest = absURL (strings.TrimPrefix "/" $dest) -}}
+  {{- else -}}
+    {{- $dest = relURL (strings.TrimPrefix "/" $dest) -}}
+  {{- end -}}
+{{- end -}}
+{{- return $dest -}}

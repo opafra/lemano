@@ -1,0 +1,15 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The Markdown version of a page: its title, then its source with every
+relative link made absolute, so that the file reads the same wherever it
+is fetched from.
+*/ -}}
+{{- $c := .RawContent -}}
+{{- $source := .Params.source -}}
+{{- range findRESubmatch `\]\(([^()\s]+)\)` $c -}}
+  {{- $new := partial "repo-link.html" (dict "source" $source "dest" (index . 1) "markdown" true) -}}
+  {{- $c = replace $c (index . 0) (printf "](%s)" $new) -}}
+{{- end -}}
+{{- printf "# %s\n\n%s" (.Title | replaceRE "\n" " ") $c -}}
