@@ -31,8 +31,12 @@ reaches your servers if you schedule it. Nothing is installed on the
 servers: each pass opens one SSH session and sends a POSIX `sh` script on
 standard input.
 
-Lemano is tested against Debian 12 and 13, Ubuntu 24.04 and 26.04, and
-Rocky Linux 9. It should work on any Linux server with SSH, a POSIX shell
+Reading a server changes nothing in its configuration; only
+`lemano revert` writes.
+
+Lemano is tested on Debian 12 and 13, Ubuntu 24.04 and 26.04 and Rocky
+Linux 9 in containers, and on real Ubuntu 24.04 and 26.04 servers. It
+should work on any Linux server with SSH, a POSIX shell
 and the usual system tools.
 
 ## Next
