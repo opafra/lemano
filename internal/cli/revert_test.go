@@ -362,3 +362,48 @@ func TestRevertPlanTextFilteredHeader(t *testing.T) {
 		t.Errorf("an unfiltered plan has the filter line:\n%s", b.String())
 	}
 }
+
+// What is printed after a failed fresh login matches what happened on the
+// host.
+func TestRevertTrialMessagesMatchTheHost(t *testing.T) {
+	expires := time.Date(2026, 10, 27, 15, 0, 0, 0, time.UTC)
+	run := func(mod func(*v1alpha1.TrialStatus)) (int, string, string) {
+		c := &fakeClient{t: t, revert: func(ctx context.Context, _ v1alpha1.RevertRequest, p client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
+			plan := samplePlan()
+			plan.Trial = &v1alpha1.TrialPlan{Window: "5m0s"}
+			seq := int64(6)
+			resp := &v1alpha1.RevertResponse{Plan: plan, Written: true, Status: "complete", Generation: &seq, Approval: v1alpha1.ApprovalAutoApprove,
+				Trial: &v1alpha1.TrialStatus{ID: "t1", Window: "5m0s", ExpiresAt: expires, Outcome: v1alpha1.TrialPending}}
+			mod(resp.Trial)
+			return resp, nil
+		}}
+		return runInput(t, c, "", false, "revert", "web-07", "--to", "3", "--auto-approve", "--auto-confirm")
+	}
+	loginErr := &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "connection refused"}
+
+	code, out, errOut := run(func(ts *v1alpha1.TrialStatus) {
+		ts.Outcome, ts.UndoneByHost = v1alpha1.TrialUndone, true
+	})
+	if code == ExitOK || !strings.Contains(out, "The host found that its SSH server no longer listened where this target connects, and undid the changes at once.") ||
+		strings.Contains(out, "could not be undone") || !strings.Contains(errOut, "the host undid the changes at once") {
+		t.Errorf("undone by the host: exit %d\n%s\n%s", code, out, errOut)
+	}
+
+	_, out, errOut = run(func(ts *v1alpha1.TrialStatus) {
+		ts.LoginError = loginErr
+		ts.UndoError = &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "the undo script failed; the timer was stopped"}
+		ts.NoTimer = true
+	})
+	if !strings.Contains(out, "The host's timer was stopped, so nothing will undo them on its own") || strings.Contains(out, "the host undoes them at") ||
+		strings.Contains(errOut, "the host undoes the changes at") {
+		t.Errorf("timer stopped:\n%s\n%s", out, errOut)
+	}
+
+	_, out, errOut = run(func(ts *v1alpha1.TrialStatus) {
+		ts.LoginError = loginErr
+		ts.UndoError = &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "connection refused"}
+	})
+	if !strings.Contains(out, "if the host's timer is still armed it undoes them at") || !strings.Contains(errOut, "if the host's timer is still armed it undoes the changes at") {
+		t.Errorf("timer unknown:\n%s\n%s", out, errOut)
+	}
+}

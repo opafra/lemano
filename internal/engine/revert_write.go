@@ -8,11 +8,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
+	"net/netip"
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/store"
+	"github.com/opafra/lemano/internal/targets"
 )
 
 // freshLoginWait bounds how long the fresh login after a trial's write is
@@ -45,6 +48,9 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 	for _, s := range plan.steps {
 		c := WriteChange{Op: s.op, Subject: s.name, Mode: s.mode, Owner: s.owner, Group: s.group,
 			Validator: s.validator, Expect: s.expected, Value: s.value}
+		if s.op == stepReload && (s.name == "ssh.service" || s.name == "sshd.service") {
+			c.Port, c.Address = connectsTo(t)
+		}
 		if s.op == stepWrite {
 			content, err := e.store.Blob(ctx, s.blob)
 			if err != nil {
@@ -105,6 +111,7 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 	}
 	own := map[string]bool{}
 	applied := 0
+	hostSaid := ""
 	for _, s := range plan.steps {
 		c := &plan.api.Changes[s.index]
 		a, answered := answerFor(s.op, s.name)
@@ -119,6 +126,12 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 			}
 		default:
 			c.Result, c.Reason = a.Status, a.Reason
+			if s.op == stepReload && a.Status == v1alpha1.ResultFailed {
+				switch a.Reason {
+				case reasonListenUndone, reasonListenUndoFailed:
+					hostSaid = a.Reason
+				}
+			}
 			if a.Status == v1alpha1.ResultSkipped && a.Reason == reasonStale {
 				c.Reason = v1alpha1.ReasonChangedSincePreview
 			}
@@ -192,6 +205,27 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 
 	if trialOK {
 		resp.Trial = &v1alpha1.TrialStatus{ID: trialID, Window: opts.window.String(), ExpiresAt: expires.UTC(), Generation: seq, Outcome: v1alpha1.TrialPending}
+		switch hostSaid {
+		case reasonListenUndone:
+			// The host saw that the SSH server no longer listens where the
+			// target connects and undid the trial itself; nobody had to
+			// log in to ask for it.
+			resp.Trial.UndoneByHost = true
+			if err := e.recordTrialOutcome(ctx, before, written, store.TrialUndone, ""); err != nil {
+				resp.Trial.UndoError = targetError(t.Name, fmt.Errorf("the trial was undone on the host but could not be recorded: %w", err))
+			}
+			resp.Trial.Outcome = v1alpha1.TrialUndone
+			after := e.passLocked(ctx, before.rec.Run, conn, t, passOptions{own: own, fastOnly: true})
+			resp.After = &after.result
+			return nil
+		case reasonListenUndoFailed:
+			// The timer was stopped and the undo failed: nothing will undo
+			// the change on its own. Say so.
+			resp.Trial.Outcome = v1alpha1.TrialPending
+			resp.Trial.NoTimer = true
+			resp.Trial.UndoError = targetError(t.Name, errors.New(hostSaid))
+			return nil
+		}
 		e.settleTrialNow(ctx, conn, sess, before, written, resp.Trial, ui)
 		if resp.Trial.LoginError != nil && resp.Trial.Outcome == v1alpha1.TrialPending {
 			// Neither way in works: nothing more can be read. The host
@@ -214,6 +248,35 @@ func sleepCtx(ctx context.Context, d time.Duration) error {
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	}
+}
+
+// The reasons the write step gives when, after restarting the SSH server,
+// the host finds that it does not listen where the target connects (the texts
+// of write.sh).
+const undoTimerStopped = "the timer was stopped"
+
+const (
+	reasonListenUndone     = "the SSH server did not listen on the target port after the restart; the host undid the trial at once"
+	reasonListenUndoFailed = "the SSH server did not listen on the target port after the restart; the undo of the trial failed and its timer was stopped"
+)
+
+// connectsTo returns the port and the IP address (empty for a name) the
+// target connects to, for the host's own check that its SSH server listens
+// there. A target reached through a jump host or a proxy command is reached
+// at an address the host cannot know: no port is returned.
+func connectsTo(t targets.Target) (int, string) {
+	c := t.Connector
+	if c.ProxyJump != "" || c.ProxyCommand != "" {
+		return 0, ""
+	}
+	port := c.Port
+	if port == 0 {
+		port = connector.DefaultPort
+	}
+	if ip, err := netip.ParseAddr(c.Host); err == nil {
+		return port, ip.String()
+	}
+	return port, ""
 }
 
 // freshLogin opens a new connection through the same route and runs a
@@ -297,7 +360,10 @@ func (e *Engine) undoTrial(ctx context.Context, sess connector.Session, before *
 	}
 	if err != nil {
 		ts.UndoError = targetError(t.Name, err)
-		e.log.Warn("undo the trial at once; the host's timer remains", "target", t.Name, "error", err)
+		// The host stops the timer before it runs the undo: when the undo
+		// then failed, nothing will undo the change on its own.
+		ts.NoTimer = strings.Contains(a.Reason, undoTimerStopped)
+		e.log.Warn("undo the trial at once", "target", t.Name, "error", err, "timerStopped", ts.NoTimer)
 		return
 	}
 	if err := e.recordTrialOutcome(ctx, before, trialGen, store.TrialUndone, ""); err != nil {

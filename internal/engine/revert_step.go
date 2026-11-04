@@ -88,6 +88,10 @@ type WriteChange struct {
 	Expect string
 	// Value is a sysctl key's value.
 	Value string
+	// Port and Address, for a reload of the SSH server, are where the
+	// target connects: the host checks it listens there after the restart.
+	Port    int
+	Address string
 }
 
 // WriteAnswer is the host's answer for one change: its operation and

@@ -117,7 +117,7 @@ configuration, sudoers, /etc/pam.d, /etc/security, firewall rules,
 authorized_keys, /etc/passwd, /etc/shadow, /etc/group, /etc/gshadow,
 /etc/nsswitch.conf, /etc/hosts.allow, /etc/hosts.deny) runs as a trial, as
 does any revert with --trial: before writing, the host keeps a copy of
-each file and a timer that puts them back when the window ends (10m by
+each file and a timer that puts them back when the window ends (5m by
 default, 1m to 60m). After the write Lemano logs in again over a new
 connection (tried again for up to 20s while sshd reloads); if that works
 it asks "` + keepQuestion + `"
@@ -234,7 +234,7 @@ text output, at a terminal.`,
 	f.BoolVar(&req.DryRun, "dry-run", false, "show the preview and write nothing")
 	f.BoolVar(&autoApprove, "auto-approve", false, "write without asking, whatever plan the run builds")
 	f.StringVar(&expectPlan, "expect-plan", "", "approve the plan with this digest, as a preview printed it: write only if the plan is unchanged")
-	f.StringVar(&trial, "trial", "", "write as a trial that the host undoes after DURATION unless confirmed (default 10m, from 1m to 60m)")
+	f.StringVar(&trial, "trial", "", "write as a trial that the host undoes after DURATION unless confirmed (default 5m, from 1m to 60m)")
 	f.Lookup("trial").NoOptDefVal = v1alpha1.DefaultTrialWindow.String()
 	f.BoolVar(&noTrial, "no-trial", false, "write without a trial, even a file that controls access")
 	f.BoolVar(&autoConfirm, "auto-confirm", false, "keep a trial's changes once the fresh login worked, without asking")
@@ -406,14 +406,19 @@ func (u *revertUI) finish(resp *v1alpha1.RevertResponse, dryRun bool) {
 			_, _ = fmt.Fprintf(u.out, "The fresh login after the write failed: %s\n", t.LoginError.Message)
 		}
 		switch {
-		case t.Outcome == v1alpha1.TrialUndone:
+		case t.Outcome == v1alpha1.TrialUndone && !t.UndoneByHost:
 			_, _ = fmt.Fprintln(u.out, "Not kept: the changes were undone at once.")
 		case t.ConfirmError != nil:
 			_, _ = fmt.Fprintf(u.out, "The trial could not be confirmed: %s\nThe host undoes the changes at %s.\n", t.ConfirmError.Message, timestamp(t.ExpiresAt))
 		case t.Outcome == v1alpha1.TrialConfirmed:
 			_, _ = fmt.Fprintf(u.out, "Trial confirmed (%s): the host keeps the changes.\n", v1alpha1.ApprovalText(t.Approval))
+		case t.UndoneByHost:
+			_, _ = fmt.Fprintln(u.out, "The host found that its SSH server no longer listened where this target connects, and undid the changes at once.")
+		case t.NoTimer:
+			_, _ = fmt.Fprintf(u.out, "The changes could not be undone: %s\nThe host's timer was stopped, so nothing will undo them on its own. The files it kept are in /var/lib/lemano/trial on the host.\n",
+				t.UndoError.Message)
 		default:
-			_, _ = fmt.Fprintf(u.out, "The changes could not be undone at once: the host undoes them at %s. Run lemano discover %s after that to record it.\n",
+			_, _ = fmt.Fprintf(u.out, "The changes could not be undone at once; if the host's timer is still armed it undoes them at %s. Run lemano discover %s after that to record it.\n",
 				timestamp(t.ExpiresAt), resp.Plan.Target)
 		}
 	}
@@ -605,10 +610,16 @@ func revertOutcome(resp *v1alpha1.RevertResponse) error {
 	if t := resp.Trial; t != nil {
 		at := t.ExpiresAt.UTC().Format(time.RFC3339)
 		undone := "the changes were undone at once"
-		if t.Outcome != v1alpha1.TrialUndone {
-			undone = "the host undoes the changes at " + at
+		switch {
+		case t.Outcome == v1alpha1.TrialUndone:
+		case t.NoTimer:
+			undone = "the changes could not be undone and the host's timer was stopped"
+		default:
+			undone = "if the host's timer is still armed it undoes the changes at " + at
 		}
 		switch {
+		case t.UndoneByHost:
+			return &exitError{code: ExitConnection, msg: "the SSH server stopped listening where the target connects; the host undid the changes at once"}
 		case t.LoginError != nil:
 			return &exitError{code: ExitConnection, msg: "the fresh login after the trial's write failed; " + undone}
 		case t.Outcome != v1alpha1.TrialConfirmed:

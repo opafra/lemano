@@ -84,7 +84,7 @@ func checkRevert(req v1alpha1.RevertRequest) (revertOptions, error) {
 		}
 		d, err := time.ParseDuration(req.TrialWindow)
 		if err != nil {
-			return o, invalidf("trial window %q is not a duration such as 10m", req.TrialWindow)
+			return o, invalidf("trial window %q is not a duration such as 5m", req.TrialWindow)
 		}
 		if d < v1alpha1.MinTrialWindow || d > v1alpha1.MaxTrialWindow || d%time.Second != 0 {
 			return o, invalidf("trial window %s is out of range: from 1m to 60m, in whole seconds", d)

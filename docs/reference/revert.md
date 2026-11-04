@@ -180,7 +180,7 @@ below, firewall rule files (`/etc/nftables.conf`, `/etc/ufw`,
    group, mode) and an undo script in a root-only folder under
    `/var/lib/lemano/trial/`, and starts a transient timer
    (`systemd-run`, or `at` without systemd) that runs the script when the
-   window ends: 10 minutes by default, from 1 to 60 minutes. With neither,
+   window ends: 5 minutes by default, from 1 to 60 minutes. With neither,
    the trial is refused and nothing is written.
 2. After writing, Lemano opens a **new connection**, a fresh login through
    the same route (jump hosts, proxy command), and runs a command with the

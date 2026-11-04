@@ -111,11 +111,14 @@ cancelled revert is expected.
 A revert that writes a file controlling access (sshd configuration,
 sudoers, `/etc/pam.d`, `/etc/security`, firewall rules, `authorized_keys`,
 account databases, `nsswitch.conf`, `hosts.allow`, `hosts.deny`) runs as
-a trial. The plan then has `trial` with a `window` (10 minutes by
+a trial. The plan then has `trial` with a `window` (5 minutes by
 default). Before writing, the server keeps a copy of each file and a
 timer that puts them back when the window ends. After writing, Lemano logs
 in again over a new connection; if that works, the changes are kept only
-after confirmation, otherwise they are undone at once.
+after confirmation, otherwise they are undone at once. When the revert restarts the SSH server,
+the server also checks, on the host, that it still listens on the port the
+target connects to; if not, the host undoes the trial at once without
+waiting for a login (`undoneByHost` in the trial status).
 
 Without a terminal, a trial cannot ask: the approved run fails before
 writing unless `--auto-confirm` or `--no-trial` is given. Tell the human

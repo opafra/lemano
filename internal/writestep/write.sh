@@ -32,7 +32,7 @@
 #                                     written must have
 #   D PATH EXPECT                     delete a file that has this SHA-256
 #   S KEY VALUE                       sysctl -w KEY=VALUE
-#   R UNIT                            systemctl reload UNIT, once something
+#   R UNIT [PORT [ADDRESS]]           systemctl reload UNIT, once something
 #                                     was changed
 #
 # Answers on standard output, one per request, in the order of the requests
@@ -58,6 +58,12 @@
 # shellcheck disable=SC2154 # lemano_lib, lemano_wlib, lemano_undo_body, lemano_trial_dir and lemano_systemd_dir are set before this file
 
 set -u
+
+# The reasons of a reload that found the SSH server not listening where the
+# target connects (the engine reads them by these texts).
+lemano_listen_lost='the SSH server does not listen on the target port after the restart; no trial is armed to undo it'
+lemano_listen_undone='the SSH server did not listen on the target port after the restart; the host undid the trial at once'
+lemano_listen_undo_failed='the SSH server did not listen on the target port after the restart; the undo of the trial failed and its timer was stopped'
 LC_ALL=C
 export LC_ALL
 # A login user's PATH often lacks the sbin directories, where sshd, sysctl
@@ -176,7 +182,7 @@ lemano_w_check() {
 			esac
 			;;
 		R)
-			lemano_w_unit "$lemano_wc_1" && [ -z "$lemano_wc_2" ] || lemano_wc_bad="malformed reload request"
+			lemano_w_unit "$lemano_wc_1" && lemano_w_listen_fields "$lemano_wc_2" "$lemano_wc_3" && [ -z "$lemano_wc_4" ] || lemano_wc_bad="malformed reload request"
 			;;
 		*) lemano_wc_bad="unknown request" ;;
 		esac
@@ -423,14 +429,33 @@ lemano_w_apply() {
 			fi
 			;;
 		R)
-			lemano_w_reload "$la_1" "$la_changed" </dev/null
+			lemano_w_reload "$la_1" "$la_changed" "$la_2" "$la_3" "$la_trial" </dev/null
 			;;
 		esac
 	done
 }
 
-# lemano_w_reload UNIT CHANGED: reloads UNIT if something was changed. A
-# reload of sshd comes after sshd -t passes on the configuration as it is now.
+# lemano_w_listen_fields PORT ADDRESS: returns 0 when the two optional fields
+# of a reload request are well formed: a port (digits) and an address (an IP
+# address), each possibly empty.
+lemano_w_listen_fields() {
+	case $1 in
+	*[!0-9]*) return 1 ;;
+	esac
+	[ "${#1}" -le 5 ] || return 1
+	case $2 in
+	*[!0-9A-Fa-f:.]*) return 1 ;;
+	esac
+	[ "${#2}" -le 45 ]
+}
+
+# lemano_w_reload UNIT CHANGED [PORT ADDRESS TRIAL_ID]: reloads UNIT if
+# something was changed. A reload of sshd comes after sshd -t passes on the
+# configuration as it is now. When the request names the port (and the
+# address) the target connects to, and the SSH server listened there before,
+# the host checks after the restart that it still does; if not, and a trial
+# is armed, the host undoes the trial at once, applying what it restores, and
+# says so: nobody can log in to ask for it.
 lemano_w_reload() {
 	if [ "$2" = 0 ]; then
 		lemano_w_answer R "$1" skipped "" "nothing was changed, so there is nothing to reload"
@@ -442,12 +467,17 @@ lemano_w_reload() {
 	fi
 	case $1 in
 	ssh.service | sshd.service)
-		if ! command -v sshd >/dev/null 2>&1 || ! sshd -t >/dev/null 2>&1; then
+		if ! command -v sshd >/dev/null 2>&1 || ! lemano_wf_sshd_t; then
 			lemano_w_answer R "$1" failed "" "sshd -t does not pass on the configuration as it is now: not reloaded"
 			return 0
 		fi
 		;;
 	esac
+	lemano_wr_port=${3:-}
+	lemano_wr_before=0
+	if [ -n "$lemano_wr_port" ] && lemano_wf_listens "$lemano_wr_port" "${4:-}"; then
+		lemano_wr_before=1
+	fi
 	lemano_wr_rc=0
 	case $1 in
 	ssh.service | sshd.service)
@@ -457,10 +487,40 @@ lemano_w_reload() {
 		lemano_with_timeout 30 systemctl reload -- "$1" >/dev/null 2>&1 || lemano_wr_rc=$?
 		;;
 	esac
-	if [ "$lemano_wr_rc" = 0 ]; then
-		lemano_w_answer R "$1" applied "" ""
-	else
+	if [ "$lemano_wr_rc" != 0 ]; then
 		lemano_w_answer R "$1" failed "" "the reload or restart failed (exit status $lemano_wr_rc)"
+		return 0
+	fi
+	if [ "$lemano_wr_before" = 1 ]; then
+		lemano_wr_i=0
+		while ! lemano_wf_listens "$lemano_wr_port" "${4:-}"; do
+			lemano_wr_i=$((lemano_wr_i + 1))
+			if [ "$lemano_wr_i" -gt 10 ]; then
+				lemano_w_listen_lost "$1" "${5:-}"
+				return 0
+			fi
+			sleep 1
+		done
+	fi
+	lemano_w_answer R "$1" applied "" ""
+}
+
+# lemano_w_listen_lost UNIT TRIAL_ID: the SSH server no longer listens where
+# the target connects. With a trial armed, the host undoes it now (the undo
+# restores the files and restarts the server as the write did).
+lemano_w_listen_lost() {
+	if [ -z "$2" ] || [ ! -f "$lemano_trial_dir/$2/pending" ]; then
+		lemano_w_answer R "$1" failed "" "$lemano_listen_lost"
+		return 0
+	fi
+	if ! lemano_w_stop_timer "$2"; then
+		lemano_w_answer R "$1" failed "" "$lemano_listen_lost"
+		return 0
+	fi
+	if /bin/sh "$lemano_trial_dir/$2/undo.sh" </dev/null >/dev/null 2>&1; then
+		lemano_w_answer R "$1" failed "" "$lemano_listen_undone"
+	else
+		lemano_w_answer R "$1" failed "" "$lemano_listen_undo_failed"
 	fi
 }
 
@@ -584,6 +644,6 @@ lemano_w_undo_one() {
 	if [ "$lu_rc" = 0 ]; then
 		lemano_w_answer U "$lu_id" applied "" ""
 	else
-		lemano_w_answer U "$lu_id" failed "" "the undo script failed (exit status $lu_rc); the trial folder was kept"
+		lemano_w_answer U "$lu_id" failed "" "the undo script failed (exit status $lu_rc); the trial folder was kept and the timer was stopped"
 	fi
 }

@@ -616,3 +616,57 @@ func TestRevertCLISSHUnitDropIn(t *testing.T) {
 	}
 	r.discover()
 }
+
+// A revert of a drop-in of the SSH socket that moves the listener to a
+// port the target does not use: the host sees at once that it no longer
+// listens where the target connects, and undoes the change itself, with the
+// socket restarted on the earlier port. The output says what happened.
+func TestRevertCLISSHSocketDropIn(t *testing.T) {
+	slowScenario(t)
+	t.Parallel()
+	leaseExclusive(t, hostRevertUbuntu)
+	r := newRevertCLI(t, hostRevertUbuntu, "", nil)
+	h := r.h.with(t)
+	const dir = "/etc/systemd/system/ssh.socket.d"
+	const moved = dir + "/00-lemano-revert-cli-moved.conf"
+	h.cleanup("rm -f " + moved + " && rmdir " + dir + " 2>/dev/null; systemctl daemon-reload && systemctl stop ssh.service; systemctl restart ssh.socket")
+	if got := strings.TrimSpace(h.root("systemctl is-active ssh.socket || true")); got != "active" {
+		t.Skipf("the host's SSH server is not socket-activated (%q)", got)
+	}
+
+	// Recorded while present but not in force (systemd has not read it),
+	// removed, then put back by the revert.
+	h.root("mkdir -p " + dir + " && printf '[Socket]\nListenStream=\nListenStream=0.0.0.0:2299\nListenStream=[::]:2299\n' >" + moved)
+	m := r.discover()
+	h.root("rm " + moved)
+	r.discover()
+	start := time.Now()
+	out := r.revert(3, m, moved, "--trial=1m", "--auto-approve", "--auto-confirm")
+	t.Logf("revert output:\n%s\n%s", out.Stdout, out.Stderr)
+	if !strings.Contains(out.Stdout, "undone at once") {
+		t.Errorf("the output does not say the change was undone at once:\n%s", out.Stdout)
+	}
+	if strings.Contains(out.Stdout, "could not be undone at once") {
+		t.Errorf("the output claims the undo failed:\n%s", out.Stdout)
+	}
+	// SSH answers on the target's port again within seconds, not at the
+	// end of the window.
+	deadline := start.Add(40 * time.Second)
+	for {
+		got, err := h.rootCtx(t.Context(), "test -e "+moved+" && echo present || echo absent")
+		if err == nil && strings.TrimSpace(got) == "absent" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the socket drop-in was not undone in time (last %q, %v)", got, err)
+		}
+		time.Sleep(2 * time.Second)
+	}
+	if got := strings.TrimSpace(h.root("systemctl show -p Listen ssh.socket | grep -c ':2299' || true")); got != "0" {
+		t.Errorf("the socket still listens on the moved port: %q", got)
+	}
+	if left := h.trialLeftovers(); left != "" {
+		t.Errorf("the trial left: %q", left)
+	}
+	r.discover()
+}

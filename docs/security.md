@@ -360,7 +360,20 @@ by root only, exists only while the trial is pending, and is removed:
   its folder, itself included. If something could not be put back, the
   folder is kept and the problem is written to the journal.
 
-The window is 10 minutes by default and can be 1 to 60. Confirming and
+When the restored files decide where the SSH server listens, the undo
+restarts it the same way the write did (the service is stopped and its
+socket restarted when the socket is active), so the server is back where it
+was. `sshd -t` is run with the privilege separation directory present, which
+the server's unit removes when it stops.
+
+After the write step restarts the SSH server, the host checks that it
+listens on the port, and the address if it is an IP address, that the target
+connects to, provided it listened there before the restart. If not, the host
+undoes the trial at once, without waiting for a login that cannot happen;
+the timer stays as the last resort. A target reached through a jump host or a
+proxy command is not checked this way.
+
+The window is 5 minutes by default and can be 1 to 60. Confirming and
 the timer cannot both win: whichever takes the folder's marker first
 decides, and a confirmation that arrives after the undo began is told so.
 

@@ -11,7 +11,7 @@ import (
 // Trial windows: how long the host waits, after a revert, before it
 // undoes the change by itself unless it is confirmed.
 const (
-	DefaultTrialWindow = 10 * time.Minute
+	DefaultTrialWindow = 5 * time.Minute
 	MinTrialWindow     = time.Minute
 	MaxTrialWindow     = 60 * time.Minute
 )
@@ -54,7 +54,7 @@ type RevertRequest struct {
 	DryRun bool `json:"dryRun,omitempty"`
 	// Trial is TrialAuto, TrialOn or TrialOff.
 	Trial string `json:"trial,omitempty"`
-	// TrialWindow is the trial's window, a Go duration ("10m"); empty
+	// TrialWindow is the trial's window, a Go duration ("5m"); empty
 	// means DefaultTrialWindow.
 	TrialWindow string `json:"trialWindow,omitempty"`
 	// Reloads are the services to reload after a successful write, by
@@ -310,8 +310,15 @@ type TrialStatus struct {
 	// ConfirmError is set when the confirmation could not reach the host.
 	ConfirmError *Error `json:"confirmError,omitempty"`
 	// UndoError is set when the trial could not be undone at once: the
-	// host's timer undoes it when the window ends.
+	// host's timer undoes it when the window ends, unless NoTimer.
 	UndoError *Error `json:"undoError,omitempty"`
+	// UndoneByHost is set when the host itself found, right after
+	// restarting its SSH server, that it did not listen where the target
+	// connects, and undid the trial at once.
+	UndoneByHost bool `json:"undoneByHost,omitempty"`
+	// NoTimer is set when the host's timer was stopped and the undo then
+	// failed: nothing will undo the change on its own.
+	NoTimer bool `json:"noTimer,omitempty"`
 }
 
 // The outcomes of a trial.

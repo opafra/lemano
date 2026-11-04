@@ -36,7 +36,7 @@ func (writeStep) Run(ctx context.Context, sess connector.Session, req engine.Wri
 		case byte(writestep.OpSysctl):
 			ch = writestep.Sysctl{Key: c.Subject, Value: c.Value}
 		case byte(writestep.OpReload):
-			ch = writestep.Reload{Unit: c.Subject}
+			ch = writestep.Reload{Unit: c.Subject, Port: c.Port, Address: c.Address}
 		default:
 			return nil, fmt.Errorf("write step: unknown operation %q", c.Op)
 		}

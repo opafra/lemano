@@ -105,7 +105,7 @@ lemano_wf_validate() {
 	fi
 	lemano_wv_rc=0
 	case $1 in
-	sshd) "$lemano_wv_tool" -t -f "$2" </dev/null >/dev/null 2>&1 || lemano_wv_rc=$? ;;
+	sshd) lemano_wf_sshd_t -f "$2" || lemano_wv_rc=$? ;;
 	sudoers) "$lemano_wv_tool" -c -f "$2" </dev/null >/dev/null 2>&1 || lemano_wv_rc=$? ;;
 	esac
 	if [ "$lemano_wv_rc" != 0 ]; then
@@ -346,6 +346,54 @@ lemano_delete_file() {
 	[ -n "$lemano_wf_dir" ] || lemano_wf_dir=/
 	lemano_fsync "$lemano_wf_dir" || lemano_wf_reason="the folder could not be flushed to disk"
 	return 0
+}
+
+# lemano_wf_sshd_t [ARGS]: runs sshd -t. The server refuses to test a
+# configuration when its privilege separation directory is missing, as it is
+# after its service was stopped (the unit creates and removes it); the
+# directory is made for the test and removed after it when it was not there.
+# It returns the status of sshd -t.
+lemano_wf_sshd_t() {
+	lemano_sshd_run=${LEMANO_SSHD_RUN:-/run/sshd}
+	lemano_wt_made=
+	if [ ! -d "$lemano_sshd_run" ] && mkdir -m 0755 "$lemano_sshd_run" 2>/dev/null; then
+		lemano_wt_made=1
+	fi
+	lemano_wt_rc=0
+	sshd -t "$@" </dev/null >/dev/null 2>&1 || lemano_wt_rc=$?
+	if [ -n "$lemano_wt_made" ]; then
+		rmdir "$lemano_sshd_run" 2>/dev/null || :
+	fi
+	return "$lemano_wt_rc"
+}
+
+# lemano_wf_listens PORT ADDR: returns 0 when something listens on TCP port
+# PORT, on every address or, when ADDR is an IPv4 address, on that one (also
+# as an IPv4-mapped address of an IPv6 socket). Both address families are
+# read from the kernel's tables, which every host has.
+lemano_wf_listens() {
+	lemano_wl_hex=$(printf '%04X' "$1")
+	for lemano_wl_f in "${LEMANO_PROC_NET:-/proc/net}/tcp" "${LEMANO_PROC_NET:-/proc/net}/tcp6"; do
+		[ -r "$lemano_wl_f" ] || continue
+		if awk -v p="$lemano_wl_hex" -v ip="$2" '
+			BEGIN {
+				a4 = ""
+				if (split(ip, o, ".") == 4) {
+					a4 = sprintf("%02X%02X%02X%02X", o[4], o[3], o[2], o[1])
+				}
+			}
+			NR > 1 && $4 == "0A" {
+				n = split($2, a, ":")
+				if (a[n] != p) { next }
+				h = a[1]
+				if (a4 == "" || h ~ /^0+$/ || h == a4 || h == "0000000000000000FFFF0000" a4) { found = 1 }
+			}
+			END { exit !found }
+		' "$lemano_wl_f"; then
+			return 0
+		fi
+	done
+	return 1
 }
 
 # lemano_wf_restart_ssh UNIT: makes the SSH server take its files into

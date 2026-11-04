@@ -51,6 +51,9 @@ type simHost struct {
 	// refuseOpens refuses that many connections after the write, as sshd
 	// does while it reloads.
 	refuseOpens int
+	// listenLost makes the SSH reload find that the server no longer
+	// listens where the target connects: the host undoes the trial itself.
+	listenLost bool
 	// undoFails makes the undo at once fail; undone counts the undos run.
 	undoFails bool
 	undone    int
@@ -473,6 +476,13 @@ func (h *simHost) write(records []byte) []byte {
 			h.sysctls[key] = value
 			answer('S', key, "applied", "", "")
 		case "R":
+			if h.listenLost && h.trial != nil {
+				h.files, h.sysctls = h.trial.files, h.trial.sysctls
+				h.trial = nil
+				h.undone++
+				answer('R', f[1], "failed", reasonListenUndone, "")
+				continue
+			}
 			answer('R', f[1], "applied", "", "")
 		}
 	}

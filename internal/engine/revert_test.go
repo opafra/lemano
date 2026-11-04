@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -317,11 +318,11 @@ func TestRevertTrialConfirmed(t *testing.T) {
 	opensBefore := sc.opens
 	p := &prompts{approve: true, keep: true}
 	resp := h.revert(t, v1alpha1.RevertRequest{To: 0, Reloads: []string{"sshd"}}, p)
-	if resp.Plan.Trial == nil || resp.Plan.Trial.Window != "10m0s" || resp.Plan.Trial.Asked {
-		t.Fatalf("plan trial = %+v, want an automatic trial of 10m", resp.Plan.Trial)
+	if resp.Plan.Trial == nil || resp.Plan.Trial.Window != "5m0s" || resp.Plan.Trial.Asked {
+		t.Fatalf("plan trial = %+v, want an automatic trial of 5m", resp.Plan.Trial)
 	}
 	rec := string(host.calls("write")[0].stdin)
-	if !strings.HasPrefix(rec, "T\t"+resp.Trial.ID+"\t600\n") || !strings.HasSuffix(rec, "R\tssh.service\n") {
+	if !strings.HasPrefix(rec, "T\t"+resp.Trial.ID+"\t300\n") || !strings.HasSuffix(rec, "R\tssh.service\n") {
 		t.Errorf("records = %q, want the trial first and the reload of ssh.service last", rec)
 	}
 	if len(host.calls("login")) != 1 || len(p.trials) != 1 {
@@ -549,5 +550,52 @@ func TestRevertFilterNarrows(t *testing.T) {
 	added := h.revert(t, v1alpha1.RevertRequest{To: 0, DryRun: true, DeleteAdded: true, Paths: []string{"/etc/added.conf"}}, &prompts{}).Plan
 	if len(added.Changes) != 1 || added.Changes[0].Op != v1alpha1.OpDelete || added.Changes[0].Skip != "" {
 		t.Errorf("a named added file: %+v, want it deleted and nothing else", added.Changes)
+	}
+}
+
+// When the host finds, right after restarting the SSH server, that it no
+// longer listens where the target connects, it undoes the trial itself: the
+// engine does not wait for a fresh login, records the trial as undone and
+// says the host did it.
+func TestRevertTrialUndoneByTheHostItself(t *testing.T) {
+	h, host, _ := newRevertHarness(t)
+	host.services["ssh"] = "/usr/lib/systemd/system/ssh.service"
+	host.set("/etc/ssh/sshd_config", "PermitRootLogin no\n", "0644")
+	discoverSim(t, h)
+	host.set("/etc/ssh/sshd_config", "PermitRootLogin yes\n", "0644")
+	discoverSim(t, h)
+	host.listenLost = true
+	resp := h.revert(t, v1alpha1.RevertRequest{To: 0, Trial: v1alpha1.TrialOn, Reloads: []string{"sshd"}}, &prompts{approve: true, keep: true})
+	tr := resp.Trial
+	if tr == nil || !tr.UndoneByHost || tr.Outcome != v1alpha1.TrialUndone || tr.LoginError != nil || tr.UndoError != nil {
+		t.Fatalf("trial = %+v, want undone by the host with no login error", tr)
+	}
+	if resp.After == nil {
+		t.Error("no pass followed the host's undo")
+	}
+	if got, _ := host.get("/etc/ssh/sshd_config"); string(got.content) != "PermitRootLogin yes\n" {
+		t.Errorf("the host's file after its own undo: %q", got.content)
+	}
+	hist, _ := h.eng.History(t.Context(), "web-07", false)
+	last := hist.Generations[len(hist.Generations)-1]
+	if last.Trial == nil || last.Trial.Outcome != store.TrialUndone {
+		t.Errorf("last generation = %+v, want the trial recorded as undone", last)
+	}
+}
+
+// The texts the engine recognises as the host's own undo are those of the
+// write script.
+func TestListenReasonsAreTheScriptsTexts(t *testing.T) {
+	script, err := os.ReadFile("../writestep/write.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []string{reasonListenUndone, reasonListenUndoFailed} {
+		if !strings.Contains(string(script), "'"+r+"'") {
+			t.Errorf("write.sh does not hold the reason %q", r)
+		}
+	}
+	if !strings.Contains(string(script), "and "+undoTimerStopped+"\"") {
+		t.Errorf("write.sh does not say %q when the undo failed", undoTimerStopped)
 	}
 }

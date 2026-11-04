@@ -126,6 +126,13 @@ type Sysctl struct {
 type Reload struct {
 	// Unit is the unit's name with its .service suffix.
 	Unit string
+	// Port and Address are where the target connects, for a reload of the
+	// SSH server: when it listened there before the restart, the host
+	// checks that it still does after it, and undoes the trial at once
+	// when it does not. Port 0 asks for no check; Address is an IP address
+	// or empty.
+	Port    int
+	Address string
 }
 
 // Trial arms an automatic undo before anything is written.
@@ -288,7 +295,13 @@ func (r Reload) record() (string, error) {
 	if !unitRe.MatchString(r.Unit) || len(r.Unit) > 256 {
 		return "", invalid("%q is not a service unit name", r.Unit)
 	}
-	return "R\t" + r.Unit, nil
+	if r.Port < 0 || r.Port > 65535 || strings.Trim(r.Address, "0123456789abcdefABCDEF:.") != "" || len(r.Address) > 45 {
+		return "", invalid("%s: the port or address to check is not valid", r.Unit)
+	}
+	if r.Port == 0 {
+		return "R\t" + r.Unit, nil
+	}
+	return "R\t" + r.Unit + "\t" + strconv.Itoa(r.Port) + "\t" + r.Address, nil
 }
 
 func (t Trial) record() (string, error) {

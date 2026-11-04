@@ -100,7 +100,7 @@ func TestPlanDigestFollowsThePlan(t *testing.T) {
 	}
 	distinct("--delete-added", h.preview(t, v1alpha1.RevertRequest{To: 0, DeleteAdded: true}))
 	distinct("--trial", h.preview(t, v1alpha1.RevertRequest{To: 0, Trial: v1alpha1.TrialOn}))
-	distinct("--trial 5m", h.preview(t, v1alpha1.RevertRequest{To: 0, Trial: v1alpha1.TrialOn, TrialWindow: "5m"}))
+	distinct("--trial 7m", h.preview(t, v1alpha1.RevertRequest{To: 0, Trial: v1alpha1.TrialOn, TrialWindow: "7m"}))
 	distinct("one file", h.preview(t, v1alpha1.RevertRequest{To: 0, Paths: []string{"/etc/hosts"}}))
 	distinct("--reload", h.preview(t, v1alpha1.RevertRequest{To: 0, Reloads: []string{"cron"}}))
 	distinct("another generation", h.preview(t, v1alpha1.RevertRequest{To: 1}))

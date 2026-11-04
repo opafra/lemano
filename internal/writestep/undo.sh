@@ -124,7 +124,7 @@ done
 # Checks before any reload.
 lemano_undo_sshd_ok=1
 if [ "$lemano_undo_sshd" = 1 ] || grep -qE '^(ssh|sshd)\.service$' "$lemano_undo_dir/reload"; then
-	if ! sshd -t </dev/null >/dev/null 2>&1; then
+	if ! lemano_wf_sshd_t; then
 		lemano_undo_sshd_ok=0
 		lemano_undo_log "sshd -t does not pass on the restored configuration: sshd was not reloaded"
 		lemano_undo_failed=1
