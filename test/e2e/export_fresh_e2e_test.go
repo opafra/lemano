@@ -160,6 +160,11 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 	w := newRecordWorld(t, e, inventory(src.target.Host, freshPort))
 	inv := filepath.Join(w.dir, "hosts.yml")
 	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv, "rec")
+	// A pass that loses a fact is partial; this host (a socket drop-in,
+	// ufw, a container engine) must be read whole.
+	if out := e.expect(0, "history", "rec", "--passes").Stdout; strings.Contains(out, "partial") || strings.Contains(out, "not reported") {
+		t.Errorf("the first pass is not complete:\n%s", out)
+	}
 	w.write("vault-pass", "correct horse battery staple\n")
 	pw := filepath.Join(w.dir, "vault-pass")
 	out := filepath.Join(w.dir, "exported")
