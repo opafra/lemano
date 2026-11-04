@@ -1003,8 +1003,14 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 // ansibleCfg keeps Ansible's default SSH arguments (compression and a shared
 // connection) and adds keepalives: an idle or address-translated connection
 // stays open, and a dead one ends the task with an error in about a minute
-// instead of waiting for a result that never comes.
+// instead of waiting for a result that never comes. It also forces handlers:
+// by default a failure later in the play skips the handlers already
+// notified, and a run repeated after it finds the files in place, notifies
+// nothing, and leaves a service on its old configuration.
 const ansibleCfg = "# Written by lemano ansible export. Ansible reads it when you run it from this\n" +
 	"# folder, unless ANSIBLE_CONFIG names another file.\n" +
+	"[defaults]\n" +
+	"force_handlers = True\n" +
+	"\n" +
 	"[ssh_connection]\n" +
 	"ssh_args = -C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=15 -o ServerAliveCountMax=4\n"

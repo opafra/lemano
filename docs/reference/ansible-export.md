@@ -29,7 +29,7 @@ A host with no target is named on standard error and left out (exit 7).
 ```text
 DIR/
   README.md            how to run it, the secrets to provide, what was left out
-  ansible.cfg          Ansible's default SSH arguments plus keepalives
+  ansible.cfg          SSH keepalives, and handlers run even after a failure
   site.yml             one play, every role, tagged role_NAME
   inventory.yml        the hosts, with the address, port and user Ansible uses
   group_vars/all.yml
