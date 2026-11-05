@@ -98,11 +98,10 @@
 .lm-split-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .lm-split-flip .lm-split-text { order: 2; }
 .lm-split-text { padding-top: 0.5rem; }
-.lm-split-text p, .lm-stack-text p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; }
-.lm-split-text code, .lm-stack-text code, .lm-defs code, .lm-faq code, .lm-hero-note code {
+.lm-split-text p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; }
+.lm-split-text code, .lm-defs code, .lm-faq code {
   font-size: 0.86em; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink);
 }
-.lm-stack-text { max-width: 44rem; margin-bottom: 2.25rem; }
 .lm-more { font-weight: 600; color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .lm-more:hover { background: var(--lm-yellow); color: #141412; }
 .lm-more::after { content: "\2192"; display: inline-block; margin-left: 0.35em; }
@@ -110,8 +109,6 @@
 /* The one dark band, where the widest terminal sits. */
 .lm-band { background: #141412; color: #f2f1eb; }
 .lm-band h2 { color: #f2f1eb; }
-.lm-band .lm-stack-text p { color: #b3b1a8; }
-.lm-band .lm-stack-text code { background: #24241f; color: #f2f1eb; }
 .lm-band .lm-more { color: #f2f1eb; text-decoration-color: var(--lm-yellow); }
 .lm-band .lm-more:hover { color: #141412; }
 .lm-band .lm-rule::after { border-color: rgba(255, 255, 255, 0.16); }
@@ -127,7 +124,6 @@
 .lm-defs { margin: 2rem 0 0; }
 .lm-defs dt { font-weight: 600; margin-top: 1.25rem; }
 .lm-defs dd { margin: 0.25rem 0 0; color: var(--lm-ink-2); line-height: 1.6; }
-.lm-defs a { color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .lm-install-shots { display: grid; gap: 1rem; }
 .lm-install .lm-defs code, .lm-install-text code { background: var(--lm-card); box-shadow: inset 0 0 0 1px var(--lm-line); }
 
@@ -169,12 +165,6 @@
 }
 .lm-copy:hover { color: var(--lm-term-ink); border-color: var(--lm-term-dim); }
 
-/* A file shown light. */
-.lm-term-file { background: var(--lm-card); color: var(--lm-ink); border-color: var(--lm-line); }
-.lm-term-file .lm-term-bar { background: var(--lm-paper); color: var(--lm-ink-2); border-color: var(--lm-line); }
-.lm-term-file .lm-term-bar::before { background: var(--lm-line); box-shadow: 13px 0 0 var(--lm-line), 26px 0 0 var(--lm-yellow); }
-.lm-term-file .lm-dim { color: var(--lm-ink-2); }
-
 /* Questions */
 .lm-faq-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: start; }
 .lm-faq details { border-top: 1px solid var(--lm-line); }
@@ -191,7 +181,6 @@
 .lm-closing h2 { margin: 0 0 0.5rem; color: #141412; }
 .lm-closing p { margin: 0; font-size: 1.1rem; color: #2b2a24; }
 .lm-closing .lm-btn-ink:focus-visible { box-shadow: 0 0 0 4px #fff; }
-
 
 /* A section's heading and lines above a figure at full width. */
 .lm-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: end; margin-bottom: 2.5rem; }
@@ -268,8 +257,11 @@
 .lm-band .lm-state-missing, .lm-band .lm-state-forgotten, .lm-band .lm-state-untracked, .lm-band .lm-state-sync { color: #ecebe4; }
 
 /* What a pass reads: one line per kind. */
-.lm-kinds { margin: 0; border-top: 1.5px solid var(--lm-ink); }
-.lm-kinds > div { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 1.5rem; padding: 0.85rem 0; border-bottom: 1px solid var(--lm-line); }
+.lm-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4rem; margin: 0; border-top: 1.5px solid var(--lm-ink); }
+.lm-kinds-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1rem 4rem; margin-top: 2rem; }
+.lm-kinds-foot p:first-child { max-width: 46rem; }
+.lm-kinds-foot p { margin: 0 !important; color: var(--lm-ink-2); line-height: 1.65; }
+.lm-kinds > div { display: grid; grid-template-columns: 9.75rem minmax(0, 1fr); gap: 1.5rem; padding: 0.85rem 0; border-bottom: 1px solid var(--lm-line); }
 .lm-kinds dt { font-family: var(--hx-font-mono); font-size: 0.95rem; font-weight: 600; line-height: 1.6; }
 .lm-kinds dd { margin: 0; color: var(--lm-ink-2); line-height: 1.55; }
 
@@ -319,6 +311,7 @@
 @media (max-width: 900px) {
   .lm-hero-grid, .lm-split, .lm-split-flip, .lm-split-wide, .lm-install-grid, .lm-faq-grid, .lm-head { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .lm-hero-grid { gap: 1.5rem; }
+  .lm-kinds { grid-template-columns: minmax(0, 1fr); }
   .lm-split-flip .lm-split-text { order: 0; }
   .lm-closing-inner { flex-direction: column; align-items: flex-start; }
 }
@@ -341,6 +334,7 @@
   .lm-how-wide { display: none !important; }
   .lm-how-narrow { display: block !important; max-width: 22rem; margin: 0 auto; }
   .lm-report, .lm-plan { padding: 1.25rem 1.1rem 1.4rem; }
+  .lm-kinds-foot { gap: 1rem; }
   .lm-kinds > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .lm-check table, .lm-check tbody, .lm-check tr, .lm-check td { display: block; width: auto !important; }
   .lm-check thead { display: none; }

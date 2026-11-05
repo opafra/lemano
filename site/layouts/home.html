@@ -183,18 +183,18 @@ $ make build` -}}
   <section class="lm-section">
     <div class="lm-wrap">
       {{ partial "rule.html" 4 }}
-      <div class="lm-split">
-        <div class="lm-split-text">
-          <h2>What a pass reads</h2>
-          <p>Each object is named by its kind and an identity that does not change when the object is edited, so a changed object is one object changed, not one removed and one added.</p>
-          <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings.</p>
-          <p><a class="lm-more" href="{{ relURL "docs/reference/kinds/" }}">Kinds, field by field</a></p>
-        </div>
-        <dl class="lm-kinds">
-          {{- range $kinds }}
-          <div><dt>{{ .name }}</dt><dd>{{ .what }}</dd></div>
-          {{- end }}
-        </dl>
+      <div class="lm-head">
+        <h2>What a pass reads</h2>
+        <p>Each object is named by its kind and an identity that does not change when the object is edited, so a changed object is one object changed, not one removed and one added.</p>
+      </div>
+      <dl class="lm-kinds">
+        {{- range $kinds }}
+        <div><dt>{{ .name }}</dt><dd>{{ .what }}</dd></div>
+        {{- end }}
+      </dl>
+      <div class="lm-kinds-foot">
+        <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings.</p>
+        <p><a class="lm-more" href="{{ relURL "docs/reference/kinds/" }}">Kinds, field by field</a></p>
       </div>
     </div>
   </section>
