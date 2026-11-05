@@ -103,7 +103,7 @@
 .lm-stack-text { max-width: 44rem; margin-bottom: 2.25rem; }
 .lm-more { font-weight: 600; color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .lm-more:hover { background: var(--lm-yellow); color: #141412; }
-.lm-more::after { content: " \2192"; }
+.lm-more::after { content: "\2192"; display: inline-block; margin-left: 0.35em; }
 
 /* The one dark band, where the widest terminal sits. */
 .lm-band { background: #141412; color: #f2f1eb; }
@@ -129,6 +129,7 @@
 .lm-defs dd { margin: 0.25rem 0 0; color: var(--lm-ink-2); line-height: 1.6; }
 .lm-defs a { color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .lm-install-shots { display: grid; gap: 1rem; }
+.lm-install .lm-defs code, .lm-install-text code { background: var(--lm-card); box-shadow: inset 0 0 0 1px var(--lm-line); }
 
 /* The terminal */
 .lm-term { margin: 0; min-width: 0; border-radius: 6px; overflow: hidden; background: var(--lm-term); color: var(--lm-term-ink); border: 1px solid var(--lm-term-line); }
