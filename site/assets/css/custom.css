@@ -2,39 +2,157 @@
  * SPDX-FileCopyrightText: The Lemano Authors
  * SPDX-License-Identifier: AGPL-3.0-only
  *
- * Every page: the theme's look with Lemano's accent colour, the mark and
- * the footer. The home page's own design is in home.css (see
+ * Every page: Lemano's type, ink and yellow on the theme's structure, the
+ * mark, code blocks and the footer. The home page's own layout is in
+ * home.css and the documentation home's cards in docs-home.css (see
  * site/DESIGN.md).
  */
 
+/* Colour tokens. Yellow is a fill under ink, an underline or a marker;
+   it is never the colour of text on a light background. */
 :root {
-  --primary-hue: 217deg;
-  --primary-saturation: 80%;
-  --primary-lightness: 50%;
+  --lm-paper: #f7f6f1;
+  --lm-paper-2: #eeece4;
+  --lm-card: #fdfcf9;
+  --lm-ink: #141412;
+  --lm-ink-2: #4a4843;
+  --lm-line: rgba(20, 20, 18, 0.14);
+  --lm-yellow: #ffd915;
+  --lm-yellow-press: #f2c800;
+  --lm-yellow-deep: #b58f00;
+  --lm-term: #161614;
+  --lm-term-bar: #1f1f1c;
+  --lm-term-line: rgba(255, 255, 255, 0.12);
+  --lm-term-ink: #ecebe4;
+  --lm-term-dim: #8f8d84;
+  --lm-term-add: #9fd49a;
+  --lm-term-del: #ff9585;
+
+  /* The theme's accent, used for its focus rings and small marks. */
+  --primary-hue: 50deg;
+  --primary-saturation: 100%;
+  --primary-lightness: 46%;
 
   --hx-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --hx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .dark {
-  --primary-hue: 214deg;
-  --primary-saturation: 90%;
-  --primary-lightness: 62%;
+  --lm-paper: #0e0e0d;
+  --lm-paper-2: #161614;
+  --lm-card: #151513;
+  --lm-ink: #f2f1eb;
+  --lm-ink-2: #b3b1a8;
+  --lm-line: rgba(242, 241, 235, 0.13);
+  --lm-yellow-deep: #ffd915;
+  --lm-term: #1a1a18;
+  --lm-term-bar: #222220;
+  --primary-hue: 50deg;
+  --primary-saturation: 100%;
+  --primary-lightness: 52%;
 }
 
-.lm-brand { display: inline-flex; align-items: center; gap: 0.5rem; }
-.lm-mark { color: #2f6fde; flex: none; }
-.dark .lm-mark { color: #6a9cf5; }
-.lm-wordmark { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.04em; }
+html, body { background-color: var(--lm-paper); color: var(--lm-ink); }
+body { font-feature-settings: "kern"; }
+::selection { background: var(--lm-yellow); color: #141412; }
+
+/* A solid bar under the navigation instead of a blurred one. */
+.hextra-nav-container-blur {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-color: var(--lm-paper) !important;
+  box-shadow: 0 1px 0 var(--lm-line) !important;
+}
+.hextra-nav-container nav a { color: var(--lm-ink-2); }
+.hextra-nav-container nav a:hover { color: var(--lm-ink); }
+
+/* Focus is always visible: an ink ring with a yellow core. */
+:where(a, button, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--lm-ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--lm-yellow);
+}
+
+/* Mark and wordmark */
+.lm-brand { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--lm-ink); }
+.lm-mark { color: var(--lm-ink); flex: none; }
+.lm-mark .lm-mark-new { fill: var(--lm-yellow); stroke: currentColor; stroke-width: 1.25; }
+.lm-wordmark { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.03em; }
+
+/* Documentation pages: the theme's structure, Lemano's ink and accent. */
+.content { color: var(--lm-ink); }
+.content :where(h1, h2, h3, h4) { color: var(--lm-ink) !important; letter-spacing: -0.015em; }
+.content :where(h2) { border-color: var(--lm-line) !important; }
+.content :where(p, li, td) { color: var(--lm-ink); }
+.content a:not(.not-prose a):not(.hextra-card) {
+  color: var(--lm-ink) !important;
+  text-decoration-line: underline;
+  text-decoration-color: var(--lm-yellow-deep);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.content a:not(.not-prose a):not(.hextra-card):hover { background: var(--lm-yellow); color: #141412 !important; text-decoration-color: #141412; }
+.content :where(:not(pre) > code) {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  border: 1px solid var(--lm-line);
+  background: var(--lm-card);
+  color: var(--lm-ink);
+  font-size: 0.88em;
+}
+.content blockquote { border-color: var(--lm-yellow) !important; }
+.content table thead { background: var(--lm-paper-2) !important; }
+.content table th { text-align: left; }
+.content table th, .content table td { border-color: var(--lm-line) !important; }
+.content table tr { border-color: var(--lm-line) !important; background: transparent !important; }
+
+/* Sidebar and table of contents */
+.hextra-sidebar-container, .hextra-toc { background: var(--lm-paper); }
+.hextra-sidebar-container .hx\:sticky.hx\:bottom-0,
+.hextra-toc .hx\:sticky.hx\:bottom-0 {
+  background: var(--lm-paper) !important;
+  box-shadow: none !important;
+  border-color: var(--lm-line) !important;
+}
+.hextra-sidebar-container a { color: var(--lm-ink-2); }
+.hextra-sidebar-container a:hover { color: var(--lm-ink); background: var(--lm-paper-2) !important; }
+.hextra-sidebar-active-item,
+.hextra-sidebar-active-item:hover {
+  background: var(--lm-yellow) !important;
+  color: #141412 !important;
+}
+.hextra-toc a { color: var(--lm-ink-2) !important; }
+.hextra-toc a:hover { color: var(--lm-ink) !important; }
+.hextra-toc a.hextra-toc-active,
+.hextra-toc a[aria-current] { color: var(--lm-ink) !important; font-weight: 600; text-decoration: underline 2px var(--lm-yellow-deep); text-underline-offset: 3px; }
+
+/* Code blocks: what is typed and what a command prints sit in dark
+   terminal blocks; files (YAML, JSON, INI, cron) in light ones. */
+.hextra-code-block pre {
+  background: var(--lm-term) !important;
+  border: 1px solid var(--lm-term-line) !important;
+  border-radius: 8px !important;
+  color: var(--lm-term-ink);
+  font-weight: 400 !important;
+}
+.hextra-code-block pre code, .hextra-code-block .chroma { color: var(--lm-term-ink); background: transparent !important; }
+.hextra-code-block .chroma * { color: inherit !important; }
+.hextra-code-block .chroma :where(.c, .c1, .cm, .ch) { color: var(--lm-term-dim) !important; }
+.hextra-code-block .chroma :where(.s, .s1, .s2) { color: var(--lm-term-add) !important; }
+.hextra-code-block .chroma .gp { color: var(--lm-yellow) !important; user-select: none; }
+.hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) pre {
+  background: var(--lm-card) !important;
+  border-color: var(--lm-line) !important;
+  color: var(--lm-ink);
+}
+.hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) pre :where(code, .chroma) { color: var(--lm-ink); }
+.hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) .chroma :where(.nt, .na, .nx) { color: var(--lm-ink) !important; font-weight: 600; }
+.hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) .chroma :where(.s, .s1, .s2, .l, .m, .mi, .kc, .p) { color: var(--lm-ink-2) !important; }
+.hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) .chroma :where(.c, .c1) { color: var(--lm-ink-2) !important; font-style: normal; }
+.hextra-code-block button { color: var(--lm-term-dim) !important; }
 
 /* Footer */
-.lm-footer {
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
-  background: #f6f7f9;
-  color: #4b5563;
-  font-size: 0.9rem;
-}
-.dark .lm-footer { border-color: rgba(255, 255, 255, 0.08); background: #0e0f12; color: #9aa3b2; }
+.lm-footer { border-top: 1px solid var(--lm-line); background: var(--lm-paper-2); color: var(--lm-ink-2); font-size: 0.9rem; }
 .lm-footer-inner {
   display: grid;
   grid-template-columns: 2fr repeat(3, 1fr);
@@ -43,21 +161,17 @@
   padding: 3.5rem max(env(safe-area-inset-right), 1.5rem) 2rem max(env(safe-area-inset-left), 1.5rem);
 }
 .lm-footer-brand p { margin: 0.75rem 0 1rem; max-width: 22rem; }
-.lm-footer .lm-wordmark { color: #111827; }
-.dark .lm-footer .lm-wordmark { color: #f3f4f6; }
-.lm-footer-col h2 { margin: 0 0 0.75rem; font-size: 0.85rem; font-weight: 600; color: #111827; }
-.dark .lm-footer-col h2 { color: #f3f4f6; }
+.lm-footer .lm-wordmark { color: var(--lm-ink); }
+.lm-footer-col h2 { margin: 0 0 0.75rem; font-size: 0.9rem; font-weight: 600; color: var(--lm-ink); }
 .lm-footer-col ul { margin: 0; padding: 0; list-style: none; }
 .lm-footer-col li { margin: 0 0 0.5rem; }
-.lm-footer-col a:hover { color: #111827; text-decoration: underline; }
-.dark .lm-footer-col a:hover { color: #f3f4f6; }
+.lm-footer-col a:hover { color: var(--lm-ink); text-decoration: underline 2px var(--lm-yellow-deep); text-underline-offset: 3px; }
 .lm-footer-legal {
   margin: 0 auto;
   padding: 1.25rem max(env(safe-area-inset-right), 1.5rem) calc(1.5rem + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 1.5rem);
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
-  font-size: 0.78rem;
+  border-top: 1px solid var(--lm-line);
+  font-size: 0.8rem;
 }
-.dark .lm-footer-legal { border-color: rgba(255, 255, 255, 0.06); }
 .lm-footer-legal a { text-decoration: underline; }
 @media (max-width: 767px) {
   .lm-footer-inner { grid-template-columns: repeat(2, 1fr); }
