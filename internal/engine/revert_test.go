@@ -583,6 +583,24 @@ func TestRevertTrialUndoneByTheHostItself(t *testing.T) {
 	}
 }
 
+// When the host's own undo fails, its timer is already stopped: the response
+// says that nothing will undo the change on its own.
+func TestRevertTrialHostUndoFailedSaysNoTimer(t *testing.T) {
+	h, host, _ := newRevertHarness(t)
+	host.services["ssh"] = "/usr/lib/systemd/system/ssh.service"
+	host.set("/etc/ssh/sshd_config", "PermitRootLogin no\n", "0644")
+	discoverSim(t, h)
+	host.set("/etc/ssh/sshd_config", "PermitRootLogin yes\n", "0644")
+	discoverSim(t, h)
+	host.listenLost = true
+	host.undoFails = true
+	resp := h.revert(t, v1alpha1.RevertRequest{To: 0, Trial: v1alpha1.TrialOn, Reloads: []string{"sshd"}}, &prompts{approve: true, keep: true})
+	tr := resp.Trial
+	if tr == nil || !tr.NoTimer || tr.UndoneByHost || tr.Outcome != v1alpha1.TrialPending || tr.UndoError == nil {
+		t.Fatalf("trial = %+v, want pending with no timer and the undo's error", tr)
+	}
+}
+
 // The texts the engine recognises as the host's own undo are those of the
 // write script.
 func TestListenReasonsAreTheScriptsTexts(t *testing.T) {

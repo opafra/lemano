@@ -476,6 +476,10 @@ func (h *simHost) write(records []byte) []byte {
 			h.sysctls[key] = value
 			answer('S', key, "applied", "", "")
 		case "R":
+			if h.listenLost && h.trial != nil && h.undoFails {
+				answer('R', f[1], "failed", reasonListenUndoFailed, "")
+				continue
+			}
 			if h.listenLost && h.trial != nil {
 				h.files, h.sysctls = h.trial.files, h.trial.sysctls
 				h.trial = nil
