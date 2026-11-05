@@ -187,3 +187,17 @@ body { font-feature-settings: "kern"; }
   .lm-footer-inner { grid-template-columns: repeat(2, 1fr); }
   .lm-footer-brand { grid-column: 1 / -1; }
 }
+
+/* Search: the theme's dialog in ink and yellow, with no blur behind it.
+   A match is marked under the word, never set in yellow on paper. */
+.hextra-search-trigger { border: 1px solid var(--lm-line); background: var(--lm-card) !important; color: var(--lm-ink-2) !important; }
+.hextra-search-trigger:hover { border-color: var(--lm-ink); color: var(--lm-ink) !important; }
+.hextra-search-dialog { background: var(--lm-card) !important; color: var(--lm-ink); border: 1.5px solid var(--lm-ink); }
+.hextra-search-dialog::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; background: rgba(20, 20, 18, 0.35); }
+.hextra-search-input { color: var(--lm-ink); }
+.hextra-search-input-wrapper { border-color: var(--lm-line) !important; }
+.hextra-search-results > li > a[aria-selected="true"] { background: var(--lm-paper-2) !important; box-shadow: inset 3px 0 0 var(--lm-yellow); color: var(--lm-ink) !important; }
+.hextra-search-match { color: var(--lm-ink) !important; background: transparent; text-decoration: underline 2px var(--lm-yellow-deep); text-underline-offset: 3px; }
+.hextra-search-crumb { font-size: 0.85rem !important; line-height: 1.3 !important; color: var(--lm-ink-2) !important; }
+.hextra-search-title { font-size: 0.95rem !important; color: var(--lm-ink); }
+.hextra-search-excerpt { font-size: 0.9rem !important; color: var(--lm-ink-2) !important; }
