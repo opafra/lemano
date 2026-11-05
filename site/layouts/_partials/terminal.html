@@ -2,12 +2,13 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
-The terminal, the home page's one layout primitive (see DESIGN.md).
-Arguments: title (the title bar), text (a real transcript: lines that
-start with "$ " are commands, the rest is output). Output lines keep
-Lemano's markers: "~" changed, "+" added, "-" removed.
+The terminal of the home page (see DESIGN.md). Arguments: title (the
+title bar), text (a real transcript: lines that start with "$ " are
+commands, the rest is output) and file (true for the content of a file,
+shown light). Output lines keep Lemano's markers: "~" changed, "+" added,
+"-" removed; "#" lines are comments.
 */ -}}
-<figure class="lm-term">
+<figure class="lm-term{{ if .file }} lm-term-file{{ end }}">
   <figcaption class="lm-term-bar">{{ .title }}</figcaption>
   <pre class="lm-term-body"><code>
   {{- range $i, $line := split (strings.TrimRight "\n" .text) "\n" -}}
@@ -16,6 +17,8 @@ Lemano's markers: "~" changed, "+" added, "-" removed.
     {{- if hasPrefix $line "$ " -}}
       {{- $cmd := strings.TrimPrefix "$ " $line -}}
       <span class="lm-cmd"><span class="lm-prompt" aria-hidden="true">$ </span>{{ $cmd }}<button type="button" class="lm-copy" data-copy="{{ $cmd }}" aria-label="Copy the command">copy</button></span>
+    {{- else if hasPrefix $t "#" -}}
+      <span class="lm-dim">{{ $line }}</span>
     {{- else if or (hasPrefix $t "+++") (hasPrefix $t "---") (hasPrefix $t "@@") (eq $t "...") -}}
       <span class="lm-dim">{{ $line }}</span>
     {{- else if hasPrefix $t "~" -}}

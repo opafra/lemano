@@ -1,0 +1,25 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The generation strip, the home page's signature (see DESIGN.md): the
+lines of a real `lemano history` output laid out left to right, each
+generation linked to the one before it, the newest marked in yellow.
+Arguments: command (the command that printed them) and rows, each a dict
+with seq ("-" for a pass that wrote no generation), trigger, created,
+status and summary, copied from the output and trimmed with "..." only.
+*/ -}}
+{{- $last := 0 -}}
+{{- range $i, $r := .rows }}{{ if ne $r.seq "-" }}{{ $last = $i }}{{ end }}{{ end -}}
+<figure class="lm-gens">
+  <figcaption class="lm-gens-cmd"><span aria-hidden="true">$ </span>{{ .command }}</figcaption>
+  <ol class="lm-gens-row">
+    {{- range $i, $r := .rows }}
+    <li class="lm-gen{{ if eq $i $last }} lm-gen-new{{ end }}{{ if eq $r.seq "-" }} lm-gen-none{{ end }}">
+      <span class="lm-gen-seq">{{ if eq $r.seq "-" }}&ndash;{{ else }}{{ $r.seq }}{{ end }}<span class="lm-visually-hidden">{{ if eq $r.seq "-" }} no generation{{ else }} generation {{ $r.seq }}{{ end }}</span></span>
+      <span class="lm-gen-meta">{{ $r.trigger }} &middot; {{ $r.status }} &middot; <time datetime="{{ $r.created }}">{{ (time $r.created).UTC.Format "15:04:05" }}</time></span>
+      <span class="lm-gen-sum">{{ $r.summary }}</span>
+    </li>
+    {{- end }}
+  </ol>
+</figure>

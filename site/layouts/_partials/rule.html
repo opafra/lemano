@@ -1,0 +1,11 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The divider between the home page's sections: the generation strip again,
+small, one generation longer at each section, the newest in yellow.
+Argument: the number of the newest generation.
+*/ -}}
+<div class="lm-rule" aria-hidden="true">
+  {{- range $n := seq 0 . }}<span class="lm-rule-gen{{ if eq $n $ }} lm-rule-new{{ end }}"></span>{{ end -}}
+</div>
