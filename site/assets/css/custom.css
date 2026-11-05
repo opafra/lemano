@@ -11,6 +11,9 @@
   --primary-hue: 217deg;
   --primary-saturation: 80%;
   --primary-lightness: 50%;
+
+  --hx-font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --hx-font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .dark {

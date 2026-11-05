@@ -2,8 +2,25 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
-The home page's own styles; the documentation keeps the theme's.
+The site's type, on every page: IBM Plex Sans for text and IBM Plex Mono
+for code, served from static/fonts/ (see DESIGN.md). Then the home page's
+own styles.
 */ -}}
+{{- $faces := slice
+  (dict "family" "IBM Plex Sans" "file" "ibm-plex-sans-latin-400-normal" "weight" 400)
+  (dict "family" "IBM Plex Sans" "file" "ibm-plex-sans-latin-500-normal" "weight" 500)
+  (dict "family" "IBM Plex Sans" "file" "ibm-plex-sans-latin-600-normal" "weight" 600)
+  (dict "family" "IBM Plex Sans" "file" "ibm-plex-sans-latin-700-normal" "weight" 700)
+  (dict "family" "IBM Plex Mono" "file" "ibm-plex-mono-latin-400-normal" "weight" 400)
+  (dict "family" "IBM Plex Mono" "file" "ibm-plex-mono-latin-600-normal" "weight" 600)
+-}}
+<link rel="preload" href="{{ "fonts/ibm-plex-sans-latin-400-normal.woff2" | relURL }}" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="{{ "fonts/ibm-plex-sans-latin-600-normal.woff2" | relURL }}" as="font" type="font/woff2" crossorigin />
+<style>
+{{- range $faces }}
+@font-face { font-family: "{{ .family }}"; font-style: normal; font-weight: {{ .weight }}; font-display: swap; src: url("{{ printf "fonts/%s.woff2" .file | relURL }}") format("woff2"); }
+{{- end }}
+</style>
 {{- if .IsHome -}}
   {{- with resources.Get "css/home.css" | minify | fingerprint -}}
     <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" />
