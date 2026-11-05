@@ -151,7 +151,15 @@ body { font-feature-settings: "kern"; }
 .hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) .chroma :where(.nt, .na, .nx) { color: var(--lm-ink) !important; font-weight: 600; }
 .hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) .chroma :where(.s, .s1, .s2, .l, .m, .mi, .kc, .p) { color: var(--lm-ink-2) !important; }
 .hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) .chroma :where(.c, .c1) { color: var(--lm-ink-2) !important; font-style: normal; }
-.hextra-code-block button { color: var(--lm-term-dim) !important; }
+.hextra-code-block button {
+  color: var(--lm-term-dim) !important;
+  background: var(--lm-term-bar) !important;
+  border-color: var(--lm-term-line) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+.hextra-code-block button:hover { color: var(--lm-term-ink) !important; }
+.hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) button { color: var(--lm-ink-2) !important; background: var(--lm-paper) !important; border-color: var(--lm-line) !important; }
 
 /* Footer */
 .lm-footer { border-top: 1px solid var(--lm-line); background: var(--lm-paper-2); color: var(--lm-ink-2); font-size: 0.9rem; }
