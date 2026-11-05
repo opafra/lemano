@@ -98,7 +98,7 @@
 .lm-split-text { padding-top: 0.5rem; }
 .lm-split-text p, .lm-stack-text p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; }
 .lm-split-text code, .lm-stack-text code, .lm-defs code, .lm-faq code, .lm-hero-note code {
-  font-size: 0.86em; padding: 0.08em 0.35em; border-radius: 3px; border: 1px solid var(--lm-line); background: var(--lm-card); color: var(--lm-ink);
+  font-size: 0.86em; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink);
 }
 .lm-stack-text { max-width: 44rem; margin-bottom: 2.25rem; }
 .lm-more { font-weight: 600; color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -109,7 +109,7 @@
 .lm-band { background: #141412; color: #f2f1eb; }
 .lm-band h2 { color: #f2f1eb; }
 .lm-band .lm-stack-text p { color: #b3b1a8; }
-.lm-band .lm-stack-text code { background: #1f1f1c; border-color: rgba(255, 255, 255, 0.14); color: #f2f1eb; }
+.lm-band .lm-stack-text code { background: #24241f; color: #f2f1eb; }
 .lm-band .lm-more { color: #f2f1eb; text-decoration-color: var(--lm-yellow); }
 .lm-band .lm-more:hover { color: #141412; }
 .lm-band .lm-rule::after { border-color: rgba(255, 255, 255, 0.16); }

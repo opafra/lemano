@@ -65,6 +65,8 @@ body { font-feature-settings: "kern"; }
 }
 .hextra-nav-container nav a { color: var(--lm-ink-2); }
 .hextra-nav-container nav a:hover { color: var(--lm-ink); }
+/* The theme marks the section you are in with a heavier weight. */
+.hextra-nav-container nav a.hx\:font-medium { color: var(--lm-ink); text-decoration: underline 2px var(--lm-yellow-deep); text-underline-offset: 6px; }
 
 /* Focus is always visible: an ink ring with a yellow core. */
 :where(a, button, summary, input, select, textarea):focus-visible {
@@ -93,10 +95,10 @@ body { font-feature-settings: "kern"; }
 }
 .content a:not(.not-prose a):not(.hextra-card):hover { background: var(--lm-yellow); color: #141412 !important; text-decoration-color: #141412; }
 .content :where(:not(pre) > code) {
-  padding: 0.1em 0.35em;
-  border-radius: 4px;
-  border: 1px solid var(--lm-line);
-  background: var(--lm-card);
+  padding: 0.12em 0.35em;
+  border-radius: 3px;
+  border: 0;
+  background: var(--lm-paper-2);
   color: var(--lm-ink);
   font-size: 0.88em;
 }
