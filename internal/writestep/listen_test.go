@@ -128,11 +128,12 @@ func TestUndoTestsSSHDWithItsRunDirectory(t *testing.T) {
 	}
 	p := h.path("etc", "ssh", "sshd_config")
 	pSum := h.write(p, []byte("Port 22\n"), 0o644)
+	_ = os.Remove(h.path("etc", "moved-marker"))
 	h.apply("sh", h.trialRequest(5*time.Minute,
 		Write{Path: p, Content: []byte("Port 2299\n"), Mode: "0644", Owner: owner, Group: group, Expect: pSum},
+		Reload{Unit: "ssh.service"},
 	))
 	_ = os.Remove(h.log)
-	_ = os.Remove(h.path("etc", "moved-marker"))
 	cmd := exec.CommandContext(t.Context(), "sh", filepath.Join(h.trialDir, testTrialID, "undo.sh")) //nolint:gosec // the script under test
 	cmd.Env = h.env
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -140,6 +141,9 @@ func TestUndoTestsSSHDWithItsRunDirectory(t *testing.T) {
 	}
 	if h.read(p) != "Port 22\n" {
 		t.Errorf("sshd_config after the undo: %q", h.read(p))
+	}
+	if n := strings.Count(h.calls(), "systemctl restart -- ssh.socket"); n != 1 {
+		t.Errorf("the undo restarted the socket %d times, want 1:\n%s", n, h.calls())
 	}
 	if _, err := os.Stat(h.path("run", "sshd")); err == nil {
 		t.Error("the run directory made for sshd -t was left behind")
