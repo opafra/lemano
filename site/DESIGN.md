@@ -62,26 +62,50 @@ generations, each linked to the one before it.
   the lines of a real `lemano history` output from left to right: the
   number, the trigger, the status, the time and the summary, the newest
   generation in yellow, a run that wrote no generation dashed and
-  numbered "–". On a phone it stays one row and scrolls sideways.
+  numbered "–". Each summary is shown whole: a card grows with its
+  text. On a phone the strip stays one row and scrolls sideways.
 - Between the sections, `layouts/_partials/rule.html` repeats it small,
   one generation longer at each section, the newest in yellow.
 - Each terminal's title bar carries three small squares, the newest in
-  yellow.
+  yellow, and a revert's plan ends on the generations it leaves.
 
 ## Structure of the home page
 
-1. Hero: headline, one line, a yellow main action and an outlined second
-   one, a note on what Lemano writes; a terminal with a real diff beside
-   it; the generation strip under both.
-2. Three sections, each a real terminal with two or three lines of text:
-   the daily summary, the check against Ansible (on the one dark band,
-   where the widest terminal sits) and a revert.
-3. Install: the steps as a short list of terms, beside the commands and
-   the target file.
-4. Questions that open in place.
-5. A closing band in yellow with one action.
-6. The footer: mark, one line, the theme switch, and three columns of
-   links (Docs, Community, Project).
+Each section shows its point in the form that fits it, all of it real
+output or facts from the documentation. There are two terminals on the
+page, the hero's and the build commands; nothing else is drawn as one.
+
+1. Hero: the headline on the left, the lead and the two actions on the
+   right; under them, at full width and at the normal code size, a
+   terminal with two real passes, the diff between them and the check of
+   the chain; then the generation strip.
+2. How a pass works: a diagram in inline SVG
+   (`layouts/_partials/how-it-works.html`), drawn in the page's ink with
+   the newest generation in yellow: your machine with Lemano and its
+   store, one SSH session, the server; generation N+1 chained to N; the
+   commands that read the store. It is drawn twice, across on a wide
+   screen and down on a phone, so that its text keeps its size.
+3. The daily summary as the short report it is: a card with the headline
+   line, then one group per server, its lines and the next command.
+4. The check against Ansible, on the one dark band: the five states as a
+   legend, and one host's check as a table (state, object, task or
+   reason), with the counts and the coverage above it.
+5. What a pass reads: one row per kind, its name and what it covers, as
+   the kinds reference says; then the facts a pass records.
+6. A revert as its plan: the file, the lines that change, the approval
+   and the generation it records.
+7. Install: the build commands, then what comes after them, with a link
+   to the quick start for the target file and the first pass.
+8. Questions that open in place.
+9. A closing band in yellow with one action.
+10. The footer: mark, one line, the theme switch, and three columns of
+    links (Docs, Community, Project).
+
+## Sizes
+
+Code and output are set at 0.85rem or more everywhere, on the phone too;
+nothing is shrunk to make a long line fit. A long line scrolls sideways
+in a terminal, and wraps in a table or a report.
 
 ## The documentation home
 
@@ -89,7 +113,18 @@ generations, each linked to the one before it.
 Daily use, Ansible, Reference, Security and code) and, under it, a list
 whose items are a link and one line. `docs-home.css` shows each list as a
 grid of cards (title, line, the whole card a link), so that the page
-stays readable as Markdown.
+stays readable as Markdown. A search field opens the page
+(`layouts/_partials/custom/content-begin.html`); it opens the same
+search as the one in the navigation.
+
+## Search
+
+The theme's search, over every page of the site, with an index built
+with the site. Its library, FlexSearch, is served from
+`assets/lib/flexsearch/` with its licence beside it; nothing is fetched
+from another server, at build time or in the browser. The dialog takes
+the site's ink and yellow: a match is underlined, the selected result
+marked in yellow at its edge.
 
 ## The terminal
 
@@ -98,7 +133,7 @@ its output, and a 1px hairline. The output is real, copied from Lemano's
 documentation and trimmed with `...`; never invented or edited. Lines
 keep Lemano's markers: `~` changed, `+` added, `-` removed. Commands can
 be copied with one click. On a phone a terminal scrolls sideways rather
-than wrapping. A file (the target file) is shown in a light panel.
+than wrapping.
 
 ## Never
 
@@ -106,4 +141,5 @@ Badges above the headline, rows of numbers, grids of identical cards
 with an icon on top, numbered steps, gradients, glows, shadows, blurred
 or glass panels, purple, all-caps labels, emoji, logos of other
 companies, testimonials, fade-in effects, numbers that were not measured,
-and claims the code does not make true.
+claims the code does not make true, text shrunk to make it fit, cut
+summaries, and the same form (a terminal) in section after section.
