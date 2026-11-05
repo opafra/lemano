@@ -90,8 +90,13 @@ enableGitInfo = false
     pageRef = "/security"
     weight = 5
   [[menus.main]]
-    name = "GitHub"
+    name = "Search"
     weight = 6
+    [menus.main.params]
+      type = "search"
+  [[menus.main]]
+    name = "GitHub"
+    weight = 7
     url = "https://github.com/opafra/lemano"
     [menus.main.params]
       icon = "github"
@@ -120,10 +125,15 @@ enableGitInfo = false
     default = "system"
     displayToggle = true
 
-  # Search loads its library from a third-party server at build time;
-  # the site loads nothing from third parties, so it stays off.
+  # Search runs in the browser on an index built with the site. Its
+  # library is served from assets/lib/flexsearch/, never from another
+  # server, at build time or in the browser.
   [params.search]
-    enable = false
+    enable = true
+    type = "flexsearch"
+    [params.search.flexsearch]
+      index = "content"
+      js = "lib/flexsearch/flexsearch.bundle.min.js"
 
   [params.editURL]
     enable = false

@@ -16,3 +16,7 @@
 
 # Kinds are sent to servers, and their test trees stand for files on them.
 /kinds/** text eol=lf
+
+# Files of other projects served by the site stay byte for byte as
+# published, so that their checksums hold.
+/site/assets/lib/** -text

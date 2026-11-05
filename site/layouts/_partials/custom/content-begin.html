@@ -1,0 +1,10 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+The documentation home opens with the search field, before its cards.
+The field opens the same search as the one in the navigation.
+*/ -}}
+{{- if and .IsSection (eq .Path "/docs") -}}
+<div class="lm-docs-search">{{ partial "components/search-trigger.html" (dict) }}</div>
+{{- end -}}
