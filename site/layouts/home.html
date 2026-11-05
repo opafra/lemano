@@ -3,13 +3,22 @@ SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
 The landing page, designed in DESIGN.md. Every statement must be true of
-the code on main. Every terminal and the generation strip are real output
-from the documentation: the README's quick start, the guides to the daily
-summary and to recording Ansible runs, and the ansible check and revert
-references, trimmed with "..." and never edited otherwise.
+the code on main. Every output on the page is real, copied from the
+documentation (the README's quick start, the guides to the daily summary
+and to recording Ansible runs, the kinds reference, the ansible check
+reference) and never edited; where a part is left out, the page says so
+with "...".
 */ -}}
 {{ define "main" }}
-{{- $diff := `$ lemano diff web-01 0 1
+{{- $passes := `$ bin/lemano discover -f targets
+TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
+web-01   unchanged   -            root        -
+
+$ bin/lemano discover -f targets
+TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
+web-01   changed   1            root        changed: hostname; objects: 0 added, 0 removed, 1 changed
+
+$ bin/lemano diff web-01 0 1
 web-01: generation 0 -> 1
 
 Facts:
@@ -17,96 +26,49 @@ Facts:
 
 Objects:
   ~ Sysctl/kernel.hostname
-      ~ status.live: "web-01" -> "web-01-old"` -}}
+      ~ status.live: "web-01" -> "web-01-old"
+
+$ bin/lemano verify web-01
+web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no errors were found` -}}
 {{- $history := slice
   (dict "seq" "0" "created" "2026-10-28T23:07:27Z" "trigger" "discover" "status" "complete" "summary" "first discovery")
-  (dict "seq" "1" "created" "2026-10-28T23:07:53Z" "trigger" "run" "status" "complete" "summary" "ansible run site.yml by root: 2 added, 3 changed; ...")
-  (dict "seq" "2" "created" "2026-10-28T23:08:20Z" "trigger" "discover" "status" "complete" "summary" "no fact changed; objects: 1 added, 0 removed, 0 changed; ...")
+  (dict "seq" "1" "created" "2026-10-28T23:07:53Z" "trigger" "run" "status" "complete" "summary" "ansible run site.yml by root: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them")
+  (dict "seq" "2" "created" "2026-10-28T23:08:20Z" "trigger" "discover" "status" "complete" "summary" "no fact changed; objects: 1 added, 0 removed, 0 changed; attributed: 0 package, 0 evidence, 1 unknown")
   (dict "seq" "-" "created" "2026-10-28T23:08:31Z" "trigger" "run" "status" "unchanged" "summary" "ansible run site.yml by root: nothing changed")
 -}}
-{{- $summary := `$ lemano summary
-2 servers since yesterday 02:12: 1 not read, 1 changed.
-
-gone: not read
-  unreachable for under a minute (1 pass)
-  no generation yet
-  next: lemano history gone --passes
-
-debian-12: first discovered, generation 0 -> 1
-  File /etc/lemano-e2e-summary.conf added by lemano (sudo)
-  File /etc/lemano-e2e.conf added by dpkg
-  Package lemano-e2e installed by dpkg
-  next: lemano diff debian-12 0 1` -}}
-{{- $check := `$ lemano ansible check site.yml users.yml -i inventory/production --limit web1
-forgotten: managed by none of site.yml, users.yml
-web1: 212 in sync, 3 drifted, 1 missing, 7 forgotten, 14 not tracked (coverage 87%)
-  drifted   File//etc/nginx/nginx.conf  role nginx, task "Deploy nginx.conf" (roles/nginx/tasks/main.yml:12)  changed by alice 2 days ago (sudo)
-      ~ content changed
-  missing   Package/fail2ban  role security, task "Install fail2ban" (roles/security/tasks/main.yml:3)
-  forgotten Package/htop  installed by hand (not as a dependency)
-  forgotten Cron//etc/cron.d/backup-tmp/5d1e0c3a9b21  a cron file owned by no package
-  ...` -}}
-{{- $revert := `$ lemano revert web-01 --to 1 /etc/hosts
-web-01: revert to generation 1 (live state read just now, generation 2)
-
-Files:
-  ~ /etc/hosts
-      ~ content changes
-        --- /etc/hosts (live)
-        +++ /etc/hosts (generation 1)
-        @@ -1,3 +1,3 @@
-         127.0.0.1 localhost
-        -::1 localhost ip6-localhost
-        +::1 localhost
-         10.0.0.5 db
-
-Plan: 1 to revert, 0 not reverted, as root.
-
-Do you want to revert these changes? Only 'yes' will be accepted.
-  Enter a value: yes
-
-Results:
-  applied  /etc/hosts
-
-Recorded as generation 3 (complete): reverted to 1.` -}}
+{{- $kinds := slice
+  (dict "name" "Package" "what" "A package installed by the system's package manager.")
+  (dict "name" "File" "what" "A file, directory or symbolic link in the configuration locations, with its content stored encrypted.")
+  (dict "name" "Checkout" "what" "A version-control checkout in the configuration locations, such as an application deployed as a git clone: one object, not one per file.")
+  (dict "name" "Service" "what" "A systemd service unit.")
+  (dict "name" "Cron" "what" "One scheduled command: a line of a crontab, or a script run from /etc/cron.daily and its siblings.")
+  (dict "name" "Mount" "what" "A filesystem mounted at a path, or listed in /etc/fstab, or both.")
+  (dict "name" "User" "what" "A local user account.")
+  (dict "name" "Group" "what" "A local group.")
+  (dict "name" "SshAuthorizedKey" "what" "A public key that lets someone log in as a local account: one key line of a file sshd reads.")
+  (dict "name" "SudoRule" "what" "A sudoers file that sudo reads, with its rules, aliases, Defaults lines and includes parsed.")
+  (dict "name" "FirewallRule" "what" "A firewall rule, and the default policy of a base chain.")
+  (dict "name" "Sysctl" "what" "A kernel parameter, with its live value and the value the configuration files set at boot.")
+-}}
 {{- $build := `$ git clone https://github.com/opafra/lemano.git
 $ cd lemano
 $ make build` -}}
-{{- $target := `# targets/web-01.yaml
-apiVersion: lemano.dev/v1alpha1
-kind: Target
-metadata:
-  name: web-01
-spec:
-  connector:
-    type: ssh
-    host: 192.0.2.10
-    user: lemano
-    credential: file:keys/web-01` -}}
-{{- $first := `$ bin/lemano init
-Created the store at /home/you/.local/share/lemano/lemano.db
-Created the key file at /home/you/.config/lemano/key (mode 0600)
-...
-$ bin/lemano discover -f targets --accept-new-host-key
-TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
-web-01   changed   0            root        first discovery; pinned SHA256:Ax4w84I5lO17nCN4oIWc/AlyfILs0uECccTPrbBxq1Y` -}}
 {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
 <div class="lm-home">
 
   <section class="lm-hero" id="content">
     <div class="lm-wrap lm-hero-grid">
+      <h1>Know what changed on your Linux servers.</h1>
       <div class="lm-hero-text">
-        <h1>Know what changed on your Linux servers.</h1>
         <p class="lm-lead">Lemano reads your servers over SSH with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
         <p class="lm-actions">
           <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
           <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
         </p>
-        <p class="lm-hero-note">Reading a server changes nothing in its configuration; only <code>lemano revert</code> writes.</p>
       </div>
-      <div class="lm-hero-shot">
-        {{ partial "terminal.html" (dict "title" "a pass after someone renamed web-01" "text" $diff) }}
-      </div>
+    </div>
+    <div class="lm-wrap lm-hero-shot">
+      {{ partial "terminal.html" (dict "title" "two passes over web-01, the second after someone renamed it" "text" $passes) }}
     </div>
     <div class="lm-wrap lm-history">
       <p class="lm-history-note">A generation is written only when something changed, and records the hash of the one before it. A run that changed nothing writes no generation, and is still recorded.</p>
@@ -117,39 +79,155 @@ web-01   changed   0            root        first discovery; pinned SHA256:Ax4w8
   <section class="lm-section">
     <div class="lm-wrap">
       {{ partial "rule.html" 1 }}
+      <div class="lm-head">
+        <h2>One SSH session, one generation at a time</h2>
+        <p>Each pass sends a shell script to the server and reads back what it finds. Nothing is installed there, and reading changes nothing in its configuration; only <code>lemano revert</code> writes.</p>
+      </div>
+      {{ partial "how-it-works.html" . }}
+    </div>
+  </section>
+
+  <section class="lm-section lm-section-tint">
+    <div class="lm-wrap">
+      {{ partial "rule.html" 2 }}
       <div class="lm-split">
         <div class="lm-split-text">
           <h2>Find out who changed a server</h2>
           <p>Run a pass every hour from a timer. <code>lemano summary</code> says what changed since yesterday and, when the server's logs tell, who did it: package logs, sudo, auditd.</p>
+          <p>On a quiet day it is one line: <code class="lm-nowrap">1 server since 02:13: 1 unchanged.</code></p>
           <p><a class="lm-more" href="{{ relURL "docs/guides/daily-summary/" }}">Seeing what changed every day</a></p>
         </div>
-        {{ partial "terminal.html" (dict "title" "the morning after" "text" $summary) }}
+        <figure class="lm-report">
+          <figcaption class="lm-report-cmd"><span aria-hidden="true">$ </span>lemano summary</figcaption>
+          <p class="lm-report-head">2 servers since yesterday 02:12: 1 not read, 1 changed.</p>
+          <div class="lm-report-server">
+            <h3><span class="lm-report-name">gone</span> <span class="lm-report-state">not read</span></h3>
+            <ul>
+              <li>unreachable for under a minute (1 pass)</li>
+              <li>no generation yet</li>
+            </ul>
+            <p class="lm-report-next">next: <code>lemano history gone --passes</code></p>
+          </div>
+          <div class="lm-report-server">
+            <h3><span class="lm-report-name">debian-12</span> <span class="lm-report-state">first discovered, generation 0 -&gt; 1</span></h3>
+            <ul>
+              <li><span class="lm-kind">File</span> /etc/lemano-e2e-summary.conf <em>added by lemano (sudo)</em></li>
+              <li><span class="lm-kind">File</span> /etc/lemano-e2e.conf <em>added by dpkg</em></li>
+              <li><span class="lm-kind">Package</span> lemano-e2e <em>installed by dpkg</em></li>
+            </ul>
+            <p class="lm-report-next">next: <code>lemano diff debian-12 0 1</code></p>
+          </div>
+        </figure>
       </div>
     </div>
   </section>
 
   <section class="lm-section lm-band">
     <div class="lm-wrap">
-      {{ partial "rule.html" 2 }}
-      <div class="lm-stack-text">
-        <h2>Check your servers against your playbooks</h2>
-        <p>Ansible evaluates the playbook in check mode; Lemano compares what each task would do with what it read on the host just before, and lists what is on the host that no role manages.</p>
-        <p><a class="lm-more" href="{{ relURL "docs/guides/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
+      {{ partial "rule.html" 3 }}
+      <div class="lm-split lm-split-wide">
+        <div class="lm-split-text">
+          <h2>Check your servers against your playbooks</h2>
+          <p>Ansible evaluates the playbook in check mode; Lemano compares what each task would do with what it read on the host just before, and lists what is on the host that no role manages.</p>
+          <dl class="lm-states">
+            <dt><span class="lm-state lm-state-sync">in sync</span></dt><dd>A task manages the object and would not change it.</dd>
+            <dt><span class="lm-state lm-state-drifted">drifted</span></dt><dd>A task would change the object.</dd>
+            <dt><span class="lm-state lm-state-missing">missing</span></dt><dd>A task wants the object and the host does not have it.</dd>
+            <dt><span class="lm-state lm-state-forgotten">forgotten</span></dt><dd>On the host, meaningful, and no task manages it.</dd>
+            <dt><span class="lm-state lm-state-untracked">not tracked</span></dt><dd>A task the comparison cannot use, with the reason.</dd>
+          </dl>
+          <p><a class="lm-more" href="{{ relURL "docs/guides/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
+        </div>
+        <figure class="lm-check">
+          <figcaption class="lm-check-head">
+            <span class="lm-check-host">rec</span>
+            <span class="lm-check-counts">3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked</span>
+            <span class="lm-check-cov">coverage 42%</span>
+          </figcaption>
+          <table>
+            <thead><tr><th scope="col">State</th><th scope="col">Object</th><th scope="col">Task, or why</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><span class="lm-state lm-state-drifted">drifted</span></td>
+                <td><code>File//etc/app/app.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 4 -&gt; 8</span></td>
+                <td>role base, task "Deploy the app config" <span class="lm-check-place">roles/base/tasks/main.yml:9</span><span class="lm-check-who">changed by alice 2 hours ago (sudo)</span></td>
+              </tr>
+              <tr>
+                <td><span class="lm-state lm-state-missing">missing</span></td>
+                <td><code>File//etc/app/extra.conf</code></td>
+                <td>role base, task "Deploy the extra config" <span class="lm-check-place">roles/base/tasks/main.yml:14</span></td>
+              </tr>
+              <tr>
+                <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
+                <td><code>Package/htop</code></td>
+                <td>installed by hand (not as a dependency)</td>
+              </tr>
+              <tr>
+                <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
+                <td><code>SudoRule//etc/sudoers.d/ops</code></td>
+                <td>a sudo rule outside the distribution's</td>
+              </tr>
+              <tr>
+                <td><span class="lm-state lm-state-untracked">not tracked</span></td>
+                <td></td>
+                <td>role base, task "Reload the app" <span class="lm-check-place">roles/base/tasks/main.yml:25</span><span class="lm-check-who">shell or command</span></td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role base: 5 of 6 tasks map to objects (83%)</p>
+        </figure>
       </div>
-      {{ partial "terminal.html" (dict "title" "one host against two playbooks" "text" $check) }}
     </div>
   </section>
 
   <section class="lm-section">
     <div class="lm-wrap">
-      {{ partial "rule.html" 3 }}
+      {{ partial "rule.html" 4 }}
+      <div class="lm-split">
+        <div class="lm-split-text">
+          <h2>What a pass reads</h2>
+          <p>Each object is named by its kind and an identity that does not change when the object is edited, so a changed object is one object changed, not one removed and one added.</p>
+          <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings.</p>
+          <p><a class="lm-more" href="{{ relURL "docs/reference/kinds/" }}">Kinds, field by field</a></p>
+        </div>
+        <dl class="lm-kinds">
+          {{- range $kinds }}
+          <div><dt>{{ .name }}</dt><dd>{{ .what }}</dd></div>
+          {{- end }}
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="lm-section">
+    <div class="lm-wrap">
+      {{ partial "rule.html" 5 }}
       <div class="lm-split lm-split-flip">
         <div class="lm-split-text">
           <h2>Put a file back, after you read the plan</h2>
           <p><code>lemano revert</code> reads the server again, shows what it will change and asks. Just before each write the server checks the file still matches the preview; a file edited in between is refused.</p>
+          <p>The revert is recorded as a generation of its own, with how it was approved.</p>
           <p><a class="lm-more" href="{{ relURL "docs/reference/revert/" }}">How a revert works</a></p>
         </div>
-        {{ partial "terminal.html" (dict "title" "putting /etc/hosts back" "text" $revert) }}
+        <figure class="lm-plan">
+          <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 1 /etc/hosts</figcaption>
+          <p class="lm-plan-head">web-01: revert to generation 1 (live state read just now, generation 2)</p>
+          <div class="lm-plan-file">
+            <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/hosts <span>content changes</span></p>
+            <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/hosts (live)</span><span class="lm-dim">+++ /etc/hosts (generation 1)</span><span class="lm-dim">@@ -1,3 +1,3 @@</span><span> 127.0.0.1 localhost</span><span class="lm-del">-::1 localhost ip6-localhost</span><span class="lm-add">+::1 localhost</span><span> 10.0.0.5 db</span></code></pre>
+          </div>
+          <p class="lm-plan-sum">Plan: 1 to revert, 0 not reverted, as root.</p>
+          <div class="lm-plan-ask">
+            <p>Do you want to revert these changes? Only 'yes' will be accepted.</p>
+            <p class="lm-plan-answer"><span>Enter a value:</span> <kbd>yes</kbd></p>
+          </div>
+          <ol class="lm-plan-gens" aria-label="Generations of web-01">
+            <li><span>1</span></li>
+            <li><span>2</span> live state</li>
+            <li class="lm-plan-new"><span>3</span> reverted to 1</li>
+          </ol>
+          <p class="lm-plan-done">Recorded as generation 3 (complete): reverted to 1.<br>Approved: yes typed at a terminal.</p>
+        </figure>
       </div>
     </div>
   </section>
@@ -157,21 +235,17 @@ web-01   changed   0            root        first discovery; pinned SHA256:Ax4w8
   <section class="lm-section lm-install" id="install">
     <div class="lm-wrap lm-install-grid">
       <div class="lm-install-text">
+        {{ partial "rule.html" 6 }}
         <h2>Read your first server</h2>
-        <p>There is no release yet: build from source with Go 1.27.3 or later.</p>
-        <dl class="lm-defs">
-          <dt>Build</dt>
-          <dd>Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</dd>
-          <dt>Describe a server</dt>
-          <dd>A target file names the host, the user and a key file; the key is never copied into the store. See <a href="{{ relURL "docs/reference/targets/" }}">target files</a>.</dd>
-          <dt>Read it</dt>
-          <dd>Create the store and its key, then run the first pass. It pins the host key; a changed key is always refused.</dd>
-        </dl>
+        <p>There is no release yet: build from source with Go 1.27.3 or later. Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</p>
       </div>
-      <div class="lm-install-shots">
+      <div class="lm-install-shot">
         {{ partial "terminal.html" (dict "title" "build" "text" $build) }}
-        {{ partial "terminal.html" (dict "title" "targets/web-01.yaml" "text" $target "file" true) }}
-        {{ partial "terminal.html" (dict "title" "first discovery" "text" $first) }}
+        <dl class="lm-defs">
+          <div><dt>Describe a server</dt><dd>A target file names the host, the user and a key file; the key is never copied into the store.</dd></div>
+          <div><dt>Read it</dt><dd>Create the store and its key, then run the first pass. It pins the host key; a changed key is always refused.</dd></div>
+        </dl>
+        <p><a class="lm-more" href="{{ relURL "docs/getting-started/" }}">The target file and the first pass, in the quick start</a></p>
       </div>
     </div>
   </section>

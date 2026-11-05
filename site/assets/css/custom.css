@@ -180,7 +180,7 @@ body { font-feature-settings: "kern"; }
   margin: 0 auto;
   padding: 1.25rem max(env(safe-area-inset-right), 1.5rem) calc(1.5rem + env(safe-area-inset-bottom)) max(env(safe-area-inset-left), 1.5rem);
   border-top: 1px solid var(--lm-line);
-  font-size: 0.8rem;
+  font-size: 0.85rem;
 }
 .lm-footer-legal a { text-decoration: underline; }
 @media (max-width: 767px) {

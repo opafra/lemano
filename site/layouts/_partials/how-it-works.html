@@ -1,0 +1,92 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: AGPL-3.0-only
+
+How a pass works, as a diagram (see DESIGN.md): the machine that runs
+Lemano with its store, one SSH session, the server; generation N+1 written
+only when something changed, chained to N by its hash; the commands that
+read the store. Every statement is the README's "How it works" and the
+architecture page. Drawn twice: across on a wide screen, down on a phone,
+so that the text keeps its size.
+*/ -}}
+<figure class="lm-how">
+  <svg class="lm-how-wide" viewBox="0 0 1280 440" role="img" aria-labelledby="lm-how-title">
+    <title id="lm-how-title">Lemano on your machine opens one SSH session to the server and sends a shell script on standard input; the server sends records back; Lemano compares them with generation N in its store and writes generation N+1, which records the hash of N, only when something changed. diff, history, summary and verify read the store, not the server.</title>
+    <defs>
+      <marker id="lm-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="lm-how-fill"/></marker>
+    </defs>
+    <rect class="lm-how-frame" x="1" y="1" width="498" height="438" rx="6"/>
+    <text class="lm-how-label" x="24" y="34">your machine</text>
+    <rect class="lm-how-box" x="24" y="52" width="200" height="56" rx="4"/>
+    <text class="lm-how-name" x="44" y="87">lemano</text>
+    <line class="lm-how-line" x1="124" y1="108" x2="124" y2="148" marker-end="url(#lm-arrow)"/>
+    <rect class="lm-how-store" x="24" y="150" width="452" height="200" rx="4"/>
+    <text class="lm-how-name" x="44" y="184">the store</text>
+    <text class="lm-how-text" x="44" y="210">one SQLite file, content encrypted</text>
+    <rect class="lm-how-gen" x="44" y="236" width="130" height="70" rx="3"/>
+    <text class="lm-how-seq" x="64" y="281">N</text>
+    <line class="lm-how-line" x1="174" y1="271" x2="270" y2="271"/>
+    <text class="lm-how-small" x="186" y="258">hash of N</text>
+    <rect class="lm-how-gen lm-how-gen-new" x="270" y="236" width="186" height="70" rx="3"/>
+    <text class="lm-how-seq lm-how-on-yellow" x="290" y="281">N+1</text>
+    <text class="lm-how-small" x="44" y="332">written only when something counted changed</text>
+    <text class="lm-how-text" x="24" y="398">diff, history, summary and verify</text>
+    <text class="lm-how-text" x="24" y="422">read the store, not the server</text>
+    <line class="lm-how-line lm-how-thick" x1="224" y1="80" x2="898" y2="80" marker-end="url(#lm-arrow)"/>
+    <text class="lm-how-text" x="540" y="64">one SSH session, host key pinned</text>
+    <text class="lm-how-small" x="540" y="108">a POSIX sh script on standard input</text>
+    <line class="lm-how-line lm-how-thick" x1="898" y1="210" x2="478" y2="210" marker-end="url(#lm-arrow)"/>
+    <text class="lm-how-text" x="540" y="194">records, read back line by line</text>
+    <text class="lm-how-small" x="540" y="238">compared with generation N</text>
+    <rect class="lm-how-frame" x="900" y="1" width="379" height="438" rx="6"/>
+    <text class="lm-how-label" x="924" y="34">the server</text>
+    <text class="lm-how-name" x="924" y="87">sudo -n sh -s</text>
+    <text class="lm-how-text" x="924" y="114">or as the login user</text>
+    <line class="lm-how-rule" x1="924" y1="148" x2="1255" y2="148"/>
+    <text class="lm-how-text" x="924" y="190">reads files and runs</text>
+    <text class="lm-how-text" x="924" y="214">read commands</text>
+    <line class="lm-how-rule" x1="924" y1="248" x2="1255" y2="248"/>
+    <text class="lm-how-text" x="924" y="290">nothing installed,</text>
+    <text class="lm-how-text" x="924" y="314">no agent runs there</text>
+    <line class="lm-how-rule" x1="924" y1="348" x2="1255" y2="348"/>
+    <text class="lm-how-text" x="924" y="390">only lemano revert writes</text>
+  </svg>
+  <svg class="lm-how-narrow" viewBox="0 0 350 760" aria-hidden="true">
+    <defs>
+      <marker id="lm-arrow-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="lm-how-fill"/></marker>
+    </defs>
+    <rect class="lm-how-frame" x="1" y="1" width="348" height="372" rx="6"/>
+    <text class="lm-how-label" x="18" y="30">your machine</text>
+    <rect class="lm-how-box" x="18" y="46" width="150" height="48" rx="4"/>
+    <text class="lm-how-name" x="34" y="76">lemano</text>
+    <line class="lm-how-line" x1="93" y1="94" x2="93" y2="118" marker-end="url(#lm-arrow-n)"/>
+    <rect class="lm-how-store" x="18" y="120" width="314" height="170" rx="4"/>
+    <text class="lm-how-name" x="34" y="150">the store</text>
+    <text class="lm-how-small" x="34" y="172">one SQLite file, content encrypted</text>
+    <rect class="lm-how-gen" x="34" y="190" width="90" height="56" rx="3"/>
+    <text class="lm-how-seq" x="50" y="227">N</text>
+    <line class="lm-how-line" x1="124" y1="218" x2="176" y2="218"/>
+    <rect class="lm-how-gen lm-how-gen-new" x="176" y="190" width="140" height="56" rx="3"/>
+    <text class="lm-how-seq lm-how-on-yellow" x="192" y="227">N+1</text>
+    <text class="lm-how-small" x="34" y="272">N+1 records the hash of N</text>
+    <text class="lm-how-small" x="18" y="322">diff, history, summary and verify</text>
+    <text class="lm-how-small" x="18" y="344">read the store, not the server</text>
+    <line class="lm-how-line lm-how-thick" x1="60" y1="374" x2="60" y2="476" marker-end="url(#lm-arrow-n)"/>
+    <line class="lm-how-line lm-how-thick" x1="300" y1="476" x2="300" y2="292" marker-end="url(#lm-arrow-n)"/>
+    <text class="lm-how-small" x="74" y="410">one SSH session,</text>
+    <text class="lm-how-small" x="74" y="430">a sh script</text>
+    
+    <text class="lm-how-small" x="288" y="410" text-anchor="end">records,</text>
+    <text class="lm-how-small" x="288" y="430" text-anchor="end">compared</text>
+    <text class="lm-how-small" x="288" y="450" text-anchor="end">with N</text>
+    <rect class="lm-how-frame" x="1" y="478" width="348" height="280" rx="6"/>
+    <text class="lm-how-label" x="18" y="508">the server</text>
+    <text class="lm-how-name" x="18" y="544">sudo -n sh -s</text>
+    <text class="lm-how-small" x="18" y="568">or as the login user</text>
+    <text class="lm-how-text" x="18" y="610">reads files and runs</text>
+    <text class="lm-how-text" x="18" y="634">read commands</text>
+    <text class="lm-how-text" x="18" y="676">nothing installed,</text>
+    <text class="lm-how-text" x="18" y="700">no agent runs there</text>
+    <text class="lm-how-text" x="18" y="736">only lemano revert writes</text>
+  </svg>
+</figure>
