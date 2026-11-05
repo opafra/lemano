@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 The site's type, on every page: IBM Plex Sans for text and IBM Plex Mono
 for code, served from static/fonts/ (see DESIGN.md). Then the home page's
-own styles.
+own styles, and the documentation home's cards.
 */ -}}
 {{- $faces := slice
   (dict "family" "IBM Plex Sans" "file" "ibm-plex-sans-latin-400-normal" "weight" 400)
@@ -23,6 +23,10 @@ own styles.
 </style>
 {{- if .IsHome -}}
   {{- with resources.Get "css/home.css" | minify | fingerprint -}}
+    <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" />
+  {{- end -}}
+{{- else if and .IsSection (eq .Path "/docs") -}}
+  {{- with resources.Get "css/docs-home.css" | minify | fingerprint -}}
     <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" />
   {{- end -}}
 {{- end -}}

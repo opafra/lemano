@@ -1,0 +1,53 @@
+/*
+ * SPDX-FileCopyrightText: The Lemano Authors
+ * SPDX-License-Identifier: AGPL-3.0-only
+ *
+ * The documentation home only: each group's list of links is laid out as
+ * cards (a title and one line), so that the page stays plain Markdown.
+ * See site/DESIGN.md.
+ */
+
+.content > p:first-of-type { max-width: 46rem; font-size: 1.08rem; line-height: 1.65; color: var(--lm-ink-2); }
+.content > h2 {
+  margin-top: 2.75rem !important;
+  padding-bottom: 0 !important;
+  border-bottom: 0 !important;
+  font-size: 1.35rem !important;
+  font-weight: 600 !important;
+}
+.content > ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0 0 !important;
+  padding: 0 !important;
+  list-style: none !important;
+}
+.content > ul > li {
+  position: relative;
+  margin: 0 !important;
+  padding: 1rem 1.1rem 1.1rem;
+  border: 1px solid var(--lm-line);
+  border-radius: 4px;
+  background: var(--lm-card);
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--lm-ink-2) !important;
+}
+.content > ul > li::marker { content: none; }
+.content > ul > li br { display: none; }
+.content > ul > li > a:first-child {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--lm-ink) !important;
+  text-decoration: none !important;
+}
+/* The whole card is the link. */
+.content > ul > li > a:first-child::after { content: ""; position: absolute; inset: 0; }
+.content > ul > li:hover { border-color: var(--lm-ink); }
+.content > ul > li:hover > a:first-child { background: none !important; text-decoration: underline 2px var(--lm-yellow-deep) !important; text-underline-offset: 3px; }
+.content > ul > li:has(> a:first-child:focus-visible) { outline: 2px solid var(--lm-ink); outline-offset: 2px; box-shadow: 0 0 0 4px var(--lm-yellow); }
+.content > ul > li > a:first-child:focus-visible { outline: none; box-shadow: none; }
+.content > ul > li code { font-size: 0.85em; }
