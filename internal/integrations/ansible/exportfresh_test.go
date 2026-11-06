@@ -559,6 +559,23 @@ func TestExportWritesKeepalives(t *testing.T) {
 	}
 }
 
+// ansible.cfg turns pipelining on in its SSH section, and the README says
+// what it needs on the hosts and how to turn it off.
+func TestExportTurnsOnPipelining(t *testing.T) {
+	p := freshExport(t, nil, nil)
+	cfg := string(p.Files["ansible.cfg"])
+	section := cfg[strings.Index(cfg, "[ssh_connection]"):]
+	if !strings.Contains(section, "\npipelining = True\n") {
+		t.Errorf("ansible.cfg does not turn pipelining on in [ssh_connection]:\n%s", cfg)
+	}
+	readme := string(p.Files["README.md"])
+	for _, s := range []string{"pipelining", "`requiretty`", "`pipelining = False`"} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q", s)
+		}
+	}
+}
+
 // An empty file has no Data (it is omitted when empty): it is written empty,
 // not left as a variable the user must define and not counted as encrypted.
 func TestExportEmptySecretFileIsWrittenEmpty(t *testing.T) {

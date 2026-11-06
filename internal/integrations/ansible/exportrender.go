@@ -1006,11 +1006,19 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 // instead of waiting for a result that never comes. It also forces handlers:
 // by default a failure later in the play skips the handlers already
 // notified, and a run repeated after it finds the files in place, notifies
-// nothing, and leaves a service on its old configuration.
+// nothing, and leaves a service on its old configuration. Pipelining sends
+// each module on the connection's standard input instead of copying it to
+// a temporary file first, which leaves about a third of the SSH operations
+// per task; over a slow link those operations are most of a play's time.
+// It needs sudo without requiretty on the managed hosts, the default of
+// current Debian, Ubuntu and RHEL-family releases.
 const ansibleCfg = "# Written by lemano ansible export. Ansible reads it when you run it from this\n" +
 	"# folder, unless ANSIBLE_CONFIG names another file.\n" +
 	"[defaults]\n" +
 	"force_handlers = True\n" +
 	"\n" +
 	"[ssh_connection]\n" +
-	"ssh_args = -C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=15 -o ServerAliveCountMax=4\n"
+	"ssh_args = -C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=15 -o ServerAliveCountMax=4\n" +
+	"# Sends modules over the open connection instead of copying them first.\n" +
+	"# It needs sudo without requiretty on the hosts; see README.md.\n" +
+	"pipelining = True\n"

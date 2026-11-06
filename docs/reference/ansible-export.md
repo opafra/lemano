@@ -29,7 +29,7 @@ A host with no target is named on standard error and left out (exit 7).
 ```text
 DIR/
   README.md            how to run it, the secrets to provide, what was left out
-  ansible.cfg          SSH keepalives, and handlers run even after a failure
+  ansible.cfg          SSH keepalives, pipelining, and handlers run even after a failure
   site.yml             one play, every role, tagged role_NAME
   inventory.yml        the hosts, with the address, port and user Ansible uses
   group_vars/all.yml
@@ -65,6 +65,16 @@ On a machine that listens on another port, connect the first run to the port
 it has now: the play goes on over the connection it already has. Afterwards,
 set `ansible_port` to the new port and accept the host key for that port. The
 project's README says so, with the port, when the port is not 22.
+
+`ansible.cfg` turns on pipelining: Ansible sends each module over the open
+SSH connection instead of copying it to the host first, which saves several
+round trips per task, most of a play's time on a slow network. Pipelining
+needs sudo without `requiretty` on the hosts. Debian, Ubuntu (with sudo or
+sudo-rs) and the RHEL family ship without it; on a host whose sudoers has
+`Defaults requiretty`, remove that line or set `pipelining = False` in
+`ansible.cfg`. The setting is in the generated project only: `lemano ansible
+check` and `lemano ansible record` run your own playbooks with your own
+configuration.
 
 In check mode nothing is written, so a task can fail only because what an
 earlier task would have done is not there yet. Each role but `package_sources`
