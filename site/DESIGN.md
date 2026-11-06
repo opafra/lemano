@@ -38,7 +38,8 @@ text on a light background, where it cannot be read. All text meets
 WCAG AA contrast in both themes. Cards are a hair lighter than the page,
 with a 1px hairline; there are no shadows, glows, gradients or blurred
 bars. The page is light by default, whatever the system's setting; the switch
-in the footer turns it dark, and the browser remembers the choice.
+in the navigation, an icon beside the search (and again in the footer),
+turns it dark, and the browser remembers the choice.
 
 Terminals are dark in both themes: text `#ecebe4`, commands white,
 prompt and changed lines yellow, added lines `#9fd49a`, removed

@@ -65,6 +65,13 @@ body { font-feature-settings: "kern"; }
 }
 .hextra-nav-container nav a { color: var(--lm-ink-2); }
 .hextra-nav-container nav a:hover { color: var(--lm-ink); }
+/* The light and dark switch in the navigation: an icon in the links'
+   ink, and its menu as a plain card with a hairline, no shadow. */
+.hextra-nav-container nav .hextra-theme-toggle { color: var(--lm-ink-2); }
+.hextra-nav-container nav .hextra-theme-toggle:hover { color: var(--lm-ink); background: transparent; }
+.hextra-theme-toggle-options { border-color: var(--lm-line) !important; background: var(--lm-card) !important; box-shadow: none !important; }
+.hextra-theme-toggle-options button { color: var(--lm-ink-2) !important; }
+.hextra-theme-toggle-options button:hover, .hextra-theme-toggle-options button[aria-checked="true"] { color: var(--lm-ink) !important; background: var(--lm-paper-2) !important; }
 /* The theme marks the section you are in with a heavier weight. */
 .hextra-nav-container nav a.hx\:font-medium { color: var(--lm-ink); text-decoration: underline 2px var(--lm-yellow-deep); text-underline-offset: 6px; }
 

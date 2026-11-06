@@ -94,9 +94,16 @@ enableGitInfo = false
     weight = 6
     [menus.main.params]
       type = "search"
+  # The light and dark switch, as an icon beside the search; the page
+  # opens light whatever the system's setting.
+  [[menus.main]]
+    name = "Theme"
+    weight = 7
+    [menus.main.params]
+      type = "theme-toggle"
   [[menus.main]]
     name = "GitHub"
-    weight = 7
+    weight = 8
     url = "https://github.com/opafra/lemano"
     [menus.main.params]
       icon = "github"
