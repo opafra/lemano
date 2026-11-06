@@ -87,12 +87,16 @@ func ReadData(ctx context.Context, r io.Reader, passID string, paths []string, l
 		return nil, err
 	}
 	out := &Data{Files: map[string][]byte{}, Whole: got.Whole}
+	// A file with an error was not read whole: what came before the
+	// error is never taken as its content.
+	failed := map[string]bool{}
 	for _, e := range got.Errors {
 		if p, ok := byID[e.Scope]; ok {
 			kind := e.Kind
 			if kind == ContentKind {
 				kind = DataKind
 			}
+			failed[p] = true
 			out.Errors = append(out.Errors, Error{Kind: kind, Scope: p, Message: e.Message})
 			continue
 		}
@@ -100,6 +104,10 @@ func ReadData(ctx context.Context, r io.Reader, passID string, paths []string, l
 	}
 	for id, content := range got.Files {
 		p := byID[id]
+		if failed[p] {
+			clear(content)
+			continue
+		}
 		if !strings.HasPrefix(id, "data+gzip:") {
 			out.Files[p] = content
 			continue

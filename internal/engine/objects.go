@@ -347,6 +347,12 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 		w := fetch[path]
 		o := &objs[w.index]
 		content, received := got.Files[path]
+		if received && failed[path] {
+			// The host said the read failed or ran out of time after some
+			// chunks: what arrived is cut short and is never stored.
+			clear(content)
+			continue
+		}
 		if !received && !failed[path] && w.digest == sha256.Sum256(nil) {
 			// An empty file sends no chunk.
 			content, received = []byte{}, true

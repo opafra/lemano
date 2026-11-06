@@ -85,10 +85,24 @@ lemano_content() {
 		# In a folder another user can change, the file is read as that
 		# user (lemano_folder_owner): a name swapped for a symbolic link
 		# after the test above gives only what that user could read.
+		# The pipeline's status is awk's: base64's own status comes back
+		# through descriptor 3, so a read that failed or ran out of time
+		# gets an E record after its chunks and is never taken as whole.
 		# shellcheck disable=SC2086 # the words of a command, or none
-		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" $lemano_fo_as base64 -w 65536 -- "$lemano_c_path" </dev/null 2>/dev/null |
-			awk -v id="$1" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+		{ lemano_c_rc=$({ { lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" $lemano_fo_as base64 -w 65536 -- "$lemano_c_path" </dev/null 2>/dev/null 3>&-
+			echo $? >&3; } | awk -v id="$1" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }' >&4 3>&-; } 3>&1); } 4>&1
+		lemano_read_status File "$1" "$lemano_c_rc"
 	fi
+}
+
+# lemano_read_status KIND ID STATUS: prints an E record of KIND for ID
+# when STATUS, the exit status of the command that read a file, is not 0.
+lemano_read_status() {
+	case $3 in
+	0) ;;
+	124 | 137) printf 'E\t%s\t%s\t%s\n' "$1" "$2" "$(lemano_b64 "read stopped after ${LEMANO_COMMAND_TIMEOUT}s, the time limit per command")" ;;
+	*) printf 'E\t%s\t%s\t%s\n' "$1" "$2" "$(lemano_b64 "read failed with exit status ${3:-unknown}")" ;;
+	esac
 }
 
 # lemano_data PATH_BASE64 ID_BASE64 GZIP_ID_BASE64: prints the content of
@@ -110,11 +124,13 @@ lemano_data() {
 	elif [ ! -r "$lemano_d_path" ]; then
 		printf 'E\tdata\t%s\t%s\n' "$2" "$(lemano_b64 "permission denied")"
 	elif command -v gzip >/dev/null 2>&1; then
-		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" gzip -c -n -- "$lemano_d_path" </dev/null |
-			base64 -w 65536 | awk -v id="$3" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+		{ lemano_d_rc=$({ { lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" gzip -c -n -- "$lemano_d_path" </dev/null 3>&-
+			echo $? >&3; } | base64 -w 65536 3>&- | awk -v id="$3" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }' >&4 3>&-; } 3>&1); } 4>&1
+		lemano_read_status data "$2" "$lemano_d_rc"
 	else
-		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" base64 -w 65536 -- "$lemano_d_path" </dev/null |
-			awk -v id="$2" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
+		{ lemano_d_rc=$({ { lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" base64 -w 65536 -- "$lemano_d_path" </dev/null 3>&-
+			echo $? >&3; } | awk -v id="$2" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }' >&4 3>&-; } 3>&1); } 4>&1
+		lemano_read_status data "$2" "$lemano_d_rc"
 	fi
 }
 
