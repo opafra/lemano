@@ -2,7 +2,7 @@
 
 The flags and examples of the command are also on its [generated page](cli/lemano_summary.md).
 
-```
+```text
 lemano summary [NAME...] [-l SELECTOR] [--since DURATION|baseline]
                [-o text|json|yaml|prometheus] [--out FILE] [--detailed-exitcode]
 ```

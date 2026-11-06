@@ -163,7 +163,7 @@ With a sudo password, the login shell first runs `sudo -S -p <prompt> -v`,
 which reads the password and records the authentication, then the same
 `sudo -n sh -s`. So one sudoers rule covers both:
 
-```
+```text
 # /etc/sudoers.d/lemano
 # Without a password:
 lemano ALL=(root) NOPASSWD: /bin/sh -s

@@ -2,7 +2,7 @@
 
 The flags and examples of the command are also on its [generated page](cli/lemano_revert.md).
 
-```
+```text
 lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
               [--dry-run] [--expect-plan DIGEST | --auto-approve]
               [--trial[=DURATION]] [--no-trial] [--auto-confirm]
@@ -67,7 +67,7 @@ add `--show-secrets`. `--no-content` shows no content. With `-o json` or
 
 Then the command asks:
 
-```
+```text
 Do you want to revert these changes? Only 'yes' will be accepted.
   Enter a value:
 ```
@@ -222,7 +222,7 @@ the trial as not undone, and the folder stays in `/var/lib/lemano/trial`.
 That pass reports it on the target as the condition `UnfinishedTrial`
 (`lemano get target NAME`), with the command that finishes it:
 
-```
+```sh
 lemano target end-trial NAME --undo    # put the saved files back
 lemano target end-trial NAME --keep    # keep the current files
 ```

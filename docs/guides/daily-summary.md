@@ -178,7 +178,7 @@ The webhook URL is a secret: anyone who has it can post to the channel.
 Keep it in the curl config file, owned by the account that runs the script
 with mode 0600:
 
-```
+```ini
 url = "https://hooks.slack.com/services/..."
 ```
 

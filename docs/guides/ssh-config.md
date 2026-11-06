@@ -63,7 +63,7 @@ jump host's default user is your local user name, as for ssh.
 `lemano get target NAME` shows the settings in effect for the last
 discover and where each came from:
 
-```
+```text
 connection: user deploy (ssh config), host 10.0.4.17 (ssh config), port 22 (default)
   through jump hosts: ops@bastion.example.com:22 (ssh config)
   identity files: /home/me/.ssh/id_work (ssh config)
@@ -114,7 +114,7 @@ offered and what was left out and why, for example
 
 ## Jump hosts
 
-```
+```ssh-config
 Host bastion
   HostName bastion.example.com
   User ops
@@ -141,7 +141,7 @@ lemano target rekey web-07 --jump bastion.example.com:22 --fingerprint SHA256:..
 
 ## Proxy commands
 
-```
+```ssh-config
 Host db-*
   ProxyCommand ssh -W %h:%p ops@bastion.example.com
 ```
