@@ -28,10 +28,9 @@ make build
 
 `make build` writes two static binaries to `bin/`:
 
-| File | What it is |
-|---|---|
-| `bin/lemano` | the command itself |
-| `bin/lemano-ansible` | the Ansible integration, which `lemano ansible` runs; keep it in the same folder as `lemano` |
+- `bin/lemano`, the command itself;
+- `bin/lemano-ansible`, the Ansible integration, which `lemano ansible`
+  runs. Keep it in the same folder as `lemano`.
 
 ## Check the build
 
