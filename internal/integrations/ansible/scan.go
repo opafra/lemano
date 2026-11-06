@@ -101,7 +101,17 @@ type ScanRequest struct {
 	Playbooks   []string `json:"playbooks"`
 	Inventories []string `json:"inventories,omitempty"`
 	Limit       string   `json:"limit,omitempty"`
+	// ExtraVars are the run's -e values, VaultIDs its --vault-id values
+	// and VaultPasswordFiles its --vault-password-file values: the scan
+	// loads the playbook with them, as the run does.
+	ExtraVars          []string `json:"extraVars,omitempty"`
+	VaultIDs           []string `json:"vaultIds,omitempty"`
+	VaultPasswordFiles []string `json:"vaultPasswordFiles,omitempty"`
 }
+
+// ScanPlayHosts is the action of a finding about a play whose hosts
+// could not be resolved before the run.
+const ScanPlayHosts = "hosts"
 
 // Scan loads the playbooks with Ansible's own loader, in the Python that
 // runs ansible-playbook, without running anything, and lists the tasks

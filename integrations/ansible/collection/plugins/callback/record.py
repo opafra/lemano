@@ -320,7 +320,7 @@ class TaskCollector:
             prefix = entry.get("role", "") + " : "
             if entry.get("role") and entry["name"].startswith(prefix):
                 entry["name"] = entry["name"][len(prefix):]
-            if getattr(task, "check_mode", None) is False:
+            if runs_for_real(task):
                 entry["runsForReal"] = True
             if skip_reason:
                 entry["skipReason"] = skip_reason
@@ -396,6 +396,18 @@ def result_host(result):
     if name:
         return name
     return result._host.get_name()
+
+
+def runs_for_real(task):
+    """Return whether a task may run for real in check mode: check_mode
+    false, or a template that may give false."""
+    v = getattr(task, "check_mode", None)
+    if v is False:
+        return True
+    if isinstance(v, str):
+        s = v.strip().lower()
+        return "{{" in s or "{%" in s or s in ("false", "no", "off", "0", "n")
+    return False
 
 
 def truthy(value):
@@ -734,7 +746,7 @@ class CallbackModule(CallbackBase):
             self.fail(e)
 
     def v2_playbook_on_task_start(self, task, is_conditional):
-        if not self.check or getattr(task, "check_mode", None) is not False:
+        if not self.check or not runs_for_real(task):
             return
         place = task.get_path() if hasattr(task, "get_path") else ""
         if place in self.real_tasks:

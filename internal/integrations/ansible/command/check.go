@@ -566,15 +566,29 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	if scan == nil {
 		scan = ansible.Scan
 	}
-	found, err := scan(ctx, ansible.ScanRequest{Playbooks: ca.playbooks, Inventories: ca.inventories, Limit: ca.limit}, cwd)
+	sreq := ansible.ScanRequest{Playbooks: ca.playbooks, Inventories: ca.inventories, Limit: ca.limit}
+	sreq.ExtraVars, sreq.VaultIDs, sreq.VaultPasswordFiles = scanSettings(ca.extra)
+	found, err := scan(ctx, sreq, cwd)
 	if err != nil {
 		return nil, err
 	}
 	if found.PluginMissing {
 		return nil, errors.New(pluginMissingText)
 	}
+	for _, f := range found.Findings {
+		if f.Why == ansible.UnsafeTemplated && f.Action == ansible.ScanPlayHosts && ca.allowUnsafe {
+			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: warning: play %q: %s\n", f.Name, playHostsText)
+		}
+	}
+	if !ca.noRefresh && len(found.Hosts) == 0 {
+		_, _ = fmt.Fprintln(a.opts.Stderr, "lemano ansible: warning: no host of the playbook was found in the inventory: no host is read before the run")
+	}
 	if len(found.Findings) > 0 && !ca.allowUnsafe {
 		for _, f := range found.Findings {
+			if f.Action == ansible.ScanPlayHosts {
+				_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: play %q: %s\n", f.Name, playHostsText)
+				continue
+			}
 			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: %s: task %q (%s) %s\n", f.Path, f.Name, f.Action, unsafeText(f.Why))
 		}
 		return nil, usagef("the playbook has %d task(s) that run for real in check mode or cannot be inspected before the run; "+
@@ -688,6 +702,43 @@ func callbacksEnabled(env string, effective []string) string {
 		out = append(out, plugin)
 	}
 	return strings.Join(out, ",")
+}
+
+// playHostsText says why a play's hosts are not read before the run.
+const playHostsText = "its hosts are templated with variables known only during the run: they are not read before it"
+
+// scanSettings returns, from the flags passed on to ansible-playbook,
+// the extra variables and vault settings the scan needs to load the
+// playbook as the run will.
+func scanSettings(extra []string) (vars, vaultIDs, vaultFiles []string) {
+	for i := 0; i < len(extra); i++ {
+		a := extra[i]
+		name, v, has := strings.Cut(a, "=")
+		if !strings.HasPrefix(a, "--") && len(a) > 2 && strings.HasPrefix(a, "-e") {
+			name, v, has = "-e", a[2:], true
+		}
+		var list *[]string
+		switch name {
+		case "-e", "--extra-vars":
+			list = &vars
+		case "--vault-id":
+			list = &vaultIDs
+		case "--vault-password-file", "--vault-pass-file":
+			list = &vaultFiles
+		default:
+			continue
+		}
+		if !has {
+			rest := extra[i+1:]
+			if len(rest) == 0 {
+				continue
+			}
+			v = rest[0]
+			i++
+		}
+		*list = append(*list, v)
+	}
+	return vars, vaultIDs, vaultFiles
 }
 
 func unsafeText(why string) string {
