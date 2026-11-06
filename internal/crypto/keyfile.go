@@ -149,7 +149,9 @@ func (p KeyFileProvider) Provide(ctx context.Context, meta []byte) ([]byte, []by
 		return nil, nil, err
 	}
 	if len(meta) != 0 {
-		return nil, nil, fmt.Errorf("%w: a key file provider keeps no metadata", ErrInvalidMetadata)
+		// Metadata belongs to a passphrase: the store is sealed by one,
+		// not by a key file. A key that does not match, not damage.
+		return nil, nil, fmt.Errorf("%w: the store is sealed by a passphrase, not a key file", ErrWrongKey)
 	}
 	path := filepath.Clean(p.Path)
 	f, err := os.Open(path)

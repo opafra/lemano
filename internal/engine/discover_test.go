@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -21,6 +22,7 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/connector/fake"
+	"github.com/opafra/lemano/internal/crypto"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
@@ -805,12 +807,48 @@ func TestBlindWindows(t *testing.T) {
 			ps(store.PassUnreachable, store.PassUnreachable, store.PassChanged, store.PassUnreachable, store.PassUnreachable, store.PassUnchanged), at(60),
 			[]v1alpha1.BlindWindow{{From: at(21), To: tm(50), UnreachablePasses: 2}}},
 	}
+	// A pass interrupted before the host answered is partial and never
+	// saw the host.
+	interrupted := ps(store.PassChanged, store.PassPartial, store.PassPartial)
+	for i := 1; i < len(interrupted); i++ {
+		interrupted[i].Errors = []store.PassError{{Kind: "connector", Scope: "connect", Message: "context canceled"}}
+	}
+	tests = append(tests, struct {
+		name   string
+		passes []store.Pass
+		now    time.Time
+		want   []v1alpha1.BlindWindow
+	}{"an interrupted connect did not see the host", interrupted, at(30), []v1alpha1.BlindWindow{{From: at(1)}}})
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			if diff := cmp.Diff(tt.want, blindWindows(tt.passes, interval, tt.now)); diff != "" {
 				t.Errorf("blindWindows (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+func TestOverdueSlack(t *testing.T) {
+	for _, tt := range []struct{ interval, want time.Duration }{
+		{time.Minute, 30 * time.Second},
+		{10 * time.Minute, 5 * time.Minute},
+		{time.Hour, 10 * time.Minute},
+		{24 * time.Hour, 10 * time.Minute},
+	} {
+		if got := overdueSlack(tt.interval); got != tt.want {
+			t.Errorf("overdueSlack(%v) = %v, want %v", tt.interval, got, tt.want)
+		}
+	}
+}
+
+func TestSealedDataDamageIsIntegrity(t *testing.T) {
+	for _, err := range []error{crypto.ErrAuthFailed, crypto.ErrTruncated, crypto.ErrMalformed, crypto.ErrUnsupportedVersion} {
+		if got := APIError(fmt.Errorf("read blob: %w", err)).Reason; got != v1alpha1.ReasonIntegrity {
+			t.Errorf("%v: reason %s, want %s", err, got, v1alpha1.ReasonIntegrity)
+		}
+	}
+	if got := APIError(crypto.ErrWrongKey).Reason; got != v1alpha1.ReasonKey {
+		t.Errorf("wrong key: reason %s, want %s", got, v1alpha1.ReasonKey)
 	}
 }
 

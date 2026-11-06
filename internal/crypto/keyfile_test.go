@@ -264,7 +264,7 @@ func TestKeyFileProviderErrors(t *testing.T) {
 		{name: "directory", path: dir, wantErr: ErrInvalidKey},
 		{name: "group readable", path: write("group", sequentialKeyText, 0o640), wantErr: ErrKeyFilePermissions, unixOnly: true},
 		{name: "world readable", path: write("world", sequentialKeyText, 0o604), wantErr: ErrKeyFilePermissions, unixOnly: true},
-		{name: "metadata given", path: write("meta", sequentialKeyText, 0o600), meta: []byte("{}"), wantErr: ErrInvalidMetadata},
+		{name: "metadata given", path: write("meta", sequentialKeyText, 0o600), meta: []byte("{}"), wantErr: ErrWrongKey},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

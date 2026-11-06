@@ -96,7 +96,12 @@ func APIError(err error) *v1alpha1.Error {
 		e.Reason = v1alpha1.ReasonNotFound
 	case errors.Is(err, store.ErrStoreExists):
 		e.Reason = v1alpha1.ReasonAlreadyExists
-	case errors.Is(err, store.ErrCorrupt), errors.As(err, &schemaErr), errors.Is(err, store.ErrNotStore):
+	case errors.Is(err, store.ErrCorrupt), errors.As(err, &schemaErr), errors.Is(err, store.ErrNotStore),
+		// Sealed data in the store that does not open whole: altered,
+		// cut short, or in a form this build cannot read.
+		errors.Is(err, crypto.ErrAuthFailed), errors.Is(err, crypto.ErrTruncated),
+		errors.Is(err, crypto.ErrMalformed), errors.Is(err, crypto.ErrUnsupportedVersion),
+		errors.Is(err, crypto.ErrInvalidMetadata):
 		e.Reason = v1alpha1.ReasonIntegrity
 	case errors.Is(err, crypto.ErrWrongKey), errors.Is(err, crypto.ErrShortPassphrase),
 		errors.Is(err, crypto.ErrInvalidKey), errors.Is(err, crypto.ErrKeyFilePermissions):
