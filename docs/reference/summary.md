@@ -101,7 +101,7 @@ Each target:
 | `objectsChanged` | Objects in `groups`. |
 | `objectsChangedSinceBaseline` | Objects of the latest generation not in sync with the baseline (changed, added or missing). Omitted without a baseline. |
 | `lastCompletePass` | When the latest pass that read the whole target (result changed or unchanged) started. Omitted when none did. |
-| `overdue` | `true` when its next pass is due and has not run. Omitted. |
+| `overdue` | `true` when its next pass is due and has not run, past a slack of half the interval (at most ten minutes) for a scheduler's random delay. Omitted. |
 | `kindsNotRead` | Kinds the latest generation did not read: failed, skipped because they need root, or not supported. |
 | `lastFullPackageCheck` | When the package manager's full check last ran whole. Omitted when it never did. |
 | `firstPackageCheck` | What the first full package check found, when it ran in the period: `differ` and `missing`, paths. The starting point, not changes: not in `groups`, never attention, and a period whose only generation is that check's leaves the target `unchanged`. Omitted. |

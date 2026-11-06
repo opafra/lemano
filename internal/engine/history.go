@@ -223,6 +223,19 @@ func kindsNote(changes []v1alpha1.KindChange) string {
 // row is.
 const blindWindowIntervals = 2
 
+// maxOverdueSlack bounds overdueSlack.
+const maxOverdueSlack = 10 * time.Minute
+
+// overdueSlack is how late a pass may start, past one interval after the
+// latest pass started, before it is overdue: a scheduler that delays each
+// run by a random time (a systemd timer's RandomizedDelaySec) and the time
+// a pass takes to be recorded make the gap between two passes longer than
+// the interval on a healthy schedule. Half the interval, at most ten
+// minutes.
+func overdueSlack(interval time.Duration) time.Duration {
+	return min(interval/2, maxOverdueSlack)
+}
+
 // storedInterval returns the interval of a stored target: the one its
 // file declared at the last discover, or the default for a copy stored
 // before intervals existed.

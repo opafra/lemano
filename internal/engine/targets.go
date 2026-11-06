@@ -333,7 +333,7 @@ func (e *Engine) targetWithStatus(ctx context.Context, st store.Target) (v1alpha
 	if status.LastPass != nil {
 		due := status.LastPass.StartedAt.Add(interval)
 		status.Schedule.NextPassDue = &due
-		status.Schedule.Overdue = e.now().After(due)
+		status.Schedule.Overdue = e.now().After(due.Add(overdueSlack(interval)))
 	}
 	conds, err := readConditions(st)
 	if err != nil {

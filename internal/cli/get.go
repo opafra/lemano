@@ -142,8 +142,12 @@ func nextPass(s *v1alpha1.Schedule, now time.Time) string {
 	if s == nil || s.NextPassDue == nil {
 		return "-"
 	}
-	if s.Overdue {
+	switch {
+	case s.Overdue:
 		return "overdue " + age(*s.NextPassDue, now)
+	case !now.Before(*s.NextPassDue):
+		// Due, inside the slack a scheduler's random delay needs.
+		return "due"
 	}
 	return "in " + age(now, *s.NextPassDue)
 }
