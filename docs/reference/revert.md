@@ -216,16 +216,17 @@ below, firewall rule files (`/etc/nftables.conf`, `/etc/ufw`,
 A write that changed nothing (every file changed since the preview, for
 example) cancels its trial at once.
 
-**Limit:** the timer is transient: it does not survive a reboot. A server
-that reboots during the window keeps the new files, the next pass records
-the trial as not undone, and the folder stays in `/var/lib/lemano/trial`.
-That pass reports it on the target as the condition `UnfinishedTrial`
-(`lemano get target NAME`), with the command that finishes it:
-
-```sh
-lemano target end-trial NAME --undo    # put the saved files back
-lemano target end-trial NAME --keep    # keep the current files
-```
+> [!WARNING]
+> The timer is transient: it does not survive a reboot. A server
+> that reboots during the window keeps the new files, the next pass records
+> the trial as not undone, and the folder stays in `/var/lib/lemano/trial`.
+> That pass reports it on the target as the condition `UnfinishedTrial`
+> (`lemano get target NAME`), with the command that finishes it:
+>
+> ```sh
+> lemano target end-trial NAME --undo    # put the saved files back
+> lemano target end-trial NAME --keep    # keep the current files
+> ```
 
 Either removes the folder, and a pass follows, which clears the
 condition. A revert is refused while an unfinished trial is on the
