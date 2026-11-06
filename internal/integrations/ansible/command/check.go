@@ -485,6 +485,9 @@ func splitCheckArgs(args []string) (checkArgs, error) {
 			c.inventories = append(c.inventories, a[2:])
 		case name == "--limit" || name == "-l":
 			c.limit, err = value(&i, name, v, has)
+		case strings.HasPrefix(a, "-l") && !strings.HasPrefix(a, "--"):
+			// The value attached, as ansible-playbook takes it: -lweb.
+			c.limit = a[2:]
 		case name == "-o" || name == "--output":
 			c.output, err = value(&i, name, v, has)
 		case a == "--allow-unsafe-tasks":
