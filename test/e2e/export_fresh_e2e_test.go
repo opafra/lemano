@@ -229,8 +229,8 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 
 	// The README's order on the new machine, on the port it has now.
 	w.write("fresh.yml", inventory(fresh.target.Host, 22))
-	w.write("apply.cfg", "[defaults]\nhost_key_checking = False\n")
-	apply := []string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg"), "ANSIBLE_NOCOLOR=1"}
+	// The project's own ansible.cfg, as its README runs it (with pipelining).
+	apply := []string{"ANSIBLE_CONFIG=" + filepath.Join(out, "ansible.cfg"), "ANSIBLE_HOST_KEY_CHECKING=False", "ANSIBLE_NOCOLOR=1"}
 	checked := w.run(apply, 0, "ansible-playbook", "-i", "fresh.yml", filepath.Join(out, "site.yml"), "--check", "--diff", "--vault-password-file", pw)
 	t.Logf("--check on the new machine:\n%s", tail(checked, 40))
 	applied := w.run(apply, 0, "ansible-playbook", "-i", "fresh.yml", filepath.Join(out, "site.yml"), "--vault-password-file", pw)

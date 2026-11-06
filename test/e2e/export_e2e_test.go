@@ -177,8 +177,8 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	w.write("fresh.yml", inventory(fresh.target.Host))
 	// The applies run without the recording callback: the store's target
 	// rec is the source host.
-	w.write("apply.cfg", "[defaults]\nhost_key_checking = False\n")
-	apply := []string{"ANSIBLE_CONFIG=" + filepath.Join(w.dir, "apply.cfg")}
+	// The project's own ansible.cfg, as its README runs it (with pipelining).
+	apply := []string{"ANSIBLE_CONFIG=" + filepath.Join(plain, "ansible.cfg"), "ANSIBLE_HOST_KEY_CHECKING=False"}
 	checked := w.run(apply, 0, "ansible-playbook", "-i", "fresh.yml", filepath.Join(plain, "site.yml"), "--check")
 	if !strings.Contains(checked, "see README.md") || !strings.Contains(checked, "...ignoring") {
 		t.Errorf("check mode does not name the variables to define:\n%s", checked)
