@@ -127,19 +127,55 @@ func (e *Engine) selectTargets(ctx context.Context, in DiscoverInput) ([]targets
 			out = append(out, t)
 			continue
 		}
-		_, facts, ok, err := e.latestFacts(ctx, t.Name)
+		derived, err := e.selectLabels(ctx, t.Name)
 		if err != nil {
 			return nil, err
-		}
-		derived := map[string]string{}
-		if ok {
-			derived = targets.DerivedLabels(facts)
 		}
 		if in.Selector.Matches(targets.MergeLabels(t.Labels, derived)) {
 			out = append(out, t)
 		}
 	}
 	return out, nil
+}
+
+// selectLabels returns the derived labels a target is selected by for a
+// pass: those of its latest generation, completed by those of its latest
+// complete generation when the latest is partial. A pass that could not
+// read a fact (the OS, the architecture) does not make the target drop
+// out of the selector that picks the passes that would read it again.
+func (e *Engine) selectLabels(ctx context.Context, name string) (map[string]string, error) {
+	g, facts, ok, err := e.latestFacts(ctx, name)
+	if err != nil || !ok {
+		return map[string]string{}, err
+	}
+	derived := targets.DerivedLabels(facts)
+	if g.Status == store.StatusComplete {
+		return derived, nil
+	}
+	sums, err := e.store.History(ctx, name)
+	if err != nil {
+		return nil, err
+	}
+	for i := len(sums) - 1; i >= 0; i-- {
+		if sums[i].Status != store.StatusComplete {
+			continue
+		}
+		prev, err := e.store.Generation(ctx, name, sums[i].Seq)
+		if err != nil {
+			return nil, err
+		}
+		f, err := generationFacts(prev)
+		if err != nil {
+			return nil, err
+		}
+		for k, v := range targets.DerivedLabels(f) {
+			if _, have := derived[k]; !have {
+				derived[k] = v
+			}
+		}
+		break
+	}
+	return derived, nil
 }
 
 // targetError is APIError for a failure on the named target.
