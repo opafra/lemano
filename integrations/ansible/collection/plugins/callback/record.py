@@ -136,7 +136,7 @@ CHECK_ARGS = ("state", "user", "cron_file", "comment",
               # comes from on the controller, and its owner and mode.
               "src", "owner", "group", "mode",
               # What a service or account task sets.
-              "enabled", "shell", "home", "groups")
+              "enabled", "masked", "shell", "home", "groups")
 
 # The arguments of a lineinfile or blockinfile task that say which lines it
 # manages: kept for the files whose content Lemano shows only.
@@ -202,7 +202,7 @@ def kept_args(args, check=False):
             # YAML reads 0644 as a number: the file modules take it as
             # the octal mode it was written as.
             out[key] = "0%o" % value
-        elif isinstance(value, bool) and key in ("delete", "route", "enabled"):
+        elif isinstance(value, bool) and key in ("delete", "route", "enabled", "masked"):
             out[key] = "true" if value else "false"
     return out
 

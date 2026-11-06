@@ -197,6 +197,9 @@ func CompareExplained(host string, objs *v1alpha1.ObjectList, tasks []TaskResult
 				state := StateInSync
 				switch {
 				case !t.Changed:
+				case restartOnly(&t):
+					// A restart or reload reports a change on every run:
+					// it says nothing of the service's state.
 				case c.Absent || byID[id] != nil:
 					state = StateDrifted
 				default:
@@ -389,6 +392,19 @@ func statusString(it *v1alpha1.ObjectItem, key string) string {
 func statusBool(it *v1alpha1.ObjectItem, key string) (value, ok bool) {
 	value, ok = it.Status[key].(bool)
 	return value, ok
+}
+
+// restartOnly reports whether a service task only restarts or reloads
+// the service: state restarted or reloaded, nothing else it manages.
+func restartOnly(t *TaskResult) bool {
+	short, _ := shortName(t.Action)
+	if objectModules[short] != "Service" {
+		return false
+	}
+	if s := t.Args["state"]; s != "restarted" && s != "reloaded" {
+		return false
+	}
+	return t.Args["enabled"] == "" && t.Args["masked"] == ""
 }
 
 func statusNumber(it *v1alpha1.ObjectItem, key string) (float64, bool) {
