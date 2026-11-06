@@ -122,7 +122,7 @@ enableGitInfo = false
       enable = true
 
   [params.theme]
-    default = "system"
+    default = "light"
     displayToggle = true
 
   # Search runs in the browser on an index built with the site. Its
