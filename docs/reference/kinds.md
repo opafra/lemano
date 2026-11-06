@@ -1,6 +1,6 @@
 # Kinds
 
-A pass reads a server as objects of eleven kinds. This page says, for each
+A pass reads a server as objects of thirteen kinds. This page says, for each
 kind, what it reads and how, how an object is named, what is kept out of
 the record, what needs root, and what is volatile. Each kind's own page
 (linked from its heading) holds the details: every field, the limits and
@@ -310,6 +310,24 @@ listed in `/etc/fstab`, or both.
 - **Limits:** kernel and virtual filesystems, container layers and the
   per-login `tmpfs` are left out. Options are compared as the kernel
   prints them.
+
+## ContainerMount
+
+[Details](../../kinds/containermount/README.md). A bind mount of a
+container: the host folder or file a container uses, and where it sees it.
+A file no package owns under such a folder is explained by that container.
+
+- **Reads:** every container, running or not, with `container ls --all
+  --quiet` and `container inspect` of docker or podman (docker first): its
+  name, its compose project when it has one, and each mount of type `bind`
+  with its host path and the path inside the container. Volumes and
+  temporary file systems are not host paths and are left out.
+- **Identity:** the container's name followed by the path inside it,
+  `web/etc/nginx/conf.d`.
+- **Root:** the engines' commands usually need root, or membership of the
+  engine's group.
+- **Volatile:** none.
+- **Off:** without docker or podman the kind is not supported on the host.
 
 ## User
 

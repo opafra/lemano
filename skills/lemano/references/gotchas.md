@@ -49,7 +49,7 @@ object as deleted until you have checked that its kind was read in both
 generations.
 
 Kinds are: Package, File, Checkout, Service, User, Group, SshAuthorizedKey, SudoRule,
-Cron, FirewallRule, Sysctl, Mount.
+Cron, FirewallRule, Sysctl, Mount, ContainerMount.
 
 ## What a diff shows, and what it hides
 

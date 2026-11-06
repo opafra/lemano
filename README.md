@@ -270,7 +270,7 @@ is not supported there, which does not make the pass partial.
 
 ## Documentation
 
-- [Kinds](docs/reference/kinds.md): the eleven kinds a pass reads, what each
+- [Kinds](docs/reference/kinds.md): the thirteen kinds a pass reads, what each
   reads, what it hides, and what needs root
 - [Scripts and agents](docs/guides/scripting.md): JSON output, the error
   object, exit codes, and how a revert is approved without a terminal
