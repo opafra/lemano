@@ -174,11 +174,46 @@ func credentialLine(line string) bool {
 	for _, c := range []string{"#", ";", "//"} {
 		line = strings.TrimLeft(strings.TrimPrefix(line, c), " \t#")
 	}
-	m := assignmentRe.FindStringSubmatch(line)
-	if m == nil || !credentialKey(m[1], m[2]) {
-		return false
+	if m := assignmentRe.FindStringSubmatch(line); m != nil && credentialKey(m[1], m[2]) && populated(m[3]) {
+		return true
 	}
-	return populated(m[3])
+	return embeddedCredential(line)
+}
+
+// embeddedCredential reports whether a key=value pair later on the line
+// assigns a value to a key that names a credential: a variable set inside
+// a value (Environment=DB_PASSWORD=..., Environment="TOKEN=..."), a
+// command-line option (--password=...) or a list item
+// (- POSTGRES_PASSWORD=...). The key must start the line or follow a
+// space, a quote, an equals sign, a comma, a semicolon or a bracket; the
+// dashes of an option are not part of it.
+func embeddedCredential(line string) bool {
+	for i := strings.IndexByte(line, '='); i >= 0; {
+		start := i
+		for start > 0 && keyChar(line[start-1]) {
+			start--
+		}
+		bounded := start == 0 || strings.IndexByte(" \t\"'=,;([", line[start-1]) >= 0
+		key := strings.TrimLeft(line[start:i], "-.")
+		end := i + 1
+		for end < len(line) && strings.IndexByte(" \t\"',;)]=", line[end]) < 0 {
+			end++
+		}
+		if bounded && key != "" && credentialKey(key, "=") && populated(line[i+1:end]) {
+			return true
+		}
+		next := strings.IndexByte(line[i+1:], '=')
+		if next < 0 {
+			break
+		}
+		i += 1 + next
+	}
+	return false
+}
+
+// keyChar reports whether c may be part of a key.
+func keyChar(c byte) bool {
+	return c == '_' || c == '.' || c == '-' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
 
 // credentialKey reports whether the key names a credential. passwd with
