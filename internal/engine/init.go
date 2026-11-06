@@ -64,19 +64,22 @@ func Init(ctx context.Context, storePath string, keys KeyOptions) (*v1alpha1.Ini
 		}
 	}
 	provider, err := keys.provider()
+	var s *store.Store
 	if err == nil {
-		var s *store.Store
 		s, err = store.Create(ctx, storePath, store.Keys{Provider: provider})
-		if err == nil {
-			err = s.Close()
-		}
 	}
 	if err != nil {
+		// store.Create leaves nothing behind when it fails: a key file
+		// that seals nothing would only mislead.
 		if resp.KeyCreated {
-			// A key file that seals nothing would only mislead.
 			_ = os.Remove(keys.KeyPath)
 		}
 		return nil, err
+	}
+	// The store exists and is sealed by the key from here on: the key is
+	// kept even when closing fails, or the store could never be opened.
+	if err := s.Close(); err != nil {
+		return nil, fmt.Errorf("close the new store %s: %w", storePath, err)
 	}
 	return resp, nil
 }
