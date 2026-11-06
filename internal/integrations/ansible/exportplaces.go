@@ -157,7 +157,9 @@ func sshPorts(f *v1alpha1.Facts) (ports []int, everywhere bool) {
 func ufwRuleLetsIn(rules []any, port int) bool {
 	for _, r := range rules {
 		m, _ := r.(map[string]any)
-		if m == nil || m["rule"] != "allow" && m["rule"] != "limit" || m["direction"] == "out" || m["route"] == true {
+		// A rule bound to a source port does not let a client in: its
+		// port is whatever its system picks.
+		if m == nil || m["rule"] != "allow" && m["rule"] != "limit" || m["direction"] == "out" || m["route"] == true || m["from_port"] != nil {
 			continue
 		}
 		if m["name"] != nil {
