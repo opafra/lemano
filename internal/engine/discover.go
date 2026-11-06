@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/canonical"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/dnfhistory"
@@ -806,6 +807,20 @@ func (p *pass) record(ctx context.Context, g *store.Generation) error {
 		return nil
 	}
 	written, err := p.e.store.AppendGeneration(ctx, *g, &p.rec)
+	if errors.Is(err, canonical.ErrTooLarge) {
+		// A generation holds one line per object; past the longest
+		// document the store accepts (canonical.MaxInputBytes) it cannot
+		// be written. The pass is still recorded, partial, with the
+		// reason, so history shows the target was read.
+		msg := fmt.Sprintf("the generation of %d objects is larger than %d MiB, the most a generation can hold: not written; exclude paths with many files (spec.discovery.excludePaths)",
+			len(g.Objects), canonical.MaxInputBytes>>20)
+		p.rec.Result = store.PassPartial
+		p.addError("engine", "generation", msg)
+		if err := p.e.store.RecordPass(ctx, p.rec); err != nil {
+			return fmt.Errorf("record pass %s: %w", p.rec.ID, err)
+		}
+		return fmt.Errorf("record pass %s: %s", p.rec.ID, msg)
+	}
 	if err != nil {
 		return fmt.Errorf("record pass %s: %w", p.rec.ID, err)
 	}
