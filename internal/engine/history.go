@@ -271,6 +271,11 @@ func blindWindows(passes []store.Pass, interval time.Duration, now time.Time) []
 			}
 			continue
 		}
+		if neverConnected(p) {
+			// Interrupted before the host answered: recorded as partial,
+			// it did not see the host either.
+			continue
+		}
 		if seen && p.StartedAt.Sub(lastSeen) > limit {
 			to := p.StartedAt
 			out = append(out, v1alpha1.BlindWindow{From: lastSeen, To: &to, UnreachablePasses: unreachable})
@@ -283,6 +288,17 @@ func blindWindows(passes []store.Pass, interval time.Duration, now time.Time) []
 		out = append(out, v1alpha1.BlindWindow{From: lastSeen, UnreachablePasses: unreachable})
 	}
 	return out
+}
+
+// neverConnected reports whether a pass stopped at the connection, before
+// the host answered: its error names the connector's connect step.
+func neverConnected(p store.Pass) bool {
+	for _, e := range p.Errors {
+		if e.Kind == "connector" && e.Scope == "connect" {
+			return true
+		}
+	}
+	return false
 }
 
 // DiffOptions say what a diff carries beyond the fields of each changed
