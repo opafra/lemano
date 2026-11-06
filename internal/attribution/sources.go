@@ -81,10 +81,13 @@ type Clock struct {
 }
 
 // ParseClock reads the clock source: seconds since the epoch, then the
-// UTC offset as date +%z prints it.
+// UTC offset as date +%z prints it, and optionally the name of the host's
+// time zone (Europe/Paris). With a name this machine's time zone database
+// knows, local times are read in that zone, so that a log line of another
+// season gets its own offset; otherwise in today's offset.
 func ParseClock(b []byte) (Clock, error) {
 	f := strings.Fields(string(b))
-	if len(f) != 2 {
+	if len(f) != 2 && len(f) != 3 {
 		return Clock{}, errors.New("the host's clock was not received")
 	}
 	secs, err := strconv.ParseInt(f[0], 10, 64)
@@ -96,8 +99,22 @@ func ParseClock(b []byte) (Clock, error) {
 		return Clock{}, errors.New("the host's UTC offset is not valid")
 	}
 	_, offset := off.Zone()
-	return Clock{Now: time.Unix(secs, 0).UTC(), Zone: time.FixedZone(f[1], offset)}, nil
+	now := time.Unix(secs, 0).UTC()
+	if len(f) == 3 && zoneName.MatchString(f[2]) {
+		// The zone must agree with the offset the host printed now: a
+		// zone this machine knows by another rule is not used.
+		if loc, err := time.LoadLocation(f[2]); err == nil {
+			if _, o := now.In(loc).Zone(); o == offset {
+				return Clock{Now: now, Zone: loc}, nil
+			}
+		}
+	}
+	return Clock{Now: now, Zone: time.FixedZone(f[1], offset)}, nil
 }
+
+// zoneName is a time zone name of the zoneinfo database: parts of
+// letters, digits, "_", "+" and "-" joined by "/", never "..".
+var zoneName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*$`)
 
 // lines calls fn for each line of b.
 func lines(b []byte, fn func(string)) {

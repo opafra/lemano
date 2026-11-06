@@ -301,6 +301,36 @@ func TestParseClock(t *testing.T) {
 	}
 }
 
+// TestParseClockZone checks that with the zone's name, a local time of
+// the other season is read with that season's offset, and that a name
+// that disagrees with the offset of now, or is not a zone name, falls
+// back to that offset.
+func TestParseClockZone(t *testing.T) {
+	if _, err := time.LoadLocation("Europe/Paris"); err != nil {
+		t.Skip("no time zone database:", err)
+	}
+	// 2026-11-07 12:00 UTC: Paris is at +0100 (winter time).
+	const now = "1794052800"
+	c, err := ParseClock([]byte(now + "\n+0100\nEurope/Paris\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A dpkg line of July, written at 10:00 local summer time (+0200).
+	ev := ParseDpkgLog([]byte("2026-07-01 10:00:00 install vim:amd64 <none> 2:9.1\n"), c.Zone)
+	if len(ev) != 1 || !ev[0].At.Equal(time.Date(2026, 7, 1, 8, 0, 0, 0, time.UTC)) {
+		t.Errorf("events = %+v, want one at 08:00 UTC", ev)
+	}
+	for _, in := range []string{now + "\n+0300\nEurope/Paris\n", now + "\n+0100\n../../etc/x\n", now + "\n+0100\nNo/Such_Zone\n"} {
+		c, err := ParseClock([]byte(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.Zone.String() == "Europe/Paris" || strings.Contains(c.Zone.String(), "/") {
+			t.Errorf("ParseClock(%q) used zone %s, want the fixed offset", in, c.Zone)
+		}
+	}
+}
+
 func FuzzParse(f *testing.F) {
 	f.Add([]byte(journal))
 	f.Fuzz(func(_ *testing.T, b []byte) {

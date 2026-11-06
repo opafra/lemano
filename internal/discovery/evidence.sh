@@ -28,7 +28,15 @@ lemano_ev_since=${LEMANO_EVIDENCE_SINCE:-0}
 lemano_ev_uid=$(id -u)
 lemano_ev_day=$(date -d "@$lemano_ev_since" +%Y-%m-%d 2>/dev/null) || lemano_ev_day=0000-00-00
 
-printf '%s\n%s\n' "$(date +%s)" "$(date +%z)" | lemano_text clock
+# The zone's name (Europe/Paris) as /etc/localtime names it, when it is a
+# link into a zoneinfo folder: the logs' local times of another season
+# have another offset than today's.
+lemano_ev_zone=$(readlink -f /etc/localtime 2>/dev/null) || lemano_ev_zone=
+case $lemano_ev_zone in
+*/zoneinfo/*) lemano_ev_zone=${lemano_ev_zone#*/zoneinfo/} ;;
+*) lemano_ev_zone= ;;
+esac
+printf '%s\n%s\n%s\n' "$(date +%s)" "$(date +%z)" "$lemano_ev_zone" | lemano_text clock
 
 # lemano_ev_log NAME PATH AWK: sends the lines of PATH that AWK keeps, when
 # PATH exists. AWK sees the variables day and since.

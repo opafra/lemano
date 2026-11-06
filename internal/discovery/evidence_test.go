@@ -39,7 +39,9 @@ func TestEvidenceScript(t *testing.T) {
 				t.Error("stream not whole")
 			}
 			clock := strings.Fields(string(got.Files["clock"]))
-			if len(clock) != 2 {
+			// Seconds, offset, and the zone's name when /etc/localtime
+			// names one.
+			if len(clock) != 2 && len(clock) != 3 {
 				t.Fatalf("clock = %q", got.Files["clock"])
 			}
 			if n, err := strconv.ParseInt(clock[0], 10, 64); err != nil || time.Since(time.Unix(n, 0)).Abs() > time.Minute {
