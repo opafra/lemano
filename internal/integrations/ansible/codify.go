@@ -1788,7 +1788,22 @@ func (c *codifier) rolePlay() (int, []string) {
 	}
 	var others []string
 	first := -1
+	// The plays the scan lists follow the playbook with each imported
+	// playbook's plays in its place: pi is this play's place there.
+	pi := -1
+	unknown := false
 	for i, play := range root.Content {
+		if imp := importedPlaybook(play); imp != "" {
+			n, ok := c.playCount(filepath.Join(filepath.Dir(c.opts.Playbooks[0]), imp), 0)
+			if !ok {
+				// The plays after it cannot be matched to the scan's:
+				// each of them counts as running on every host of them.
+				unknown = true
+			}
+			pi += n
+			continue
+		}
+		pi++
 		roles := mapValue(play, "roles")
 		if roles == nil || roles.Kind != yaml.SequenceNode || len(roles.Content) == 0 {
 			continue
@@ -1800,8 +1815,10 @@ func (c *codifier) rolePlay() (int, []string) {
 			return i, nil
 		}
 		var out []string
-		if i < len(c.opts.Plays) {
-			for _, h := range c.opts.Plays[i].Hosts {
+		if unknown {
+			out = c.uncheckedHosts()
+		} else if pi < len(c.opts.Plays) {
+			for _, h := range c.opts.Plays[pi].Hosts {
 				if !slices.ContainsFunc(c.hosts, func(ch CodifyHost) bool { return ch.Host == h }) {
 					out = append(out, h)
 				}
@@ -1820,6 +1837,65 @@ func (c *codifier) rolePlay() (int, []string) {
 		return 0, nil
 	}
 	return 0, others
+}
+
+// importedPlaybook returns the playbook a playbook entry imports, or ""
+// when the entry is a play.
+func importedPlaybook(entry *yaml.Node) string {
+	for _, k := range []string{"import_playbook", "ansible.builtin.import_playbook", "ansible.legacy.import_playbook"} {
+		if v := mapValue(entry, k); v != nil {
+			if v.Kind == yaml.ScalarNode && v.Value != "" {
+				return v.Value
+			}
+			return "\x00" // a form that cannot be followed
+		}
+	}
+	return ""
+}
+
+// playCount returns how many plays the playbook at p holds, its imported
+// playbooks' included; false when one cannot be read before the run (a
+// templated name, a collection's playbook).
+func (c *codifier) playCount(p string, depth int) (int, bool) {
+	if depth > 20 || strings.Contains(p, "\x00") || strings.Contains(p, "{{") || strings.Contains(p, "{%") {
+		return 0, false
+	}
+	b, err := c.readFile(p)
+	if err != nil {
+		return 0, false
+	}
+	root, err := parseYAML(b)
+	if err != nil || root.Kind != yaml.SequenceNode {
+		return 0, false
+	}
+	n := 0
+	for _, entry := range root.Content {
+		imp := importedPlaybook(entry)
+		if imp == "" {
+			n++
+			continue
+		}
+		m, ok := c.playCount(filepath.Join(filepath.Dir(p), imp), depth+1)
+		if !ok {
+			return 0, false
+		}
+		n += m
+	}
+	return n, true
+}
+
+// uncheckedHosts returns every host of the scan's plays that the check
+// did not read.
+func (c *codifier) uncheckedHosts() []string {
+	var out []string
+	for _, p := range c.opts.Plays {
+		for _, h := range p.Hosts {
+			if !slices.Contains(out, h) && !slices.ContainsFunc(c.hosts, func(ch CodifyHost) bool { return ch.Host == h }) {
+				out = append(out, h)
+			}
+		}
+	}
+	return out
 }
 
 // newRole returns the tasks file of a new role, added to the first
