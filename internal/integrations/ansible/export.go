@@ -527,6 +527,9 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	}
 	groupsWanted := map[string]bool{}
 	ufwOn, ufwAll := false, true
+	// ufw's rules keep the source's order: the first rule that matches
+	// decides, and each rule the module adds goes after the last one.
+	ufwPos := map[string]float64{}
 	for i := range items {
 		it := &items[i]
 		id := it.Kind + "/" + it.ID
@@ -757,8 +760,24 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			if !containsItem(r.lists[list], rule) {
 				r.lists[list] = append(r.lists[list], rule)
 			}
+			if list == "ufw_rules" {
+				// The IPv4 and IPv6 copies of one rule are one item, at
+				// the place of the first.
+				k := canonicalJSON(rule)
+				if p, ok := statusNumber(it, "position"); ok {
+					if q, seen := ufwPos[k]; !seen || p < q {
+						ufwPos[k] = p
+					}
+				}
+			}
 			h.exported = append(h.exported, id)
 		}
+	}
+	if fw := h.roles[roleFirewall]; fw != nil && len(fw.lists["ufw_rules"]) > 1 {
+		rules := fw.lists["ufw_rules"]
+		sort.SliceStable(rules, func(i, j int) bool {
+			return ufwPos[canonicalJSON(rules[i])] < ufwPos[canonicalJSON(rules[j])]
+		})
 	}
 	// ufw is enabled only when every rule and policy of the host is in the
 	// project: enabled with one missing, it could shut the user out.
