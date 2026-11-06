@@ -398,6 +398,36 @@ def result_host(result):
     return result._host.get_name()
 
 
+def truthy(value):
+    """Return whether a task keyword is on. A value still templated is
+    taken as on: the play may have stopped on it."""
+    if isinstance(value, str):
+        v = value.strip().lower()
+        return "{{" in v or v in ("true", "yes", "on", "1", "y")
+    return bool(value)
+
+
+def settle_failures(collector, stats, hosts, stopped):
+    """Take the failed and unreachable hosts from the recap, which counts
+    a delegated task against the play's host, and add the hosts a fatal
+    error stopped. A failure a rescue block handled is no failure of the
+    play: the recap's count of failures says so."""
+    counts = {}
+    for host in set(hosts) | collector.failed | collector.unreachable:
+        try:
+            counts[host] = stats.summarize(host)
+        except Exception:  # never stop the play
+            pass
+    for host, s in counts.items():
+        if s.get("failures"):
+            collector.failed.add(host)
+        elif host in collector.failed and host not in stopped:
+            collector.failed.discard(host)
+        if s.get("unreachable"):
+            collector.unreachable.add(host)
+    collector.failed.update(stopped - collector.unreachable)
+
+
 def git_state(path):
     """Return the commit of the repository that holds path and whether its
     tree is clean, as text, or empty strings outside a repository or
@@ -558,6 +588,11 @@ class CallbackModule(CallbackBase):
         # The changes the pass before the run found, by host: drift, which
         # is never attributed to the run.
         self.before = {}
+        # The hosts of the play running now, and the hosts a fatal error
+        # (any_errors_fatal, run_once, max_fail_percentage) stopped
+        # without a failure of their own.
+        self.play_now = []
+        self.stopped_hosts = set()
 
     # The run.
 
@@ -573,6 +608,10 @@ class CallbackModule(CallbackBase):
 
     def v2_playbook_on_play_start(self, play):
         self.plays.append(play.get_name())
+        try:
+            self.play_now = self.play_hosts(play)
+        except Exception:  # never stop the play
+            self.play_now = []
         if self.check:
             self.check_play_start(play)
             return
@@ -598,14 +637,7 @@ class CallbackModule(CallbackBase):
             self.fail(e)
 
     def v2_playbook_on_stats(self, stats):
-        # A failure a rescue block handled is no failure of the play: the
-        # recap's count of failures says so.
-        for host in list(self.collector.failed):
-            try:
-                if not stats.summarize(host).get("failures"):
-                    self.collector.failed.discard(host)
-            except Exception:  # never stop the play
-                pass
+        settle_failures(self.collector, stats, self.begun + list(self.collector.hosts), getattr(self, "stopped_hosts", set()))
         if self.check:
             self.check_end()
             return
@@ -769,7 +801,11 @@ class CallbackModule(CallbackBase):
 
     def v2_runner_on_failed(self, result, ignore_errors=False):
         if not ignore_errors:
+            # Ansible counts a delegated task's failure against the host
+            # the play runs for.
+            self.collector.failed.add(result._host.get_name())
             self.collector.failed.add(result_host(result))
+            self.note_fatal(result)
         if is_loop(result):
             return
         self.collector.add_result(result, "failed")
@@ -788,6 +824,23 @@ class CallbackModule(CallbackBase):
 
     def v2_runner_on_unreachable(self, result):
         self.collector.unreachable.add(result_host(result))
+        self.note_fatal(result)
+
+    def v2_playbook_on_no_hosts_remaining(self):
+        # Every host left in the play was failed, some by the failure of
+        # another: none of them ran the rest of the play.
+        self.stopped_hosts.update(getattr(self, "play_now", []))
+
+    def note_fatal(self, result):
+        """Mark every host of the play as stopped when the failed task
+        ends the play for all of them."""
+        task = getattr(result, "_task", None)
+        try:
+            fatal = truthy(getattr(task, "any_errors_fatal", False)) or truthy(getattr(task, "run_once", False))
+        except Exception:  # never stop the play
+            fatal = False
+        if fatal:
+            self.stopped_hosts.update(getattr(self, "play_now", []))
 
     # Helpers.
 
