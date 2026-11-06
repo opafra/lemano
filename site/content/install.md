@@ -44,7 +44,9 @@ lemano dev
 The first line names the version, `dev` for a build from source; the
 lines after it give the versions of the wire format, the identity script,
 the store schema and the generation format, and the Go version it was
-built with. `bin/lemano --help` lists the commands.
+built with.
+
+Run `bin/lemano --help` for the list of commands.
 
 ## Put it on your PATH
 
