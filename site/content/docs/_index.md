@@ -38,6 +38,9 @@ address, or read [llms.txt](/llms.txt) for the list.
 
 ## Ansible
 
+- [Lemano and Ansible](guides/ansible/)\
+  What the integration is, and which command fits which task: start
+  here.
 - [Importing an Ansible inventory](guides/importing-an-ansible-inventory/)\
   Turn the hosts of an inventory into targets, without writing a target
   file for each.

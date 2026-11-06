@@ -45,6 +45,73 @@ quick start.
   {{- $.AddPage $page -}}
 {{- end -}}
 
+{{- /*
+Order of the pages in the sidebar, in the order a reader meets them:
+first the guides for every server, then the Ansible guides from their
+overview on; in the reference, the files and concepts, then the Ansible
+commands in the same order as their guides. A page not listed comes
+after the listed ones, by title.
+*/ -}}
+{{- $order := slice
+  "guides/ssh-config"
+  "guides/daily-summary"
+  "guides/scheduling"
+  "guides/secrets"
+  "guides/scripting"
+  "guides/agents"
+  "guides/ansible"
+  "guides/importing-an-ansible-inventory"
+  "guides/recording-ansible-runs"
+  "guides/checking-servers-against-your-roles"
+  "guides/keeping-your-roles-true-to-your-servers"
+  "guides/bringing-servers-under-ansible"
+  "reference/targets"
+  "reference/kinds"
+  "reference/revert"
+  "reference/summary"
+  "reference/exit-codes"
+  "reference/credential-helpers"
+  "reference/ansible-import"
+  "reference/ansible-record"
+  "reference/ansible-discover"
+  "reference/ansible-check"
+  "reference/ansible-codify"
+  "reference/ansible-export"
+  "reference/ansible-revert"
+  "reference/ansible-end-trial"
+-}}
+
+{{- /* Shorter names for the sidebar, where a long title wraps. */ -}}
+{{- $short := dict
+  "guides/daily-summary" "Daily summary"
+  "guides/scheduling" "Running on a schedule"
+  "guides/secrets" "Passwords and keys"
+  "guides/scripting" "Scripts and CI"
+  "guides/agents" "Coding agents"
+  "guides/importing-an-ansible-inventory" "Importing an inventory"
+  "guides/recording-ansible-runs" "Recording runs"
+  "guides/checking-servers-against-your-roles" "Checking against roles"
+  "guides/keeping-your-roles-true-to-your-servers" "Codifying into roles"
+  "guides/bringing-servers-under-ansible" "Exporting to Ansible"
+-}}
+
+{{- /*
+A command with a page of its own in the reference has a second,
+generated page of flags; search lists the first only, so that a command
+is found once.
+*/ -}}
+{{- $described := dict
+  "reference/cli/lemano_revert" true
+  "reference/cli/lemano_summary" true
+  "reference/cli/lemano_ansible_check" true
+  "reference/cli/lemano_ansible_codify" true
+  "reference/cli/lemano_ansible_discover" true
+  "reference/cli/lemano_ansible_end-trial" true
+  "reference/cli/lemano_ansible_export" true
+  "reference/cli/lemano_ansible_import" true
+  "reference/cli/lemano_ansible_revert" true
+-}}
+
 {{- /* Every other Markdown file becomes a page. */ -}}
 {{- range resources.Match "repository/docs/**.md" -}}
   {{- $rel := strings.TrimPrefix "/" .Name | strings.TrimPrefix "repository/docs/" -}}
@@ -54,14 +121,24 @@ quick start.
       {{- errorf "docs/%s does not start with a level-one heading" $rel -}}
     {{- end -}}
     {{- $body := replaceRE `\A# [^\n]*\n+` "" .Content 1 -}}
-    {{- $.AddPage (dict
+    {{- $path := strings.TrimSuffix ".md" $rel -}}
+    {{- $page := dict
       "kind" "page"
-      "path" (strings.TrimSuffix ".md" $rel)
+      "path" $path
       "title" (replace (index (index $match 0) 1) "`" "")
       "outputs" (slice "html" "markdown")
       "content" (dict "mediaType" "text/markdown" "value" $body)
-      "params" (dict "source" (printf "docs/%s" $rel))
-    ) -}}
+      "params" (dict "source" (printf "docs/%s" $rel) "excludeSearch" (index $described $path | default false))
+    -}}
+    {{- range $i, $p := $order -}}
+      {{- if eq $p $path -}}
+        {{- $page = merge $page (dict "weight" (add $i 1)) -}}
+      {{- end -}}
+    {{- end -}}
+    {{- with index $short $path -}}
+      {{- $page = merge $page (dict "linkTitle" .) -}}
+    {{- end -}}
+    {{- $.AddPage $page -}}
   {{- end -}}
 {{- end -}}
 
