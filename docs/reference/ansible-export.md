@@ -131,8 +131,11 @@ Not exported, and listed in the project's README:
   repository can install them;
 - files whose content Lemano does not keep (larger than the content limit,
   binary, or excluded by the target): copy them by hand;
-- firewall rules other than ufw's plain rules (an application profile,
-  a route) and firewalld's services, ports and rich rules; the kernel's
+- firewall rules other than ufw's rules and default policies and
+  firewalld's services, ports and rich rules; a ufw rule tied to a network
+  interface or to a source application profile is not exported either.
+  ufw's rules are written in the order ufw numbers them on the source,
+  since the first rule that matches decides; the kernel's
   live rules, which programs such as container engines load, are not
   configuration: with `--all` they are listed;
 - mounts whose options hold a password;

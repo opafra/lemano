@@ -957,6 +957,10 @@ func firewallItem(it *v1alpha1.ObjectItem) (list string, item map[string]any, wh
 			if p := statusString(it, "port"); p != "" {
 				m["port"] = strings.ReplaceAll(p, "-", ":")
 			}
+			// The source port, the tuple's fifth word.
+			if sp := words[4]; sp != "any" && sp != "" {
+				m["from_port"] = sp
+			}
 		}
 		if s := statusString(it, "source"); s != "" {
 			m["from_ip"] = s

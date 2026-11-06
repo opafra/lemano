@@ -499,6 +499,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 				{"community.general.ufw", omap{{"rule", "{{ item.rule }}"}, {"direction", "{{ item.direction | default(omit) }}"},
 					{"route", "{{ item.route | default(omit) }}"}, {"name", "{{ item.name | default(omit) }}"},
 					{"proto", "{{ item.proto | default(omit) }}"}, {"to_port", "{{ item.port | default(omit) }}"},
+					{"from_port", "{{ item.from_port | default(omit) }}"},
 					{"from_ip", "{{ item.from_ip | default(omit) }}"}, {"to_ip", "{{ item.to_ip | default(omit) }}"},
 					{"comment", "{{ item.comment | default(omit) }}"}}},
 				{"loop", ref}})
