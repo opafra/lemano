@@ -582,5 +582,89 @@ class CheckModeTest(unittest.TestCase):
         self.assertNotIn(key.hex(), text)
 
 
+
+class FakeStats:
+    def __init__(self, counts):
+        self.counts = counts
+
+    def summarize(self, host):
+        return dict({"failures": 0, "unreachable": 0}, **self.counts.get(host, {}))
+
+
+class FailuresTest(unittest.TestCase):
+    def callback(self, play_hosts):
+        cb = record.CallbackModule.__new__(record.CallbackModule)
+        cb.collector = record.TaskCollector()
+        cb.play_now = list(play_hosts)
+        cb.stopped_hosts = set()
+        return cb
+
+    def test_a_delegated_failure_fails_the_play_host(self):
+        cb = self.callback(["web1"])
+        task = FakeTask("Ask", "ansible.builtin.uri", {})
+        res = FakeResult("web1", task, {"failed": True, "_ansible_delegated_vars": {"ansible_delegated_host": "lb1"}})
+        cb.v2_runner_on_failed(res)
+        record.settle_failures(cb.collector, FakeStats({"web1": {"failures": 1}}), ["web1"], cb.stopped_hosts)
+        self.assertIn("web1", cb.collector.failed)
+        self.assertNotIn("lb1", cb.collector.failed)
+
+    def test_the_recap_names_failures_no_result_showed(self):
+        cb = self.callback(["web1", "web2"])
+        record.settle_failures(cb.collector, FakeStats({"web2": {"failures": 1}, "web1": {"unreachable": 1}}),
+                               ["web1", "web2"], cb.stopped_hosts)
+        self.assertEqual(cb.collector.failed, {"web2"})
+        self.assertEqual(cb.collector.unreachable, {"web1"})
+
+    def test_a_rescued_failure_is_no_failure(self):
+        cb = self.callback(["web1"])
+        cb.v2_runner_on_failed(FakeResult("web1", FakeTask("T", "ansible.builtin.command", {}), {"failed": True}))
+        record.settle_failures(cb.collector, FakeStats({}), ["web1"], cb.stopped_hosts)
+        self.assertEqual(cb.collector.failed, set())
+
+    def test_any_errors_fatal_stops_every_host(self):
+        cb = self.callback(["web1", "web2", "web3"])
+        task = FakeTask("T", "ansible.builtin.command", {})
+        task.any_errors_fatal = True
+        cb.v2_runner_on_failed(FakeResult("web1", task, {"failed": True}))
+        record.settle_failures(cb.collector, FakeStats({"web1": {"failures": 1}}), ["web1", "web2", "web3"],
+                               cb.stopped_hosts)
+        self.assertEqual(cb.collector.failed, {"web1", "web2", "web3"})
+
+    def test_no_hosts_remaining_stops_every_host(self):
+        cb = self.callback(["web1", "web2"])
+        cb.v2_playbook_on_no_hosts_remaining()
+        record.settle_failures(cb.collector, FakeStats({}), ["web1", "web2"], cb.stopped_hosts)
+        self.assertEqual(cb.collector.failed, {"web1", "web2"})
+
+    def test_an_ignored_failure_is_no_failure(self):
+        cb = self.callback(["web1", "web2"])
+        task = FakeTask("T", "ansible.builtin.command", {})
+        task.any_errors_fatal = True
+        cb.v2_runner_on_failed(FakeResult("web1", task, {"failed": True}), ignore_errors=True)
+        record.settle_failures(cb.collector, FakeStats({}), ["web1", "web2"], cb.stopped_hosts)
+        self.assertEqual(cb.collector.failed, set())
+
+
+class RunsForRealTest(unittest.TestCase):
+    def test_check_mode_values(self):
+        for value, want in ((False, True), (True, False), (None, False), ("{{ real }}", True), ("no", True),
+                            ("yes", False)):
+            task = FakeTask("T", "ansible.builtin.command", {})
+            task.check_mode = value
+            self.assertEqual(record.runs_for_real(task), want, value)
+
+    def test_no_diff_is_marked(self):
+        c = record.TaskCollector(check=True)
+        hidden = CheckTask("C", "ansible.builtin.copy", {"dest": "/etc/a", "src": "a"})
+        hidden.diff = False
+        logged = CheckTask("L", "ansible.builtin.copy", {"dest": "/etc/b", "src": "b"})
+        logged.no_log = True
+        shown = CheckTask("S", "ansible.builtin.copy", {"dest": "/etc/c", "src": "c"})
+        for t in (hidden, logged, shown):
+            c.add_result(FakeResult("web1", t, {"changed": True}), "ok")
+        got = {t["name"]: t.get("noDiff", False) for t in c.hosts["web1"]}
+        self.assertEqual(got, {"C": True, "L": True, "S": False})
+
+
 if __name__ == "__main__":
     unittest.main()
