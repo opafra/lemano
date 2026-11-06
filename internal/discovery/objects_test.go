@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -129,7 +130,7 @@ func TestBuildCoverage(t *testing.T) {
 func TestBuildRefusesObjects(t *testing.T) {
 	stream := objectStream(t, true, func(w *wire.Writer) {
 		_ = w.Object("Widget", "nginx", "version", []byte("1.22"))
-		_ = w.Object("Sysctl", "bad\xff", "live", []byte("1"))
+		_ = w.Object("Sysctl", "", "live", []byte("1"))
 	})
 	d := buildFrom(t, stream, objectInput(t))
 	if len(d.Objects) != 0 {
@@ -148,6 +149,51 @@ func TestBuildRefusesObjects(t *testing.T) {
 		Target: "t", PassID: testPass, Privilege: PrivilegeRoot, HostKeySHA256: testFingerprint(), Ran: []string{"Sysctl"}, Seal: testSeal,
 	}); err == nil {
 		t.Error("Build accepted kinds that ran without a kind set")
+	}
+}
+
+// TestBuildLeavesOutNonUTF8Objects checks that an identity or a string
+// field that is not valid UTF-8 (a Latin-1 file name, a link target)
+// leaves that object out with an error naming it, escaped, and that the
+// kind is still read with its other objects.
+func TestBuildLeavesOutNonUTF8Objects(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		write func(w *wire.Writer)
+		scope string
+	}{
+		{"identity", func(w *wire.Writer) {
+			_ = w.Object("File", "/etc/caf\xe9.conf", "type", []byte("file"))
+			_ = w.Object("File", "/etc/caf\xe9.conf", "mode", []byte("0644"))
+		}, `"/etc/caf\xe9.conf"`},
+		{"link target", func(w *wire.Writer) {
+			_ = w.Object("File", "/etc/link", "type", []byte("symlink"))
+			_ = w.Object("File", "/etc/link", "target", []byte("caf\xe9.conf"))
+		}, "/etc/link"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			stream := objectStream(t, true, func(w *wire.Writer) {
+				_ = w.Object("File", "/etc/a.conf", "type", []byte("file"))
+				_ = w.Object("File", "/etc/a.conf", "mode", []byte("0644"))
+				tt.write(w)
+			})
+			in := objectInput(t)
+			in.Ran = []string{"File"}
+			d := buildFrom(t, stream, in)
+			if len(d.Objects) != 1 || d.Objects[0].ID != "/etc/a.conf" {
+				t.Errorf("objects = %+v, want /etc/a.conf alone", d.Objects)
+			}
+			if !slices.Contains(d.Coverage.KindsRead, "File") || len(d.Coverage.KindsFailed) != 0 {
+				t.Errorf("coverage = %+v, want File read", d.Coverage)
+			}
+			if len(d.Errors) != 1 || d.Errors[0].Kind != "File" || d.Errors[0].Scope != tt.scope ||
+				!strings.Contains(d.Errors[0].Message, "UTF-8") || !utf8.ValidString(d.Errors[0].Scope) {
+				t.Errorf("errors = %+v, want one naming %s", d.Errors, tt.scope)
+			}
+			if d.Result != ResultPartial {
+				t.Errorf("result = %s, want partial", d.Result)
+			}
+		})
 	}
 }
 

@@ -608,9 +608,15 @@ func (b *builder) objectsAndCoverage() {
 		case !slices.Contains(b.in.Ran, key.kind):
 			b.addError(key.kind, "", "objects of a kind the script did not run")
 			continue
-		case key.id == "" || !utf8.ValidString(key.id):
+		case key.id == "":
 			b.addError(key.kind, "", "an object without a valid identity")
 			bad[key.kind] = true
+			continue
+		case !utf8.ValidString(key.id):
+			// A name in another encoding (a Latin-1 file name) is a
+			// problem with that object alone: it is left out and named
+			// with its bytes escaped, and the kind is still read.
+			b.addError(key.kind, strconv.QuoteToASCII(key.id), "identity is not valid UTF-8: object not read")
 			continue
 		}
 		// A keyed identity is replaced before anything names the object,
@@ -635,7 +641,9 @@ func (b *builder) objectsAndCoverage() {
 		}
 		if err != nil {
 			b.addError(key.kind, id, err.Error())
-			bad[key.kind] = true
+			if !errors.Is(err, kinds.ErrNotUTF8) {
+				bad[key.kind] = true
+			}
 			continue
 		}
 		k.SealSensitive(status, b.in.Seal)

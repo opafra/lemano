@@ -17,6 +17,11 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
+// ErrNotUTF8 is wrapped by DecodeStatus when a string field is not valid
+// UTF-8. Such a value says something about one object (a file name or a
+// link target in another encoding), not about the step that read it.
+var ErrNotUTF8 = errors.New("is not valid UTF-8")
+
 // MaxFieldDepth bounds how deeply field names nest ("a.0.b" is depth 3).
 const MaxFieldDepth = 8
 
@@ -242,7 +247,7 @@ func scalar(t fieldType, at string, value []byte) (any, error) {
 		return nil, fmt.Errorf("field %s is of type %s and needs nested fields", at, t.kind)
 	}
 	if !utf8.ValidString(s) {
-		return nil, fmt.Errorf("field %s is not valid UTF-8", at)
+		return nil, fmt.Errorf("field %s: %w", at, ErrNotUTF8)
 	}
 	return s, nil
 }
