@@ -97,6 +97,10 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 	// nothing.
 	trialID := ""
 	trialOK, trialReason := false, ""
+	// When the step did not finish, the host may have armed the trial
+	// before the answers were lost: its ID is kept, so that the trial can
+	// be ended by hand.
+	trialUnknown := req.Trial != nil && runErr != nil
 	if req.Trial != nil {
 		trialID = req.Trial.ID
 		a, ok := answerFor(stepTrial, trialID)
@@ -190,7 +194,7 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 	if e.actor != "" {
 		g.Trigger.Actor = &store.Actor{Kind: "user", ID: e.actor}
 	}
-	if trialOK {
+	if trialOK || trialUnknown {
 		g.Trigger.Type = store.TriggerTrial
 		g.Trial = &store.Trial{ID: trialID, Window: int64(opts.window / time.Second), ExpiresAt: expires, Outcome: store.TrialPending}
 	}
@@ -201,6 +205,17 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 	seq := written.Seq
 	resp.Generation = &seq
 	log.Info("revert recorded", "generation", seq, "status", status, "applied", applied, "changes", len(plan.steps))
+
+	if trialUnknown {
+		// Whether the trial was armed is not known: it is recorded as
+		// pending, and the operator is told how to end it. Nothing more
+		// can be read through a step that did not finish.
+		resp.Trial = &v1alpha1.TrialStatus{ID: trialID, Window: opts.window.String(), ExpiresAt: expires.UTC(), Generation: seq, Outcome: v1alpha1.TrialPending}
+		resp.Trial.ConfirmError = targetError(t.Name, fmt.Errorf(
+			"the write step did not finish, so a trial may be armed on the host; it undoes the change when its window ends, or end it now with \"lemano target end-trial %s --undo\" or \"--keep\": %w",
+			t.Name, runErr))
+		return nil
+	}
 
 	if trialOK {
 		resp.Trial = &v1alpha1.TrialStatus{ID: trialID, Window: opts.window.String(), ExpiresAt: expires.UTC(), Generation: seq, Outcome: v1alpha1.TrialPending}
