@@ -77,10 +77,16 @@ lemano_content() {
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a valid path")"
 	elif [ -h "$lemano_c_path" ] || [ ! -f "$lemano_c_path" ]; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a regular file")"
-	elif [ ! -r "$lemano_c_path" ]; then
+	elif ! lemano_folder_owner "$lemano_c_path"; then
+		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not read: $lemano_fo_reason")"
+	elif ! $lemano_fo_as test -r "$lemano_c_path"; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "permission denied")"
 	else
-		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" base64 -w 65536 -- "$lemano_c_path" </dev/null |
+		# In a folder another user can change, the file is read as that
+		# user (lemano_folder_owner): a name swapped for a symbolic link
+		# after the test above gives only what that user could read.
+		# shellcheck disable=SC2086 # the words of a command, or none
+		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" $lemano_fo_as base64 -w 65536 -- "$lemano_c_path" </dev/null 2>/dev/null |
 			awk -v id="$1" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }'
 	fi
 }
