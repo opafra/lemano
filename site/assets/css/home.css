@@ -104,6 +104,7 @@
 }
 .lm-gen-sum { font-family: var(--hx-font-mono); font-size: 0.9rem; line-height: 1.5; color: var(--lm-ink); }
 .lm-gen-meta { font-family: var(--hx-font-mono); font-size: 0.85rem; color: var(--lm-ink-2); }
+.lm-gen-meta time { white-space: nowrap; }
 .lm-gen-new .lm-gen-seq { background: var(--lm-yellow); border-color: #141412; color: #141412; }
 .lm-gen-none .lm-gen-seq { border-style: dashed; background: transparent; }
 .lm-gen-none::before, .lm-gen-none + .lm-gen::before, .lm-gen:has(+ .lm-gen-none)::after { border-left-style: dashed !important; }
