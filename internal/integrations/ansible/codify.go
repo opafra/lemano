@@ -1067,7 +1067,7 @@ func AttachContentDiffs(hosts []CodifyHost, playbooks []string) {
 			if role != nil {
 				changed := !bytes.Equal(role, fc.Data)
 				o.ContentChanged = &changed
-				if changed {
+				if changed && !t.NoDiff {
 					o.Diff = contentDiff(role, fc.Data)
 				}
 			}

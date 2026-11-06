@@ -120,6 +120,9 @@ type TaskResult struct {
 	// RunsForReal is set for a task that runs even in check mode
 	// (check_mode: false).
 	RunsForReal bool `json:"runsForReal,omitempty"`
+	// NoDiff is set for a task that sets diff: false or no_log: Ansible
+	// shows no content of it, and neither does a comparison.
+	NoDiff bool `json:"noDiff,omitempty"`
 	// Origins holds, for some arguments, where Ansible says the value
 	// came from, as file:line. It is a hint: a value is changed there
 	// only after the file is read and the key at that line holds it.

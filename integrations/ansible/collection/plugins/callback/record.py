@@ -322,6 +322,10 @@ class TaskCollector:
                 entry["name"] = entry["name"][len(prefix):]
             if runs_for_real(task):
                 entry["runsForReal"] = True
+            # diff: false and no_log hide the task's content in Ansible's
+            # own output: the comparison hides it too.
+            if getattr(task, "diff", None) is False or truthy(getattr(task, "no_log", False)):
+                entry["noDiff"] = True
             if skip_reason:
                 entry["skipReason"] = skip_reason
             origins = arg_origins(args, list(entry["args"])) if isinstance(args, dict) else {}
