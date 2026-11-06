@@ -58,58 +58,64 @@ appear in the navigation, the footer and the favicon.
 Lemano's own idea, used as the home page's one repeated element: numbered
 generations, each linked to the one before it.
 
-- At the foot of the hero, `layouts/_partials/generations.html` lays out
-  the lines of a real `lemano history` output from left to right: the
-  number, the trigger, the status, the time and the summary, the newest
-  generation in yellow, a run that wrote no generation dashed and
-  numbered "–". Each summary is shown whole: a card grows with its
-  text. On a phone the strip stays one row and scrolls sideways.
+- In the hero, `layouts/_partials/generations.html` lays out the lines
+  of a real `lemano history` output: the number, the trigger, the
+  status, the time and the summary, the newest generation in yellow, a
+  run that wrote no generation dashed and numbered "–". On a wide screen
+  it runs down a column beside the headline, each generation joined to
+  the one above it; on a narrower one it is a row under the terminal,
+  and on a phone that row scrolls sideways. Each summary is shown whole:
+  a card grows with its text.
 - Between the sections, `layouts/_partials/rule.html` repeats it small,
   one generation longer at each section, the newest in yellow.
 - Each terminal's title bar carries three small squares, the newest in
-  yellow, and a revert's plan ends on the generations it leaves.
+  yellow, and a revert's plan ends on the generations it leaves, drawn
+  down as in the hero.
 
 ## Structure of the home page
 
 The page puts the value first, then the mechanism: what Lemano is for and
-what it works with, what it does, one section per job, then how a pass
-works. Each section shows its point in the form that fits it, all of it
+what it works with, one section per job, then how a pass works. Each fact
+appears once: what Lemano does is told by the sections for its jobs, not
+listed again before them. Each section shows its point in the form that fits it, all of it
 real output or facts from the documentation. There are two terminals on
 the page, the hero's and the install commands; nothing else is drawn as
 one. A heading and its text are never split into two columns: the text
 sits under its heading.
 
 1. Hero: the headline, the lead and the two actions in one column on the
-   left; under them a terminal as wide as its output, at a size that
-   fills it: a pass that found a change, the diff and the check of the
-   chain. Then the generation strip.
+   left, the generation strip down the column on the right; under both,
+   a terminal as wide as its output, at a size that fills it: a pass that
+   found a change, the diff and the check of the chain.
 2. Works with: five plain columns, each a name and one line from the
    documentation (the systems it is tested on, OpenSSH and the ssh
    config, sudo or the login user, Ansible, a systemd timer or cron),
    each name a link to its guide. Names in text, no logos.
-3. What it does: a heading and one line, beside a plain list of six
-   short items (read, history, who changed it, Ansible, revert with a
-   trial, export). No icons, no cards.
-4. The jobs, each text beside one figure of its own form:
+3. The jobs, each text beside one figure of its own form:
    - who changed a server: the daily summary as the short report it is;
    - the check against Ansible, on the one dark band: the five states as
      a legend, and one host's check as a table (state, object, task or
-     reason), with the counts and the coverage above it;
-   - a revert as its plan: the file, the lines that change, the approval
-     and the generation it records.
-5. How it works: a diagram in inline SVG
+     reason), with the counts and the coverage above it; under the
+     legend, one line names the other uses (record, codify, export), each
+     a link, and the Ansible overview;
+   - a revert, and its trial, as its plan in two columns: the file and
+     the lines that change, then the approval and the generation it
+     records.
+4. How it works: a diagram in inline SVG
    (`layouts/_partials/how-it-works.html`), drawn in the page's ink with
    the newest generation in yellow: your machine with Lemano and its
    store, one SSH session, the server; generation N+1 chained to N; the
    commands that read the store. It is drawn twice, across on a wide
    screen and down on a phone, so that its text keeps its size. Under it,
    what a pass reads: each kind and what it covers, as the kinds
-   reference says, in columns, and the facts a pass records.
-6. Install: the heading and what lands in `bin/`, then the steps beside
+   reference says, in columns, and the facts a pass records. On a phone
+   the kinds are listed by name in two columns; the kinds page has the
+   rest.
+5. Install: the heading and what lands in `bin/`, then the steps beside
    the commands, with a link to the quick start for the target file.
-7. Questions that open in place, beside a short introduction.
-8. A closing band in yellow with one action.
-9. The footer: mark, one line, the theme switch, and three columns of
+6. Questions that open in place, beside a short introduction.
+7. A closing band in yellow with one action.
+8. The footer: mark, one line, the theme switch, and three columns of
    links (Docs, Community, Project).
 
 ## Sizes
@@ -127,6 +133,12 @@ grid of cards (title, line, the whole card a link), so that the page
 stays readable as Markdown. A search field opens the page
 (`layouts/_partials/custom/content-begin.html`); it opens the same
 search as the one in the navigation.
+
+The groups, and the sidebar, follow the order a reader meets the pages,
+not the alphabet: the Ansible guides start from their overview. The
+order and the shorter sidebar names live in
+`content/docs/_content.gotmpl`, since the files under `docs/` carry no
+front matter (GitHub would show it).
 
 ## Search
 
