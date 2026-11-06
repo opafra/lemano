@@ -29,7 +29,9 @@
   letter-spacing: -0.035em;
 }
 .lm-lead { margin-top: 1.75rem !important; font-size: 1.175rem; line-height: 1.6; color: var(--lm-ink-2); }
-.lm-hero-shot { margin-top: 3.5rem; }
+.lm-hero-grid { display: flex; flex-direction: column; }
+.lm-hero-shot { order: 2; margin-top: 3.5rem; }
+.lm-history { order: 3; }
 .lm-hero-shot .lm-term { width: 100%; }
 .lm-hero-shot .lm-term-body { font-size: 1.05rem; line-height: 1.55; padding: 1.5rem 2rem 1.6rem 1.75rem; }
 .lm-hero-shot .lm-term-bar { font-size: 0.85rem; padding: 0.7rem 1.25rem; }
@@ -53,9 +55,10 @@
 .lm-btn-ink { background: #141412; border-color: #141412; color: #fff !important; }
 .lm-btn-ink:hover { background: #2a2a26; }
 
-/* The generation strip, at the foot of the hero. */
+/* The generation strip: beside the hero's text on a wide screen, under
+   the terminal on a narrow one. */
 .lm-history { margin-top: 2.75rem; }
-.lm-history-note { margin: 0 0 1.25rem !important; font-size: 1rem; color: var(--lm-ink-2); }
+.lm-history-note { margin: 1.25rem 0 0 !important; font-size: 0.95rem; line-height: 1.55; color: var(--lm-ink-2); }
 .lm-gens { margin: 0; }
 .lm-gens-cmd { margin-bottom: 1rem; font-family: var(--hx-font-mono); font-size: 0.9rem; color: var(--lm-ink-2); }
 .lm-gens-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
@@ -85,6 +88,20 @@
 .lm-gen-none { background: transparent; border-style: dashed; }
 .lm-gen-none + .lm-gen::before, .lm-gen-none::before { border-top-style: dashed !important; }
 .lm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (min-width: 1024px) {
+  .lm-hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 3.25rem 4rem; align-items: start; }
+  .lm-hero-text { grid-column: 1; grid-row: 1; align-self: center; }
+  .lm-history { grid-column: 2; grid-row: 1; margin-top: 0.35rem; }
+  .lm-hero-shot { grid-column: 1 / -1; grid-row: 2; margin-top: 0; }
+  .lm-hero h1 { font-size: 3.9rem; }
+  /* Down the column, each generation joined to the one above it. */
+  .lm-history .lm-gens-row { grid-template-columns: minmax(0, 1fr); row-gap: 0.85rem; }
+  .lm-history .lm-gen { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr); column-gap: 0.75rem; row-gap: 0.15rem; padding: 0.75rem 1rem 0.8rem; }
+  .lm-history .lm-gen-seq { grid-row: 1 / span 2; font-size: 1.6rem; line-height: 1.15; }
+  .lm-history .lm-gen + .lm-gen::before { top: calc(-0.85rem - 1px); left: 1.35rem; width: 0; height: 0.85rem; border-top: 0; border-left: 2px solid var(--lm-ink); }
+  .lm-history .lm-gen-none + .lm-gen::before, .lm-history .lm-gen-none::before { border-left-style: dashed !important; }
+}
 
 /* The divider: the strip again, small, one generation longer each time. */
 .lm-rule { display: flex; align-items: center; gap: 0; margin: 0 0 2.25rem; }
@@ -232,6 +249,10 @@
 .lm-band .lm-states dd, .lm-band .lm-split-text p { color: #b3b1a8; }
 .lm-band .lm-split-text code { background: #24241f; color: #f2f1eb; }
 .lm-nowrap { white-space: nowrap; }
+.lm-also a { color: inherit; text-decoration: underline; text-decoration-color: var(--lm-yellow); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.lm-band .lm-also a { color: #f2f1eb; }
+.lm-also a:hover { background: var(--lm-yellow); color: #141412 !important; }
+.lm-more-row { display: flex; flex-wrap: wrap; gap: 0.6rem 1.75rem; }
 .lm-plan-done { margin: 0.9rem 0 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; line-height: 1.6; }
 
 /* The check of one host, as rows. */
@@ -266,6 +287,13 @@
 .lm-plan-diff .lm-dim { color: var(--lm-ink-2); }
 .lm-plan-diff .lm-del { display: block; background: rgba(214, 69, 50, 0.13); color: var(--lm-ink); }
 .lm-plan-diff .lm-add { display: block; background: rgba(46, 140, 60, 0.15); color: var(--lm-ink); }
+.lm-plan-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.lm-plan-before .lm-plan-sum { margin-bottom: 0 !important; }
+.lm-plan-cols .lm-plan-path span:last-child { display: block; margin: 0.2rem 0 0 1.65rem; }
+/* Beside the diff, the generations go down, as in the hero. */
+.lm-plan-cols .lm-plan-gens { flex-direction: column; align-items: flex-start; gap: 0.6rem; }
+.lm-plan-cols .lm-plan-gens li { position: relative; }
+.lm-plan-cols .lm-plan-gens li + li::before { position: absolute; left: calc(0.95rem - 0.75px); top: -0.6rem; width: 0; height: 0.6rem; margin: 0; border-top: 0; border-left: 1.5px solid var(--lm-ink); }
 .lm-plan-sum { margin: 0.85rem 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; }
 .lm-plan-ask { padding: 1rem 1.1rem; border-left: 3px solid var(--lm-ink); background: var(--lm-paper-2); }
 .lm-plan-ask p { margin: 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; line-height: 1.6; }
@@ -291,7 +319,7 @@
   .lm-hero h1 { font-size: 3.2rem; }
 }
 @media (max-width: 900px) {
-  .lm-split, .lm-split-flip, .lm-split-wide, .lm-install-grid, .lm-faq-grid, .lm-head, .lm-does-grid, .lm-reads-text { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .lm-split, .lm-split-flip, .lm-split-wide, .lm-install-grid, .lm-faq-grid, .lm-head, .lm-reads-text { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .lm-kinds { columns: 1; }
   .lm-split-flip .lm-split-text { order: 0; }
   .lm-closing-inner { flex-direction: column; align-items: flex-start; }
@@ -333,15 +361,8 @@
 .lm-with-list dt a { color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .lm-with-list dt a:hover { background: var(--lm-yellow); color: #141412; }
 .lm-with-list dd { margin: 0; color: var(--lm-ink-2); font-size: 0.95rem; line-height: 1.6; }
-.lm-with-list code, .lm-does-list code, .lm-reads code { font-size: 0.875rem; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink); }
+.lm-with-list code, .lm-reads code { font-size: 0.875rem; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink); }
 
-/* What it does: a heading beside a plain list in two columns. */
-.lm-does-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 4rem; align-items: start; }
-.lm-does-text p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; }
-.lm-does-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.5rem; margin: 0; }
-.lm-does-list > div { padding: 1rem 0 1.15rem; border-top: 1px solid var(--lm-line); }
-.lm-does-list dt { margin: 0 0 0.3rem; font-weight: 600; font-size: 1.1rem; }
-.lm-does-list dd { margin: 0; color: var(--lm-ink-2); line-height: 1.6; }
 
 /* How it works: under the diagram, what a pass reads. */
 .lm-reads { margin-top: 2.75rem; }
@@ -369,19 +390,23 @@
 .lm-faq-intro p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; max-width: 26rem; }
 
 @media (max-width: 1100px) {
+  .lm-plan-cols { grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
   .lm-with-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .lm-kinds { columns: 2; }
-  .lm-does-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
-  .lm-does-list { grid-template-columns: minmax(0, 1fr); }
   .lm-kinds { columns: 1; }
   .lm-reads { margin-top: 2.5rem; }
-  .lm-does-grid, .lm-reads-text, .lm-install-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .lm-reads-text, .lm-install-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
   .lm-reads-text { gap: 0; }
 }
 @media (max-width: 767px) {
 
   .lm-with { padding: 2.5rem 0; }
+  /* On a phone, the kinds by name in two columns; the kinds page has the rest. */
+  .lm-kinds { columns: 2; column-gap: 1.25rem; }
+  .lm-kinds > div { padding: 0.5rem 0; }
+  .lm-kinds dt { font-size: 0.9rem; overflow-wrap: anywhere; }
+  .lm-kinds dd { display: none; }
   .lm-with-list { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 }

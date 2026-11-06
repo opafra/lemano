@@ -39,6 +39,7 @@ web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no err
   (dict "name" "Service" "what" "A systemd service unit.")
   (dict "name" "Cron" "what" "One scheduled command: a line of a crontab, or a script run from /etc/cron.daily and its siblings.")
   (dict "name" "Mount" "what" "A filesystem mounted at a path, or listed in /etc/fstab, or both.")
+  (dict "name" "ContainerMount" "what" "A bind mount of a container: the host folder or file a container uses, and where it sees it.")
   (dict "name" "User" "what" "A local user account.")
   (dict "name" "Group" "what" "A local group.")
   (dict "name" "SshAuthorizedKey" "what" "A public key that lets someone log in as a local account: one key line of a file sshd reads.")
@@ -56,20 +57,22 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
 <div class="lm-home">
 
   <section class="lm-hero" id="content">
-    <div class="lm-wrap lm-hero-text">
-      <h1>Know what changed on your Linux servers.</h1>
-      <p class="lm-lead">Lemano reads your servers over SSH with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
-      <p class="lm-actions">
-        <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
-        <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
-      </p>
-    </div>
-    <div class="lm-wrap lm-hero-shot">
-      {{ partial "terminal.html" (dict "title" "web-01, after someone renamed it" "text" $passes) }}
-    </div>
-    <div class="lm-wrap lm-history">
-      <p class="lm-history-note">A generation is written only when something changed, and records the hash of the one before it; a run that changed nothing is still recorded.</p>
-      {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
+    <div class="lm-wrap lm-hero-grid">
+      <div class="lm-hero-text">
+        <h1>Know what changed on your Linux servers.</h1>
+        <p class="lm-lead">Lemano reads your servers over SSH with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
+        <p class="lm-actions">
+          <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
+          <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
+        </p>
+      </div>
+      <div class="lm-history">
+        {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
+        <p class="lm-history-note">A generation is written only when something changed, and records the hash of the one before it; a run that changed nothing is still recorded.</p>
+      </div>
+      <div class="lm-hero-shot">
+        {{ partial "terminal.html" (dict "title" "web-01, after someone renamed it" "text" $passes) }}
+      </div>
     </div>
   </section>
 
@@ -80,28 +83,9 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         <div><dt><a href="{{ relURL "install/" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
         <div><dt><a href="{{ relURL "docs/reference/targets/" }}">sudo</a></dt><dd>A dedicated account that runs <code>sudo -n</code>, or the login user alone.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/recording-ansible-runs/" }}">Ansible</a></dt><dd>Import the inventory, record each run, check the servers against the roles, codify, export.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/ansible/" }}">Ansible</a></dt><dd>Your inventory, read by Ansible's own <code>ansible-inventory</code>: hosts, users, keys and jump hosts.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd or cron</a></dt><dd>A timer runs the passes; the summary goes to a file or to node_exporter's textfile collector.</dd></div>
       </dl>
-    </div>
-  </section>
-
-  <section class="lm-section lm-does">
-    <div class="lm-wrap">
-      <div class="lm-does-grid">
-        <div class="lm-does-text">
-          <h2>What it does</h2>
-          <p>It reads your servers from your own machine, keeps their history there, and writes on a server only when you revert.</p>
-        </div>
-        <dl class="lm-does-list">
-          <div><dt>Read a server</dt><dd>Packages, files, services, users, SSH keys, sudo rules, cron jobs, firewall rules, kernel parameters, mounts.</dd></div>
-          <div><dt>Keep its history</dt><dd>A generation when something changed, chained to the one before by its hash.</dd></div>
-          <div><dt>Say who changed it</dt><dd>Who made each change, when package logs, sudo or auditd tell.</dd></div>
-          <div><dt>Compare with Ansible</dt><dd>What each task would change, and what no role manages.</dd></div>
-          <div><dt>Revert, with a trial</dt><dd>Files and kernel parameters, after a plan you approve; a change to an access file is undone by the server if you lose access.</dd></div>
-          <div><dt>Export to Ansible</dt><dd>A server written as roles, a playbook, an inventory and a README.</dd></div>
-        </dl>
-      </div>
     </div>
   </section>
 
@@ -154,7 +138,8 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
             <dt><span class="lm-state lm-state-forgotten">forgotten</span></dt><dd>On the host, meaningful, and no task manages it.</dd>
             <dt><span class="lm-state lm-state-untracked">not tracked</span></dt><dd>A task the comparison cannot use, with the reason.</dd>
           </dl>
-          <p><a class="lm-more" href="{{ relURL "docs/guides/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
+          <p class="lm-also">With the same playbooks it also <a href="{{ relURL "docs/guides/recording-ansible-runs/" }}">records every run</a>, <a href="{{ relURL "docs/guides/keeping-your-roles-true-to-your-servers/" }}">codifies a fix into the role</a> and <a href="{{ relURL "docs/guides/bringing-servers-under-ansible/" }}">exports a server to a new project</a>.</p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/" }}">Lemano and Ansible</a> <a class="lm-more" href="{{ relURL "docs/guides/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
         </div>
         <figure class="lm-check">
           <figcaption class="lm-check-head">
@@ -205,27 +190,34 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         <div class="lm-split-text">
           <h2>Put a file back, after you read the plan</h2>
           <p><code>lemano revert</code> reads the server again, shows what it will change and asks. Just before each write the server checks the file still matches the preview; a file edited in between is refused.</p>
+          <p>A revert that writes a file controlling access to the server, such as sshd's configuration, sudoers or firewall rules, runs as a trial: unless you confirm after a fresh login, the server puts the old files back on its own when the window ends.</p>
           <p>The revert is recorded as a generation of its own, with how it was approved.</p>
           <p><a class="lm-more" href="{{ relURL "docs/reference/revert/" }}">How a revert works</a></p>
         </div>
         <figure class="lm-plan">
           <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 1 /etc/hosts</figcaption>
           <p class="lm-plan-head">web-01: revert to generation 1 (live state read just now, generation 2)</p>
-          <div class="lm-plan-file">
-            <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/hosts <span>content changes</span></p>
-            <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/hosts (live)</span><span class="lm-dim">+++ /etc/hosts (generation 1)</span><span class="lm-dim">@@ -1,3 +1,3 @@</span><span> 127.0.0.1 localhost</span><span class="lm-del">-::1 localhost ip6-localhost</span><span class="lm-add">+::1 localhost</span><span> 10.0.0.5 db</span></code></pre>
+          <div class="lm-plan-cols">
+            <div class="lm-plan-before">
+              <div class="lm-plan-file">
+                <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/hosts <span>content changes</span></p>
+                <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/hosts (live)</span><span class="lm-dim">+++ /etc/hosts (generation 1)</span><span class="lm-dim">@@ -1,3 +1,3 @@</span><span> 127.0.0.1 localhost</span><span class="lm-del">-::1 localhost ip6-localhost</span><span class="lm-add">+::1 localhost</span><span> 10.0.0.5 db</span></code></pre>
+              </div>
+              <p class="lm-plan-sum">Plan: 1 to revert, 0 not reverted, as root.</p>
+            </div>
+            <div class="lm-plan-after">
+              <div class="lm-plan-ask">
+                <p>Do you want to revert these changes? Only 'yes' will be accepted.</p>
+                <p class="lm-plan-answer"><span>Enter a value:</span> <kbd>yes</kbd></p>
+              </div>
+              <ol class="lm-plan-gens" aria-label="Generations of web-01">
+                <li><span>1</span></li>
+                <li><span>2</span> live state</li>
+                <li class="lm-plan-new"><span>3</span> reverted to 1</li>
+              </ol>
+              <p class="lm-plan-done">Recorded as generation 3 (complete): reverted to 1.<br>Approved: yes typed at a terminal.</p>
+            </div>
           </div>
-          <p class="lm-plan-sum">Plan: 1 to revert, 0 not reverted, as root.</p>
-          <div class="lm-plan-ask">
-            <p>Do you want to revert these changes? Only 'yes' will be accepted.</p>
-            <p class="lm-plan-answer"><span>Enter a value:</span> <kbd>yes</kbd></p>
-          </div>
-          <ol class="lm-plan-gens" aria-label="Generations of web-01">
-            <li><span>1</span></li>
-            <li><span>2</span> live state</li>
-            <li class="lm-plan-new"><span>3</span> reverted to 1</li>
-          </ol>
-          <p class="lm-plan-done">Recorded as generation 3 (complete): reverted to 1.<br>Approved: yes typed at a terminal.</p>
         </figure>
       </div>
     </div>
