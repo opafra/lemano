@@ -92,22 +92,28 @@ sits under its heading.
    server's logs give for each; the diff shows the file's lines; the
    revert's plan puts the file back and reloads the service. The session
    is written in the exact formats the command prints, trimmed with
-   `...`; attribution names an account, never a person.
+   `...` where a part adds nothing to the story; attribution names an
+   account, never a person.
 2. Works with: the heading and seven plain columns in two rows, each a
    name and one line from the documentation (the systems it is tested
    on, OpenSSH and the ssh config, Ansible, systemd timers or cron,
    Prometheus' node_exporter, Docker and Podman, coding agents), each
    name a link to its page. Names in text, no logos.
 3. The jobs, each text beside one figure of its own form:
-   - who changed a server: the daily summary as the short report it is;
+   - the server nobody looked at: the hourly timer, then the summary it
+     writes, showing a server not read with its blind window open (the
+     hero has already shown a changed one), and the quiet day's one line
+     in the text;
    - the check against Ansible, on the one dark band: the five states as
      a legend, and one host's check as a table (state, object, task or
      reason), with the counts and the coverage above it; under the
      legend, one line names the other uses (record, codify, export), each
      a link, and the Ansible overview;
-   - a revert, and its trial, as its plan in two columns: the file and
-     the lines that change, then the approval and the generation it
-     records.
+   - the hero's revert continued, as its plan in two columns: the nginx
+     file and the lines that go back, the reload and the plan line, then
+     what was applied, the generation it records and how it was
+     approved; the text tells of the check before each write and the
+     trial.
 4. How it works: a diagram in inline SVG
    (`layouts/_partials/how-it-works.html`), drawn in the page's ink with
    the newest generation in yellow: your machine with Lemano and its

@@ -4,11 +4,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 The landing page, designed in DESIGN.md. Every statement must be true of
 the code on main. Every output on the page is either copied from the
-documentation (the README's quick start, the guides to the daily summary
-and to recording Ansible runs, the kinds reference, the ansible check
-reference) or, for the hero's session, written line by line in the
-formats the command-line tool prints (internal/cli: summary, diff,
-revert), with nothing it would not print. Attribution names the login
+documentation (the README's quick start, the guides to scheduling, to the
+daily summary and to recording Ansible runs, the kinds reference, the
+ansible check reference) or, for the hero's session, the summary file and
+the revert's plan, written line by line in the formats the command-line
+tool prints (internal/cli: summary, diff, revert), with nothing it would
+not print. Attribution names the login
 account the server's logs record, never a person. Where a part is left
 out, the page says so with "...".
 */ -}}
@@ -29,8 +30,6 @@ Objects:
   ~ File//etc/nginx/nginx.conf
       ~ status.size: 1447 -> 1425
       ~ content changed
-        --- /etc/nginx/nginx.conf (generation 4)
-        +++ /etc/nginx/nginx.conf (generation 5)
         ...
         -	access_log /var/log/nginx/access.log;
         +	access_log off;
@@ -39,9 +38,6 @@ Objects:
 $ lemano revert web-01 --to 4 /etc/nginx/nginx.conf --reload nginx
 web-01: revert to generation 4 (live state read just now, generation 5)
 ...
-Reloads, after a successful write:
-  ~ nginx.service (reload)
-
 Plan: 2 to revert, 0 not reverted, as root.
 ...
 Do you want to revert these changes? Only 'yes' will be accepted.
@@ -114,30 +110,29 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       {{ partial "rule.html" 1 }}
       <div class="lm-split">
         <div class="lm-split-text">
-          <h2>Find out who changed a server</h2>
-          <p>Run a pass every hour from a timer. <code>lemano summary</code> says what changed since yesterday and, when the server's logs tell, who did it: package logs, sudo, auditd.</p>
-          <p>On a quiet day it is one line: <code class="lm-nowrap">1 server since 02:13: 1 unchanged.</code></p>
-          <p><a class="lm-more" href="{{ relURL "docs/guides/daily-summary/" }}">Seeing what changed every day</a></p>
+          <h2>Know which server nobody looked at</h2>
+          <p>Lemano runs no background process: a systemd timer or a cron job runs a pass every hour, then writes the summary of the last day to a file, whatever the pass's result.</p>
+          <p>A server no pass has reached for two intervals has a blind window open. The summary names it, with how long it has gone unseen, rather than counting it unchanged; a timer that silently stopped shows up the same way.</p>
+          <p>On a quiet day the summary is one line: <code class="lm-nowrap">1 server since 02:13: 1 unchanged.</code></p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/scheduling/" }}">Running discovery on a schedule</a> <a class="lm-more" href="{{ relURL "docs/guides/daily-summary/" }}">Seeing what changed every day</a></p>
         </div>
         <figure class="lm-report">
-          <figcaption class="lm-report-cmd"><span aria-hidden="true">$ </span>lemano summary</figcaption>
-          <p class="lm-report-head">2 servers since yesterday 02:12: 1 not read, 1 changed.</p>
-          <div class="lm-report-server">
-            <h3><span class="lm-report-name">gone</span> <span class="lm-report-state">not read</span></h3>
-            <ul>
-              <li>unreachable for under a minute (1 pass)</li>
-              <li>no generation yet</li>
-            </ul>
-            <p class="lm-report-next">next: <code>lemano history gone --passes</code></p>
+          <div class="lm-report-file">
+            <p class="lm-report-cmd">/etc/systemd/system/lemano-discover.timer</p>
+            <pre><code>[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+Persistent=true</code></pre>
           </div>
+          <figcaption class="lm-report-cmd">/var/lib/lemano/summary.txt, written after each pass</figcaption>
+          <p class="lm-report-head">3 servers since yesterday 09:15: 1 not read, 2 unchanged.</p>
           <div class="lm-report-server">
-            <h3><span class="lm-report-name">debian-12</span> <span class="lm-report-state">first discovered, generation 0 -&gt; 1</span></h3>
+            <h3><span class="lm-report-name">mail-02</span> <span class="lm-report-state">not read</span></h3>
             <ul>
-              <li><span class="lm-kind">File</span> /etc/lemano-e2e-summary.conf <em>added by lemano (sudo)</em></li>
-              <li><span class="lm-kind">File</span> /etc/lemano-e2e.conf <em>added by dpkg</em></li>
-              <li><span class="lm-kind">Package</span> lemano-e2e <em>installed by dpkg</em></li>
+              <li>not seen for 6h (blind window open)</li>
+              <li>unreachable for 5h (6 passes)</li>
             </ul>
-            <p class="lm-report-next">next: <code>lemano diff debian-12 0 1</code></p>
+            <p class="lm-report-next">next: <code>lemano history mail-02 --passes</code></p>
           </div>
         </figure>
       </div>
@@ -206,7 +201,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
   <section class="lm-section">
     <div class="lm-wrap">
       {{ partial "rule.html" 3 }}
-      <div class="lm-split lm-split-flip">
+      <div class="lm-split lm-split-flip lm-split-wide">
         <div class="lm-split-text">
           <h2>Put a file back, after you read the plan</h2>
           <p><code>lemano revert</code> reads the server again, shows what it will change and asks. Just before each write the server checks the file still matches the preview; a file edited in between is refused.</p>
@@ -215,27 +210,29 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
           <p><a class="lm-more" href="{{ relURL "docs/reference/revert/" }}">How a revert works</a></p>
         </div>
         <figure class="lm-plan">
-          <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 1 /etc/hosts</figcaption>
-          <p class="lm-plan-head">web-01: revert to generation 1 (live state read just now, generation 2)</p>
+          <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 4 /etc/nginx/nginx.conf --reload nginx</figcaption>
+          <p class="lm-plan-head">web-01: revert to generation 4 (live state read just now, generation 5)<span>Only the paths and keys you named are considered.</span></p>
           <div class="lm-plan-cols">
             <div class="lm-plan-before">
               <div class="lm-plan-file">
-                <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/hosts <span>content changes</span></p>
-                <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/hosts (live)</span><span class="lm-dim">+++ /etc/hosts (generation 1)</span><span class="lm-dim">@@ -1,3 +1,3 @@</span><span> 127.0.0.1 localhost</span><span class="lm-del">-::1 localhost ip6-localhost</span><span class="lm-add">+::1 localhost</span><span> 10.0.0.5 db</span></code></pre>
+                <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/nginx/nginx.conf <span>content changes</span></p>
+                <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/nginx/nginx.conf (live)</span><span class="lm-dim">+++ /etc/nginx/nginx.conf (generation 4)</span><span class="lm-dim">@@ -38,7 +38,7 @@</span><span> 	# Logging Settings</span><span> 	##</span><span> </span><span class="lm-del">-	access_log off;</span><span class="lm-add">+	access_log /var/log/nginx/access.log;</span><span> </span><span> 	##</span><span> 	# Gzip Settings</span></code></pre>
               </div>
-              <p class="lm-plan-sum">Plan: 1 to revert, 0 not reverted, as root.</p>
+              <p class="lm-plan-reload">Reloads, after a successful write:<br><span class="lm-chg-mark" aria-hidden="true">~</span> nginx.service (reload)</p>
+              <p class="lm-plan-sum">Plan: 2 to revert, 0 not reverted, as root.</p>
             </div>
             <div class="lm-plan-after">
-              <div class="lm-plan-ask">
-                <p>Do you want to revert these changes? Only 'yes' will be accepted.</p>
-                <p class="lm-plan-answer"><span>Enter a value:</span> <kbd>yes</kbd></p>
+              <div class="lm-plan-ask lm-plan-results">
+                <pre><code>Results:
+  applied  /etc/nginx/nginx.conf
+  applied  nginx.service (reload)</code></pre>
               </div>
               <ol class="lm-plan-gens" aria-label="Generations of web-01">
-                <li><span>1</span></li>
-                <li><span>2</span> live state</li>
-                <li class="lm-plan-new"><span>3</span> reverted to 1</li>
+                <li><span>4</span></li>
+                <li><span>5</span> live state</li>
+                <li class="lm-plan-new"><span>6</span> reverted to 4</li>
               </ol>
-              <p class="lm-plan-done">Recorded as generation 3 (complete): reverted to 1.<br>Approved: yes typed at a terminal.</p>
+              <p class="lm-plan-done">Recorded as generation 6 (complete): reverted to 4.<br>Approved: yes typed at a terminal.</p>
             </div>
           </div>
         </figure>
