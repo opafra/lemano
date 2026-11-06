@@ -118,10 +118,12 @@ are set (in the output of step 1) and the host:
   the variable is a `warnings` entry instead, with `--from-json`; for a
   `sudoPassword` when the privilege is `user`; and for a host name with a
   character other than letters, digits and `.`, `_`, `-`, `+`, `@`.
-- `ansible_sudo_password`, `ansible_su_pass`, `ansible_su_password`, `ansible_private_key`, `ansible_ssh_private_key`,
-  `ansible_private_key_passphrase` and `ansible_ssh_private_key_passphrase`
-  are warnings only, as are `ansible_ssh_args` and `ansible_ssh_executable`,
-  which have no counterpart.
+- `ansible_sudo_password`, `ansible_su_pass`, `ansible_su_password`,
+  `ansible_private_key`, `ansible_ssh_private_key`,
+  `ansible_private_key_passphrase` and
+  `ansible_ssh_private_key_passphrase` are warnings only, as are
+  `ansible_ssh_args` and `ansible_ssh_executable`, which have no
+  counterpart.
 
 When a target needs the passwords of a reference, Lemano resolves them before
 it connects, in one run for the login and the sudo password of the same

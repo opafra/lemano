@@ -33,20 +33,21 @@ helpers](../reference/credential-helpers.md)).
 makes Lemano ask Ansible for the password of the inventory host `web-07`,
 each time it is needed: `ansible_password` (or `ansible_ssh_pass`,
 `ansible_ssh_password`) for the login, `ansible_become_password` (or
-`ansible_become_pass`, `ansible_sudo_pass`) for sudo; when several are set,
-the one Ansible itself uses. Ansible decrypts or renders the value with the
-configuration file named by `config` (passed as `ANSIBLE_CONFIG`, and Ansible
-runs in its folder, so the relative paths in it work from any folder), your
-vault settings and environment, without connecting to any host, and
-Lemano keeps it in memory only while it is used. The import writes these
-references for you: see [Importing an Ansible
+`ansible_become_pass`, `ansible_sudo_pass`) for sudo; when several are
+set, the one Ansible itself uses. Ansible decrypts or renders the value
+with the configuration file named by `config` (passed as `ANSIBLE_CONFIG`,
+and Ansible runs in its folder, so the relative paths in it work from any
+folder), your vault settings and environment, without connecting to any
+host, and Lemano keeps it in memory only while it is used. The import
+writes these references for you: see [Importing an Ansible
 inventory](importing-an-ansible-inventory.md#passwords-from-the-inventory).
-A relative `config` or `inventory` is relative to the target file's folder,
-as a `file:` path is; give `inventory` once per source, or not at all to use
-Ansible's default, and `config` not at all when no configuration file is in
-effect. Ansible must be installed on the machine that runs Lemano. Nothing of the value is stored by Lemano or by Ansible: the
-[security page](../security.md#asking-ansible-for-a-password) says how Ansible
-is kept from recording it.
+A relative `config` or `inventory` is relative to the target file's
+folder, as a `file:` path is; give `inventory` once per source, or not at
+all to use Ansible's default, and `config` not at all when no
+configuration file is in effect. Ansible must be installed on the machine
+that runs Lemano. Nothing of the value is stored by Lemano or by Ansible:
+the [security page](../security.md#asking-ansible-for-a-password) says how
+Ansible is kept from recording it.
 
 ## The secret store
 

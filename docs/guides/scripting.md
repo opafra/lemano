@@ -43,8 +43,12 @@ none of the `error:` and `hint:` lines:
 | `hint` | what to do next, when there is something; left out otherwise |
 | `target` | the target concerned, when there is one; left out otherwise |
 
-A wrong command line is an error object too, even when it fails before
-the command runs (an unknown flag): `{"formatVersion":"1.0","error":{"reason":"Invalid","exitCode":2,"message":"unknown flag: --frobnicate","hint":"Run 'lemano --help' for usage."}}`.
+A wrong command line is an error object too, even when it fails before the
+command runs (an unknown flag):
+
+```json
+{"formatVersion":"1.0","error":{"reason":"Invalid","exitCode":2,"message":"unknown flag: --frobnicate","hint":"Run 'lemano --help' for usage."}}
+```
 
 **Read the last line of standard error.** Log lines (a warning about an
 ssh configuration, for example) go to standard error too, before the

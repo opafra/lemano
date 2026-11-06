@@ -268,8 +268,9 @@ changes only what you asked for:
 Nothing else is written, and no package, service file or account is
 touched. A revert writes only once approved: by typing `yes`, by
 `--expect-plan` with the digest of the plan that was shown (the run builds
-its plan again from a fresh reading and writes only if it has that digest),
-or by `--auto-approve`, which accepts whatever plan the run builds. The write step is one script, sent on the SSH session like every
+its plan again from a fresh reading and writes only if it has that
+digest), or by `--auto-approve`, which accepts whatever plan the run
+builds. The write step is one script, sent on the SSH session like every
 other, and it runs through the same `sudo` command (`sudo -n sh -s`, or
 with the sudo password), so the single sudoers rule shown above covers it.
 On a target declared to run without root (`privilege: user`), only files

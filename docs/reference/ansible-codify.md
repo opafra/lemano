@@ -104,7 +104,10 @@ edited for them:
 - a literal value that differs between the hosts that run the task;
 - an object missing on some of the hosts that run the task only, or a
   task hosts outside the check also run;
-- a forgotten object, when hosts outside the check also run the plays of the role it would go to; a new role goes to the first play that lists roles and whose hosts were all checked, written in that play's style (`- users` or `- role: users`);
+- a forgotten object, when hosts outside the check also run the plays of
+  the role it would go to; a new role goes to the first play that lists
+  roles and whose hosts were all checked, written in that play's style
+  (`- users` or `- role: users`);
 - a forgotten object on some of the checked hosts only, or whose content
   differs between them;
 - a template whose lines do not render one for one (control blocks,
@@ -123,9 +126,10 @@ edited for them:
   secrets: change it by hand". With `--with-secrets` the value is written
   as an Ansible Vault value, in the task or in the variable it names, and
   for each host in `host_vars` when the hosts hold different values;
-- a drifted cron entry or mount, a package version given by a `version` argument, and the arguments not
-  listed above: change them by hand. Cron commands and mount options can
-  hold secrets that Lemano keeps only as keyed hashes.
+- a drifted cron entry or mount, a package version given by a `version`
+  argument, and the arguments not listed above: change them by hand. Cron
+  commands and mount options can hold secrets that Lemano keeps only as
+  keyed hashes.
 
 ## Editing your files
 

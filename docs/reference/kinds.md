@@ -200,14 +200,14 @@ system's package manager.
 in the configuration locations, with its content stored encrypted.
 
 - **Reads:** all of `/etc` and `/usr/local/etc`, `/usr/local/bin` and
-  `/usr/local/sbin`, the cron spool, each
-  user's `authorized_keys` files, the signing keys a package source names directly in `/usr/share/keyrings/` that no package owns, the paths the target adds in
-  `spec.discovery.includePaths`, and any file the package manager reports
-  as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a
+  `/usr/local/sbin`, the cron spool, each user's `authorized_keys` files,
+  the signing keys a package source names directly in
+  `/usr/share/keyrings/` that no package owns, the paths the target adds
+  in `spec.discovery.includePaths`, and any file the package manager
+  reports as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a
   check of the files whose metadata changed on the other passes; see
-  [package files](../../kinds/file/README.md#package-files)).
-  Ownership by a package comes from `dpkg-query -S` and rpm's file
-  lists.
+  [package files](../../kinds/file/README.md#package-files)). Ownership by
+  a package comes from `dpkg-query -S` and rpm's file lists.
 - **Identity:** the absolute path.
 - **Hidden:** content is never in the object record: it is kept as an
   encrypted copy, fetched once and reused while unchanged. A file larger

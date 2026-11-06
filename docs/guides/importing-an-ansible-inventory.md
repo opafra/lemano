@@ -380,16 +380,18 @@ ansible-inventory -i inventories/prod --list > inventory.json
 lemano ansible import --from-json inventory.json
 ```
 
-Do not save it with `--export`: that form leaves group variables out of the
-hosts' variables, and Lemano refuses it. Nothing is run, so nothing evaluates
-the variables, and the Ansible configuration is not asked: a host whose
-connection variables are templates or vault values is listed as one that could
-not be imported, with the reason, rather than guessed. Only Ansible can resolve
-them, and the generated target file is already the resolved form, with the
-final values and no password (a password variable stays a warning there:
-the saved output cannot be asked again, so no reference is written): run the import on a machine that has Ansible
-installed, without `--from-json`, and copy the target file it generates to where
-it is needed. Everything else in a saved output is imported as above.
+Do not save it with `--export`: that form leaves group variables out of
+the hosts' variables, and Lemano refuses it. Nothing is run, so nothing
+evaluates the variables, and the Ansible configuration is not asked: a
+host whose connection variables are templates or vault values is listed as
+one that could not be imported, with the reason, rather than guessed. Only
+Ansible can resolve them, and the generated target file is already the
+resolved form, with the final values and no password (a password variable
+stays a warning there: the saved output cannot be asked again, so no
+reference is written): run the import on a machine that has Ansible
+installed, without `--from-json`, and copy the target file it generates to
+where it is needed. Everything else in a saved output is imported as
+above.
 
 ## Importing again
 

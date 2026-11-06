@@ -59,9 +59,10 @@ web1: 212 in sync, 3 drifted, 1 missing, 7 forgotten, 14 not tracked (coverage 8
 - **forgotten** is what your roles do not cover. The list keeps to what
   matters (packages installed by hand after the system, libraries aside;
   configuration files changed from their package's copy or owned by no
-  package, local unit files, people's accounts, authorized keys, sudo rules, cron entries, firewall rules,
-  kernel settings and mounts set in `/etc`). Everything else is counted on
-  the `not listed` line, with the reason it was left out. The
+  package, local unit files, people's accounts, authorized keys, sudo
+  rules, cron entries, firewall rules, kernel settings and mounts set in
+  `/etc`). Everything else is counted on the `not listed` line, with the
+  reason it was left out. The
   [reference](../reference/ansible-check.md#what-counts-as-forgotten) has
   the rules per kind.
 - **runs that select tasks** (`--tags`, `--skip-tags`, `--start-at-task`)
