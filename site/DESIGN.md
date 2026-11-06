@@ -59,19 +59,19 @@ appear in the navigation, the footer and the favicon.
 Lemano's own idea, used as the home page's one repeated element: numbered
 generations, each linked to the one before it.
 
-- In the hero, `layouts/_partials/generations.html` lays out the lines
-  of a real `lemano history` output: the number, the trigger, the
-  status, the time and the summary, the newest generation in yellow, a
-  run that wrote no generation dashed and numbered "–". On a wide screen
-  it runs down a column beside the headline, each generation joined to
-  the one above it; on a narrower one it is a row under the terminal,
-  and on a phone that row scrolls sideways. Each summary is shown whole:
-  a card grows with its text.
+- In "How it works", after the diagram has said what a generation is,
+  `layouts/_partials/generations.html` lays out the lines of a real
+  `lemano history` output as a list in one box, under the command that
+  printed it: one row per line, the number in a small square at its
+  left, the summary, then the trigger, the status and the time as the
+  command prints them. Each number is joined to the one above it, the
+  newest square is yellow, and a run that wrote no generation has a
+  dashed square numbered "–". Each summary is shown whole; on a phone the
+  list stays a list.
 - Between the sections, `layouts/_partials/rule.html` repeats it small,
   one generation longer at each section, the newest in yellow.
 - Each terminal's title bar carries three small squares, the newest in
-  yellow, and a revert's plan ends on the generations it leaves, drawn
-  down as in the hero.
+  yellow, and a revert's plan ends on the generations it leaves.
 
 ## Structure of the home page
 
@@ -85,9 +85,13 @@ one. A heading and its text are never split into two columns: the text
 sits under its heading.
 
 1. Hero: the headline, the lead and the two actions in one column on the
-   left, the generation strip down the column on the right; under both,
-   a terminal as wide as its output, at a size that fills it: a pass that
-   found a change, the diff and the check of the chain.
+   left, and beside them on a wide screen (under them on a narrower one)
+   a terminal with one session on one server: the daily summary names a
+   file edited and a package installed, and the login account the
+   server's logs give for each; the diff shows the file's lines; the
+   revert's plan puts the file back and reloads the service. The session
+   is written in the exact formats the command prints, trimmed with
+   `...`; attribution names an account, never a person.
 2. Works with: five plain columns, each a name and one line from the
    documentation (the systems it is tested on, OpenSSH and the ssh
    config, sudo or the login user, Ansible, a systemd timer or cron),
@@ -108,6 +112,7 @@ sits under its heading.
    store, one SSH session, the server; generation N+1 chained to N; the
    commands that read the store. It is drawn twice, across on a wide
    screen and down on a phone, so that its text keeps its size. Under it,
+   one server's history (the list above) beside what it shows, then
    what a pass reads: each kind and what it covers, as the kinds
    reference says, in columns, and the facts a pass records. On a phone
    the kinds are listed by name in two columns; the kinds page has the
@@ -153,8 +158,10 @@ marked in yellow at its edge.
 ## The terminal
 
 A dark panel with a title bar (what runs), the prompt, the command and
-its output, and a 1px hairline. The output is real, copied from Lemano's
-documentation and trimmed with `...`; never invented or edited. Lines
+its output, and a 1px hairline. The output is copied from Lemano's
+documentation or, for the hero's session, written line by line in the
+formats the command prints; it is trimmed with `...`, and never holds a
+line, a field or a wording the command does not print. Lines
 keep Lemano's markers: `~` changed, `+` added, `-` removed. Commands can
 be copied with one click. On a phone a terminal scrolls sideways rather
 than wrapping.

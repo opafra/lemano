@@ -2,9 +2,9 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
-The generation strip, the home page's signature (see DESIGN.md): the
-lines of a real `lemano history` output laid out left to right, each
-generation linked to the one before it, the newest marked in yellow.
+The history, in "How it works" (see DESIGN.md): the lines of a real
+`lemano history` output as a list, one row per line, each generation's
+number joined to the one before it, the newest marked in yellow.
 Arguments: command (the command that printed them) and rows, each a dict
 with seq ("-" for a pass that wrote no generation), trigger, created,
 status and summary, copied from the output and trimmed with "..." only.
@@ -17,8 +17,8 @@ status and summary, copied from the output and trimmed with "..." only.
     {{- range $i, $r := .rows }}
     <li class="lm-gen{{ if eq $i $last }} lm-gen-new{{ end }}{{ if eq $r.seq "-" }} lm-gen-none{{ end }}">
       <span class="lm-gen-seq">{{ if eq $r.seq "-" }}&ndash;{{ else }}{{ $r.seq }}{{ end }}<span class="lm-visually-hidden">{{ if eq $r.seq "-" }} no generation{{ else }} generation {{ $r.seq }}{{ end }}</span></span>
-      <span class="lm-gen-meta">{{ $r.trigger }} &middot; {{ $r.status }} &middot; <time datetime="{{ $r.created }}">{{ (time $r.created).UTC.Format "15:04:05" }}</time></span>
       <span class="lm-gen-sum">{{ $r.summary }}</span>
+      <span class="lm-gen-meta">{{ $r.trigger }} &middot; {{ $r.status }} &middot; <time datetime="{{ $r.created }}">{{ $r.created }}</time></span>
     </li>
     {{- end }}
   </ol>
