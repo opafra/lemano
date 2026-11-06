@@ -138,3 +138,8 @@ host does: without a terminal a trial still needs `--auto-confirm` or
 
 `lemano ansible revert` does the same and names its own command in the
 hint.
+
+## Next
+
+- [Using Lemano from a coding agent](agents.md)
+- [Exit codes](../reference/exit-codes.md)

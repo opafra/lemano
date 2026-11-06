@@ -212,3 +212,8 @@ of `lemano discover`.
 ## Exit codes
 
 See [exit codes](../reference/exit-codes.md).
+
+## Next
+
+- [Seeing what changed every day](daily-summary.md)
+- [Running Lemano from scripts and agents](scripting.md)

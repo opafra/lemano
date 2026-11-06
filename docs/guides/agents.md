@@ -132,3 +132,8 @@ command is refused with exit 4, the fingerprint is in the error, and
 it. See [running Lemano from scripts and agents](scripting.md), the
 [exit codes](../reference/exit-codes.md) and the
 [`revert` reference](../reference/revert.md).
+
+## Next
+
+- [Running Lemano from scripts and agents](scripting.md)
+- [Security](../security.md)

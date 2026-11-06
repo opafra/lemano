@@ -104,3 +104,9 @@ forgotten list is only as complete as they are; the report says so.
 
 When the server is right and the role should say so, see
 [Keeping your roles true to your servers](keeping-your-roles-true-to-your-servers.md).
+
+## Next
+
+- [`lemano ansible check` reference](../reference/ansible-check.md)
+- [Bringing servers under Ansible](bringing-servers-under-ansible.md)
+- [Lemano and Ansible](ansible.md)

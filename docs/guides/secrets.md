@@ -79,3 +79,8 @@ spec:
 - A reference to a missing secret fails with the secret's name.
 
 How the values are protected is on the [security page](../security.md).
+
+## Next
+
+- [Credential helpers](../reference/credential-helpers.md)
+- [Target files](../reference/targets.md)

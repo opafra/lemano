@@ -90,3 +90,4 @@ Each role is tagged `role_NAME`: `--tags role_users` applies one role.
 
 - [`lemano ansible export` reference](../reference/ansible-export.md)
 - [Checking servers against your roles](checking-servers-against-your-roles.md)
+- [Lemano and Ansible](ansible.md)

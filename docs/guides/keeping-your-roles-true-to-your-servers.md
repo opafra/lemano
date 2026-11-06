@@ -133,3 +133,8 @@ lemano ansible check site.yml -i inventory/production --limit web1
 
 The [reference](../reference/ansible-codify.md) lists where each kind of
 edit goes and every case left to you.
+
+## Next
+
+- [Bringing servers under Ansible](bringing-servers-under-ansible.md)
+- [Lemano and Ansible](ansible.md)

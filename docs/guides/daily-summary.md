@@ -198,3 +198,8 @@ only to a channel whose members may see them. The script is
 With `--detailed-exitcode`, `lemano summary` exits 8 when at least one
 server needs attention and 0 otherwise; a failure keeps its own code. See
 [exit codes](../reference/exit-codes.md).
+
+## Next
+
+- [Running discovery on a schedule](scheduling.md)
+- [`lemano summary` reference](../reference/summary.md)

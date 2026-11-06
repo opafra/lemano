@@ -182,3 +182,9 @@ If `ssh -G` itself fails, for example on a syntax error in your
 configuration, or does not answer within 10 seconds (a `Match exec`
 command that hangs), the target is not connected: guessing its settings
 could reach another host. The error gives ssh's exit status and message.
+
+## Next
+
+- [Target files](../reference/targets.md)
+- [Storing passwords and keys](secrets.md)
+- [Seeing what changed every day](daily-summary.md)

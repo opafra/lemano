@@ -453,3 +453,9 @@ user@gateway"'` makes Ansible do, and what an inventory that you did not
 write can make it do. Read the generated file before you run `discover` on
 it, as you would read a script. See the
 [target file reference](../reference/targets.md).
+
+## Next
+
+- [Recording Ansible runs](recording-ansible-runs.md)
+- [`lemano ansible import` reference](../reference/ansible-import.md)
+- [Lemano and Ansible](ansible.md)
