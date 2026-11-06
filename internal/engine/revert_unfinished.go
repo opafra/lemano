@@ -174,6 +174,11 @@ func (e *Engine) trialGeneration(ctx context.Context, name, id string) (*store.G
 	if err != nil {
 		return nil, err
 	}
+	// A trial whose outcome is already recorded (kept or undone by an
+	// earlier command, with its folder left on the host) gets no second
+	// outcome: the files are still kept or undone on the host, and the
+	// history keeps the first.
+	var pending *store.Generation
 	for _, s := range sums {
 		if s.Trigger != store.TriggerTrial {
 			continue
@@ -182,9 +187,15 @@ func (e *Engine) trialGeneration(ctx context.Context, name, id string) (*store.G
 		if err != nil {
 			return nil, err
 		}
-		if g.Trial != nil && g.Trial.ID == id && g.Trial.Outcome == store.TrialPending {
-			return &g, nil
+		if g.Trial == nil || g.Trial.ID != id {
+			continue
+		}
+		if g.Trial.Outcome != store.TrialPending {
+			return nil, nil
+		}
+		if pending == nil {
+			pending = &g
 		}
 	}
-	return nil, nil
+	return pending, nil
 }
