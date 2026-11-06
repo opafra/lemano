@@ -1,6 +1,6 @@
 # lemano ansible discover
 
-Runs [`lemano discover`](../../README.md) on the hosts of an Ansible
+Runs [`lemano discover`](cli/lemano_discover.md) on the hosts of an Ansible
 inventory, reached with the inventory's own settings, with no target file
 to keep. It is what a timer runs between playbook runs when the targets
 were made by [recording the runs](../guides/recording-ansible-runs.md).
