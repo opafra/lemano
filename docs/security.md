@@ -311,7 +311,29 @@ temporary file there is never read as a rule.
 What is checked and what is not. The check in step 4 and the rename are
 two system calls: a process that replaces the file between them wins the
 race, which no shell can close. For a new file the hard link closes it.
-A symbolic link or a folder at the path is never followed or replaced.
+A symbolic link or a folder found at the path is never replaced.
+
+Folders other users can change. A shell command cannot open a file
+without following a symbolic link, and a user who can change a folder
+can swap a file in it for a link at any moment, between any two
+commands. So Lemano never acts as root on a file inside a folder that an
+ordinary user can change, at any level from `/` down to the file: a
+folder whose owner is not root, or that its group or every user may
+write to. There, every command that opens the file, its temporary file
+or the trial's copy of it runs as that folder's owner (with `setpriv`),
+and a swapped link reaches only what that user could already read or
+change. The same rule holds when discovery reads a file's content. The
+write is refused, with a reason, when:
+
+- the file, or the owner the revert would give it, is another user's;
+- folders on the way belong to different users;
+- a folder that every user may write to is not sticky (in a sticky one,
+  such as `/tmp`, the owner of each entry counts too);
+- `setpriv` is not installed.
+
+A folder owned by root that its group may write to is acted on as root,
+its owner.
+
 Access control lists, extended attributes and file capabilities of the
 replaced file are not carried over, and the SELinux step has been run
 only against a stand-in for `restorecon`, because the lab's hosts do not

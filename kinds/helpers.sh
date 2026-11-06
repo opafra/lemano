@@ -17,6 +17,7 @@
 #   lemano_emit_unsupported KIND                 the kind cannot apply on this host
 #   lemano_need TOOL...                          check that tools exist
 #   lemano_with_timeout SECONDS CMD [ARG]...     run a command with a time limit
+#   lemano_folder_owner PATH                     who may open a file: root, or the user who can change its folder
 #   lemano_dnf_run ARG...                        run dnf from its cache, never as root
 #   lemano_apt_run SECONDS [-x] TOOL ARG...      run an apt tool, reading apt's binary cache when current
 #   lemano_first_boot                            the time of the first boot, and its source
@@ -149,6 +150,116 @@ lemano_with_timeout() {
 	else
 		"$@"
 	fi
+}
+
+# lemano_folder_owner PATH: decides who may read or write the file PATH.
+# A folder that an ordinary user can change (its owner is not root, or
+# its group or others may write to it), at any level from / down to the
+# file, lets that user swap the file for a symbolic link at any moment,
+# so root must never open the file there: a command that follows the link
+# would read or change another file with root's rights. Each folder is
+# taken from the resolved path of PATH's folder; a sticky folder that
+# others may write to (/tmp) leaves each entry to its owner, so the owner
+# of the next entry counts as well.
+#
+# It sets lemano_fo_uid and lemano_fo_gid to the account to act as, or
+# both empty when root may act itself (only root can change any folder
+# on the way, or the script does not run as root and has no right to
+# misuse), and lemano_fo_as to the words that run a command as that
+# account (setpriv), or empty. It returns 1 with a fixed text in
+# lemano_fo_reason when no single account may act: folders on the way
+# belong to different users, a folder that every user may write to is
+# not sticky, or the account cannot be taken.
+# shellcheck disable=SC2034 # the lemano_fo_ results are read by the caller
+lemano_folder_owner() {
+	lemano_fo_uid=
+	lemano_fo_gid=
+	lemano_fo_as=
+	lemano_fo_reason=
+	[ "$(id -u)" = 0 ] || return 0
+	lemano_fo_path=$1
+	lemano_fo_dir=${1%/*}
+	[ -n "$lemano_fo_dir" ] || lemano_fo_dir=/
+	if ! lemano_fo_real=$(readlink -f -- "$lemano_fo_dir" 2>/dev/null) || [ -z "$lemano_fo_real" ]; then
+		lemano_fo_reason="the folder does not exist"
+		return 1
+	fi
+	lemano_fo_users=
+	lemano_fo_sticky=
+	lemano_fo_p=
+	lemano_fo_rest=${lemano_fo_real#/}
+	while :; do
+		lemano_fo_p=$lemano_fo_p/${lemano_fo_rest%%/*}
+		[ "$lemano_fo_p" != // ] || lemano_fo_p=/
+		if ! lemano_fo_st=$(stat -c '%u %g %a' -- "$lemano_fo_p" 2>/dev/null </dev/null); then
+			lemano_fo_reason="could not read the owner of a folder"
+			return 1
+		fi
+		# shellcheck disable=SC2086 # three plain numbers
+		set -- $lemano_fo_st
+		[ "$1" = 0 ] || lemano_fo_users="$lemano_fo_users $1:$2"
+		lemano_fo_sticky=
+		lemano_fo_m=$(printf '%04d' "$3")
+		lemano_fo_g=$(printf '%s' "$lemano_fo_m" | cut -c3)
+		lemano_fo_o=$(printf '%s' "$lemano_fo_m" | cut -c4)
+		case $lemano_fo_o in
+		2 | 3 | 6 | 7)
+			case $(printf '%s' "$lemano_fo_m" | cut -c1) in
+			1 | 3 | 5 | 7) lemano_fo_sticky=1 ;;
+			*)
+				lemano_fo_reason="a folder every user can change"
+				return 1
+				;;
+			esac
+			;;
+		esac
+		case $lemano_fo_g in
+		2 | 3 | 6 | 7)
+			case $(printf '%s' "$lemano_fo_m" | cut -c1) in
+			1 | 3 | 5 | 7) lemano_fo_sticky=1 ;;
+			esac
+			;;
+		esac
+		case $lemano_fo_rest in
+		*/*) lemano_fo_rest=${lemano_fo_rest#*/} ;;
+		*) break ;;
+		esac
+		[ -n "$lemano_fo_rest" ] || break
+	done
+	# In a sticky folder that others may write to, the file's owner can
+	# rename or remove the file: it counts too.
+	if [ -n "$lemano_fo_sticky" ] && { [ -e "$lemano_fo_path" ] || [ -h "$lemano_fo_path" ]; }; then
+		if lemano_fo_st=$(stat -c '%u %g' -- "$lemano_fo_path" 2>/dev/null </dev/null); then
+			# shellcheck disable=SC2086 # two plain numbers
+			set -- $lemano_fo_st
+			[ "$1" = 0 ] || lemano_fo_users="$lemano_fo_users $1:$2"
+		fi
+	fi
+	for lemano_fo_u in $lemano_fo_users; do
+		if [ -z "$lemano_fo_uid" ]; then
+			lemano_fo_uid=${lemano_fo_u%%:*}
+			lemano_fo_gid=${lemano_fo_u#*:}
+		elif [ "$lemano_fo_uid" != "${lemano_fo_u%%:*}" ]; then
+			lemano_fo_uid=
+			lemano_fo_gid=
+			lemano_fo_reason="folders of different users"
+			return 1
+		fi
+	done
+	[ -n "$lemano_fo_uid" ] || return 0
+	if ! command -v setpriv >/dev/null 2>&1; then
+		lemano_fo_reason="a folder another user can change, and setpriv, which acts as that user, is not installed"
+		return 1
+	fi
+	# The account's own groups when it has an entry; the folder's group
+	# alone otherwise.
+	if lemano_fo_pw=$(getent passwd "$lemano_fo_uid" 2>/dev/null </dev/null) && [ -n "$lemano_fo_pw" ]; then
+		lemano_fo_gid=$(printf '%s\n' "$lemano_fo_pw" | cut -d: -f4)
+		lemano_fo_as="setpriv --reuid=$lemano_fo_uid --regid=$lemano_fo_gid --init-groups --"
+	else
+		lemano_fo_as="setpriv --reuid=$lemano_fo_uid --regid=$lemano_fo_gid --clear-groups --"
+	fi
+	return 0
 }
 
 # lemano_low_priority: prints the words that run a command at a low

@@ -26,7 +26,7 @@ lemano_wf_end() {
 	lemano_wf_status=$1
 	lemano_wf_reason=$2
 	if [ -n "$lemano_wf_tmp" ]; then
-		rm -f -- "$lemano_wf_tmp"
+		${lemano_wf_as:-} rm -f -- "$lemano_wf_tmp"
 		lemano_wf_tmp=
 	fi
 	return 1
@@ -42,7 +42,7 @@ lemano_wf_current() {
 		lemano_wf_cur="absent"
 	elif [ ! -f "$1" ]; then
 		lemano_wf_cur="other"
-	elif lemano_wf_cur=$(sha256sum -- "$1" </dev/null); then
+	elif lemano_wf_cur=$(${lemano_wf_as:-} sha256sum -- "$1" </dev/null); then
 		lemano_wf_cur=${lemano_wf_cur%% *}
 	else
 		lemano_wf_cur="unreadable"
@@ -129,6 +129,40 @@ lemano_wf_label() {
 	restorecon -- "$1" </dev/null >/dev/null 2>&1
 }
 
+# lemano_wf_guard PATH OWNER: decides who acts on PATH (lemano_folder_owner)
+# and sets lemano_wf_as to the words that run a command as that account.
+# In a folder another user can change, the file and, when OWNER is not
+# empty, the owner asked for must belong to that user: root never acts
+# there, and that user cannot give the file away. It returns 0 when the
+# write may go on; otherwise it sets the result variables and returns 1.
+# shellcheck disable=SC2154 # the lemano_fo_ results are set by the helper library
+lemano_wf_guard() {
+	lemano_wf_as=
+	if ! lemano_folder_owner "$1"; then
+		lemano_wf_end failed "refused: $lemano_fo_reason"
+		return 1
+	fi
+	[ -n "$lemano_fo_uid" ] || return 0
+	lemano_wf_as=$lemano_fo_as
+	if [ -n "$2" ]; then
+		lemano_wf_ouid=$2
+		case $2 in
+		*[!0-9]*) lemano_wf_ouid=$(id -u -- "$2" 2>/dev/null </dev/null) || lemano_wf_ouid= ;;
+		esac
+		if [ "$lemano_wf_ouid" != "$lemano_fo_uid" ]; then
+			lemano_wf_end failed "refused: the file is in a folder another user can change, and its owner would be someone else"
+			return 1
+		fi
+	fi
+	if [ -e "$1" ] || [ -h "$1" ]; then
+		if ! lemano_wf_fuid=$(stat -c '%u' -- "$1" 2>/dev/null </dev/null) || [ "$lemano_wf_fuid" != "$lemano_fo_uid" ]; then
+			lemano_wf_end failed "refused: the file is in a folder another user can change, and belongs to someone else"
+			return 1
+		fi
+	fi
+	return 0
+}
+
 # lemano_wf_token KIND VALUE: returns 0 when VALUE is a plain token of
 # the KIND: "name" (a user or group, by name or number), "mode" (four
 # octal digits) or "sha" (64 lower-case hexadecimal digits).
@@ -164,6 +198,12 @@ lemano_wf_token() {
 # still true, checked right before the rename, and never over a symbolic
 # link or a folder.
 #
+# In a folder that an ordinary user can change, at any level, every step
+# that opens the file or the temporary file runs as that folder's owner,
+# never as root (lemano_wf_guard): a name swapped for a symbolic link then
+# reaches only what that user could change already. The write is refused
+# there when the file, or the owner asked for, is another user's.
+#
 # The steps:
 #   1. a temporary file in PATH's own folder, made with a mode no wider
 #      than the final one (umask), so that it is never readable by anyone
@@ -190,6 +230,7 @@ lemano_write_file() {
 	lemano_wf_reason=
 	lemano_wf_sha=
 	lemano_wf_tmp=
+	lemano_wf_as=
 	lemano_wf_path=$1
 	lemano_wf_mode=$4
 	lemano_wf_b64=$8
@@ -213,13 +254,16 @@ lemano_write_file() {
 		lemano_wf_end failed "the folder does not exist"
 		return 1
 	fi
+	lemano_wf_guard "$lemano_wf_path" "$2" || return 1
 	lemano_wf_current "$lemano_wf_path"
 	lemano_wf_stale "$6" || return 1
 
 	# The temporary file: a name that does not exist (noclobber has the
 	# shell create the file exclusively), a mode no wider than the final
-	# one. The file is opened once and the content written through that
-	# descriptor, so that a mode that forbids writing does not matter.
+	# one, made by the account that acts on the folder. The file is opened
+	# once and the content written through that descriptor, so that a mode
+	# that forbids writing does not matter. The content reaches the shell
+	# on its standard input, never on a command line.
 	lemano_wf_n=0
 	while :; do
 		lemano_wf_tmp="$lemano_wf_dir/.lemano-$$-$lemano_wf_n.tmp"
@@ -233,17 +277,11 @@ lemano_write_file() {
 			return 1
 		fi
 	done
-	lemano_wf_umask=$(umask)
-	umask "$(printf '%04o' $((0777 & ~0$lemano_wf_mode)))"
-	set -C
 	lemano_wf_rc=0
-	if [ "$lemano_wf_b64" = - ]; then
-		{ :; } >"$lemano_wf_tmp" || lemano_wf_rc=$?
-	else
-		{ printf '%s' "$lemano_wf_b64" | base64 -d; } >"$lemano_wf_tmp" || lemano_wf_rc=$?
-	fi
-	set +C
-	umask "$lemano_wf_umask"
+	lemano_wf_umask=$(printf '%04o' $((0777 & ~0$lemano_wf_mode)))
+	# shellcheck disable=SC2016 # the inner script expands its own arguments
+	{ [ "$lemano_wf_b64" = - ] || printf '%s' "$lemano_wf_b64"; } |
+		$lemano_wf_as sh -c 'umask "$1"; set -C; base64 -d >"$2"' lemano-write "$lemano_wf_umask" "$lemano_wf_tmp" || lemano_wf_rc=$?
 	if [ "$lemano_wf_rc" != 0 ]; then
 		if [ -f "$lemano_wf_tmp" ]; then
 			lemano_wf_end failed "could not write the content"
@@ -254,20 +292,21 @@ lemano_write_file() {
 		return 1
 	fi
 
-	if ! chown -- "$2:$3" "$lemano_wf_tmp"; then
+	if ! $lemano_wf_as chown -- "$2:$3" "$lemano_wf_tmp"; then
 		lemano_wf_end failed "could not set the owner or group"
 		return 1
 	fi
-	if ! chmod -- "$lemano_wf_mode" "$lemano_wf_tmp"; then
+	if ! $lemano_wf_as chmod -- "$lemano_wf_mode" "$lemano_wf_tmp"; then
 		lemano_wf_end failed "could not set the mode"
 		return 1
 	fi
-	lemano_fsync "$lemano_wf_tmp" || {
+	# shellcheck disable=SC2016 # the inner script expands its own argument
+	$lemano_wf_as sh -c 'sync -- "$1" || sync' lemano-sync "$lemano_wf_tmp" || {
 		lemano_wf_end failed "could not flush the temporary file"
 		return 1
 	}
 	lemano_wf_validate "$5" "$lemano_wf_tmp" || return 1
-	lemano_wf_sha=$(sha256sum -- "$lemano_wf_tmp" </dev/null) || {
+	lemano_wf_sha=$($lemano_wf_as sha256sum -- "$lemano_wf_tmp" </dev/null) || {
 		lemano_wf_end failed "could not read back the temporary file"
 		return 1
 	}
@@ -285,7 +324,7 @@ lemano_write_file() {
 	lemano_wf_stale "$6" || return 1
 	if [ "$lemano_wf_cur" = absent ]; then
 		# A hard link cannot replace a name that has appeared meanwhile.
-		if ! ln -- "$lemano_wf_tmp" "$lemano_wf_path"; then
+		if ! $lemano_wf_as ln -- "$lemano_wf_tmp" "$lemano_wf_path"; then
 			if [ -e "$lemano_wf_path" ] || [ -h "$lemano_wf_path" ]; then
 				lemano_wf_end skipped "changed since the preview"
 			else
@@ -293,8 +332,8 @@ lemano_write_file() {
 			fi
 			return 1
 		fi
-		rm -f -- "$lemano_wf_tmp"
-	elif ! mv -f -- "$lemano_wf_tmp" "$lemano_wf_path"; then
+		${lemano_wf_as:-} rm -f -- "$lemano_wf_tmp"
+	elif ! $lemano_wf_as mv -f -- "$lemano_wf_tmp" "$lemano_wf_path"; then
 		lemano_wf_end failed "could not replace the file"
 		return 1
 	fi
@@ -310,7 +349,9 @@ lemano_write_file() {
 
 # lemano_delete_file PATH EXPECT: removes the regular file PATH if its
 # SHA-256 is still EXPECT ("any" for the undo script), checked right
-# before the removal; never a symbolic link or a folder. The result is
+# before the removal; never a symbolic link or a folder. In a folder an
+# ordinary user can change, the file must be that user's and is removed
+# as that user (lemano_wf_guard). The result is
 # reported as by lemano_write_file, with an empty lemano_wf_sha.
 # shellcheck disable=SC2034 # the lemano_wf_ results are read by the caller
 lemano_delete_file() {
@@ -318,6 +359,7 @@ lemano_delete_file() {
 	lemano_wf_reason=
 	lemano_wf_sha=
 	lemano_wf_tmp=
+	lemano_wf_as=
 	if [ -z "$1" ]; then
 		lemano_wf_end failed "invalid arguments"
 		return 1
@@ -331,13 +373,18 @@ lemano_delete_file() {
 		fi
 		;;
 	esac
+	if [ ! -e "$1" ] && [ ! -h "$1" ]; then
+		lemano_wf_end skipped "already absent"
+		return 1
+	fi
+	lemano_wf_guard "$1" "" || return 1
 	lemano_wf_current "$1"
 	if [ "$lemano_wf_cur" = absent ]; then
 		lemano_wf_end skipped "already absent"
 		return 1
 	fi
 	lemano_wf_stale "$2" || return 1
-	if ! rm -f -- "$1"; then
+	if ! $lemano_wf_as rm -f -- "$1"; then
 		lemano_wf_end failed "could not remove the file"
 		return 1
 	fi
