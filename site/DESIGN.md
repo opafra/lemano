@@ -71,35 +71,46 @@ generations, each linked to the one before it.
 
 ## Structure of the home page
 
-Each section shows its point in the form that fits it, all of it real
-output or facts from the documentation. There are two terminals on the
-page, the hero's and the build commands; nothing else is drawn as one.
+The page puts the value first, then the mechanism: what Lemano is for and
+what it works with, what it does, one section per job, then how a pass
+works. Each section shows its point in the form that fits it, all of it
+real output or facts from the documentation. There are two terminals on
+the page, the hero's and the install commands; nothing else is drawn as
+one. A heading and its text are never split into two columns: the text
+sits under its heading.
 
-1. Hero: the headline on the left, the lead and the two actions on the
-   right; under them, at full width and at the normal code size, a
-   terminal with two real passes, the diff between them and the check of
-   the chain; then the generation strip.
-2. How a pass works: a diagram in inline SVG
+1. Hero: the headline, the lead and the two actions in one column on the
+   left; under them a terminal as wide as its output, at a size that
+   fills it: a pass that found a change, the diff and the check of the
+   chain. Then the generation strip.
+2. Works with: five plain columns, each a name and one line from the
+   documentation (the systems it is tested on, OpenSSH and the ssh
+   config, sudo or the login user, Ansible, a systemd timer or cron),
+   each name a link to its guide. Names in text, no logos.
+3. What it does: a heading and one line, beside a plain list of six
+   short items (read, history, who changed it, Ansible, revert with a
+   trial, export). No icons, no cards.
+4. The jobs, each text beside one figure of its own form:
+   - who changed a server: the daily summary as the short report it is;
+   - the check against Ansible, on the one dark band: the five states as
+     a legend, and one host's check as a table (state, object, task or
+     reason), with the counts and the coverage above it;
+   - a revert as its plan: the file, the lines that change, the approval
+     and the generation it records.
+5. How it works: a diagram in inline SVG
    (`layouts/_partials/how-it-works.html`), drawn in the page's ink with
    the newest generation in yellow: your machine with Lemano and its
    store, one SSH session, the server; generation N+1 chained to N; the
    commands that read the store. It is drawn twice, across on a wide
-   screen and down on a phone, so that its text keeps its size.
-3. The daily summary as the short report it is: a card with the headline
-   line, then one group per server, its lines and the next command.
-4. The check against Ansible, on the one dark band: the five states as a
-   legend, and one host's check as a table (state, object, task or
-   reason), with the counts and the coverage above it.
-5. What a pass reads: one row per kind, its name and what it covers, as
-   the kinds reference says; then the facts a pass records.
-6. A revert as its plan: the file, the lines that change, the approval
-   and the generation it records.
-7. Install: the build commands, then what comes after them, with a link
-   to the quick start for the target file and the first pass.
-8. Questions that open in place.
-9. A closing band in yellow with one action.
-10. The footer: mark, one line, the theme switch, and three columns of
-    links (Docs, Community, Project).
+   screen and down on a phone, so that its text keeps its size. Under it,
+   what a pass reads: each kind and what it covers, as the kinds
+   reference says, in columns, and the facts a pass records.
+6. Install: the heading and what lands in `bin/`, then the steps beside
+   the commands, with a link to the quick start for the target file.
+7. Questions that open in place, beside a short introduction.
+8. A closing band in yellow with one action.
+9. The footer: mark, one line, the theme switch, and three columns of
+   links (Docs, Community, Project).
 
 ## Sizes
 
@@ -142,4 +153,5 @@ with an icon on top, numbered steps, gradients, glows, shadows, blurred
 or glass panels, purple, all-caps labels, emoji, logos of other
 companies, testimonials, fade-in effects, numbers that were not measured,
 claims the code does not make true, text shrunk to make it fit, cut
-summaries, and the same form (a terminal) in section after section.
+summaries, the same form (a terminal) in section after section, and a
+headline in one column with its text and actions in another.
