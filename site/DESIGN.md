@@ -92,10 +92,11 @@ sits under its heading.
    revert's plan puts the file back and reloads the service. The session
    is written in the exact formats the command prints, trimmed with
    `...`; attribution names an account, never a person.
-2. Works with: five plain columns, each a name and one line from the
-   documentation (the systems it is tested on, OpenSSH and the ssh
-   config, sudo or the login user, Ansible, a systemd timer or cron),
-   each name a link to its guide. Names in text, no logos.
+2. Works with: the heading and seven plain columns in two rows, each a
+   name and one line from the documentation (the systems it is tested
+   on, OpenSSH and the ssh config, Ansible, systemd timers or cron,
+   Prometheus' node_exporter, Docker and Podman, coding agents), each
+   name a link to its page. Names in text, no logos.
 3. The jobs, each text beside one figure of its own form:
    - who changed a server: the daily summary as the short report it is;
    - the check against Ansible, on the one dark band: the five states as

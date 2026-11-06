@@ -355,10 +355,12 @@
   .lm-check-cov { margin-left: 0; }
 }
 
-/* Works with: what Lemano meets on your side, in a row of plain columns. */
+/* Works with: what Lemano meets on your side, the heading and seven
+   plain columns in two rows. */
 .lm-with { padding: 2.75rem 0 3rem; border-bottom: 1px solid var(--lm-line); }
-.lm-with h2 { margin: 0 0 1.75rem !important; font-size: 1.35rem !important; letter-spacing: -0.01em !important; }
-.lm-with-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2.5rem; margin: 0; }
+.lm-with-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2rem 2.5rem; }
+.lm-with h2 { margin: 0 !important; padding-top: 0.75rem; font-size: 1.6rem !important; line-height: 1.2 !important; letter-spacing: -0.015em !important; }
+.lm-with-list { display: contents; }
 .lm-with-list > div { padding-top: 0.9rem; border-top: 1.5px solid var(--lm-ink); }
 .lm-with-list dt { margin: 0 0 0.4rem; font-weight: 600; font-size: 1.05rem; }
 .lm-with-list dt a { color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
@@ -393,7 +395,8 @@
 
 @media (max-width: 1100px) {
   .lm-plan-cols { grid-template-columns: minmax(0, 1fr); gap: 0.85rem; }
-  .lm-with-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lm-with-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lm-with h2 { grid-column: 1 / -1; padding-top: 0; }
   .lm-kinds { columns: 2; }
 }
 @media (max-width: 900px) {
@@ -410,5 +413,5 @@
   .lm-kinds > div { padding: 0.5rem 0; }
   .lm-kinds dt { font-size: 0.9rem; overflow-wrap: anywhere; }
   .lm-kinds dd { display: none; }
-  .lm-with-list { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+  .lm-with-grid { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 }

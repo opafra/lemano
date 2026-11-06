@@ -96,14 +96,16 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
   </section>
 
   <section class="lm-with" aria-labelledby="lm-with-title">
-    <div class="lm-wrap">
+    <div class="lm-wrap lm-with-grid">
       <h2 id="lm-with-title">Works with what you already run</h2>
       <dl class="lm-with-list">
-        <div><dt><a href="{{ relURL "install/" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
+        <div><dt><a href="{{ relURL "install/#supported-systems" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
-        <div><dt><a href="{{ relURL "docs/reference/targets/" }}">sudo</a></dt><dd>A dedicated account that runs <code>sudo -n</code>, or the login user alone.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/ansible/" }}">Ansible</a></dt><dd>Your inventory, read by Ansible's own <code>ansible-inventory</code>: hosts, users, keys and jump hosts.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd or cron</a></dt><dd>A timer runs the passes; the summary goes to a file or to node_exporter's textfile collector.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/ansible/" }}">Ansible</a></dt><dd>Your inventory, read by Ansible's own <code>ansible-inventory</code>, and a callback that records every playbook run.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd timers or cron</a></dt><dd>Lemano runs no background process: a timer or a cron job runs each pass.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/daily-summary/#prometheus" }}">Prometheus</a></dt><dd>The summary as gauges per server, for node_exporter's textfile collector.</dd></div>
+        <div><dt><a href="{{ relURL "docs/reference/kinds/#containermount" }}">Docker and Podman</a></dt><dd>The bind mounts of every container, read with <code>docker</code> or <code>podman</code>, so the files they use are explained.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/agents/" }}">Coding agents</a></dt><dd>An agent skill gives your agent the commands, the JSON fields and the exit codes.</dd></div>
       </dl>
     </div>
   </section>
