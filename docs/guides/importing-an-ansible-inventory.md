@@ -10,7 +10,7 @@ The import is the Ansible integration, `lemano-ansible`, a program that is
 installed in the same folder as `lemano` and released with it. `lemano
 ansible ...` runs it; `lemano` itself knows nothing of Ansible.
 
-## What you need
+## Before you start
 
 - `ansible-core` on the machine where you run the import: the import runs
   its `ansible-inventory` and `ansible` commands. Lemano has no inventory

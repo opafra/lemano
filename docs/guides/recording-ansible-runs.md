@@ -8,7 +8,7 @@ that made it. You keep running Ansible as before; `lemano history`,
 `lemano diff` and `lemano summary` then show what each run really changed
 on each server, and what changed since.
 
-## What you need
+## Before you start
 
 - `lemano` and `lemano-ansible` on the controller (the machine that runs
   `ansible-playbook`), installed side by side.
