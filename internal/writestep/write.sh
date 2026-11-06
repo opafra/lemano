@@ -282,6 +282,13 @@ lemano_w_trial_prepare() {
 				printf 'lemano_m_path=%s\nlemano_m_kind=absent\n' "$lt_1" >"$lt_dir/e$lt_i.meta"
 				continue
 			fi
+			# In a folder another user can change, the copy is read as
+			# that user: a name swapped for a symbolic link gives only what
+			# that user could read already. Where no account may act, the
+			# write is refused and nothing is copied.
+			if ! lemano_folder_owner "$lt_path"; then
+				continue
+			fi
 			if ! lt_stat=$(stat -c '%u %g %a' -- "$lt_path" </dev/null); then
 				lemano_w_trial_fail "$lt_id" "could not read the owner and mode of a file"
 				return 1
@@ -289,8 +296,15 @@ lemano_w_trial_prepare() {
 			# shellcheck disable=SC2086 # three plain numbers
 			set -- $lt_stat
 			lt_mode=$(printf '%04d' "$3")
-			if ! cp -- "$lt_path" "$lt_dir/e$lt_i.data"; then
+			if ! $lemano_fo_as cat -- "$lt_path" >"$lt_dir/e$lt_i.data"; then
 				lemano_w_trial_fail "$lt_id" "could not copy a file"
+				return 1
+			fi
+			# The copy is of the file only if it is still a regular file of
+			# the same owner after it was read.
+			if [ -h "$lt_path" ] || [ ! -f "$lt_path" ] ||
+				[ "$(stat -c '%u %g %a' -- "$lt_path" </dev/null 2>/dev/null)" != "$lt_stat" ]; then
+				lemano_w_trial_fail "$lt_id" "a file changed while it was copied"
 				return 1
 			fi
 			printf 'lemano_m_path=%s\nlemano_m_kind=file\nlemano_m_uid=%s\nlemano_m_gid=%s\nlemano_m_mode=%s\n' \
