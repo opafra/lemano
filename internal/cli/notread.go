@@ -16,8 +16,12 @@ import (
 // not read, "File /etc/crontab: content not read (permission denied) since
 // pass pass-...; its content fields are kept".
 func notReadLine(n v1alpha1.SourceNotRead) string {
-	if n.Kept == v1alpha1.KeptContent {
+	switch n.Kept {
+	case v1alpha1.KeptContent:
 		return fmt.Sprintf("%s %s: content not read (permission denied) since pass %s; its content fields are kept",
+			n.Kind, n.Source, n.PassID)
+	case v1alpha1.KeptPackageCheck:
+		return fmt.Sprintf("%s %s: not checked against its package (the check did not finish) since pass %s; whether it differs is kept",
 			n.Kind, n.Source, n.PassID)
 	}
 	return fmt.Sprintf("%s %s: not read (permission denied) since pass %s; %d object(s) kept unchanged",
@@ -39,12 +43,21 @@ func printNotRead(out io.Writer, t v1alpha1.Target) {
 // could not read: the objects kept whole for each, and the files whose
 // content fields are kept.
 func printDiffNotRead(out io.Writer, d *v1alpha1.Diff) {
-	var whole, content []v1alpha1.SourceNotRead
+	var whole, content, unchecked []v1alpha1.SourceNotRead
 	for _, n := range d.NotRead {
-		if n.Kept == v1alpha1.KeptContent {
+		switch n.Kept {
+		case v1alpha1.KeptContent:
 			content = append(content, n)
-		} else {
+		case v1alpha1.KeptPackageCheck:
+			unchecked = append(unchecked, n)
+		default:
 			whole = append(whole, n)
+		}
+	}
+	if len(unchecked) > 0 {
+		_, _ = fmt.Fprintf(out, "\nNot checked against their packages in generation %d (whether each differs from its package is kept from an earlier generation, not compared):\n", d.To)
+		for _, n := range unchecked {
+			_, _ = fmt.Fprintf(out, "  %s\n", notReadLine(n))
 		}
 	}
 	if len(whole) > 0 {

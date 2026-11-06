@@ -245,6 +245,10 @@ func notReadNote(prev, cur []store.NotRead) string {
 			parts = append(parts, n.Kind+" "+n.Source+" (content kept)")
 			continue
 		}
+		if n.Kept == store.KeptPackageCheck {
+			parts = append(parts, n.Kind+" "+n.Source+" (package check kept)")
+			continue
+		}
 		parts = append(parts, n.Kind+" "+n.Source+" ("+plural(len(n.Objects), "object")+" kept)")
 	}
 	if len(parts) == 0 {
@@ -258,4 +262,120 @@ func plural(n int, word string) string {
 		return "1 " + word
 	}
 	return strconv.Itoa(n) + " " + word + "s"
+}
+
+// ownershipField says who owns a file: "package", "none" or "unknown".
+const ownershipField = "ownership"
+
+// packageCheckStopped reports whether the File kind's check against the
+// package manager (dpkg --verify, rpm -V, or the fast check) did not
+// finish in this pass: it then said nothing about which package files
+// differ from their package.
+func packageCheckStopped(doc *discovery.Document) bool {
+	for _, e := range doc.Errors {
+		if e.Kind == discovery.ContentKind && e.Scope == "verify" {
+			return true
+		}
+	}
+	return false
+}
+
+// keepPackageModified handles a pass whose package check did not finish.
+// Such a pass cannot tell whether a package file differs from its
+// package: without the check, the records of package files would lose
+// packageModified (a change on every one of them), and a changed file
+// outside the places the File kind walks, which only the check finds,
+// would vanish as if removed. The earlier record's packageModified is
+// put back into the record of each package file this pass listed; the
+// changed or missing package files this pass did not list are kept whole
+// by keepUnchecked. Each file kept this way is returned as a source not
+// read, with Kept set to store.KeptPackageCheck.
+func (p *pass) keepPackageModified(ctx context.Context, doc *discovery.Document, objs []discovery.Object, latest *store.Generation) ([]store.NotRead, error) {
+	if latest == nil || !packageCheckStopped(doc) {
+		return nil, nil
+	}
+	since := packageCheckSince(latest)
+	var out []store.NotRead
+	for i := range objs {
+		o := &objs[i]
+		if o.Kind != discovery.ContentKind || o.Status[ownershipField] != "package" {
+			continue
+		}
+		if _, checked := o.Status[packageModifiedField]; checked {
+			continue
+		}
+		key := objectKey(o.Kind, o.ID)
+		h, ok := latest.Objects[key]
+		if !ok {
+			continue
+		}
+		rec, err := p.e.readRecord(ctx, key, h)
+		if err != nil {
+			return nil, err
+		}
+		prev, _ := rec["status"].(map[string]any)
+		v, ok := prev[packageModifiedField]
+		if !ok {
+			continue
+		}
+		o.Status[packageModifiedField] = v
+		out = append(out, store.NotRead{
+			Kind: o.Kind, Source: o.ID, PassID: cmp.Or(since[o.ID], doc.PassID),
+			Kept: store.KeptPackageCheck, Objects: []string{key},
+		})
+	}
+	return out, nil
+}
+
+// keepUnchecked is the second half of keepPackageModified: once the
+// pass's objects are known, the File objects of the latest generation
+// that this pass did not list, and that were package files found changed
+// or missing, are added to objects unchanged.
+func (p *pass) keepUnchecked(ctx context.Context, doc *discovery.Document, latest *store.Generation, objects map[string]canonical.Digest) ([]store.NotRead, error) {
+	if latest == nil || doc.Coverage == nil || !packageCheckStopped(doc) ||
+		!slices.Contains(doc.Coverage.KindsRead, discovery.ContentKind) {
+		return nil, nil
+	}
+	since := packageCheckSince(latest)
+	var out []store.NotRead
+	for _, key := range slices.Sorted(maps.Keys(latest.Objects)) {
+		kind, id, _ := strings.Cut(key, "/")
+		if kind != discovery.ContentKind {
+			continue
+		}
+		if _, seen := objects[key]; seen {
+			continue
+		}
+		rec, err := p.e.readRecord(ctx, key, latest.Objects[key])
+		if err != nil {
+			return nil, err
+		}
+		prev, _ := rec["status"].(map[string]any)
+		if prev[ownershipField] != "package" {
+			continue
+		}
+		if modified, _ := prev[packageModifiedField].(bool); !modified && prev[files.TypeField] != "missing" {
+			continue
+		}
+		objects[key] = latest.Objects[key]
+		out = append(out, store.NotRead{
+			Kind: kind, Source: id, PassID: cmp.Or(since[id], doc.PassID),
+			Kept: store.KeptPackageCheck, Objects: []string{key},
+		})
+	}
+	return out, nil
+}
+
+// packageCheckSince maps each file kept for want of a package check in
+// the latest generation to the first pass that could not check it.
+func packageCheckSince(latest *store.Generation) map[string]string {
+	since := map[string]string{}
+	if o := latest.Observation; o != nil {
+		for _, n := range o.NotRead {
+			if n.Kind == discovery.ContentKind && n.Kept == store.KeptPackageCheck {
+				since[n.Source] = n.PassID
+			}
+		}
+	}
+	return since
 }

@@ -319,10 +319,11 @@ type SourceNotRead struct {
 	Source string `json:"source"`
 	// PassID is the first pass that could not read it.
 	PassID string `json:"passId"`
-	// Kept is empty when each object is kept whole, and KeptContent when
+	// Kept is empty when each object is kept whole, KeptContent when
 	// the file could be listed but not read: its record is the latest
 	// pass's, except for the fields that describe its content, which are
-	// the earlier record's.
+	// the earlier record's; and KeptPackageCheck when the check against
+	// the file's package did not finish.
 	Kept string `json:"kept,omitempty"`
 	// Objects are the identities ("Kind/identity") of the objects kept.
 	Objects []string `json:"objects"`
@@ -332,6 +333,12 @@ type SourceNotRead struct {
 // mode, owner and size are the latest pass's, the content fields (hashes,
 // stored content) are kept from an earlier generation.
 const KeptContent = "content"
+
+// KeptPackageCheck is the Kept value of a package file whose check
+// against its package (dpkg --verify, rpm -V) did not finish: whether it
+// differs from its package is kept from an earlier generation, and so is
+// the whole object when the pass did not list the file.
+const KeptPackageCheck = "packageCheck"
 
 // The states of a kind in a generation's coverage, as a [KindChange]
 // names them.

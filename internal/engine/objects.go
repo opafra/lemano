@@ -98,6 +98,10 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 	if err != nil {
 		return nil, false, err
 	}
+	flagsKept, err := p.keepPackageModified(ctx, doc, objs, latest)
+	if err != nil {
+		return nil, false, err
+	}
 
 	var (
 		keys    []string
@@ -137,7 +141,11 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 	if obs.notRead, err = p.keepNotRead(ctx, doc, latest, obs.objects); err != nil {
 		return nil, false, err
 	}
-	obs.notRead = mergeNotRead(obs.notRead, contentKept)
+	unchecked, err := p.keepUnchecked(ctx, doc, latest, obs.objects)
+	if err != nil {
+		return nil, false, err
+	}
+	obs.notRead = mergeNotRead(mergeNotRead(obs.notRead, contentKept), mergeNotRead(flagsKept, unchecked))
 	return obs, true, nil
 }
 

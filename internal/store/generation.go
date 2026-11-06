@@ -222,6 +222,12 @@ type NotRead struct {
 // KeptContent is the Kept value of a file that was listed and not read.
 const KeptContent = "content"
 
+// KeptPackageCheck is the Kept value of a package file whose check
+// against its package did not finish in the pass: whether it differs
+// from its package is the earlier record's (the whole earlier record
+// when the pass did not list the file).
+const KeptPackageCheck = "packageCheck"
+
 // Desired is the declared side of a generation (layer 2).
 type Desired struct {
 	Specs       []SpecRef        `json:"specs"`
@@ -485,7 +491,7 @@ func (g *Generation) prepare() error {
 			if n.Kind == "" || !strings.HasPrefix(n.Source, "/") || n.PassID == "" || len(n.Objects) == 0 {
 				return fmt.Errorf("%w: a source not read needs a kind, an absolute path, a pass and objects", ErrInvalid)
 			}
-			if n.Kept != "" && n.Kept != KeptContent {
+			if n.Kept != "" && n.Kept != KeptContent && n.Kept != KeptPackageCheck {
 				return fmt.Errorf("%w: a source not read keeps %q, which is not known", ErrInvalid, n.Kept)
 			}
 			for _, id := range n.Objects {
