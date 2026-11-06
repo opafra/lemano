@@ -11,10 +11,6 @@ with "...".
 */ -}}
 {{ define "main" }}
 {{- $passes := `$ bin/lemano discover -f targets
-TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
-web-01   unchanged   -            root        -
-
-$ bin/lemano discover -f targets
 TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
 web-01   changed   1            root        changed: hostname; objects: 0 added, 0 removed, 1 changed
 
@@ -52,44 +48,66 @@ web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no err
 -}}
 {{- $build := `$ git clone https://github.com/opafra/lemano.git
 $ cd lemano
-$ make build` -}}
+$ make build
+# describe the server in targets/web-01.yaml, then:
+$ bin/lemano init
+$ bin/lemano discover -f targets --accept-new-host-key` -}}
 {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
 <div class="lm-home">
 
   <section class="lm-hero" id="content">
-    <div class="lm-wrap lm-hero-grid">
+    <div class="lm-wrap lm-hero-text">
       <h1>Know what changed on your Linux servers.</h1>
-      <div class="lm-hero-text">
-        <p class="lm-lead">Lemano reads your servers over SSH with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
-        <p class="lm-actions">
-          <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
-          <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
-        </p>
-      </div>
+      <p class="lm-lead">Lemano reads your servers over SSH with nothing installed on them, and keeps each state it finds as a numbered, hash-chained generation. It shows what changed, who changed it when the server's logs tell, and puts files back.</p>
+      <p class="lm-actions">
+        <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
+        <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
+      </p>
     </div>
     <div class="lm-wrap lm-hero-shot">
-      {{ partial "terminal.html" (dict "title" "two passes over web-01, the second after someone renamed it" "text" $passes) }}
+      {{ partial "terminal.html" (dict "title" "web-01, after someone renamed it" "text" $passes) }}
     </div>
     <div class="lm-wrap lm-history">
-      <p class="lm-history-note">A generation is written only when something changed, and records the hash of the one before it. A run that changed nothing writes no generation, and is still recorded.</p>
+      <p class="lm-history-note">A generation is written only when something changed, and records the hash of the one before it; a run that changed nothing is still recorded.</p>
       {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
     </div>
   </section>
 
-  <section class="lm-section">
+  <section class="lm-with" aria-labelledby="lm-with-title">
     <div class="lm-wrap">
-      {{ partial "rule.html" 1 }}
-      <div class="lm-head">
-        <h2>One SSH session, one generation at a time</h2>
-        <p>Each pass sends a shell script to the server and reads back what it finds. Nothing is installed there, and reading changes nothing in its configuration; only <code>lemano revert</code> writes.</p>
+      <h2 id="lm-with-title">Works with what you already run</h2>
+      <dl class="lm-with-list">
+        <div><dt><a href="{{ relURL "install/" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
+        <div><dt><a href="{{ relURL "docs/reference/targets/" }}">sudo</a></dt><dd>A dedicated account that runs <code>sudo -n</code>, or the login user alone.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/recording-ansible-runs/" }}">Ansible</a></dt><dd>Import the inventory, record each run, check the servers against the roles, codify, export.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd or cron</a></dt><dd>A timer runs the passes; the summary goes to a file or to node_exporter's textfile collector.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="lm-section lm-does">
+    <div class="lm-wrap">
+      <div class="lm-does-grid">
+        <div class="lm-does-text">
+          <h2>What it does</h2>
+          <p>It reads your servers from your own machine, keeps their history there, and writes on a server only when you revert.</p>
+        </div>
+        <dl class="lm-does-list">
+          <div><dt>Read a server</dt><dd>Packages, files, services, users, SSH keys, sudo rules, cron jobs, firewall rules, kernel parameters, mounts.</dd></div>
+          <div><dt>Keep its history</dt><dd>A generation when something changed, chained to the one before by its hash.</dd></div>
+          <div><dt>Say who changed it</dt><dd>Who made each change, when package logs, sudo or auditd tell.</dd></div>
+          <div><dt>Compare with Ansible</dt><dd>What each task would change, and what no role manages.</dd></div>
+          <div><dt>Revert, with a trial</dt><dd>Files and kernel parameters, after a plan you approve; a change to an access file is undone by the server if you lose access.</dd></div>
+          <div><dt>Export to Ansible</dt><dd>A server written as roles, a playbook, an inventory and a README.</dd></div>
+        </dl>
       </div>
-      {{ partial "how-it-works.html" . }}
     </div>
   </section>
 
   <section class="lm-section lm-section-tint">
     <div class="lm-wrap">
-      {{ partial "rule.html" 2 }}
+      {{ partial "rule.html" 1 }}
       <div class="lm-split">
         <div class="lm-split-text">
           <h2>Find out who changed a server</h2>
@@ -124,7 +142,7 @@ $ make build` -}}
 
   <section class="lm-section lm-band">
     <div class="lm-wrap">
-      {{ partial "rule.html" 3 }}
+      {{ partial "rule.html" 2 }}
       <div class="lm-split lm-split-wide">
         <div class="lm-split-text">
           <h2>Check your servers against your playbooks</h2>
@@ -182,26 +200,7 @@ $ make build` -}}
 
   <section class="lm-section">
     <div class="lm-wrap">
-      {{ partial "rule.html" 4 }}
-      <div class="lm-head">
-        <h2>What a pass reads</h2>
-        <p>Each object is named by its kind and an identity that does not change when the object is edited, so a changed object is one object changed, not one removed and one added.</p>
-      </div>
-      <dl class="lm-kinds">
-        {{- range $kinds }}
-        <div><dt>{{ .name }}</dt><dd>{{ .what }}</dd></div>
-        {{- end }}
-      </dl>
-      <div class="lm-kinds-foot">
-        <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings.</p>
-        <p><a class="lm-more" href="{{ relURL "docs/reference/kinds/" }}">Kinds, field by field</a></p>
-      </div>
-    </div>
-  </section>
-
-  <section class="lm-section">
-    <div class="lm-wrap">
-      {{ partial "rule.html" 5 }}
+      {{ partial "rule.html" 3 }}
       <div class="lm-split lm-split-flip">
         <div class="lm-split-text">
           <h2>Put a file back, after you read the plan</h2>
@@ -232,27 +231,59 @@ $ make build` -}}
     </div>
   </section>
 
+  <section class="lm-section lm-how-section">
+    <div class="lm-wrap">
+      {{ partial "rule.html" 4 }}
+      <div class="lm-head">
+        <h2>How it works</h2>
+        <p>Each pass sends a shell script to the server and reads back what it finds. Nothing is installed there, and reading changes nothing in its configuration; only <code>lemano revert</code> writes.</p>
+      </div>
+      {{ partial "how-it-works.html" . }}
+      <div class="lm-reads">
+        <div class="lm-reads-text">
+          <h3>What a pass reads</h3>
+          <div>
+            <p>Each object is named by its kind and an identity that does not change when the object is edited, so a changed object is one object changed, not one removed and one added.</p>
+          </div>
+          <div>
+            <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings. <a class="lm-more" href="{{ relURL "docs/reference/kinds/" }}">Kinds, field by field</a></p>
+          </div>
+        </div>
+        <dl class="lm-kinds">
+          {{- range $kinds }}
+          <div><dt>{{ .name }}</dt><dd>{{ .what }}</dd></div>
+          {{- end }}
+        </dl>
+      </div>
+    </div>
+  </section>
+
   <section class="lm-section lm-install" id="install">
-    <div class="lm-wrap lm-install-grid">
-      <div class="lm-install-text">
-        {{ partial "rule.html" 6 }}
+    <div class="lm-wrap">
+      {{ partial "rule.html" 5 }}
+      <div class="lm-head">
         <h2>Read your first server</h2>
         <p>There is no release yet: build from source with Go 1.27.3 or later. Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</p>
       </div>
-      <div class="lm-install-shot">
-        {{ partial "terminal.html" (dict "title" "build" "text" $build) }}
+      <div class="lm-install-grid">
         <dl class="lm-defs">
+          <div><dt>Build it</dt><dd>Clone the repository and run <code>make build</code>.</dd></div>
           <div><dt>Describe a server</dt><dd>A target file names the host, the user and a key file; the key is never copied into the store.</dd></div>
           <div><dt>Read it</dt><dd>Create the store and its key, then run the first pass. It pins the host key; a changed key is always refused.</dd></div>
+          <div class="lm-defs-more"><a class="lm-more" href="{{ relURL "docs/getting-started/" }}">The target file and the first pass, in the quick start</a></div>
         </dl>
-        <p><a class="lm-more" href="{{ relURL "docs/getting-started/" }}">The target file and the first pass, in the quick start</a></p>
+        {{ partial "terminal.html" (dict "title" "build, then read a first server" "text" $build) }}
       </div>
     </div>
   </section>
 
   <section class="lm-section lm-faq-section">
     <div class="lm-wrap lm-faq-grid">
-      <h2>Questions</h2>
+      <div class="lm-faq-intro">
+        <h2>Questions</h2>
+        <p>What Lemano does on your servers, where it keeps what it reads, and how it is licensed.</p>
+        <p><a class="lm-more" href="{{ relURL "security/" }}">Security</a></p>
+      </div>
       <div class="lm-faq">
         <details>
           <summary>What does it write on my servers?</summary>
@@ -263,8 +294,8 @@ $ make build` -}}
           <p>In one SQLite file on the machine that runs Lemano. File content is encrypted with keys sealed by your key file or passphrase. Target files hold references to credentials, never their values, and the server's raw machine ID and boot ID are never stored.</p>
         </details>
         <details>
-          <summary>Which systems?</summary>
-          <p>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04 and Rocky Linux 9 in containers, and on real Ubuntu 24.04 and 26.04 servers. There is no release yet: commands, file formats and the store layout can still change.</p>
+          <summary>Is it ready?</summary>
+          <p>There is no release yet: build from source. Commands, file formats and the store layout can still change.</p>
         </details>
         <details>
           <summary>What is the licence?</summary>

@@ -16,20 +16,22 @@
 .lm-home h2 { margin: 0 0 1rem; font-size: 2.25rem; font-weight: 600; line-height: 1.12; letter-spacing: -0.025em; }
 .lm-home p { margin: 0 0 1rem; }
 
-/* Hero: the headline, the lead and the actions beside it, then the
-   product shot at full width. */
-.lm-hero { padding: 5rem 0 3.5rem; border-bottom: 1px solid var(--lm-line); }
-.lm-hero-grid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 4rem; align-items: end; }
+/* Hero: the headline, the lead and the actions in one column on the
+   left, then the product shot under them, as wide as its output. */
+.lm-hero { padding: 3.75rem 0 3.25rem; border-bottom: 1px solid var(--lm-line); }
+.lm-hero-text > * { max-width: 50rem; }
 .lm-hero h1 {
   margin: 0;
+  max-width: 50rem !important;
   font-size: 4.25rem;
   font-weight: 600;
   line-height: 1.02;
   letter-spacing: -0.035em;
 }
-.lm-lead { max-width: 38rem; font-size: 1.15rem; line-height: 1.6; color: var(--lm-ink-2); }
+.lm-lead { margin-top: 1.75rem !important; font-size: 1.175rem; line-height: 1.6; color: var(--lm-ink-2); }
 .lm-hero-shot { margin-top: 3.5rem; }
-.lm-hero-shot .lm-term-body { font-size: 0.95rem; line-height: 1.6; padding: 1.5rem 1.75rem 1.6rem; }
+.lm-hero-shot .lm-term { width: fit-content; max-width: 100%; }
+.lm-hero-shot .lm-term-body { font-size: 1.05rem; line-height: 1.55; padding: 1.5rem 2rem 1.6rem 1.75rem; }
 .lm-hero-shot .lm-term-bar { font-size: 0.85rem; padding: 0.7rem 1.25rem; }
 
 .lm-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.75rem 0 0 !important; }
@@ -52,8 +54,8 @@
 .lm-btn-ink:hover { background: #2a2a26; }
 
 /* The generation strip, at the foot of the hero. */
-.lm-history { margin-top: 4.5rem; }
-.lm-history-note { padding-right: max(0px, calc(100% - 52rem)); margin: 0 0 1.5rem !important; padding-top: 2rem; border-top: 1px solid var(--lm-line); font-size: 1rem; color: var(--lm-ink-2); }
+.lm-history { margin-top: 2.75rem; }
+.lm-history-note { margin: 0 0 1.25rem !important; font-size: 1rem; color: var(--lm-ink-2); }
 .lm-gens { margin: 0; }
 .lm-gens-cmd { margin-bottom: 1rem; font-family: var(--hx-font-mono); font-size: 0.9rem; color: var(--lm-ink-2); }
 .lm-gens-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 2rem; margin: 0; padding: 0; list-style: none; }
@@ -85,7 +87,7 @@
 .lm-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* The divider: the strip again, small, one generation longer each time. */
-.lm-rule { display: flex; align-items: center; gap: 0; margin: 0 0 3rem; }
+.lm-rule { display: flex; align-items: center; gap: 0; margin: 0 0 2.25rem; }
 .lm-rule::after { content: ""; flex: 1; border-top: 1px solid var(--lm-line); margin-left: 0.5rem; }
 .lm-rule-gen { width: 0.75rem; height: 0.75rem; border: 1.5px solid var(--lm-ink); background: var(--lm-card); }
 .lm-rule-gen + .lm-rule-gen { margin-left: 1.25rem; position: relative; }
@@ -93,7 +95,7 @@
 .lm-rule-new { background: var(--lm-yellow); }
 
 /* Sections */
-.lm-section { padding: 5.5rem 0; }
+.lm-section { padding: 3.5rem 0; }
 .lm-split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: start; }
 .lm-split-flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .lm-split-flip .lm-split-text { order: 2; }
@@ -118,14 +120,6 @@
 .lm-band .lm-term { background: #1d1d1a; }
 
 /* Install */
-.lm-install { background: var(--lm-paper-2); border-top: 1px solid var(--lm-line); }
-.lm-install-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: start; }
-.lm-install-text > p { color: var(--lm-ink-2); font-size: 1.05rem; }
-.lm-defs { margin: 2rem 0 0; }
-.lm-defs dt { font-weight: 600; margin-top: 1.25rem; }
-.lm-defs dd { margin: 0.25rem 0 0; color: var(--lm-ink-2); line-height: 1.6; }
-.lm-install-shots { display: grid; gap: 1rem; }
-.lm-install .lm-defs code, .lm-install-text code { background: var(--lm-card); box-shadow: inset 0 0 0 1px var(--lm-line); }
 
 /* The terminal */
 .lm-term { margin: 0; min-width: 0; border-radius: 6px; overflow: hidden; background: var(--lm-term); color: var(--lm-term-ink); border: 1px solid var(--lm-term-line); }
@@ -176,15 +170,15 @@
 .lm-faq p { margin: 0 0 1.25rem; color: var(--lm-ink-2); line-height: 1.65; }
 
 /* Closing band: the one yellow band. */
-.lm-closing { padding: 4rem 0; background: var(--lm-yellow); color: #141412; border-top: 1px solid #141412; }
+.lm-closing { padding: 3.25rem 0; background: var(--lm-yellow); color: #141412; border-top: 1px solid #141412; }
 .lm-closing-inner { display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
 .lm-closing h2 { margin: 0 0 0.5rem; color: #141412; }
 .lm-closing p { margin: 0; font-size: 1.1rem; color: #2b2a24; }
 .lm-closing .lm-btn-ink:focus-visible { box-shadow: 0 0 0 4px #fff; }
 
 /* A section's heading and lines above a figure at full width. */
-.lm-head { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: end; margin-bottom: 2.5rem; }
-.lm-head h2 { margin: 0 !important; }
+.lm-head { max-width: 48rem; margin-bottom: 2rem; }
+.lm-head h2 { margin: 0 0 1rem !important; }
 .lm-head p { margin: 0 !important; color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; }
 .lm-head code, .lm-report code { font-size: 0.86em; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink); }
 .lm-section-tint { background: var(--lm-paper-2); border-top: 1px solid var(--lm-line); border-bottom: 1px solid var(--lm-line); }
@@ -192,7 +186,7 @@
 .lm-split-wide { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
 
 /* How a pass works: the diagram, in the page's ink and one yellow. */
-.lm-how { margin: 0; padding: 2rem; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-card); }
+.lm-how { margin: 0; padding: 1.5rem 2rem; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-card); }
 .lm-how svg { display: block; width: 100%; height: auto; overflow: visible; }
 .lm-how-narrow { display: none !important; }
 .lm-how-frame { fill: none; stroke: var(--lm-line); stroke-width: 1.5; }
@@ -232,7 +226,7 @@
 .lm-state-untracked { opacity: 0.75; }
 .lm-state-drifted { background: var(--lm-yellow); border-color: var(--lm-yellow); color: #141412; }
 .lm-state-forgotten { border-style: dashed; }
-.lm-states { display: grid; grid-template-columns: auto 1fr; gap: 0.6rem 1rem; margin: 1.75rem 0 2rem; }
+.lm-states { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1rem; margin: 1.5rem 0 1.75rem; }
 .lm-states dt { margin: 0; }
 .lm-states dd { margin: 0; font-size: 0.98rem; line-height: 1.5; }
 .lm-band .lm-states dd, .lm-band .lm-split-text p { color: #b3b1a8; }
@@ -257,18 +251,11 @@
 .lm-band .lm-state-missing, .lm-band .lm-state-forgotten, .lm-band .lm-state-untracked, .lm-band .lm-state-sync { color: #ecebe4; }
 
 /* What a pass reads: one line per kind. */
-.lm-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 4rem; margin: 0; border-top: 1.5px solid var(--lm-ink); }
-.lm-kinds-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 1rem 4rem; margin-top: 2rem; }
-.lm-kinds-foot p:first-child { max-width: 46rem; }
-.lm-kinds-foot p { margin: 0 !important; color: var(--lm-ink-2); line-height: 1.65; }
-.lm-kinds > div { display: grid; grid-template-columns: 9.75rem minmax(0, 1fr); gap: 1.5rem; padding: 0.85rem 0; border-bottom: 1px solid var(--lm-line); }
-.lm-kinds dt { font-family: var(--hx-font-mono); font-size: 0.95rem; font-weight: 600; line-height: 1.6; }
-.lm-kinds dd { margin: 0; color: var(--lm-ink-2); line-height: 1.55; }
 
 /* A revert's plan, the approval and the generation it records. */
-.lm-plan { margin: 0; padding: 1.75rem 2rem 2rem; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-card); }
+.lm-plan { margin: 0; padding: 1.5rem 1.75rem 1.6rem; border: 1px solid var(--lm-line); border-radius: 6px; background: var(--lm-card); }
 .lm-plan-cmd { font-family: var(--hx-font-mono); font-size: 0.9rem; color: var(--lm-ink-2); }
-.lm-plan-head { margin: 0.6rem 0 1.25rem !important; font-weight: 600; font-size: 1.05rem; }
+.lm-plan-head { margin: 0.5rem 0 1rem !important; font-weight: 600; font-size: 1.05rem; }
 .lm-plan-file { border: 1px solid var(--lm-line); border-radius: 4px; overflow: hidden; }
 .lm-plan-path { margin: 0 !important; padding: 0.7rem 1rem; background: var(--lm-paper-2); border-bottom: 1px solid var(--lm-line); font-family: var(--hx-font-mono); font-size: 0.95rem; font-weight: 600; }
 .lm-plan-path span:last-child { margin-left: 0.75rem; font-weight: 400; color: var(--lm-ink-2); }
@@ -279,12 +266,12 @@
 .lm-plan-diff .lm-dim { color: var(--lm-ink-2); }
 .lm-plan-diff .lm-del { display: block; background: rgba(214, 69, 50, 0.13); color: var(--lm-ink); }
 .lm-plan-diff .lm-add { display: block; background: rgba(46, 140, 60, 0.15); color: var(--lm-ink); }
-.lm-plan-sum { margin: 1rem 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; }
+.lm-plan-sum { margin: 0.85rem 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; }
 .lm-plan-ask { padding: 1rem 1.1rem; border-left: 3px solid var(--lm-ink); background: var(--lm-paper-2); }
 .lm-plan-ask p { margin: 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; line-height: 1.6; }
 .lm-plan-answer { margin-top: 0.4rem !important; color: var(--lm-ink-2); }
 .lm-plan-answer kbd { padding: 0.05rem 0.45rem; border: 1.5px solid var(--lm-ink); border-radius: 3px; background: var(--lm-card); color: var(--lm-ink); font-family: var(--hx-font-mono); font-size: 0.9rem; font-weight: 600; }
-.lm-plan-gens { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0; margin: 1.5rem 0 0; padding: 0; list-style: none; font-family: var(--hx-font-mono); font-size: 0.9rem; color: var(--lm-ink-2); }
+.lm-plan-gens { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0; margin: 1.2rem 0 0; padding: 0; list-style: none; font-family: var(--hx-font-mono); font-size: 0.9rem; color: var(--lm-ink-2); }
 .lm-plan-gens li { display: flex; align-items: center; gap: 0.5rem; }
 .lm-plan-gens li + li::before { content: ""; width: 1.5rem; border-top: 1.5px solid var(--lm-ink); margin: 0 0.5rem; }
 .lm-plan-gens li span { display: inline-flex; justify-content: center; align-items: center; min-width: 1.9rem; height: 1.9rem; border: 1.5px solid var(--lm-ink); background: var(--lm-card); color: var(--lm-ink); font-weight: 600; }
@@ -292,11 +279,6 @@
 .lm-plan-gens .lm-plan-new span { background: var(--lm-yellow); color: #141412; }
 
 /* Install: the commands, then what comes after them. */
-.lm-install-shot { display: grid; gap: 1.5rem; }
-.lm-install-shot .lm-defs { margin: 0; }
-.lm-install-shot .lm-defs > div + div { margin-top: 1rem; }
-.lm-install-shot .lm-defs dt { margin-top: 0; }
-.lm-install-text .lm-rule { margin-bottom: 2.5rem; }
 
 /* Dark theme */
 .dark .lm-btn-primary { border-color: var(--lm-yellow); }
@@ -309,9 +291,8 @@
   .lm-hero h1 { font-size: 3.2rem; }
 }
 @media (max-width: 900px) {
-  .lm-hero-grid, .lm-split, .lm-split-flip, .lm-split-wide, .lm-install-grid, .lm-faq-grid, .lm-head { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
-  .lm-hero-grid { gap: 1.5rem; }
-  .lm-kinds { grid-template-columns: minmax(0, 1fr); }
+  .lm-split, .lm-split-flip, .lm-split-wide, .lm-install-grid, .lm-faq-grid, .lm-head, .lm-does-grid, .lm-reads-text { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  .lm-kinds { columns: 1; }
   .lm-split-flip .lm-split-text { order: 0; }
   .lm-closing-inner { flex-direction: column; align-items: flex-start; }
 }
@@ -334,8 +315,6 @@
   .lm-how-wide { display: none !important; }
   .lm-how-narrow { display: block !important; max-width: 22rem; margin: 0 auto; }
   .lm-report, .lm-plan { padding: 1.25rem 1.1rem 1.4rem; }
-  .lm-kinds-foot { gap: 1rem; }
-  .lm-kinds > div { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   .lm-check table, .lm-check tbody, .lm-check tr, .lm-check td { display: block; width: auto !important; }
   .lm-check thead { display: none; }
   .lm-check tr { padding: 0.9rem 1.1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
@@ -343,4 +322,66 @@
   .lm-check td:empty { display: none; }
   .lm-check-head, .lm-check-foot { padding-left: 1.1rem; padding-right: 1.1rem; }
   .lm-check-cov { margin-left: 0; }
+}
+
+/* Works with: what Lemano meets on your side, in a row of plain columns. */
+.lm-with { padding: 2.75rem 0 3rem; border-bottom: 1px solid var(--lm-line); }
+.lm-with h2 { margin: 0 0 1.75rem !important; font-size: 1.35rem !important; letter-spacing: -0.01em !important; }
+.lm-with-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2.5rem; margin: 0; }
+.lm-with-list > div { padding-top: 0.9rem; border-top: 1.5px solid var(--lm-ink); }
+.lm-with-list dt { margin: 0 0 0.4rem; font-weight: 600; font-size: 1.05rem; }
+.lm-with-list dt a { color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.lm-with-list dt a:hover { background: var(--lm-yellow); color: #141412; }
+.lm-with-list dd { margin: 0; color: var(--lm-ink-2); font-size: 0.95rem; line-height: 1.6; }
+.lm-with-list code, .lm-does-list code, .lm-reads code { font-size: 0.86em; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink); }
+
+/* What it does: a heading beside a plain list in two columns. */
+.lm-does-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 4rem; align-items: start; }
+.lm-does-text p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; }
+.lm-does-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 2.5rem; margin: 0; }
+.lm-does-list > div { padding: 1rem 0 1.15rem; border-top: 1px solid var(--lm-line); }
+.lm-does-list dt { margin: 0 0 0.3rem; font-weight: 600; font-size: 1.1rem; }
+.lm-does-list dd { margin: 0; color: var(--lm-ink-2); line-height: 1.6; }
+
+/* How it works: under the diagram, what a pass reads. */
+.lm-reads { margin-top: 2.75rem; }
+.lm-reads-text { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 0 4rem; margin-bottom: 1.75rem; }
+.lm-reads-text h3 { grid-column: 1 / -1; }
+.lm-reads h3 { margin: 0 0 0.75rem; font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; }
+.lm-reads-text p { color: var(--lm-ink-2); line-height: 1.65; }
+.lm-kinds { columns: 4; column-gap: 2.5rem; margin: 0; border-top: 1.5px solid var(--lm-ink); }
+.lm-kinds > div { break-inside: avoid; padding: 0.75rem 0 0.8rem; border-bottom: 1px solid var(--lm-line); }
+.lm-kinds dt { font-family: var(--hx-font-mono); font-size: 0.95rem; font-weight: 600; line-height: 1.6; }
+.lm-kinds dd { margin: 0.1rem 0 0; color: var(--lm-ink-2); font-size: 0.95rem; line-height: 1.55; }
+
+/* Install: the steps beside the commands. */
+.lm-install { background: var(--lm-paper-2); border-top: 1px solid var(--lm-line); }
+.lm-install-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: center; }
+.lm-defs { margin: 0; }
+.lm-defs > div + div { margin-top: 1.25rem; }
+.lm-defs dt { font-weight: 600; font-size: 1.05rem; }
+.lm-defs dd { margin: 0.25rem 0 0; color: var(--lm-ink-2); line-height: 1.6; }
+.lm-defs-more { padding-top: 0.25rem; }
+.lm-install .lm-defs code, .lm-install .lm-head code { background: var(--lm-card); box-shadow: inset 0 0 0 1px var(--lm-line); }
+.lm-install .lm-term-body { font-size: 0.95rem; padding: 1.25rem 1.5rem 1.4rem; }
+
+/* Questions, beside a short introduction. */
+.lm-faq-intro p { color: var(--lm-ink-2); font-size: 1.05rem; line-height: 1.65; max-width: 26rem; }
+
+@media (max-width: 1100px) {
+  .lm-with-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .lm-kinds { columns: 2; }
+  .lm-does-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .lm-does-list { grid-template-columns: minmax(0, 1fr); }
+  .lm-kinds { columns: 1; }
+  .lm-reads { margin-top: 2.5rem; }
+  .lm-does-grid, .lm-reads-text, .lm-install-grid { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .lm-reads-text { gap: 0; }
+}
+@media (max-width: 767px) {
+  .lm-hero-shot .lm-term { width: auto; }
+  .lm-with { padding: 2.5rem 0; }
+  .lm-with-list { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 }
