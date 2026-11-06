@@ -224,7 +224,7 @@
 .lm-report li em { font-style: normal; color: var(--lm-ink-2); }
 .lm-kind { display: inline-block; min-width: 5rem; color: var(--lm-ink-2); }
 .lm-report-next { margin: 0.75rem 0 0 !important; font-size: 0.95rem; color: var(--lm-ink-2); }
-.lm-report .lm-report-next code { background: var(--lm-yellow); color: #141412; }
+.lm-report .lm-report-next code { background: var(--lm-yellow); color: #141412; font-size: 0.9rem; }
 
 /* States of a check, shared by the legend and the table. */
 .lm-state { display: inline-block; padding: 0.1rem 0.5rem; border: 1.5px solid currentColor; border-radius: 3px; font-family: var(--hx-font-mono); font-size: 0.85rem; line-height: 1.5; white-space: nowrap; }

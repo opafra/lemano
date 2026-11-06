@@ -50,7 +50,7 @@
 .content > ul > li:hover > a:first-child { background: none !important; text-decoration: underline 2px var(--lm-yellow-deep) !important; text-underline-offset: 3px; }
 .content > ul > li:has(> a:first-child:focus-visible) { outline: 2px solid var(--lm-ink); outline-offset: 2px; box-shadow: 0 0 0 4px var(--lm-yellow); }
 .content > ul > li > a:first-child:focus-visible { outline: none; box-shadow: none; }
-.content > ul > li code { font-size: 0.85em; }
+.content > ul > li code { font-size: 0.85rem; }
 
 /* The search field opens the page, at the width of the text. */
 .lm-docs-search { margin: 0.5rem 0 1.75rem; max-width: 46rem; }

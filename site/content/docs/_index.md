@@ -59,8 +59,8 @@ address, or read [llms.txt](/llms.txt) for the list.
 - [Target files](reference/targets/)\
   How a target file declares a server: host, user, credentials, labels.
 - [Kinds](reference/kinds/)\
-  The eleven kinds of objects a pass reads, how each is named and what is
-  kept out.
+  The kinds of objects a pass reads, how each is named and what is kept
+  out.
 - [Exit codes](reference/exit-codes/)\
   What each code means, so a script can tell an unreachable host from a
   held lock.

@@ -100,7 +100,7 @@ body { font-feature-settings: "kern"; }
   border: 0;
   background: var(--lm-paper-2);
   color: var(--lm-ink);
-  font-size: 0.88em;
+  font-size: max(0.85rem, 0.88em);
 }
 .content blockquote { border-color: var(--lm-yellow) !important; }
 .content table thead { background: var(--lm-paper-2) !important; }
@@ -201,3 +201,10 @@ body { font-feature-settings: "kern"; }
 .hextra-search-crumb { font-size: 0.85rem !important; line-height: 1.3 !important; color: var(--lm-ink-2) !important; }
 .hextra-search-title { font-size: 0.95rem !important; color: var(--lm-ink); }
 .hextra-search-excerpt { font-size: 0.9rem !important; color: var(--lm-ink-2) !important; }
+
+/* No text under 0.85rem: code blocks at the normal code size, and the
+   theme's small labels (the search key, the theme switch, "Scroll to
+   top") raised to the floor. */
+.hextra-code-block pre, .hextra-code-block pre code, .hextra-code-block .chroma { font-size: 0.9rem !important; }
+.hextra-search-trigger-kbd, .hextra-search-input-kbd { font-size: 0.85rem !important; }
+.hextra-theme-toggle span, #backToTop { font-size: 0.85rem !important; }
