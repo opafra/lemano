@@ -5,6 +5,7 @@ package ansible
 
 import (
 	"context"
+	"net/url"
 	"path"
 	"slices"
 	"strings"
@@ -203,6 +204,12 @@ func Hints(tasks []TaskResult) []v1alpha1.RunHint {
 		for _, name := range splitNames(t.Args["name"]) {
 			if !validHint(name) || strings.Contains(name, "/") && kind != "Package" {
 				continue
+			}
+			// A package named by a URL may carry a user and password,
+			// which a hint never keeps.
+			if u, err := url.Parse(name); err == nil && u.User != nil {
+				u.User = nil
+				name = u.String()
 			}
 			add(v1alpha1.RunHint{Object: kind + "/" + name, Note: note})
 			if kind == "Service" && !strings.Contains(name, ".") {
