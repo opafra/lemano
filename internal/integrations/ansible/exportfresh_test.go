@@ -560,7 +560,7 @@ func TestExportWritesKeepalives(t *testing.T) {
 }
 
 // ansible.cfg turns pipelining on in its SSH section, and the README says
-// what it needs on the hosts and how to turn it off.
+// what it needs on the hosts and that the play turns it off by itself.
 func TestExportTurnsOnPipelining(t *testing.T) {
 	p := freshExport(t, nil, nil)
 	cfg := string(p.Files["ansible.cfg"])
@@ -569,7 +569,7 @@ func TestExportTurnsOnPipelining(t *testing.T) {
 		t.Errorf("ansible.cfg does not turn pipelining on in [ssh_connection]:\n%s", cfg)
 	}
 	readme := string(p.Files["README.md"])
-	for _, s := range []string{"pipelining", "`requiretty`", "`pipelining = False`"} {
+	for _, s := range []string{"pipelining", "`requiretty`", "turns pipelining off for that host alone"} {
 		if !strings.Contains(readme, s) {
 			t.Errorf("README lacks %q", s)
 		}

@@ -714,7 +714,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			hv[h.host.Host] = append(omap{{"host_roles", mine}}, hv[h.host.Host]...)
 		}
 	}
-	var pre []any
+	pre := becomeCheckTasks()
 	haveSource := false
 	for _, h := range plans {
 		if f := h.host.Facts; f != nil && f.OS != nil {
@@ -729,19 +729,18 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		cond := "export_source is defined and (\n" +
 			"  (export_source.version | string) != (ansible_facts.distribution_version | default(''))\n" +
 			"  or export_source.architecture != (ansible_facts.architecture | default('')))"
-		pre = []any{omap{{"name", "Show where the project comes from when this machine differs"},
+		pre = append(pre, omap{{"name", "Show where the project comes from when this machine differs"},
 			{"ansible.builtin.debug", omap{{"msg", []any{
 				"Exported from {{ export_source.distribution }} ({{ export_source.architecture }}), applied to",
 				"{{ ansible_facts.distribution | default('?') }} {{ ansible_facts.distribution_version | default('?') }}",
 				"({{ ansible_facts.architecture | default('?') }}). Package sources follow this machine; see README.md."}}}},
 			{"when", rawNode{&yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.LiteralStyle, Value: cond}}},
-			{"failed_when", false}, {"tags", "always"}}}
+			{"failed_when", false}, {"tags", "always"}})
 	}
-	site := omap{{"name", "Apply the exported configuration"}, {"hosts", "all"}, {"become", true}}
-	if len(pre) > 0 {
-		site = append(site, kv{"pre_tasks", pre})
-	}
-	site = append(site, kv{"roles", play})
+	// Facts are gathered by a task after the check of sudo, so that the
+	// gathering itself runs without pipelining where sudo needs a terminal.
+	site := omap{{"name", "Apply the exported configuration"}, {"hosts", "all"}, {"become", true}, {"gather_facts", false},
+		{"pre_tasks", pre}, {"roles", play}}
 	p.Files["ansible.cfg"] = []byte(ansibleCfg)
 	p.Files["site.yml"] = yamlDoc("Applies the configuration exported from the hosts of inventory.yml.", []any{site})
 	inv := omap{}
@@ -1000,6 +999,41 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 	return out
 }
 
+// becomeCheck is the variable that holds the result of the play's first
+// task, and needsTTY is true when that task failed because sudo on the
+// host requires a terminal (sudoers' requiretty), whose message is
+// "sorry, you must have a tty to run sudo".
+const (
+	becomeCheck = "export_become_check"
+	needsTTY    = "'must have a tty' in ((" + becomeCheck + ".module_stderr | default('')) ~ (" + becomeCheck + ".msg | default('')))"
+)
+
+// becomeCheckTasks are the play's first tasks. With pipelining, sudo runs
+// without a terminal, which a host whose sudoers requires one refuses.
+// The first task runs a module with privilege; where sudo refuses it for
+// that reason, pipelining is turned off for that host alone, for the rest
+// of the run, and a line says so. Any other failure stops the host as it
+// would without the check. Facts are gathered after it.
+func becomeCheckTasks() []any {
+	always := kv{"tags", "always"}
+	return []any{
+		omap{{"name", "Check that sudo works with pipelining"},
+			{"ansible.builtin.ping", omap{}},
+			{"register", becomeCheck},
+			{"failed_when", []any{becomeCheck + ".failed | default(false)", "not (" + needsTTY + ")"}},
+			always},
+		omap{{"name", "Turn pipelining off where sudo needs a terminal"},
+			{"ansible.builtin.set_fact", omap{{"ansible_pipelining", false}}},
+			{"when", needsTTY},
+			always},
+		omap{{"name", "Say that pipelining is off"},
+			{"ansible.builtin.debug", omap{{"msg", "Pipelining is off for {{ inventory_hostname }}: its sudo requires a terminal (requiretty)."}}},
+			{"when", needsTTY},
+			always},
+		omap{{"name", "Gather facts"}, {"ansible.builtin.setup", omap{}}, always},
+	}
+}
+
 // ansibleCfg keeps Ansible's default SSH arguments (compression and a shared
 // connection) and adds keepalives: an idle or address-translated connection
 // stays open, and a dead one ends the task with an error in about a minute
@@ -1011,7 +1045,8 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 // a temporary file first, which leaves about a third of the SSH operations
 // per task; over a slow link those operations are most of a play's time.
 // It needs sudo without requiretty on the managed hosts, the default of
-// current Debian, Ubuntu and RHEL-family releases.
+// current Debian, Ubuntu and RHEL-family releases; the play turns it off
+// by itself on a host whose sudo requires a terminal (becomeCheckTasks).
 const ansibleCfg = "# Written by lemano ansible export. Ansible reads it when you run it from this\n" +
 	"# folder, unless ANSIBLE_CONFIG names another file.\n" +
 	"[defaults]\n" +
@@ -1020,5 +1055,5 @@ const ansibleCfg = "# Written by lemano ansible export. Ansible reads it when yo
 	"[ssh_connection]\n" +
 	"ssh_args = -C -o ControlMaster=auto -o ControlPersist=60s -o ServerAliveInterval=15 -o ServerAliveCountMax=4\n" +
 	"# Sends modules over the open connection instead of copying them first.\n" +
-	"# It needs sudo without requiretty on the hosts; see README.md.\n" +
+	"# The play turns it off for a host whose sudo requires a terminal; see README.md.\n" +
 	"pipelining = True\n"

@@ -198,11 +198,58 @@ func TestExportLayout(t *testing.T) {
 			t.Errorf("site.yml lacks %q:\n%s", s, site)
 		}
 	}
-	if strings.Contains(site, "when:") {
+	if strings.Contains(site, "in host_roles") {
 		t.Errorf("a single host's roles all run everywhere:\n%s", site)
 	}
 	if inv := string(p.Files["inventory.yml"]); !strings.Contains(inv, "ansible_host: 10.0.0.5") || !strings.Contains(inv, "ansible_user: lemano") {
 		t.Errorf("inventory:\n%s", inv)
+	}
+}
+
+// The play checks sudo with pipelining before anything else, turns
+// pipelining off where sudo requires a terminal, says so, and only then
+// gathers facts; any other failure of the check stays a failure.
+func TestExportFallsBackFromPipelining(t *testing.T) {
+	p := mustExport(t, ExportOptions{}, fixtureHost("web1"))
+	var plays []struct {
+		Become      bool             `yaml:"become"`
+		GatherFacts *bool            `yaml:"gather_facts"`
+		PreTasks    []map[string]any `yaml:"pre_tasks"`
+	}
+	if err := yaml.Unmarshal(p.Files["site.yml"], &plays); err != nil || len(plays) != 1 {
+		t.Fatalf("site.yml: %v\n%s", err, p.Files["site.yml"])
+	}
+	play := plays[0]
+	if !play.Become || play.GatherFacts == nil || *play.GatherFacts {
+		t.Fatalf("the play gathers facts before the check, or runs without become:\n%s", p.Files["site.yml"])
+	}
+	if len(play.PreTasks) < 4 {
+		t.Fatalf("pre_tasks: %v", play.PreTasks)
+	}
+	check, off, say, facts := play.PreTasks[0], play.PreTasks[1], play.PreTasks[2], play.PreTasks[3]
+	if _, ok := check["ansible.builtin.ping"]; !ok || check["register"] != becomeCheck {
+		t.Errorf("first task: %v", check)
+	}
+	fw, _ := check["failed_when"].([]any)
+	if len(fw) != 2 || fw[0] != becomeCheck+".failed | default(false)" || fw[1] != "not ("+needsTTY+")" {
+		t.Errorf("only a refusal for want of a terminal is let through: %v", check["failed_when"])
+	}
+	if sf, _ := off["ansible.builtin.set_fact"].(map[string]any); sf["ansible_pipelining"] != false || off["when"] != needsTTY {
+		t.Errorf("second task: %v", off)
+	}
+	if say["when"] != needsTTY || !strings.Contains(fmt.Sprint(say["ansible.builtin.debug"]), "Pipelining is off for {{ inventory_hostname }}") {
+		t.Errorf("third task: %v", say)
+	}
+	if _, ok := facts["ansible.builtin.setup"]; !ok {
+		t.Errorf("fourth task: %v", facts)
+	}
+	for _, task := range play.PreTasks[:4] {
+		if task["tags"] != "always" {
+			t.Errorf("a run with --tags skips %v", task["name"])
+		}
+	}
+	if !strings.Contains(needsTTY, "'must have a tty' in (("+becomeCheck+".module_stderr") {
+		t.Errorf("needsTTY = %s", needsTTY)
 	}
 }
 

@@ -70,9 +70,12 @@ project's README says so, with the port, when the port is not 22.
 SSH connection instead of copying it to the host first, which saves several
 round trips per task, most of a play's time on a slow network. Pipelining
 needs sudo without `requiretty` on the hosts. Debian, Ubuntu (with sudo or
-sudo-rs) and the RHEL family ship without it; on a host whose sudoers has
-`Defaults requiretty`, remove that line or set `pipelining = False` in
-`ansible.cfg`. The setting is in the generated project only: `lemano ansible
+sudo-rs) and the RHEL family ship without it. On a host whose sudoers has
+`Defaults requiretty`, the play's first task, a module run with privilege,
+fails with sudo's "you must have a tty"; the play then sets
+`ansible_pipelining: false` for that host alone, prints one line naming it,
+and gathers facts and goes on without pipelining there. Any other failure of
+that task stops the host as usual. The setting is in the generated project only: `lemano ansible
 check` and `lemano ansible record` run your own playbooks with your own
 configuration.
 
