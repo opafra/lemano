@@ -15,7 +15,6 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/store"
-	"github.com/opafra/lemano/internal/targets"
 )
 
 // freshLoginWait bounds how long the fresh login after a trial's write is
@@ -49,7 +48,7 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 		c := WriteChange{Op: s.op, Subject: s.name, Mode: s.mode, Owner: s.owner, Group: s.group,
 			Validator: s.validator, Expect: s.expected, Value: s.value}
 		if s.op == stepReload && (s.name == "ssh.service" || s.name == "sshd.service") {
-			c.Port, c.Address = connectsTo(t)
+			c.Port, c.Address = connectsTo(before.ct)
 		}
 		if s.op == stepWrite {
 			content, err := e.store.Blob(ctx, s.blob)
@@ -262,11 +261,12 @@ const (
 
 // connectsTo returns the port and the IP address (empty for a name) the
 // target connects to, for the host's own check that its SSH server listens
-// there. A target reached through a jump host or a proxy command is reached
-// at an address the host cannot know: no port is returned.
-func connectsTo(t targets.Target) (int, string) {
-	c := t.Connector
-	if c.ProxyJump != "" || c.ProxyCommand != "" {
+// there. c is the connection as the pass resolved it, with the user's ssh
+// configuration applied: its host name, port, jump hosts and proxy
+// command. A target reached through a jump host or a proxy command is
+// reached at an address the host cannot know: no port is returned.
+func connectsTo(c connector.Target) (int, string) {
+	if len(c.Jumps) > 0 || sshSettingOn(c.ProxyJump) || sshSettingOn(c.ProxyCommand) {
 		return 0, ""
 	}
 	port := c.Port
@@ -277,6 +277,12 @@ func connectsTo(t targets.Target) (int, string) {
 		return port, ip.String()
 	}
 	return port, ""
+}
+
+// sshSettingOn reports whether an OpenSSH setting that "none" turns off is
+// set.
+func sshSettingOn(v string) bool {
+	return v != "" && !strings.EqualFold(v, "none")
 }
 
 // freshLogin opens a new connection through the same route and runs a
