@@ -35,6 +35,9 @@ address, or read [llms.txt](/llms.txt) for the list.
   one.
 - [Running Lemano from scripts and agents](guides/scripting/)\
   Exit codes and JSON for scripts, CI jobs and coding agents.
+- [Using Lemano from a coding agent](guides/agents/)\
+  The agent skill: the commands, the JSON fields, the exit codes and the
+  rules an agent follows.
 
 ## Ansible
 
