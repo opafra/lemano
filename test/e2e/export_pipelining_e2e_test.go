@@ -116,3 +116,53 @@ func ansibleCfgOfExport(t *testing.T, h labHost) string {
 	e.expect(0, "ansible", "export", "-i", inv, "--out", out)
 	return readFile(t, filepath.Join(out, "ansible.cfg"))
 }
+
+// TestAnsibleExportRequiretty applies an exported project to a host whose
+// sudoers requires a terminal: the play turns pipelining off for that host
+// by itself, says so once, and a real run, a second one that changes
+// nothing, and a run in check mode all pass.
+func TestAnsibleExportRequiretty(t *testing.T) {
+	requirePlaybook(t)
+	lab := newRevertLab(t)
+	leaseExclusive(t, hostRevertFresh)
+	h := lab.host(t, hostRevertFresh, nil)
+	e := newEnv(t)
+	key := credentialPath(t, h.target.Credential)
+	w := newRecordWorld(t, e, fmt.Sprintf("all:\n  hosts:\n    tty:\n      ansible_host: %s\n      ansible_user: lemano\n      ansible_ssh_private_key_file: %s\n",
+		h.target.Host, key))
+	inv := filepath.Join(w.dir, "hosts.yml")
+	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv)
+	out := filepath.Join(w.dir, "exported")
+	pw := filepath.Join(w.dir, "vault-pass")
+	w.write("vault-pass", "correct horse battery staple\n")
+	e.expect(0, "ansible", "export", "-i", inv, "--out", out, "--with-secrets", "--vault-password-file", pw)
+	reposAside(h)
+
+	// From here on sudo refuses to run without a terminal, the connector's
+	// sudo included: the file is removed through Ansible without
+	// pipelining, which gives sudo a terminal.
+	const sudoers = "/etc/sudoers.d/zz-lemano-requiretty"
+	w.write("plain.cfg", "[defaults]\nhost_key_checking = False\n[ssh_connection]\npipelining = False\n")
+	t.Cleanup(func() {
+		cmd := exec.Command("ansible", "all", "-i", inv, "--become", "-m", "ansible.builtin.file", "-a", "path="+sudoers+" state=absent") //nolint:gosec // the test's own Ansible program and arguments
+		cmd.Dir = w.dir
+		cmd.Env = append(os.Environ(), "HOME="+e.home, "ANSIBLE_CONFIG="+filepath.Join(w.dir, "plain.cfg"), "ANSIBLE_NOCOLOR=1")
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Errorf("clean up %s: %v\n%s", h.name, err, b)
+		}
+	})
+	h.root(fmt.Sprintf("printf 'Defaults requiretty\\n' >%[1]s && chmod 0440 %[1]s && visudo -cq", sudoers))
+
+	apply := []string{"ANSIBLE_CONFIG=" + filepath.Join(out, "ansible.cfg"), "ANSIBLE_HOST_KEY_CHECKING=False"}
+	const line = "Pipelining is off for tty: its sudo requires a terminal (requiretty)."
+	for i, args := range [][]string{nil, nil, {"--check"}} {
+		ran := w.run(apply, 0, "ansible-playbook", append([]string{"-i", inv, filepath.Join(out, "site.yml"), "--vault-password-file", pw, "-v"}, args...)...)
+		t.Logf("run %d:\n%s", i+1, ran)
+		if n := strings.Count(ran, line); n != 1 {
+			t.Errorf("run %d names the fallback %d times", i+1, n)
+		}
+		if i > 0 && !regexp.MustCompile(`tty\s+: ok=\d+\s+changed=0 `).MatchString(ran) {
+			t.Errorf("run %d changed something", i+1)
+		}
+	}
+}
