@@ -1,14 +1,14 @@
 # lemano summary
 
-The flags and examples of the command are also on its [generated page](cli/lemano_summary.md).
+Says what changed on targets in a period, who changed it, and what needs
+attention, from what the store recorded. It connects to no server.
 
 ```text
 lemano summary [NAME...] [-l SELECTOR] [--since DURATION|baseline]
                [-o text|json|yaml|prometheus] [--out FILE] [--detailed-exitcode]
 ```
 
-Says what changed on targets in a period, who changed it, and what needs
-attention, from what the store recorded. It connects to no server.
+The flags and examples of the command are also on its [generated page](cli/lemano_summary.md).
 
 | Flag | Meaning |
 |---|---|

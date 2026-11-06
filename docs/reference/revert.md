@@ -1,6 +1,8 @@
 # `lemano revert`
 
-The flags and examples of the command are also on its [generated page](cli/lemano_revert.md).
+`lemano revert` puts the files and kernel parameters of a target back to
+how generation `SEQ` recorded them. It is the only command that writes on
+a server; every other command only reads.
 
 ```text
 lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
@@ -9,9 +11,7 @@ lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
               [--reload NAME]... [-f PATH]
 ```
 
-`lemano revert` puts the files and kernel parameters of a target back to
-how generation `SEQ` recorded them. It is the only command that writes on
-a server; every other command only reads.
+The flags and examples of the command are also on its [generated page](cli/lemano_revert.md).
 
 ## What is reverted
 

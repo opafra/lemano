@@ -1,6 +1,10 @@
 # lemano ansible check
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_check.md).
+Compares each host with what a playbook would do to it. Ansible evaluates
+the playbook (variables, templates, conditions, includes, vault) in check
+mode; Lemano compares what each task would do with what it read on the
+host just before. The [guide](../guides/checking-servers-against-your-roles.md)
+walks through a first check.
 
 ```text
 lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
@@ -8,11 +12,7 @@ lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                      [--detailed-exitcode] [--all-files] [ansible-playbook flags]
 ```
 
-Compares each host with what a playbook would do to it. Ansible evaluates
-the playbook (variables, templates, conditions, includes, vault) in check
-mode; Lemano compares what each task would do with what it read on the
-host just before. The [guide](../guides/checking-servers-against-your-roles.md)
-walks through a first check.
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_check.md).
 
 The same comparison is printed by a plain `ansible-playbook --check` run
 when the `lemano.lemano.record` callback plugin is enabled (see

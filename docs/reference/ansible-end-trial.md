@@ -1,17 +1,17 @@
 # lemano ansible end-trial
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_end-trial.md).
-
-```text
-lemano ansible end-trial [-i INVENTORY]... HOST --undo|--keep [--trial ID]
-```
-
 Runs `lemano target end-trial` on one host of an Ansible inventory,
 reached with the inventory's own settings, with no target file to keep:
 it ends a revert's trial that was left unfinished, putting back the files
 the trial saved (`--undo`) or keeping them (`--keep`). It is the way to
 end a trial on a host whose target was made by
 [recording a playbook run](../guides/recording-ansible-runs.md).
+
+```text
+lemano ansible end-trial [-i INVENTORY]... HOST --undo|--keep [--trial ID]
+```
+
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_end-trial.md).
 
 It builds the host's target file as
 [`lemano ansible discover`](ansible-discover.md) does, in a private

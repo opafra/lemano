@@ -1,6 +1,12 @@
 # lemano ansible codify
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_codify.md).
+Proposes the edits of your roles that keep each server as it is. It runs
+the same check as [`lemano ansible check`](ansible-check.md), with the
+same arguments and the same safety scan, then, for each object that is
+drifted, missing or forgotten, shows what changed, who changed it and
+when, the content diff, and where the edit would go. The
+[guide](../guides/keeping-your-roles-true-to-your-servers.md) walks
+through a first run.
 
 ```text
 lemano ansible codify PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
@@ -9,13 +15,7 @@ lemano ansible codify PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                       [--allow-unsafe-tasks] [--no-refresh] [ansible-playbook flags]
 ```
 
-Proposes the edits of your roles that keep each server as it is. It runs
-the same check as [`lemano ansible check`](ansible-check.md), with the
-same arguments and the same safety scan, then, for each object that is
-drifted, missing or forgotten, shows what changed, who changed it and
-when, the content diff, and where the edit would go. The
-[guide](../guides/keeping-your-roles-true-to-your-servers.md) walks
-through a first run.
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_codify.md).
 
 Use it when the server is right: a fix made by hand during an incident, a
 package installed and kept, a tuned setting. When the role is right, put

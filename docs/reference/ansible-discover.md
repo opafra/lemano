@@ -1,15 +1,15 @@
 # lemano ansible discover
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_discover.md).
+Runs [`lemano discover`](../../README.md) on the hosts of an Ansible
+inventory, reached with the inventory's own settings, with no target file
+to keep. It is what a timer runs between playbook runs when the targets
+were made by [recording the runs](../guides/recording-ansible-runs.md).
 
 ```text
 lemano ansible discover [-i INVENTORY]... [HOST]... [lemano discover flags]
 ```
 
-Runs [`lemano discover`](../../README.md) on the hosts of an Ansible
-inventory, reached with the inventory's own settings, with no target file
-to keep. It is what a timer runs between playbook runs when the targets
-were made by [recording the runs](../guides/recording-ansible-runs.md).
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_discover.md).
 
 ## What it does
 

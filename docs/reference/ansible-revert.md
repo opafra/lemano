@@ -1,15 +1,15 @@
 # lemano ansible revert
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_revert.md).
+Runs [`lemano revert`](revert.md) on one host of an Ansible inventory,
+reached with the inventory's own settings, with no target file to keep:
+the way to undo a change on a host whose target was made by
+[recording a playbook run](../guides/recording-ansible-runs.md).
 
 ```text
 lemano ansible revert [-i INVENTORY]... HOST --to SEQ [PATH]... [lemano revert flags]
 ```
 
-Runs [`lemano revert`](revert.md) on one host of an Ansible inventory,
-reached with the inventory's own settings, with no target file to keep:
-the way to undo a change on a host whose target was made by
-[recording a playbook run](../guides/recording-ansible-runs.md).
+The flags and examples of the command are also on its [generated page](cli/lemano_ansible_revert.md).
 
 It builds the host's target file as
 [`lemano ansible discover`](ansible-discover.md) does, in a private
