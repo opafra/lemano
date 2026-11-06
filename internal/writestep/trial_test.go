@@ -315,7 +315,7 @@ func TestTrialWithAtAndWithoutAnyTimer(t *testing.T) {
 		t.Fatalf("trial answer with at: %+v", a)
 	}
 	dir := filepath.Join(h.trialDir, testTrialID)
-	if h.read(h.log+".job") != "/bin/sh '"+dir+"/undo.sh'\n" || !strings.Contains(h.calls(), "args now + 2 minutes") {
+	if h.read(h.log+".job") != "/bin/sh '"+dir+"/undo.sh'\n" || !strings.Contains(h.calls(), "args now + 3 minutes") {
 		t.Errorf("at job %q, calls %q", h.read(h.log+".job"), h.calls())
 	}
 	if strings.TrimSpace(h.read(filepath.Join(dir, "atjob"))) != "7" {

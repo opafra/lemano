@@ -340,7 +340,11 @@ lemano_w_trial_prepare() {
 		fi
 		;;
 	at)
-		lt_minutes=$(((lt_secs + 59) / 60))
+		# at counts from the start of the current minute (it drops the
+		# seconds of "now"), so a job N minutes ahead can run up to a
+		# minute early: one more minute keeps it from running before
+		# SECONDS have passed.
+		lt_minutes=$(((lt_secs + 59) / 60 + 1))
 		if ! lt_out=$(printf '%s\n' "/bin/sh '$lt_dir/undo.sh'" | at now + "$lt_minutes" minutes 2>&1); then
 			lemano_w_trial_fail "$lt_id" "at could not queue the job"
 			return 1
