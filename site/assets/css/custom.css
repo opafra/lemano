@@ -130,16 +130,17 @@ body { font-feature-settings: "kern"; }
 
 /* Code blocks: what is typed and what a command prints sit in dark
    terminal blocks; files (YAML, JSON, INI, cron) in light ones. */
-.hextra-code-block pre {
+/* The block is the pre, which also carries the class chroma. */
+.hextra-code-block pre, .hextra-code-block pre.chroma {
   background: var(--lm-term) !important;
   border: 1px solid var(--lm-term-line) !important;
   border-radius: 8px !important;
   color: var(--lm-term-ink);
   font-weight: 400 !important;
 }
-.hextra-code-block pre code, .hextra-code-block .chroma { color: var(--lm-term-ink); background: transparent !important; }
+.hextra-code-block pre code { color: var(--lm-term-ink); background: transparent !important; }
 .hextra-code-block .chroma * { color: inherit !important; }
-.hextra-code-block .chroma :where(.c, .c1, .cm, .ch) { color: var(--lm-term-dim) !important; }
+.hextra-code-block .chroma :where(.c, .c1, .cm, .ch) { color: var(--lm-term-dim) !important; font-style: normal !important; }
 .hextra-code-block .chroma :where(.s, .s1, .s2) { color: var(--lm-term-add) !important; }
 .hextra-code-block .chroma .gp { color: var(--lm-yellow) !important; user-select: none; }
 .hextra-code-block:has(code[data-lang="yaml"], code[data-lang="json"], code[data-lang="ini"], code[data-lang="cron"], code[data-lang="toml"]) pre {
