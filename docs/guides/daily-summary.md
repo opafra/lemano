@@ -119,19 +119,31 @@ ExecStopPost=/usr/local/bin/lemano summary -o prometheus --out /var/lib/node_exp
 
 The folder must be writable by the `lemano` account and readable by
 node_exporter. The gauges are listed in the
-[summary reference](../reference/summary.md#prometheus). Two alert rules,
-one for a server whose pass is overdue and one for an open condition:
+[summary reference](../reference/summary.md#prometheus).
+
+The file is written after each pass, so its gauges stop moving when the
+passes stop: `lemano_pass_overdue` keeps the value of the last pass and
+cannot say that no pass ran since. The rules below alert on ages instead,
+which grow on their own: the age of the latest complete pass of each
+server, and the age of the file itself (node_exporter's
+`node_textfile_mtime_seconds`), which catches a timer that stopped for
+every server. Two hours suits the default interval of one hour; use about
+two intervals. A third rule alerts on an open condition:
 
 ```yaml
 groups:
   - name: lemano
     rules:
-      - alert: LemanoPassOverdue
-        expr: lemano_pass_overdue == 1
-        for: 2h
+      - alert: LemanoNoCompletePass
+        expr: time() - lemano_last_complete_pass_timestamp_seconds > 2 * 3600
         annotations:
-          summary: "No Lemano pass on {{ $labels.target }} since it was due"
+          summary: "No complete Lemano pass on {{ $labels.target }} for two hours"
           description: "Run lemano history {{ $labels.target }} --passes on the machine that runs Lemano."
+      - alert: LemanoSummaryStale
+        expr: time() - node_textfile_mtime_seconds{file=~".*/lemano\\.prom"} > 2 * 3600
+        annotations:
+          summary: "Lemano has not written its summary on {{ $labels.instance }} for two hours"
+          description: "The passes stopped: check the timer with systemctl list-timers lemano-discover.timer."
       - alert: LemanoCondition
         expr: lemano_condition == 1
         annotations:

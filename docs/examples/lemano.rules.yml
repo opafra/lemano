@@ -1,12 +1,16 @@
 groups:
   - name: lemano
     rules:
-      - alert: LemanoPassOverdue
-        expr: lemano_pass_overdue == 1
-        for: 2h
+      - alert: LemanoNoCompletePass
+        expr: time() - lemano_last_complete_pass_timestamp_seconds > 2 * 3600
         annotations:
-          summary: "No Lemano pass on {{ $labels.target }} since it was due"
+          summary: "No complete Lemano pass on {{ $labels.target }} for two hours"
           description: "Run lemano history {{ $labels.target }} --passes on the machine that runs Lemano."
+      - alert: LemanoSummaryStale
+        expr: time() - node_textfile_mtime_seconds{file=~".*/lemano\\.prom"} > 2 * 3600
+        annotations:
+          summary: "Lemano has not written its summary on {{ $labels.instance }} for two hours"
+          description: "The passes stopped: check the timer with systemctl list-timers lemano-discover.timer."
       - alert: LemanoCondition
         expr: lemano_condition == 1
         annotations:
