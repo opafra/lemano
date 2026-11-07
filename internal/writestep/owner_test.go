@@ -173,6 +173,99 @@ func TestWriteRefusedInAFolderAnotherUserCanChange(t *testing.T) {
 	}
 }
 
+// The group the group tests give folders: a number no system names.
+const folderGroup = 4242
+
+// groupFolder makes a folder below the test tree that its group,
+// folderGroup, may write to, owned by uid, and answers the account
+// lookups with a fake getent: passwd lists the accounts (nobody with the
+// primary group primary, daemon with its own), and folderGroup lists
+// members (names joined by commas).
+func (h *host) groupFolder(uid, primary int, members string) string {
+	h.t.Helper()
+	_ = h.userFolder()
+	dir := h.path("srv", "shared")
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // a test folder
+		h.t.Fatal(err)
+	}
+	if err := os.Chown(dir, uid, folderGroup); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o775); err != nil { //nolint:gosec // the case under test
+		h.t.Fatal(err)
+	}
+	passwd := "root:x:0:0:root:/root:/bin/sh\ndaemon:x:1:1:daemon:/:/bin/false\n" +
+		"nobody:x:65534:" + strconv.Itoa(primary) + ":nobody:/:/bin/false"
+	h.fake("getent", `case $1 in
+group)
+	[ "$2" = 4242 ] && { echo "shared:x:4242:$GROUP_MEMBERS"; exit 0; }
+	exit 2
+	;;
+passwd)
+	if [ $# -eq 1 ]; then printf '%s\n' "$PASSWD"; exit 0; fi
+	printf '%s\n' "$PASSWD" | awk -F: -v k="$2" '$1 == k || $3 == k { print; f = 1 } END { exit !f }'
+	exit
+	;;
+esac
+exit 2`)
+	h.env = append(h.env, "PASSWD="+passwd, "GROUP_MEMBERS="+members)
+	return dir
+}
+
+// In a folder its group may write to, every member of the group can
+// change the folder: an empty group leaves root, a single member is acted
+// as, and more than one member refuses the write. A listed member is
+// never shown writing: setpriv takes its groups from the system's own
+// group list, which the fake lookup does not change.
+func TestWriteInAFolderItsGroupCanChange(t *testing.T) {
+	nobody := strconv.Itoa(folderUser)
+	cases := []struct {
+		name    string
+		uid     int    // the folder's owner
+		primary int    // nobody's primary group
+		members string // the group's listed members
+		owner   string // the owner the write gives the file
+		want    string // "" for applied, else part of the refusal
+	}{
+		{"a group with no members leaves root", 0, folderUser, "", "0", ""},
+		{"a listed member never acts for root", 0, folderUser, "nobody", "0", "its owner would be someone else"},
+		{"a primary member counts", 0, folderGroup, "", "0", "its owner would be someone else"},
+		{"a primary member acts", 0, folderGroup, "", nobody, ""},
+		{"the owner as the single member", folderUser, folderGroup, "", nobody, ""},
+		{"two members", 0, folderUser, "nobody,daemon", "0", "a group of users can change"},
+		{"another member in a user folder", folderUser, folderUser, "daemon", nobody, "a group of users can change"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHost(t)
+			dir := h.groupFolder(tc.uid, tc.primary, tc.members)
+			p := filepath.Join(dir, "f.conf")
+			// The account acts with its primary group from the lookup.
+			group := tc.owner
+			if tc.owner == nobody && tc.primary == folderGroup {
+				group = strconv.Itoa(folderGroup)
+			}
+			res := h.apply("sh", h.request(Write{Path: p, Content: []byte("new\n"), Mode: "0644", Owner: tc.owner, Group: group, Expect: Absent}))
+			a := res.Answers[0]
+			if tc.want == "" {
+				if a.Status != Applied {
+					t.Fatalf("answer %+v, want applied", a)
+				}
+				if uid, _ := ownerOf(t, p); strconv.Itoa(uid) != tc.owner {
+					t.Errorf("owner %d, want %s", uid, tc.owner)
+				}
+				return
+			}
+			if a.Status != Failed || !strings.Contains(a.Reason, "refused") || !strings.Contains(a.Reason, tc.want) {
+				t.Errorf("answer %+v, want refused: %s", a, tc.want)
+			}
+			if _, err := os.Lstat(p); err == nil {
+				t.Error("the file was created")
+			}
+		})
+	}
+}
+
 // A file of root in a user's folder is never removed by root.
 func TestDeleteRefusedForAnotherUsersFileInAUserFolder(t *testing.T) {
 	h := newHost(t)

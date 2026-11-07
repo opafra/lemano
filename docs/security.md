@@ -317,22 +317,35 @@ Folders other users can change. A shell command cannot open a file
 without following a symbolic link, and a user who can change a folder
 can swap a file in it for a link at any moment, between any two
 commands. So Lemano never acts as root on a file inside a folder that an
-ordinary user can change, at any level from `/` down to the file: a
-folder whose owner is not root, or that its group or every user may
-write to. There, every command that opens the file, its temporary file
-or the trial's copy of it runs as that folder's owner (with `setpriv`),
-and a swapped link reaches only what that user could already read or
-change. The same rule holds when discovery reads a file's content. The
-write is refused, with a reason, when:
+ordinary user can change, at any level from `/` down to the file. The
+users who can change a folder are its owner, unless root, and, when its
+group may write to it, every member of that group other than root: the
+accounts whose primary group it is and the group's listed members. A
+group with no members adds no one: only programs installed by root with
+that group write there (the cron spool, written by the `crontab`
+program, is one), so root acts itself. Where one user alone can change
+the folders on the way, every command that opens the file, its
+temporary file or the trial's copy of it runs as that user (with
+`setpriv`), and a swapped link reaches only what that user could
+already read or change. The same rule holds when discovery reads a
+file's content or takes its hash. The write is refused, with a reason,
+when:
 
 - the file, or the owner the revert would give it, is another user's;
 - folders on the way belong to different users;
+- the group of a folder, which may write to it, has more than one
+  member;
 - a folder that every user may write to is not sticky (in a sticky one,
   such as `/tmp`, the owner of each entry counts too);
 - `setpriv` is not installed.
 
-A folder owned by root that its group may write to is acted on as root,
-its owner.
+Discovery reads neither the content nor the hash of a file in such a
+folder; the file is listed with the reason.
+
+Primary members of a group are found by listing the accounts (`getent
+passwd`). A directory service set up not to list all its accounts can
+hide some of them, and a folder its group may write to is then taken as
+changeable by fewer users than it is.
 
 Access control lists, extended attributes and file capabilities of the
 replaced file are not carried over, and the SELinux step has been run

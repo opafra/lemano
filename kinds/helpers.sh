@@ -162,6 +162,16 @@ lemano_with_timeout() {
 # others may write to (/tmp) leaves each entry to its owner, so the owner
 # of the next entry counts as well.
 #
+# The accounts that can change a folder are its owner unless root, and,
+# when its group may write, every member of that group other than root:
+# the accounts whose primary group it is and the group's listed members.
+# A group with no member adds no account: only programs installed by
+# root with that group (setgid) write there, such as the crontab program
+# in the cron spool, so root may act itself. Every account found on the
+# way must be the same one; otherwise no single account may act. A
+# directory service that does not list all its accounts may hide some
+# primary members.
+#
 # It sets lemano_fo_uid and lemano_fo_gid to the account to act as, or
 # both empty when root may act itself (only root can change any folder
 # on the way, or the script does not run as root and has no right to
@@ -185,6 +195,7 @@ lemano_folder_owner() {
 		return 1
 	fi
 	lemano_fo_users=
+	lemano_fo_groups_seen=
 	lemano_fo_sticky=
 	lemano_fo_p=
 	lemano_fo_rest=${lemano_fo_real#/}
@@ -217,6 +228,12 @@ lemano_folder_owner() {
 		2 | 3 | 6 | 7)
 			case $(printf '%s' "$lemano_fo_m" | cut -c1) in
 			1 | 3 | 5 | 7) lemano_fo_sticky=1 ;;
+			esac
+			# Where every user may write (sticky, such as /tmp), the
+			# group adds no one: the owner of each entry counts instead.
+			case $lemano_fo_o in
+			2 | 3 | 6 | 7) ;;
+			*) lemano_fo_group_members "$2" "$1" || return 1 ;;
 			esac
 			;;
 		esac
@@ -259,6 +276,41 @@ lemano_folder_owner() {
 	else
 		lemano_fo_as="setpriv --reuid=$lemano_fo_uid --regid=$lemano_fo_gid --clear-groups --"
 	fi
+	return 0
+}
+
+# lemano_fo_group_members GID OWNER: lemano_folder_owner's part for a
+# folder its group may write to. It adds the group's members other than
+# root, as uid:gid, to lemano_fo_users, and returns 1 with
+# lemano_fo_reason set when the members and the folder's owner (unless
+# root) are more than one account. The lookups run once
+# per group within a call, and never for a folder its group cannot
+# write to.
+# shellcheck disable=SC2034 # lemano_fo_reason is read by the caller
+lemano_fo_group_members() {
+	case " $lemano_fo_groups_seen " in
+	*" $1 "*) return 0 ;;
+	esac
+	lemano_fo_groups_seen="$lemano_fo_groups_seen $1"
+	lemano_fo_names=$(getent group "$1" 2>/dev/null </dev/null | cut -d: -f4)
+	lemano_fo_members=$(
+		getent passwd 2>/dev/null </dev/null | awk -F: -v g="$1" '$4 == g && $3 != 0 { print $3 ":" $4 }'
+		IFS=,
+		for lemano_fo_n in $lemano_fo_names; do
+			getent passwd "$lemano_fo_n" 2>/dev/null </dev/null | awk -F: '$3 != 0 { print $3 ":" $4; exit }'
+		done
+	)
+	lemano_fo_one=
+	[ "$2" = 0 ] || lemano_fo_one=$2
+	for lemano_fo_x in $lemano_fo_members; do
+		if [ -z "$lemano_fo_one" ]; then
+			lemano_fo_one=${lemano_fo_x%%:*}
+		elif [ "$lemano_fo_one" != "${lemano_fo_x%%:*}" ]; then
+			lemano_fo_reason="a folder a group of users can change"
+			return 1
+		fi
+		lemano_fo_users="$lemano_fo_users $lemano_fo_x"
+	done
 	return 0
 }
 
