@@ -18,10 +18,11 @@ import (
 // mapping as the import: each host's connection settings, and ansible://
 // references for its passwords that name the inventory sources and the
 // configuration file by absolute path, since the result is never written
-// beside them. inventories are the run's -i values; cwd is the folder the
-// run was started in.
-func RunInventory(ctx context.Context, inventories []string, limit, cwd, home string) (*Result, error) {
-	inv, err := Run(ctx, Query{Inventories: inventories, Limit: limit})
+// beside them. q holds the run's -i values, limit and vault options; cwd is
+// the folder the run was started in.
+func RunInventory(ctx context.Context, q Query, cwd, home string) (*Result, error) {
+	inventories := q.Inventories
+	inv, err := Run(ctx, q)
 	if err != nil {
 		return nil, err
 	}

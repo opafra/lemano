@@ -10,8 +10,12 @@ the inventory's own settings: the same as recording a playbook run does,
 with no target file to keep. With -i, the inventory is read as Ansible
 reads it (repeatable); without, Ansible's configured inventory is used.
 With HOST names, only those hosts are read; without, every host of the
-inventory. A host with no Lemano target gets one. Every other flag goes to
-lemano discover, whose output and exit code are this command's.
+inventory. A host with no Lemano target gets one. The vault options of
+ansible-playbook, --vault-id and --vault-password-file (repeatable), are
+given to every Ansible command that reads the inventory, so that a
+vaulted group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE works as for
+Ansible. Every other flag goes to lemano discover, whose output and exit
+code are this command's.
 
 A host key Lemano has not pinned is checked against your known_hosts
 files when they have the host. A host that neither has is refused (exit
@@ -31,6 +35,7 @@ lemano ansible discover [-i INVENTORY]... [HOST]... [lemano discover flags]
 lemano ansible discover -i inventories/prod/hosts.yml
 lemano ansible discover -i hosts.ini web1 web2
 lemano ansible discover -i hosts.ini --limit 'web:&eu' --detailed-exitcode
+lemano ansible discover -i hosts.ini --vault-password-file .vault-pass
 ```
 
 ## Exit codes

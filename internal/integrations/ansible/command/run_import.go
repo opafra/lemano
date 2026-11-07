@@ -20,8 +20,8 @@ func RunImport(ctx context.Context, req ImportRequest) (*ImportResponse, error) 
 	if req.Out == "" && req.Prune {
 		return nil, usagef("a preview writes nothing, so there is nothing to prune: give the file to write")
 	}
-	if req.FromJSON != "" && (len(req.Inventories) > 0 || req.Limit != "") {
-		return nil, usagef("a saved inventory is read as it is: give it without inventories and a limit")
+	if req.FromJSON != "" && (len(req.Inventories) > 0 || req.Limit != "" || len(req.VaultIDs)+len(req.VaultPasswordFiles) > 0) {
+		return nil, usagef("a saved inventory is read as it is: give it without inventories, a limit and vault options")
 	}
 	home, _ := os.UserHomeDir() // empty when unknown: ~ paths are then skipped, with a reason
 	cwd, err := os.Getwd()
@@ -29,7 +29,8 @@ func RunImport(ctx context.Context, req ImportRequest) (*ImportResponse, error) 
 		return nil, fmt.Errorf("find the current directory: %w", err)
 	}
 	rep, err := ansible.Import(ctx, ansible.ImportOptions{
-		Query:    ansible.Query{Inventories: req.Inventories, Limit: req.Limit},
+		Query: ansible.Query{Inventories: req.Inventories, Limit: req.Limit,
+			VaultIDs: req.VaultIDs, VaultPasswordFiles: req.VaultPasswordFiles},
 		FromJSON: req.FromJSON,
 		Out:      req.Out,
 		Prune:    req.Prune,

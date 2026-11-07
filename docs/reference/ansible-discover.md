@@ -51,6 +51,7 @@ command says where its key is.
 |---|---|
 | `-i`, `--inventory` | An inventory source, as Ansible takes it. Repeatable. |
 | `--limit` | An Ansible host pattern that selects the hosts. Only the long form: `-l` is lemano's label selector. |
+| `--vault-id`, `--vault-password-file` | Where the vault password is, as `ansible-playbook` takes them. Repeatable. Passed to every Ansible command this command starts, to read the inventory (a vaulted `group_vars` file, for example). Without them, `ANSIBLE_VAULT_PASSWORD_FILE` and `ansible.cfg` apply. They are not passed on to `lemano discover`. |
 | `-f` | Refused: the target files are built from the inventory. Run `lemano discover -f` for your own files. |
 | any other | Passed to `lemano discover`, for example `-o json`, `--detailed-exitcode`, `--parallel`. |
 

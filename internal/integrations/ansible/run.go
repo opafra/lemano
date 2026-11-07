@@ -38,6 +38,14 @@ type Query struct {
 	Inventories []string
 	// Limit is the --limit pattern; empty means every host.
 	Limit string
+	// VaultIDs are the --vault-id values and VaultPasswordFiles the
+	// --vault-password-file values, as ansible-playbook takes them: they
+	// decrypt the vaulted values of the inventory and its variable files.
+	// Without them, Ansible's own settings apply (ansible.cfg,
+	// ANSIBLE_VAULT_PASSWORD_FILE). The values are paths and labels, never
+	// a password.
+	VaultIDs           []string
+	VaultPasswordFiles []string
 }
 
 // Args returns the arguments ansible-inventory is started with. The values
@@ -57,6 +65,12 @@ func (q Query) selection() []string {
 	}
 	if q.Limit != "" {
 		args = append(args, "--limit="+q.Limit)
+	}
+	for _, id := range q.VaultIDs {
+		args = append(args, "--vault-id="+id)
+	}
+	for _, f := range q.VaultPasswordFiles {
+		args = append(args, "--vault-password-file="+f)
 	}
 	return args
 }

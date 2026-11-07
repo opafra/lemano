@@ -15,8 +15,9 @@ the connection variables of each host, templates rendered and vault values
 decrypted with your own settings (ansible.cfg, ANSIBLE_* variables, vault
 password files), without connecting to any host. So lemano has no inventory
 parser of its own, and no host is skipped for a template or a vault value.
--i and --limit are passed to Ansible as they are (without -i, Ansible's own
-default applies). Evaluating runs the lookups and filters your inventory
+-i, --limit, --vault-id and --vault-password-file are passed to Ansible as
+they are (without -i, Ansible's own default applies; without a vault option,
+ANSIBLE_VAULT_PASSWORD_FILE and ansible.cfg). Evaluating runs the lookups and filters your inventory
 contains, on this machine, as any use of it does. Settings Ansible applies
 to every host from its configuration (remote user, private key file, port,
 ssh_common_args and ssh_extra_args) are used when a host does not set them;
@@ -108,6 +109,8 @@ lemano ansible import --from-json inventory.json --out targets/all.yaml --prune
 | `--out` | string |  | write the targets to this file; an import rewrites it and never touches a file it did not generate (without it, print them) |
 | `-o`, `--output` | string |  | output format: json or yaml (default: a table for people) |
 | `--prune` |  |  | drop from the file the hosts that are gone from the inventory |
+| `--vault-id` | stringArray |  | the vault identity to use, as ansible-playbook --vault-id takes it (repeatable) |
+| `--vault-password-file` | stringArray |  | a file (or script) that gives the vault password, as ansible-playbook takes it (repeatable) |
 
 ## Exit codes
 

@@ -20,7 +20,8 @@ The flags and examples of the command are also on its [generated page](cli/leman
 |---|---|---|
 | `-i`, `--inventory` | Ansible's default | An inventory file, directory or host list, as `ansible-inventory -i` takes it. Repeatable. |
 | `--limit` | all hosts | An Ansible host pattern, as `ansible-inventory --limit` takes it. |
-| `--from-json` | | Read the output of `ansible-inventory --list` saved in this file, and run nothing. Not with `-i` or `--limit`. Templates and vault values in it are not resolved, and the Ansible configuration is not asked: run the import where Ansible is installed and copy the generated target file instead. |
+| `--vault-id`, `--vault-password-file` | | Where the vault password is, as `ansible-playbook` takes them (repeatable). Given to `ansible-inventory` and to `ansible`. Without them, `ANSIBLE_VAULT_PASSWORD_FILE` and `ansible.cfg` apply. Not with `--from-json`. |
+| `--from-json` | | Read the output of `ansible-inventory --list` saved in this file, and run nothing. Not with `-i`, `--limit` or the vault options. Templates and vault values in it are not resolved, and the Ansible configuration is not asked: run the import where Ansible is installed and copy the generated target file instead. |
 | `--out` | none: print | The file to write. It needs a value. Without it the targets go to standard output and nothing is written, read or checked on disk. |
 | `--prune` | off | Drop from the file the hosts that are gone from the inventory. Needs `--out`. |
 | `-o`, `--output` | a table | `json` or `yaml`: the report as an object (with the generated file in `content` for a preview). |

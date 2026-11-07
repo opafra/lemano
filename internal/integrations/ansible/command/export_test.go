@@ -56,7 +56,7 @@ func exportApp(f *exportFake, hosts ...string) (*app, *bytes.Buffer, *bytes.Buff
 	return &app{opts: Options{
 		Stdout: &out, Stderr: &errOut,
 		NewClient: func() (client.Interface, error) { return f, nil },
-		ReadInventory: func(context.Context, []string, string, string, string) (*ansible.Result, error) {
+		ReadInventory: func(context.Context, ansible.Query, string, string) (*ansible.Result, error) {
 			r := &ansible.Result{}
 			for _, h := range hosts {
 				r.Hosts = append(r.Hosts, ansible.Host{Name: h, Inventory: h, Address: "10.0.0.1"})
@@ -124,8 +124,24 @@ func TestExportRefusesAFolderInUse(t *testing.T) {
 	if err := a.runExport(t.Context(), exportFlags{output: outputTable}); exitCode(err) != ExitUsage {
 		t.Errorf("no --out gave %v, want a usage error", err)
 	}
-	if err := a.runExport(t.Context(), exportFlags{out: filepath.Join(dir, "new"), output: outputTable, vaultFile: "pw"}); exitCode(err) != ExitUsage {
-		t.Errorf("--vault-password-file without --with-secrets gave %v", err)
+}
+
+// The vault options decrypt the inventory the export reads; the password
+// file also encrypts the secrets with --with-secrets.
+func TestExportReadsTheInventoryWithTheVaultOptions(t *testing.T) {
+	a, _, _ := exportApp(&exportFake{}, "web1")
+	var got ansible.Query
+	read := a.opts.ReadInventory
+	a.opts.ReadInventory = func(ctx context.Context, q ansible.Query, cwd, home string) (*ansible.Result, error) {
+		got = q
+		return read(ctx, q, cwd, home)
+	}
+	f := exportFlags{out: filepath.Join(t.TempDir(), "project"), output: outputTable, vaultFile: "pw", vaultIDs: []string{"p@pw"}}
+	if err := a.runExport(t.Context(), f); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	if len(got.VaultPasswordFiles) != 1 || got.VaultPasswordFiles[0] != "pw" || len(got.VaultIDs) != 1 || got.VaultIDs[0] != "p@pw" {
+		t.Errorf("the inventory was read with %+v", got)
 	}
 }
 

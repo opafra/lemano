@@ -62,6 +62,12 @@ type RecordSource struct {
 	// Limit is an Ansible host pattern that limits the inventory's hosts,
 	// as ansible-inventory --limit takes it; empty means every host.
 	Limit string `json:"limit,omitempty"`
+	// VaultIDs and VaultPasswordFiles are the vault options the user gave
+	// the command, passed to every Ansible command it starts. A recorded
+	// run does not use them: Ansible runs there, and Lemano reads the
+	// inventory with the environment Ansible has.
+	VaultIDs           []string `json:"vaultIds,omitempty"`
+	VaultPasswordFiles []string `json:"vaultPasswordFiles,omitempty"`
 	// Targets is a folder of target files to use instead of the
 	// inventory.
 	Targets string `json:"targets,omitempty"`
@@ -77,6 +83,11 @@ type RecordSource struct {
 	// leave it off; the commands that read fresh turn it on unless given
 	// --accept-new-host-key.
 	RequireKnownKey bool `json:"-"`
+}
+
+// query returns what ansible-inventory is asked for the source.
+func (s RecordSource) query() ansible.Query {
+	return ansible.Query{Inventories: s.Inventories, Limit: s.Limit, VaultIDs: s.VaultIDs, VaultPasswordFiles: s.VaultPasswordFiles}
 }
 
 // RecordBeginRequest is what record begin reads on standard input.
@@ -649,7 +660,7 @@ func (a *app) planFromInventory(ctx context.Context, src RecordSource, hosts []s
 	if readInventory == nil {
 		readInventory = ansible.RunInventory
 	}
-	inv, err := readInventory(ctx, src.Inventories, src.Limit, cwd, home)
+	inv, err := readInventory(ctx, src.query(), cwd, home)
 	if err != nil {
 		return nil, nil, fmt.Errorf("read the run's inventory: %w", err)
 	}

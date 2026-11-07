@@ -12,6 +12,11 @@ type ImportRequest struct {
 	// Limit is an Ansible host pattern, as --limit takes it. Not with
 	// FromJSON.
 	Limit string `json:"limit,omitempty"`
+	// VaultIDs and VaultPasswordFiles are the --vault-id and
+	// --vault-password-file values, as ansible-playbook takes them: they
+	// decrypt the vaulted values of the inventory. Not with FromJSON.
+	VaultIDs           []string `json:"vaultIds,omitempty"`
+	VaultPasswordFiles []string `json:"vaultPasswordFiles,omitempty"`
 	// FromJSON is a file holding the output of ansible-inventory --list;
 	// when set, Ansible is not run, and a value that only Ansible can
 	// evaluate (a template, a vault-encrypted value) is not resolved.

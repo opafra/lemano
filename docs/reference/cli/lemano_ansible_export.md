@@ -68,7 +68,8 @@ lemano ansible export --out ansible-project -i hosts.ini --with-secrets --vault-
 | `--out` | string |  | the folder to write the project into: new or empty |
 | `-o`, `--output` | string |  | output format: json or yaml (default: a table for people) |
 | `--pin-versions` |  |  | pin each package to its installed version |
-| `--vault-password-file` | string |  | with --with-secrets, the file holding the vault password |
+| `--vault-id` | stringArray |  | the vault identity that decrypts the inventory, as ansible-playbook --vault-id takes it (repeatable) |
+| `--vault-password-file` | string |  | the file holding the vault password: it decrypts the inventory, and with --with-secrets encrypts the secrets written |
 | `--with-secrets` |  |  | write the content of files that may hold secrets as Ansible Vault values |
 
 ## Exit codes

@@ -16,6 +16,7 @@ func (a *app) importCommand() *cobra.Command {
 	var (
 		inventories []string
 		limit       string
+		vault       vaultFlags
 		fromJSON    string
 		out         string
 		prune       bool
@@ -34,8 +35,9 @@ the connection variables of each host, templates rendered and vault values
 decrypted with your own settings (ansible.cfg, ANSIBLE_* variables, vault
 password files), without connecting to any host. So lemano has no inventory
 parser of its own, and no host is skipped for a template or a vault value.
--i and --limit are passed to Ansible as they are (without -i, Ansible's own
-default applies). Evaluating runs the lookups and filters your inventory
+-i, --limit, --vault-id and --vault-password-file are passed to Ansible as
+they are (without -i, Ansible's own default applies; without a vault option,
+ANSIBLE_VAULT_PASSWORD_FILE and ansible.cfg). Evaluating runs the lookups and filters your inventory
 contains, on this machine, as any use of it does. Settings Ansible applies
 to every host from its configuration (remote user, private key file, port,
 ssh_common_args and ssh_extra_args) are used when a host does not set them;
@@ -109,18 +111,20 @@ are not a failure and do not change the exit code.`,
 			if err := checkOutput(output); err != nil {
 				return err
 			}
-			if fromJSON != "" && (len(inventories) > 0 || limit != "") {
-				return usagef("--from-json reads a saved inventory: give it without -i and --limit")
+			if fromJSON != "" && (len(inventories) > 0 || limit != "" || len(vault.ids)+len(vault.files) > 0) {
+				return usagef("--from-json reads a saved inventory: give it without -i, --limit and vault options")
 			}
 			if prune && out == "" {
 				return usagef("--prune drops hosts from the file given with --out; a preview writes nothing")
 			}
 			rep, err := a.opts.Import(cmd.Context(), ImportRequest{
-				Inventories: inventories,
-				Limit:       limit,
-				FromJSON:    fromJSON,
-				Out:         out,
-				Prune:       prune,
+				Inventories:        inventories,
+				Limit:              limit,
+				VaultIDs:           vault.ids,
+				VaultPasswordFiles: vault.files,
+				FromJSON:           fromJSON,
+				Out:                out,
+				Prune:              prune,
 			})
 			if err != nil {
 				return err
@@ -151,6 +155,7 @@ are not a failure and do not change the exit code.`,
 	f := cmd.Flags()
 	f.StringArrayVarP(&inventories, "inventory", "i", nil, "an inventory file, directory or host list, as ansible-inventory -i takes it (repeatable)")
 	f.StringVar(&limit, "limit", "", "only the hosts matching this Ansible pattern, as ansible-inventory --limit takes it")
+	vault.register(f)
 	f.StringVar(&fromJSON, "from-json", "", "read the output of ansible-inventory --list saved in this file; nothing is run, and templates and vault values stay unresolved")
 	f.StringVar(&out, "out", "", "write the targets to this file; an import rewrites it and never touches a file it did not generate (without it, print them)")
 	f.BoolVar(&prune, "prune", false, "drop from the file the hosts that are gone from the inventory")

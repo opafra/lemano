@@ -25,7 +25,7 @@ import (
 // exportFlags are the flags of lemano ansible export.
 type exportFlags struct {
 	out, limit, output, vaultFile string
-	inventories                   []string
+	inventories, vaultIDs         []string
 	all, pin, withSecrets         bool
 	noRefresh                     bool
 	acceptNewHostKey              bool
@@ -96,7 +96,8 @@ empty; 1 other errors.`,
 	cmd.Flags().BoolVar(&f.noRefresh, "no-refresh", false, "export each host's latest generation without reading the host first (nothing is then taken for part of the system image)")
 	cmd.Flags().BoolVar(&f.acceptNewHostKey, "accept-new-host-key", false, "pin the key of a host that has none pinned and is not in your known_hosts files (without it, such a host is refused)")
 	cmd.Flags().BoolVar(&f.withSecrets, "with-secrets", false, "write the content of files that may hold secrets as Ansible Vault values")
-	cmd.Flags().StringVar(&f.vaultFile, "vault-password-file", "", "with --with-secrets, the file holding the vault password")
+	cmd.Flags().StringVar(&f.vaultFile, "vault-password-file", "", "the file holding the vault password: it decrypts the inventory, and with --with-secrets encrypts the secrets written")
+	cmd.Flags().StringArrayVar(&f.vaultIDs, "vault-id", nil, "the vault identity that decrypts the inventory, as ansible-playbook --vault-id takes it (repeatable)")
 	addOutputFlag(cmd, &f.output)
 	return cmd
 }
@@ -167,9 +168,6 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 	if err := checkOutDir(f.out); err != nil {
 		return err
 	}
-	if f.vaultFile != "" && !f.withSecrets {
-		return usagef("--vault-password-file goes with --with-secrets")
-	}
 	opts := ansible.ExportOptions{All: f.all, PinVersions: f.pin}
 	if f.withSecrets {
 		pw, err := a.vaultPassword(f.vaultFile)
@@ -181,12 +179,18 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 	}
 
 	cwd, _ := os.Getwd()
+	src0 := RecordSource{Inventories: f.inventories, Cwd: cwd, Limit: f.limit, VaultIDs: f.vaultIDs}
+	if f.vaultFile != "" {
+		// The password file that encrypts the secrets decrypts the
+		// inventory too, as one project has one vault password.
+		src0.VaultPasswordFiles = []string{f.vaultFile}
+	}
 	home, _ := os.UserHomeDir()
 	readInventory := a.opts.ReadInventory
 	if readInventory == nil {
 		readInventory = ansible.RunInventory
 	}
-	inv, err := readInventory(ctx, f.inventories, f.limit, cwd, home)
+	inv, err := readInventory(ctx, src0.query(), cwd, home)
 	if err != nil {
 		return fmt.Errorf("read the inventory: %w", err)
 	}
@@ -199,7 +203,7 @@ func (a *app) runExport(ctx context.Context, f exportFlags) error {
 		for i, h := range inv.Hosts {
 			names[i] = h.Inventory
 		}
-		src := RecordSource{Inventories: f.inventories, Cwd: cwd, Limit: f.limit, LockWait: 450, RequireKnownKey: !f.acceptNewHostKey}
+		src := RecordSource{Inventories: f.inventories, Cwd: cwd, Limit: f.limit, VaultIDs: src0.VaultIDs, VaultPasswordFiles: src0.VaultPasswordFiles, LockWait: 450, RequireKnownKey: !f.acceptNewHostKey}
 		if resp, err := a.recordPass(ctx, RecordRun{}, src, "", names, nil, false); err != nil {
 			_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: the hosts could not be read first (%v): nothing is taken for part of the system image\n", err)
 		} else {

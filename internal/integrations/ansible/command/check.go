@@ -599,6 +599,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	}
 
 	src := RecordSource{Inventories: ca.inventories, Cwd: cwd, Limit: ca.limit, LockWait: 450, RequireKnownKey: !ca.acceptNewHostKey}
+	_, src.VaultIDs, src.VaultPasswordFiles = scanSettings(ca.extra)
 	var read map[string]RecordHostResult
 	if !ca.noRefresh && len(found.Hosts) > 0 {
 		resp, err := a.recordPass(ctx, RecordRun{}, src, "", found.Hosts, nil, false)

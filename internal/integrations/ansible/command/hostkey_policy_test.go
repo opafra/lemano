@@ -49,7 +49,7 @@ func (f *keyFake) GetObjects(context.Context, v1alpha1.ObjectsRequest) (*v1alpha
 func keyApp(f client.Interface) *app {
 	return &app{opts: Options{
 		NewClient: func() (client.Interface, error) { return f, nil },
-		ReadInventory: func(context.Context, []string, string, string, string) (*ansible.Result, error) {
+		ReadInventory: func(context.Context, ansible.Query, string, string) (*ansible.Result, error) {
 			return &ansible.Result{Hosts: []ansible.Host{{Name: "web", Inventory: "web"}}}, nil
 		},
 	}}

@@ -17,7 +17,8 @@ It builds the host's target file as
 [`lemano ansible discover`](ansible-discover.md) does, in a private
 temporary folder removed afterwards, then runs
 `lemano target end-trial -f FOLDER HOST` from the folder of this program,
-with your standard streams. Every flag but `-i` goes to it, and its
+with your standard streams. Every flag but `-i`, `--vault-id` and `--vault-password-file` (the
+vault options, used to read the inventory) goes to it, and its
 output and exit code are this command's. `HOST` is the host's inventory
 name. `-f` and `--limit` are refused.
 

@@ -27,6 +27,10 @@ when the `lemano.lemano.record` callback plugin is enabled (see
    run). Includes with a literal name are followed. When there are any,
    it names each one with its file and line, runs nothing and exits 2,
    unless `--allow-unsafe-tasks` is given.
+   `--vault-id` and `--vault-password-file` are given to the scan, to the
+   reading of the inventory and to `ansible-playbook`, so that all of
+   them read the same vaulted files; `ANSIBLE_VAULT_PASSWORD_FILE` works
+   as it does for `ansible-playbook`.
 2. Takes one pass on each host of the plays, after `--limit`, reached with
    the inventory's own settings, as
    [`lemano ansible discover`](ansible-discover.md) does. `--no-refresh`

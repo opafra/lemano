@@ -34,6 +34,10 @@ type wrapArgs struct {
 	// --limit pattern.
 	inventories []string
 	limit       string
+	// vaultIDs and vaultFiles are the --vault-id and --vault-password-file
+	// values: Lemano reads the inventory with them, and lemano discover
+	// and revert never see them.
+	vaultIDs, vaultFiles []string
 	// names are the positional arguments, and flags everything else, in
 	// their order.
 	names, flags []string
@@ -71,6 +75,19 @@ func splitWrapArgs(args []string, extra ...string) (wrapArgs, error) {
 				value = args[i] //nolint:gosec // G602: i+1 < len(args) is checked above
 			}
 			w.limit = value
+		case name == "--vault-id" || name == "--vault-password-file" || name == "--vault-pass-file":
+			if !hasValue {
+				if i+1 >= len(args) {
+					return w, usagef("%s needs a value", name)
+				}
+				i++
+				value = args[i] //nolint:gosec // G602: i+1 < len(args) is checked above
+			}
+			if name == "--vault-id" {
+				w.vaultIDs = append(w.vaultIDs, value)
+			} else {
+				w.vaultFiles = append(w.vaultFiles, value)
+			}
 		case strings.HasPrefix(a, "-i") && !strings.HasPrefix(a, "--"):
 			w.inventories = append(w.inventories, a[2:])
 		case name == "-f" || name == "--filename" || strings.HasPrefix(a, "-f") && !strings.HasPrefix(a, "--"):
@@ -95,14 +112,19 @@ func (a *app) wrapCommands() []*cobra.Command {
 		Short: "Run lemano discover on the hosts of an Ansible inventory",
 		Example: `  lemano ansible discover -i inventories/prod/hosts.yml
   lemano ansible discover -i hosts.ini web1 web2
-  lemano ansible discover -i hosts.ini --limit 'web:&eu' --detailed-exitcode`,
+  lemano ansible discover -i hosts.ini --limit 'web:&eu' --detailed-exitcode
+  lemano ansible discover -i hosts.ini --vault-password-file .vault-pass`,
 		Long: `Run lemano discover on the hosts of an Ansible inventory, reached with
 the inventory's own settings: the same as recording a playbook run does,
 with no target file to keep. With -i, the inventory is read as Ansible
 reads it (repeatable); without, Ansible's configured inventory is used.
 With HOST names, only those hosts are read; without, every host of the
-inventory. A host with no Lemano target gets one. Every other flag goes to
-lemano discover, whose output and exit code are this command's.
+inventory. A host with no Lemano target gets one. The vault options of
+ansible-playbook, --vault-id and --vault-password-file (repeatable), are
+given to every Ansible command that reads the inventory, so that a
+vaulted group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE works as for
+Ansible. Every other flag goes to lemano discover, whose output and exit
+code are this command's.
 
 A host key Lemano has not pinned is checked against your known_hosts
 files when they have the host. A host that neither has is refused (exit
@@ -120,8 +142,9 @@ code 4, with its fingerprint): check the fingerprint, then give
   lemano ansible revert -i hosts.ini web1 --to 12 /etc/nginx/nginx.conf
   lemano ansible revert -i hosts.ini web1 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial`,
 		Long: `Run lemano revert on a host of an Ansible inventory, reached with the
-inventory's own settings, with no target file to keep. Every flag but -i
-goes to lemano revert: its preview, its question, its trial, its output
+inventory's own settings, with no target file to keep. --vault-id and
+--vault-password-file are given to the Ansible commands that read the
+inventory. Every other flag but -i goes to lemano revert: its preview, its question, its trial, its output
 and its exit code are this command's.`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -191,7 +214,7 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 		_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: created your Lemano store (%s) and its key (%s). Back up the key: without it this history cannot be read.\n", made.Store, made.Key)
 	}
 	cwd, _ := os.Getwd()
-	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd, Limit: w.limit}, hosts, list.Items)
+	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd, Limit: w.limit, VaultIDs: w.vaultIDs, VaultPasswordFiles: w.vaultFiles}, hosts, list.Items)
 	_ = c.Close()
 	if err != nil {
 		return err

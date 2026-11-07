@@ -18,7 +18,7 @@ The flags and examples of the command are also on its [generated page](cli/leman
 
 The hosts are the inventory's, as Ansible reads it (`-i`, repeatable;
 without, Ansible's configured inventory), narrowed by `--limit` as
-`ansible-playbook --limit` takes it. Each host's latest generation is
+`ansible-playbook --limit` takes it. `--vault-id` and `--vault-password-file` (repeatable) decrypt a vaulted inventory; `--vault-password-file` also encrypts the secrets with `--with-secrets`. Each host's latest generation is
 used: read the hosts first with [`lemano ansible discover`](ansible-discover.md).
 A host with no target is named on standard error and left out (exit 7).
 

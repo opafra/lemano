@@ -41,7 +41,8 @@ func wrapApp(t *testing.T, limit *string, core *[]string) *app {
 	return &app{opts: Options{
 		Stderr:    &bytes.Buffer{},
 		NewClient: func() (client.Interface, error) { return &recordFake{}, nil },
-		ReadInventory: func(_ context.Context, _ []string, l, _, _ string) (*ansible.Result, error) {
+		ReadInventory: func(_ context.Context, q ansible.Query, _, _ string) (*ansible.Result, error) {
+			l := q.Limit
 			*limit = l
 			return &ansible.Result{Hosts: []ansible.Host{{Name: "web1", Inventory: "web1"}, {Name: "web2", Inventory: "web2"}}}, nil
 		},
@@ -103,7 +104,8 @@ func TestWrappedDiscoverRunsTheCore(t *testing.T) {
 	a := &app{opts: Options{
 		Stderr:    &stderr,
 		NewClient: func() (client.Interface, error) { return &recordFake{}, nil },
-		ReadInventory: func(_ context.Context, invs []string, _, _, _ string) (*ansible.Result, error) {
+		ReadInventory: func(_ context.Context, q ansible.Query, _, _ string) (*ansible.Result, error) {
+			invs := q.Inventories
 			if !slices.Equal(invs, []string{"hosts.yml"}) {
 				t.Errorf("inventories %v", invs)
 			}

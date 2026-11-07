@@ -131,9 +131,64 @@ func TestAnsibleCheckVaultedTasks(t *testing.T) {
 		if bare.Code == 0 {
 			t.Errorf("lemano ansible check %s with no vault password succeeded:\n%s", f, bare.output())
 		}
+		if !strings.Contains(bare.Stderr, "vault-encrypted and no vault password was given: pass --vault-password-file or --vault-id") {
+			t.Errorf("the refusal of %s does not say a vault password is missing:\n%s", f, bare.output())
+		}
 	}
 
 	s := secrets{"the vaulted variable": vaultTestValue, "a literal of the vaulted file": vaultTestLiteral, "the vault password": vaultTestPassword}
+	e.scanOutput(s)
+	e.scanFiles(s, []string{e.keyPath(), pw}, filepath.Dir(e.home))
+}
+
+// A vaulted group_vars file holds the connection settings of a host: the
+// commands that read the inventory decrypt it with the vault options given,
+// and fail without them.
+func TestAnsibleDiscoverVaultedGroupVars(t *testing.T) {
+	t.Parallel()
+	requirePlaybook(t)
+	lab := newRevertLab(t)
+	leaseExclusive(t, hostRevertFresh)
+	h := lab.host(t, hostRevertFresh, nil)
+
+	e := newEnv(t)
+	key := credentialPath(t, h.target.Credential)
+	w := newRecordWorld(t, e, fmt.Sprintf("all:\n  hosts:\n    rec:\n      ansible_host: %s\n", h.target.Host))
+	w.write("vault-pass", vaultTestPassword+"\n")
+	pw := filepath.Join(w.dir, "vault-pass")
+	gv := filepath.Join(w.dir, "group_vars", "all.yml")
+	if err := os.MkdirAll(filepath.Dir(gv), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(gv, []byte("ansible_user: lemano\nansible_ssh_private_key_file: "+key+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w.run(nil, 0, "ansible-vault", "encrypt", "--vault-password-file", pw, gv)
+	if !strings.HasPrefix(readFile(t, gv), "$ANSIBLE_VAULT;") {
+		t.Fatal("group_vars/all.yml is not encrypted")
+	}
+	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
+	e.setenv("ANSIBLE_NOCOLOR", "1")
+	inv := filepath.Join(w.dir, "hosts.yml")
+
+	// The vault password file goes to every command that reads the
+	// inventory: ansible-inventory and the evaluation.
+	ok := e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv, "--vault-password-file", pw, "rec")
+	t.Logf("lemano ansible discover --vault-password-file:\n%s", ok.output())
+	// The same through --vault-id.
+	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv, "--vault-id", "default@"+pw, "rec")
+	// The import reads the inventory too.
+	imp := e.expect(0, "ansible", "import", "-i", inv, "--vault-password-file", pw)
+	if !strings.Contains(imp.Stdout, h.target.Host) {
+		t.Errorf("the import did not use the decrypted settings:\n%s", imp.Stdout)
+	}
+
+	// Without it no host can be read, and no output holds the password.
+	bare := e.run("ansible", "discover", "--accept-new-host-key", "-i", inv, "rec")
+	if bare.Code == 0 {
+		t.Errorf("lemano ansible discover with no vault password succeeded:\n%s", bare.output())
+	}
+	s := secrets{"the vault password": vaultTestPassword}
 	e.scanOutput(s)
 	e.scanFiles(s, []string{e.keyPath(), pw}, filepath.Dir(e.home))
 }
