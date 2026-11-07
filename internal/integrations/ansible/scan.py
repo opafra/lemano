@@ -136,6 +136,9 @@ def main():
 
     for pb_path in req.get("playbooks") or []:
         pb = Playbook.load(pb_path, variable_manager=variables, loader=loader)
+        # Roles named by an include are found beside the playbook, as in
+        # a run, wherever the scan itself is started from.
+        loader.set_basedir(os.path.dirname(os.path.abspath(pb_path)))
         for play in pb.get_plays():
             every = []
             pattern = play.hosts
