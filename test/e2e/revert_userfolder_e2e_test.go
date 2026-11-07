@@ -48,18 +48,37 @@ func TestRevertCLIUserFolder(t *testing.T) {
 	}
 
 	// A root-owned file in the user's folder: the user could swap it for a
-	// link while root reads or writes, so its content is read as that user
-	// (who cannot: the pass is partial) and the write is refused.
-	write(one, "root:root")
+	// link while root reads or writes, so its hash and content are read as
+	// that user, who cannot: the pass is partial, and the revert leaves
+	// the file alone, its live state unknown.
+	notReverted := func(to int64) {
+		t.Helper()
+		r.e.discover(7, r.name)
+		out := r.revert(0, to, keys, "--no-trial", "--auto-approve")
+		if !strings.Contains(out.Stdout, keys+": not reverted") {
+			t.Errorf("the output does not say the file was not reverted:\n%s", out.Stdout)
+		}
+		if got := h.content(keys); got != two {
+			t.Errorf("the file was written: %q", got)
+		}
+		h.noLeftovers(dir)
+	}
+	write(one, user+":"+user)
 	n := r.discover()
 	write(two, "root:root")
-	r.e.discover(7, r.name)
-	out := r.revert(7, n, keys, "--no-trial", "--auto-approve")
-	if !strings.Contains(out.Stdout, "refused") {
-		t.Errorf("the output does not say the write was refused:\n%s", out.Stdout)
-	}
-	if got := h.content(keys); got != two {
-		t.Errorf("the refused file was written: %q", got)
-	}
-	h.noLeftovers(dir)
+	notReverted(n)
+
+	// The user's folder made writable by a group with another member: two
+	// accounts can change it, so no single account may act: the file is
+	// neither read nor written.
+	const other = "lemanorevw"
+	const group = "lemanorevg"
+	h.cleanup("userdel " + other + " 2>/dev/null || true; groupdel " + group + " 2>/dev/null || true")
+	write(one, user+":"+user)
+	g := r.discover()
+	write(two, user+":"+user)
+	h.root("groupadd " + group + " && useradd -M -s /usr/sbin/nologin -G " + group + " " + other +
+		" && chgrp " + group + " " + dir + " && chmod 0770 " + dir)
+	notReverted(g)
+	h.root("chgrp " + user + " " + dir + " && chmod 0700 " + dir + " && userdel " + other + " && groupdel " + group)
 }

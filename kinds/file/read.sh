@@ -60,6 +60,8 @@ lemano_need find sha256sum || exit 0
 root=${LEMANO_ROOT:-}
 nl='
 '
+as_root=0
+[ "$(id -u)" != 0 ] || as_root=1
 step_time=${LEMANO_COMMAND_TIMEOUT:-60}
 # The package manager's full check reads every file of every package: it
 # has the time LEMANO_PACKAGE_CHECK_TIME gives it (seconds), its own
@@ -631,11 +633,189 @@ walk() {
 			-type d -printf 'S\t-\td\t%u\t%g\t%m\t0\t%T@\t%A@\t%p\n' -o \
 			-type l -printf 'S\t-\tl\t%u\t%g\t%m\t0\t%T@\t%A@\t%p\n' -printf 'T\t%l\n' \
 			2>/dev/null || :
-	else
+	elif [ "$as_root" != 1 ]; then
 		find "$w_start" -maxdepth "$w_depth" \( "$@" \) -prune -o -name "*$nl*" -prune -o \
 			-type d ! \( -readable -executable \) -prune -o \
 			-type f -readable -exec sha256sum -- {} + 2>/dev/null || :
+	else
+		# Root hashes the files whose folders only root can change. A
+		# folder an ordinary user may change (not root's, or its group or
+		# others may write to it) is left out of this walk: there the user
+		# could swap a file for a link between find and sha256sum's open,
+		# so it is hashed by hash_open, as lemano_folder_owner decides. The
+		# folders above the start are checked first, in one command.
+		w_up=
+		w_p=${w_start%/*}
+		while [ -n "$w_p" ]; do
+			w_up="$w_up$nl$w_p"
+			w_p=${w_p%/*}
+		done
+		w_open=$(
+			set -f
+			IFS=$nl
+			# shellcheck disable=SC2086 # one folder per line
+			find / $w_up -maxdepth 0 \( ! -uid 0 -o -perm /022 \) -print 2>/dev/null
+		) || w_open=
+		if [ -n "$w_open" ]; then
+			if [ -d "$w_start" ] && [ ! -h "$w_start" ]; then
+				[ "$w_depth" = 0 ] || hash_open "$w_start" "$w_depth" "$@"
+			else
+				hash_folder "$w_start" "$w_start" 0
+			fi
+			return 0
+		fi
+		w_out=$(find "$w_start" -maxdepth "$w_depth" \( "$@" \) -prune -o -name "*$nl*" -prune -o \
+			-type d ! \( -readable -executable \) -prune -o \
+			-type d \( ! -uid 0 -o -perm /022 \) -exec printf 'P\t%s\n' {} \; -prune -o \
+			-type f -readable -exec sha256sum -- {} + 2>/dev/null) || :
+		case $w_out in
+		*"P	"*)
+			printf '%s\n' "$w_out" | grep -v '^P	' || :
+			set -f
+			IFS=$nl
+			for w_p in $(printf '%s\n' "$w_out" | sed -n 's/^P	//p'); do
+				IFS=$saved_ifs
+				hash_open "$w_p" "$w_depth" "$@"
+				IFS=$nl
+			done
+			IFS=$saved_ifs
+			set +f
+			;;
+		*) [ -z "$w_out" ] || printf '%s\n' "$w_out" ;;
+		esac
 	fi
+}
+
+# hash_open DIR DEPTH PRUNE...: hashes the files under DIR, a folder an
+# ordinary user may change, leaving out what PRUNE matches (DEPTH 0: none,
+# DIR's own files being below it). Each folder of the queue, DIR first,
+# is walked whole by hash_tree, which hands back the subfolders that need
+# a decision of their own; those join the queue.
+hash_open() {
+	ho_queue=$1
+	[ "$2" != 0 ] || return 0
+	shift 2
+	while [ -n "$ho_queue" ]; do
+		ho_p=${ho_queue%%"$nl"*}
+		case $ho_queue in
+		*"$nl"*) ho_queue=${ho_queue#*"$nl"} ;;
+		*) ho_queue= ;;
+		esac
+		ho_out=$(hash_tree "$ho_p" "$@") || :
+		case $ho_out in
+		*"P	"*)
+			printf '%s\n' "$ho_out" | grep -v '^P	' || :
+			ho_more=$(printf '%s\n' "$ho_out" | sed -n 's/^P	//p')
+			ho_queue=$ho_queue${ho_queue:+$nl}$ho_more
+			;;
+		*) [ -z "$ho_out" ] || printf '%s\n' "$ho_out" ;;
+		esac
+	done
+}
+
+# hash_tree DIR PRUNE...: one decision for DIR (lemano_folder_owner on
+# its files), then one walk of its whole subtree as the account decided,
+# hashing every file that account can read. The walk leaves out, as
+# "P path" records, only the subfolders that could change the decision:
+# owned by neither root nor that account, writable by others, sticky and
+# writable by its group, or writable by a group not known to hold that
+# account alone. A root folder inside the account's folder stays in the
+# walk: the account can rename it anyway, and reading as the account
+# gives nothing beyond its own rights. In a sticky folder that its group
+# or others may write to, each file's owner may rename that file, so
+# each file gets its own decision (hash_folder) and each subfolder its
+# own walk.
+hash_tree() {
+	ht_p=$1
+	shift
+	if [ -n "$(find "$ht_p" -maxdepth 0 -perm -1000 -perm /022 2>/dev/null)" ]; then
+		ht_files=$(find "$ht_p" -mindepth 1 -maxdepth 1 \( "$@" \) -prune -o -name "*$nl*" -prune -o \
+			-type f -print 2>/dev/null) || :
+		set -f
+		IFS=$nl
+		for ht_x in $ht_files; do
+			IFS=$saved_ifs
+			hash_folder "$ht_x" "$ht_x" 0
+			IFS=$nl
+		done
+		IFS=$saved_ifs
+		set +f
+		find "$ht_p" -mindepth 1 -maxdepth 1 \( "$@" \) -prune -o -name "*$nl*" -prune -o \
+			-type d ! \( -readable -executable \) -prune -o -type d -printf 'P\t%p\n' 2>/dev/null || :
+		return 0
+	fi
+	if ! lemano_folder_owner "$ht_p/."; then
+		printf 'R\t%s\t%s\n' "$lemano_fo_reason" "$ht_p"
+		return 0
+	fi
+	# The groups whose members are known to be the account alone, or no
+	# one: the folder's own group when it may write (the decision checked
+	# it), and the account's primary group.
+	ht_safe=
+	if [ -n "$(find "$ht_p" -maxdepth 0 -perm /020 2>/dev/null)" ]; then
+		ht_safe=$(stat -c '%g' -- "$ht_p" 2>/dev/null) || ht_safe=
+	fi
+	if [ -z "$lemano_fo_uid" ]; then
+		[ "$(readlink -f -- "$ht_p" 2>/dev/null)" = "$ht_p" ] || return 0
+		ht_as=
+		ht_owner="! -uid 0"
+	else
+		printf 'A\t%s\n' "$ht_p"
+		ht_as=$lemano_fo_as
+		ht_uid=$lemano_fo_uid
+		ht_owner="! -uid 0 ! -uid $ht_uid"
+		ht_gid=$lemano_fo_gid
+		# shellcheck disable=SC2034 # read by lemano_fo_group_members
+		lemano_fo_users=
+		# shellcheck disable=SC2034 # read by lemano_fo_group_members
+		lemano_fo_groups_seen=
+		if [ "$ht_gid" != "$ht_safe" ] && lemano_fo_group_members "$ht_gid" "$ht_uid"; then
+			ht_safe="$ht_safe $ht_gid"
+		fi
+	fi
+	ht_gids=
+	for ht_g in $ht_safe; do
+		ht_gids="$ht_gids ! -gid $ht_g"
+	done
+	# find starts from /: it fails when the account cannot enter the
+	# folder the step runs in (the login user's home, often 0700).
+	# shellcheck disable=SC2086 # the words that run a command as the account, and plain tests
+	(cd / && $ht_as find "$ht_p" -mindepth 1 \( "$@" \) -prune -o -name "*$nl*" -prune -o \
+		-type d ! \( -readable -executable \) -prune -o \
+		-type d \( $ht_owner -o -perm /002 -o -perm -1000 -perm /020 -o -perm /020 $ht_gids \) \
+		-exec printf 'P\t%s\n' {} \; -prune -o \
+		-type f -readable -exec sha256sum -- {} + 2>/dev/null </dev/null) || :
+}
+
+# hash_folder PATH START DEPTH PRUNE...: hashes START (DEPTH 0, a file)
+# or the files directly in the folder START (DEPTH 1), as the account
+# lemano_folder_owner names for PATH (START, or "START/." for a folder's
+# files). Root acts itself only when the folder's resolved path is the
+# one walked: otherwise a folder on the way was swapped for a link since
+# the walk. A refused START prints "R reason START", and one read as
+# another account "A START", so that its files are reported with a
+# reason.
+hash_folder() {
+	hf_path=$1
+	hf_start=$2
+	hf_depth=$3
+	shift 3
+	[ $# -gt 0 ] || set -- -false
+	if ! lemano_folder_owner "$hf_path"; then
+		printf 'R\t%s\t%s\n' "$lemano_fo_reason" "$hf_start"
+		return 0
+	fi
+	if [ -z "$lemano_fo_uid" ]; then
+		[ "$(readlink -f -- "${hf_path%/*}" 2>/dev/null)" = "${hf_path%/*}" ] || return 0
+		hf_as=
+	else
+		printf 'A\t%s\n' "$hf_start"
+		hf_as=$lemano_fo_as
+	fi
+	# find starts from / (hash_tree says why).
+	# shellcheck disable=SC2086 # the words that run a command as the account
+	(cd / && $hf_as find "$hf_start" -mindepth "$hf_depth" -maxdepth "$hf_depth" \( "$@" \) -prune -o -name "*$nl*" -prune -o \
+		-type f -readable -exec sha256sum -- {} + 2>/dev/null </dev/null) || :
 }
 
 # scan MODE: walks every place, then each changed file outside them.
@@ -666,8 +846,9 @@ scan() {
 
 inventory=$(scan stat)
 # sha256sum writes "\" before the line of a name holding a backslash or a
-# line break, and escapes them in the name.
-hashes=$(scan hash | awk '{
+# line break, and escapes them in the name. The R and A records of
+# hash_folder pass as they are.
+hashes=$(scan hash | awk '/^[RA]\t/ { print; next } {
 	esc = (substr($0, 1, 1) == "\\")
 	line = esc ? substr($0, 2) : $0
 	h = substr(line, 1, 64)
@@ -749,6 +930,18 @@ fi
 		for (i = 0; i < n; i++) s = substr(s, index(s, "\t") + 1)
 		return s
 	}
+	# walked_by: for a file without a hash, the nearest of the file and its
+	# folders that was refused (the reason) or walked as another account
+	# ("A"), or "" when neither.
+	function walked_by(path,   d) {
+		d = path
+		while (d != "") {
+			if (d in refused) return refused[d]
+			if (d in asuser) return "A"
+			if (!sub(/\/[^\/]*$/, "", d)) break
+		}
+		return ""
+	}
 	function under_closed(path,   d) {
 		d = path
 		while (sub(/\/[^\/]*$/, "", d) && d != "")
@@ -794,6 +987,8 @@ fi
 		next
 	}
 	$1 == "H" { hash[substr(after($0, 2), length(root) + 1)] = $2; next }
+	$1 == "R" { refused[substr(after($0, 2), length(root) + 1)] = $2; next }
+	$1 == "A" { asuser[substr(after($0, 1), length(root) + 1)] = 1; next }
 	$1 == "N" { newline_names++; next }
 	$1 == "T" { if (last != "") lemano_o("File", last, "target", after($0, 1)); last = ""; next }
 	$1 == "S" {
@@ -815,8 +1010,11 @@ fi
 		if (adapter != "none" && !(p in owner) && (p in image)) lemano_o("File", p, "beforeFirstBoot", "true")
 		if (type == "file") {
 			lemano_o("File", p, "size", $7)
+			why = (p in hash) ? "" : walked_by(p)
 			if (p in hash) lemano_o("File", p, "sha256", hash[p])
+			else if (why != "" && why != "A") lemano_e("File", p, "not read: " why)
 			else if ($2 == "u") lemano_e("File", p, "permission denied")
+			else if (why == "A") lemano_e("File", p, "not read: the user who can change its folder cannot read it")
 			else lemano_e("File", p, "the content could not be read")
 		}
 		if (type == "dir" && $2 == "D") {
