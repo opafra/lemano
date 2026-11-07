@@ -138,6 +138,7 @@ services:
   #   revert-lockout       the one host whose sshd a test locks itself out of
   #   revert-fresh         a clean host an exported Ansible project is applied to
   #                        (RHEL family: its image has the Python Ansible needs)
+  #   revert-at            Debian with at and atd (a trial undone by an at job)
   revert-debian:
     <<: *lab-host
     hostname: revert-debian
@@ -175,6 +176,18 @@ services:
     <<: *lab-host
     hostname: revert-fresh
     image: lemano-lab/rocky-9:dev
+
+  # Debian with at and atd installed, for the trial that a host undoes with
+  # an at job when systemd-run is not there.
+  revert-at:
+    <<: *lab-host
+    hostname: revert-at
+    image: lemano-lab/debian-12-at:dev
+    build:
+      context: ./images
+      dockerfile: debian-12/Dockerfile
+      args:
+        LEMANO_EXTRA_PACKAGES: at
 
   # A server and a new machine for an export applied as a user would: the
   # source moves its SSH port behind ufw, on OpenSSH under socket activation.

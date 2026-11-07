@@ -28,6 +28,15 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends procps nftables cron \
     && rm -rf /var/lib/apt/lists/*
 
+# Build argument: more packages, for the hosts that need them. The lab has
+# no route to the outside, so they are installed when the image is built.
+ARG LEMANO_EXTRA_PACKAGES=""
+RUN if [ -n "$LEMANO_EXTRA_PACKAGES" ]; then \
+        apt-get update \
+        && apt-get install --yes --no-install-recommends $LEMANO_EXTRA_PACKAGES \
+        && rm -rf /var/lib/apt/lists/*; \
+    fi
+
 COPY common/ /tmp/lab/
 RUN sh /tmp/lab/setup.sh "$LEMANO_SUDO" && rm -rf /tmp/lab
 

@@ -32,6 +32,13 @@ const revertQuestionPrompt = "Enter a value: "
 // Stdout. The run fails if the binary ends before every answer was
 // typed, or still waits for one when answers are used up.
 func (e *env) terminal(answers []string, args ...string) result {
+	return e.terminalHold(nil, answers, args...)
+}
+
+// terminalHold is terminal with hold, when it is not nil, called with the
+// index of the answer just before that answer is typed: a test that waits
+// before it answers (a trial that runs out first) does so there.
+func (e *env) terminalHold(hold func(answer int), answers []string, args ...string) result {
 	e.t.Helper()
 	script, err := exec.LookPath("script")
 	if err != nil {
@@ -75,6 +82,9 @@ wait:
 		// The next answer is typed when its question is on the screen,
 		// not after a delay.
 		if next < len(answers) && strings.Count(out.String(), revertQuestionPrompt) > next {
+			if hold != nil {
+				hold(next)
+			}
 			if _, err := io.WriteString(in, answers[next]+"\n"); err != nil {
 				e.t.Fatalf("type %q: %v", answers[next], err)
 			}

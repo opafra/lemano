@@ -63,6 +63,7 @@ const (
 	hostRevertPassword = "revert-password"
 	hostRevertLockout  = "revert-lockout"
 	hostRevertFresh    = "revert-fresh"
+	hostRevertAt       = "revert-at"
 	hostExportSource   = "revert-export-source"
 	hostExportFresh    = "revert-export-fresh"
 )
