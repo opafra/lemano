@@ -89,6 +89,7 @@ site-serve: ## Serve the website at http://localhost:1313 and rebuild it on ever
 test-collection: ## Run the unit tests of the Ansible collection's plugin (needs python3 and ansible-core)
 	python3 -m py_compile integrations/ansible/collection/plugins/callback/record.py internal/integrations/ansible/scan.py
 	python3 integrations/ansible/collection/tests/unit/plugins/callback/test_record.py
+	python3 integrations/ansible/collection/tests/unit/test_scan_errors.py
 
 check: build test lint fmt-check tidy-check verify vuln headers ## Run every check
 

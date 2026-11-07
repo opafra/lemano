@@ -197,5 +197,27 @@ def runs_for_real(value):
     return False
 
 
+VAULT_MESSAGE = ("a file the playbook loads is vault-encrypted and no vault password was given: pass "
+                 "--vault-password-file or --vault-id, as to ansible-playbook")
+
+
+def error_line(e):
+    """Return one line that says why the playbook could not be loaded: the
+    message of Ansible's own error, without the part that quotes the
+    offending line of a file, which could hold a secret."""
+    text = str(e)
+    if "no vault secrets found" in text:
+        return VAULT_MESSAGE
+    text = text.split("The error appears to be in")[0]
+    for line in text.splitlines():
+        if line.strip():
+            return line.strip()
+    return type(e).__name__
+
+
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as e:
+        sys.stderr.write(error_line(e) + "\n")
+        sys.exit(1)

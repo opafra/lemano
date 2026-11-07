@@ -126,11 +126,11 @@ func Scan(ctx context.Context, req ScanRequest, dir string) (*ScanResult, error)
 	if err != nil {
 		return nil, err
 	}
-	var errOut strings.Builder
+	errOut := &tailWriter{n: scanErrorBytes}
 	// -P: the current folder, which is the user's project, is not put
 	// on the module path.
 	out, status, err := executeCapturing(ctx, python, []string{"-P", "-c", scanScript, string(b)}, nil, dir, scanTimeout,
-		MaxInventorySize, &limitedWriter{w: &errOut, n: 4096})
+		MaxInventorySize, errOut)
 	if err != nil {
 		return nil, err
 	}
@@ -226,17 +226,22 @@ func callbacksFromDump(b []byte) []string {
 	return nil
 }
 
-// limitedWriter keeps the first n bytes written to it.
-type limitedWriter struct {
-	w io.Writer
-	n int
+// scanErrorBytes is how much of the scan's standard error is kept: the
+// end of it, where an error says what went wrong.
+const scanErrorBytes = 4096
+
+// tailWriter keeps the last n bytes written to it.
+type tailWriter struct {
+	n   int
+	buf []byte
 }
 
-func (l *limitedWriter) Write(p []byte) (int, error) {
-	if l.n > 0 {
-		k := min(len(p), l.n)
-		_, _ = l.w.Write(p[:k])
-		l.n -= k
+func (t *tailWriter) Write(p []byte) (int, error) {
+	t.buf = append(t.buf, p...)
+	if len(t.buf) > t.n {
+		t.buf = append(t.buf[:0], t.buf[len(t.buf)-t.n:]...)
 	}
 	return len(p), nil
 }
+
+func (t *tailWriter) String() string { return string(t.buf) }
