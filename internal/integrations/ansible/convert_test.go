@@ -624,3 +624,31 @@ func TestSystemUserDatabaseIsTheDefaultForTildeUser(t *testing.T) {
 		t.Errorf("reason = %q", reason)
 	}
 }
+
+// ssh option names holding a secret word name a setting and are not
+// taken for a credential; values, and every other place, still are.
+func TestLooksLikeSecretCommand(t *testing.T) {
+	cases := []struct {
+		cmd  string
+		want bool
+	}{
+		{"ssh -o PasswordAuthentication=no -W %h:%p bastion", false},
+		{"ssh -o passwordauthentication no -W %h:%p bastion", false},
+		{"ssh -oNumberOfPasswordPrompts=0 -W %h:%p bastion", false},
+		{"ssh -o 'PasswordAuthentication=no' -W %h:%p bastion", false},
+		{"ssh -o NumberOfPasswordPrompts = 1 -W %h:%p bastion", false},
+		{"nc -X 5 -x px:1080 %h %p", false},
+		{"sshpass -p x ssh -W %h:%p gw", true},
+		{"connect --password=x %h %p", true},
+		{"ssh -o SomeOption=token123 -W %h:%p gw", true},
+		{"ssh -o PasswordAuthentication=hunter-password -W %h:%p gw", true},
+		{"ssh -o PasswordAuthenticationX=no -W %h:%p gw", true},
+		{"ssh -o Password=x -W %h:%p gw", true},
+		{"ssh -W %h:%p -i /keys/secret gw", true},
+	}
+	for _, tc := range cases {
+		if got := looksLikeSecretCommand(tc.cmd); got != tc.want {
+			t.Errorf("looksLikeSecretCommand(%q) = %v, want %v", tc.cmd, got, tc.want)
+		}
+	}
+}

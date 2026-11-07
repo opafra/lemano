@@ -10,6 +10,7 @@ import (
 	"maps"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -638,8 +639,14 @@ func userHome(name string) (string, error) {
 // was copied to.
 var secretWords = []string{"sshpass", "password", "passwd", "passphrase", "secret", "token"}
 
+// sshOptionNames matches the ssh_config keywords that hold a secret word
+// in their name, given to ssh with -o ("-o Name=value", "-o Name value",
+// "-oName=value"): such a keyword names a setting, not a credential.
+// Only the name is removed; its value is still checked.
+var sshOptionNames = regexp.MustCompile(`(?i)-o\s*(["']?)(passwordauthentication|numberofpasswordprompts)(\s*=\s*|\s+)`)
+
 func looksLikeSecretCommand(cmd string) bool {
-	lower := strings.ToLower(cmd)
+	lower := strings.ToLower(sshOptionNames.ReplaceAllString(cmd, "-o $1"))
 	for _, w := range secretWords {
 		if strings.Contains(lower, w) {
 			return true
