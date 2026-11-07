@@ -41,8 +41,11 @@
 // answer says applied, skipped (nothing was touched: the file changed since
 // the preview, is not a regular file, or a trial could not be armed) or
 // failed, with a fixed reason; a file written also carries the SHA-256 of
-// its new content. Reasons are fixed texts: file content never reaches an
-// answer. [ParseResult] reads the stream and checks it is whole.
+// its new content. The answer to a trial timed with at carries one more
+// field, the seconds from the answer until the job runs: at works in whole
+// minutes, so the undo comes after the window, and the engine shows the
+// time the host gave. Reasons are fixed texts: file content never reaches
+// an answer. [ParseResult] reads the stream and checks it is whole.
 //
 // # What the step writes
 //

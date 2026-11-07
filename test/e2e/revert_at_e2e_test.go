@@ -7,6 +7,7 @@ package e2e
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,9 @@ func atHostPrepare(t *testing.T, h *revertHost) {
 	}
 }
 
+// atLatest finds the time the revert printed for the host's own undo.
+var atLatest = regexp.MustCompile(`by the host at (\S+) at the latest`)
+
 // TestRevertCLITrialAt runs a trial on a host without systemd-run, where
 // the write step schedules the undo with at. A person who answers after
 // the window has run out is told so; the host undid the change by itself
@@ -53,6 +57,7 @@ func TestRevertCLITrialAt(t *testing.T) {
 	n := r.drift("mkdir -p "+dir+" && printf 'one\\n' >"+file, "printf 'two\\n' >"+file)
 
 	var scheduled, how string
+	var undoSeen time.Time
 	start := time.Now()
 	hold := func(answer int) {
 		if answer != 1 {
@@ -75,12 +80,28 @@ func TestRevertCLITrialAt(t *testing.T) {
 			}
 			time.Sleep(2 * time.Second)
 		}
+		undoSeen = time.Now()
 		t.Logf("the at job undid the trial %s after the start", time.Since(start).Round(time.Second))
 	}
 	out := r.e.terminalHold(hold, []string{"yes", "yes"}, "revert", r.name, "--to", fmt.Sprint(n), "-f", r.e.targetsDir, file, "--trial=1m")
 	t.Logf("the revert, answered after the window:\n%s", out.Stdout)
 	if out.Code != 1 || !strings.Contains(out.Stdout, "it was undone by the timer") {
 		t.Errorf("the late answer: exit %d, want 1 and a line saying the timer undid the trial", out.Code)
+	}
+	// The time the revert printed as the latest the host undoes is the time
+	// the at job really ran, not the end of the window: the undo is seen
+	// at that time or just after, and never before the window.
+	if m := atLatest.FindStringSubmatch(out.Stdout); m == nil {
+		t.Errorf("the revert printed no time for the host's undo:\n%s", out.Stdout)
+	} else if printed, err := time.Parse(time.RFC3339, m[1]); err != nil {
+		t.Errorf("the printed time %q: %v", m[1], err)
+	} else {
+		if undoSeen.After(printed.Add(6 * time.Second)) {
+			t.Errorf("the undo was seen at %s, after the %s the revert printed as the latest", undoSeen.UTC().Format(time.RFC3339), m[1])
+		}
+		if printed.Before(start.Add(time.Minute)) {
+			t.Errorf("the printed time %s is before the end of the 1m window", m[1])
+		}
 	}
 	if how != "at" {
 		t.Errorf("the trial was armed with %q, want at", how)

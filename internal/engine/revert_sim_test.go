@@ -62,6 +62,9 @@ type simHost struct {
 	// noTimer makes the trial record fail, as on a host with neither
 	// systemd-run nor at.
 	noTimer bool
+	// atUndo, when set, is what the host says in the answer to the trial:
+	// the seconds until its at job runs.
+	atUndo int
 	// trial holds the copies of a trial: the state before the write.
 	trial *simTrial
 
@@ -294,7 +297,7 @@ func (s *simStep) exec(ctx context.Context, sess connector.Session, records stri
 	var answers []WriteAnswer
 	for line := range strings.SplitSeq(strings.TrimSpace(out.String()), "\n") {
 		f := strings.Split(line, "\t")
-		if len(f) != 6 || f[0] != "A" {
+		if (len(f) != 6 && len(f) != 7) || f[0] != "A" {
 			return nil, fmt.Errorf("bad answer %q", line)
 		}
 		a := WriteAnswer{Op: f[1][0], Subject: f[2], Status: f[3]}
@@ -306,6 +309,10 @@ func (s *simStep) exec(ctx context.Context, sess connector.Session, records stri
 		}
 		if f[5] != "-" {
 			a.Reason = mustDecode(f[5])
+		}
+		if len(f) == 7 {
+			secs, _ := strconv.Atoi(f[6])
+			a.UndoIn = time.Duration(secs) * time.Second
 		}
 		answers = append(answers, a)
 	}
@@ -417,6 +424,10 @@ func (h *simHost) write(records []byte) []byte {
 				continue
 			}
 			h.trial = &simTrial{id: f[1], files: maps.Clone(h.files), sysctls: maps.Clone(h.sysctls)}
+			if h.atUndo > 0 {
+				fmt.Fprintf(&out, "A\tT\t%s\tapplied\t-\t-\t%d\n", f[1], h.atUndo)
+				continue
+			}
 			answer('T', f[1], "applied", "", "")
 		case "C":
 			if h.trial == nil || h.trial.id != f[1] {

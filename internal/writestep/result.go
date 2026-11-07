@@ -53,6 +53,10 @@ type Answer struct {
 	// the SELinux label could not be restored). It never holds file
 	// content.
 	Reason string
+	// UndoIn, set for the answer to a trial armed with at, is how long
+	// after the answer the host runs the undo: at works in whole minutes,
+	// so this is later than the window. Zero when the host did not say.
+	UndoIn time.Duration
 }
 
 // Result is what the step printed.
@@ -143,7 +147,7 @@ func ParseResult(r io.Reader) (*Result, error) {
 }
 
 func parseAnswer(f []string) (Answer, error) {
-	if len(f) != 6 || len(f[1]) != 1 {
+	if (len(f) != 6 && len(f) != 7) || len(f[1]) != 1 {
 		return Answer{}, errors.New("malformed answer")
 	}
 	a := Answer{Op: Op(f[1][0]), Status: Status(f[3])}
@@ -181,6 +185,16 @@ func parseAnswer(f []string) (Answer, error) {
 			return Answer{}, err
 		}
 		a.Reason = reasonText(reason)
+	}
+	if len(f) == 7 {
+		if a.Op != OpTrial {
+			return Answer{}, errors.New("malformed answer")
+		}
+		secs, err := strconv.Atoi(f[6])
+		if err != nil || secs <= 0 || secs > 24*3600 {
+			return Answer{}, errors.New("malformed undo time")
+		}
+		a.UndoIn = time.Duration(secs) * time.Second
 	}
 	return a, nil
 }

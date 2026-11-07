@@ -104,4 +104,7 @@ type WriteAnswer struct {
 	Status  string
 	SHA256  string
 	Reason  string
+	// UndoIn is, for the answer to a trial the host times with at, how long
+	// after the answer the host runs the undo. Zero: not said.
+	UndoIn time.Duration
 }

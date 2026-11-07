@@ -105,6 +105,11 @@ func (e *Engine) writeRevert(ctx context.Context, log *slog.Logger, conn connect
 		trialID = req.Trial.ID
 		a, ok := answerFor(stepTrial, trialID)
 		trialOK = ok && a.Status == store.ChangeApplied
+		if trialOK && a.UndoIn > 0 {
+			// The host times the trial in whole minutes (at): the undo
+			// comes when it said, which is later than the window.
+			expires = e.now().Add(a.UndoIn)
+		}
 		if ok && !trialOK {
 			trialReason = "the trial could not be set up on the host"
 			if a.Reason != "" {

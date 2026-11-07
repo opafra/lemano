@@ -64,5 +64,5 @@ func (writeStep) Undo(ctx context.Context, sess connector.Session, trialID strin
 }
 
 func answer(a writestep.Answer) engine.WriteAnswer {
-	return engine.WriteAnswer{Op: byte(a.Op), Subject: a.Subject, Status: string(a.Status), SHA256: a.SHA256, Reason: a.Reason}
+	return engine.WriteAnswer{Op: byte(a.Op), Subject: a.Subject, Status: string(a.Status), SHA256: a.SHA256, Reason: a.Reason, UndoIn: a.UndoIn}
 }

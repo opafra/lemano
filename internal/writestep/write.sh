@@ -86,9 +86,15 @@ lemano_w_text() {
 	fi
 }
 
-# lemano_w_answer OP SUBJECT STATUS SHA REASON: prints one answer.
+# lemano_w_answer OP SUBJECT STATUS SHA REASON [UNDO_IN]: prints one answer.
+# The answer to a trial armed with at carries UNDO_IN, the seconds from now
+# until the job runs.
 lemano_w_answer() {
-	printf 'A\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:--}" "$(lemano_w_text "$5")"
+	printf 'A\t%s\t%s\t%s\t%s\t%s' "$1" "$2" "$3" "${4:--}" "$(lemano_w_text "$5")"
+	if [ -n "${6:-}" ]; then
+		printf '\t%s' "$6"
+	fi
+	printf '\n'
 }
 
 # lemano_w_decode B64: decodes into lemano_w_value; returns 1 on bad input.
@@ -355,6 +361,26 @@ lemano_w_trial_prepare() {
 			return 1
 		fi
 		printf '%s\n' "$lt_job" >"$lt_dir/atjob"
+		# The job runs at the minute at printed ("job 3 at Thu Feb 20
+		# 14:50:00 1997"); the answer says how many seconds from now that
+		# is, so the engine does not compare two clocks. When the time
+		# cannot be read, the latest the job can run is given, never an
+		# earlier time.
+		lt_in=$((lt_minutes * 60))
+		lt_when=$(printf '%s\n' "$lt_out" | awk '/^job [0-9]+ at / { sub(/^job [0-9]+ at /, ""); print; exit }')
+		if [ -n "$lt_when" ] && lt_at=$(LC_ALL=C date -d "$lt_when" +%s </dev/null 2>/dev/null) &&
+			lt_now=$(date +%s </dev/null 2>/dev/null); then
+			case $lt_at$lt_now in
+			*[!0-9]*) ;;
+			*)
+				if [ "$lt_at" -gt "$lt_now" ] && [ "$((lt_at - lt_now))" -le "$lt_in" ]; then
+					lt_in=$((lt_at - lt_now))
+				fi
+				;;
+			esac
+		fi
+		lemano_w_answer T "$lt_id" applied "" "" "$lt_in"
+		return 0
 		;;
 	esac
 	lemano_w_answer T "$lt_id" applied "" ""
