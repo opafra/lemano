@@ -790,7 +790,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if p.outside != nil && p.outside.Phase == v1alpha1.RunAfter {
 		g.Trigger.Type = store.TriggerRun
 		g.Trigger.Outside = &store.OutsideRun{
-			Tool: p.outside.Tool, ID: p.outside.ID, Title: p.outside.Title, Unit: p.outside.Unit, Meta: maps.Clone(p.outside.Meta),
+			Tool: p.outside.Tool, ID: p.outside.ID, Title: p.outside.Title, Unit: p.outside.Unit, Meta: maps.Clone(p.outside.Meta), Outcome: p.outside.Outcome,
 		}
 	}
 	if hasGen && !newLife {

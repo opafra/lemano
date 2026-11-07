@@ -104,6 +104,9 @@ type OutsideRun struct {
 	Title string            `json:"title,omitempty"`
 	Unit  string            `json:"unit,omitempty"`
 	Meta  map[string]string `json:"meta,omitempty"`
+	// Outcome is how the run ended on this host (ok, failed, unreachable);
+	// empty when the tool did not say.
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // Actor is who caused a generation to be written.

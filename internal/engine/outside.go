@@ -117,7 +117,7 @@ func runRef(o *store.OutsideRun) *v1alpha1.RunRef {
 	if o == nil {
 		return nil
 	}
-	return &v1alpha1.RunRef{Tool: o.Tool, ID: o.ID, Title: o.Title, Unit: o.Unit, Meta: maps.Clone(o.Meta)}
+	return &v1alpha1.RunRef{Tool: o.Tool, ID: o.ID, Title: o.Title, Unit: o.Unit, Meta: maps.Clone(o.Meta), Outcome: o.Outcome}
 }
 
 // runName says which run it was and who ran it: "ansible run site.yml by
@@ -140,7 +140,19 @@ func runSummary(g store.Generation) string {
 	if g.Trigger.Actor != nil {
 		by = g.Trigger.Actor.ID
 	}
-	return runName(o.Tool, o.ID, o.Title, by)
+	return runName(o.Tool, o.ID, o.Title, by) + runOutcomeText(o.Outcome)
+}
+
+// runOutcomeText says how a run ended when it did not end well: " (failed
+// on the host)". An ok or unknown outcome says nothing.
+func runOutcomeText(outcome string) string {
+	switch outcome {
+	case v1alpha1.RunOutcomeFailed:
+		return " (failed on the host)"
+	case v1alpha1.RunOutcomeUnreachable:
+		return " (host unreachable during the run)"
+	}
+	return ""
 }
 
 // runChanges says what a generation read after a run holds, plainly: "2

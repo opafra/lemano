@@ -134,6 +134,15 @@ A run that changed nothing and found nothing keeps the short form,
 summary (`7 hosts: 14 changes, 3 not matched to a task (not matched: web1,
 web2, web3)`), so that it stays one line.
 
+A host the run did not finish well says so, and that its baseline stayed:
+`web1 (generation 3: 1 change; run failed, baseline not moved)`, or
+`host unreachable during the run` when Ansible could not reach it. The
+same outcome is in `lemano history` (the run is named "ansible run
+site.yml by root (failed on the host)"), in its JSON (`run.outcome`), and
+`lemano summary` lists a target whose run failed under "needs attention".
+A failed run that changed nothing writes no generation, so history does
+not show its outcome; the end line does.
+
 Each host that is not recorded is also a warning, with the details and
 what to do about it:
 

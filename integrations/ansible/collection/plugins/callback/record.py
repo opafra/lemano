@@ -502,7 +502,17 @@ def plural(n, word):
     return "%d %s" % (n, word if n == 1 else word + "s")
 
 
-def recorded_text(h, before=0):
+def outcome_text(outcome, baseline=False):
+    """Say how Ansible ended on a host when it did not end well, and, when
+    the run was to move the baseline, that it stayed: "run failed, baseline
+    not moved". An ok or unknown outcome says nothing."""
+    what = {"failed": "run failed", "unreachable": "host unreachable during the run"}.get(outcome)
+    if not what:
+        return ""
+    return what + (", baseline not moved" if baseline else "")
+
+
+def recorded_text(h, before=0, baseline=False):
     """Say in a few words what the pass after the run recorded on a host,
     and what the pass before it found: "web1 (generation 12: 3 changes,
     1 not matched to a task; 1 change found before the run; baseline
@@ -527,6 +537,8 @@ def recorded_text(h, before=0):
         what += "; new target"
     if h.get("baseline"):
         what += "; baseline moved"
+    if h.get("outcome") in ("failed", "unreachable"):
+        what += "; " + outcome_text(h["outcome"], baseline)
     return "%s (%s)" % (h.get("host"), what)
 
 
@@ -667,7 +679,7 @@ class CallbackModule(CallbackBase):
                     if h.get("recorded"):
                         h = dict(h, created=h.get("created") or h["host"] in self.created)
                         before = self.before.get(h["host"], 0)
-                        recorded.append((recorded_text(h, before), h, before))
+                        recorded.append((recorded_text(h, before, bool(self.option("baseline"))), h, before))
                         if h.get("fullCheckNeeded"):
                             unchecked.append(h)
                         for note in ([h["reason"]] if h.get("reason") else []) + (h.get("notes") or []):

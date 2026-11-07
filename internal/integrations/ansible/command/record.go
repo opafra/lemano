@@ -172,6 +172,10 @@ type RecordHostResult struct {
 	// Baseline is set when the baseline moved to the generation read
 	// after the run.
 	Baseline bool `json:"baseline,omitempty"`
+	// Outcome is how the run ended on the host, after the run: ok, failed
+	// or unreachable. A host that failed or was unreachable keeps its
+	// baseline where it was.
+	Outcome string `json:"outcome,omitempty"`
 	// FullCheckNeeded is set when the package manager's full check never
 	// ran whole on the host: the passes around a run only compare the
 	// package files' metadata, so the plugin starts that first full
@@ -378,6 +382,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 			h := results[p.host]
 			if phase == v1alpha1.RunAfter {
 				o.Hints = ansible.Hints(h.Tasks)
+				o.Outcome = hostOutcome(h)
 			}
 			run := &o
 			if phase == "" {
@@ -387,6 +392,7 @@ func (a *app) recordPass(ctx context.Context, run RecordRun, src RecordSource, p
 			res := discoverWaiting(ctx, c, folder, p, run, wait, !src.RequireKnownKey)
 			res.Created = p.created && res.Recorded
 			res.Notes = p.notes
+			res.Outcome = o.Outcome
 			if phase == v1alpha1.RunAfter && baseline && res.Reason == "" && movesBaseline(h, res.Result) {
 				b, err := c.Baseline(ctx, v1alpha1.BaselineRequest{Name: p.target, Seq: res.Generation})
 				if err != nil {
@@ -439,6 +445,18 @@ func causeOf(reason string) string {
 		short = short[:40]
 	}
 	return short
+}
+
+// hostOutcome says how Ansible ended on a host: unreachable, failed (a
+// task failed or a fatal error stopped it) or ok.
+func hostOutcome(h RecordHost) string {
+	switch {
+	case h.Unreachable:
+		return v1alpha1.RunOutcomeUnreachable
+	case h.Failed:
+		return v1alpha1.RunOutcomeFailed
+	}
+	return v1alpha1.RunOutcomeOK
 }
 
 // movesBaseline reports whether a host's baseline moves after the run:

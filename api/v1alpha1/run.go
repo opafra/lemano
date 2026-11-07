@@ -30,6 +30,13 @@ const (
 	MaxRunNoteLength  = 256
 )
 
+// The outcomes of an outside run on one host.
+const (
+	RunOutcomeOK          = "ok"
+	RunOutcomeFailed      = "failed"
+	RunOutcomeUnreachable = "unreachable"
+)
+
 // TriggerRun is the trigger of a generation read right after a run of
 // another tool.
 const TriggerRun = "run"
@@ -65,6 +72,11 @@ type OutsideRun struct {
 	Meta map[string]string `json:"meta,omitempty"`
 	// Hints name, after the run, what the run itself changed.
 	Hints []RunHint `json:"hints,omitempty"`
+	// Outcome says how the run ended on this host, given with the phase
+	// after the run: RunOutcomeOK, RunOutcomeFailed or RunOutcomeUnreachable.
+	// Empty means not known (older generations, or a tool that does not
+	// say).
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // RunHint names an object the run changed, by its identity
@@ -94,6 +106,9 @@ type RunRef struct {
 	Title string            `json:"title,omitempty"`
 	Unit  string            `json:"unit,omitempty"`
 	Meta  map[string]string `json:"meta,omitempty"`
+	// Outcome is how the run ended on the host: ok, failed or unreachable;
+	// empty when not known.
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // RunPass is a pass taken right after a run of another tool, whether or
@@ -136,6 +151,10 @@ func (r *OutsideRun) Validate() error {
 		return fmt.Errorf("run phase %q: use %s or %s", r.Phase, RunBefore, RunAfter)
 	case r.Phase == RunBefore && len(r.Hints) > 0:
 		return fmt.Errorf("run hints are given after the run, not before it")
+	case r.Outcome != "" && r.Phase != RunAfter:
+		return fmt.Errorf("run outcome is given after the run, not before it")
+	case r.Outcome != "" && r.Outcome != RunOutcomeOK && r.Outcome != RunOutcomeFailed && r.Outcome != RunOutcomeUnreachable:
+		return fmt.Errorf("run outcome %q: use %s, %s or %s", r.Outcome, RunOutcomeOK, RunOutcomeFailed, RunOutcomeUnreachable)
 	case len(r.Meta) > MaxRunMeta:
 		return fmt.Errorf("run meta: %d entries, at most %d", len(r.Meta), MaxRunMeta)
 	case len(r.Hints) > MaxRunHints:

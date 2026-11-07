@@ -225,6 +225,12 @@ func TestAnsibleRecordFatalError(t *testing.T) {
 			continue
 		}
 		t.Logf("%s: run meta %v, summary %q", name, last.Run.Meta, last.Summary)
+		if last.Run.Outcome != v1alpha1.RunOutcomeFailed {
+			t.Errorf("%s: the run's outcome is %q, want failed (history -o json)", name, last.Run.Outcome)
+		}
+		if !strings.Contains(last.Summary, "(failed on the host)") {
+			t.Errorf("%s: the history summary %q does not say the run failed", name, last.Summary)
+		}
 		if got := baselineSeq(e, name); got != base[name] {
 			t.Errorf("%s: baseline %d after the failed run, want %d", name, got, base[name])
 		}
@@ -236,6 +242,11 @@ func TestAnsibleRecordFatalError(t *testing.T) {
 	for _, name := range []string{"rec", "other"} {
 		if !strings.Contains(out, "lemano: recorded") || !strings.Contains(out, name+" (") {
 			t.Errorf("the end line does not name %s:\n%s", name, out)
+		}
+	}
+	for _, name := range []string{"rec", "other"} {
+		if !strings.Contains(out, name+" (generation") || strings.Count(out, "run failed, baseline not moved") < 2 {
+			t.Errorf("the end line does not say the run failed on %s and its baseline stayed:\n%s", name, out)
 		}
 	}
 	// The end line says the baselines stayed: the run did not succeed.

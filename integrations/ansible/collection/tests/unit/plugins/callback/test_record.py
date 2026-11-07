@@ -129,6 +129,19 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True, "baseline": True}),
                          "web2 (nothing changed; baseline moved)")
 
+    def test_recorded_text_says_how_the_run_ended(self):
+        h = {"host": "web1", "generation": 3, "changes": 1}
+        self.assertEqual(record.recorded_text(dict(h, outcome="failed"), 0, True),
+                         "web1 (generation 3: 1 change; run failed, baseline not moved)")
+        self.assertEqual(record.recorded_text(dict(h, outcome="failed"), 0, False),
+                         "web1 (generation 3: 1 change; run failed)")
+        self.assertEqual(record.recorded_text(dict(h, outcome="unreachable"), 0, True),
+                         "web1 (generation 3: 1 change; host unreachable during the run, baseline not moved)")
+        # An ok run, or one whose outcome is not known, says nothing more.
+        self.assertEqual(record.recorded_text(dict(h, outcome="ok", baseline=True), 0, True),
+                         "web1 (generation 3: 1 change; baseline moved)")
+        self.assertEqual(record.recorded_text(h, 0, True), "web1 (generation 3: 1 change)")
+
     def test_recorded_text_says_what_no_task_names(self):
         h = {"host": "web1", "generation": 12, "changes": 3, "unmatched": 1, "baseline": True}
         self.assertEqual(record.recorded_text(h, 1),
@@ -614,6 +627,13 @@ class FailuresTest(unittest.TestCase):
                                ["web1", "web2"], cb.stopped_hosts)
         self.assertEqual(cb.collector.failed, {"web2"})
         self.assertEqual(cb.collector.unreachable, {"web1"})
+
+    def test_each_host_of_the_request_carries_its_outcome(self):
+        cb = self.callback(["web1", "web2", "web3"])
+        record.settle_failures(cb.collector, FakeStats({"web2": {"failures": 1}, "web3": {"unreachable": 1}}),
+                               ["web1", "web2", "web3"], cb.stopped_hosts)
+        got = {h["host"]: (h["failed"], h["unreachable"]) for h in cb.collector.host_results(["web1", "web2", "web3"])}
+        self.assertEqual(got, {"web1": (False, False), "web2": (True, False), "web3": (False, True)})
 
     def test_a_rescued_failure_is_no_failure(self):
         cb = self.callback(["web1"])
