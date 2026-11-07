@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -121,9 +122,13 @@ func TestInventoryConcurrent(t *testing.T) {
 	if m := s.most.Load(); m != 2 {
 		t.Errorf("at most %d scripts at once, want 2", m)
 	}
-	// The slowest kinds start first.
-	if !strings.Contains(s.scripts[0], "\nlemano_run File '") {
-		t.Errorf("the first script started is not File's")
+	// The slowest kinds start first. The two workers take File and the
+	// next script, and either may reach the session first; no third
+	// script starts before one of them returns.
+	if !slices.ContainsFunc(s.scripts[:2], func(sc string) bool {
+		return strings.Contains(sc, "\nlemano_run File '")
+	}) {
+		t.Errorf("File's script is not among the first two started")
 	}
 	// Only the facts script reads the facts.
 	nfacts := 0
