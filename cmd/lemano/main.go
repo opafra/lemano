@@ -7,6 +7,12 @@ package main
 
 import (
 	"os"
+	// Log lines on a host carry its local time, read in the host's time
+	// zone by name. A controller without a zone database (Windows, a
+	// minimal container) would fall back to the current offset, putting
+	// lines from before a daylight saving change an hour off. The
+	// embedded copy is used only when the system has none.
+	_ "time/tzdata"
 
 	"github.com/opafra/lemano/internal/cli"
 )
