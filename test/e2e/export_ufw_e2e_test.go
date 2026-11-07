@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,13 +27,17 @@ import (
 func TestAnsibleExportUfw(t *testing.T) {
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	all := []string{hostRevertUbuntu}
+	// Two other hosts play the addresses the order of the rules decides
+	// about: one is denied before the port is allowed to everybody.
+	all := []string{hostRevertUbuntu, hostRevertDebian, hostRevertRocky}
 	for _, l := range labHosts(t) {
 		all = append(all, l.name)
 	}
 	leaseExclusive(t, all...)
 	t.Cleanup(forgetBaselines)
 	h := lab.host(t, hostRevertUbuntu, nil)
+	denied := lab.host(t, hostRevertDebian, nil)
+	allowed := lab.host(t, hostRevertRocky, nil)
 
 	const saved, tables, sysctls = "/var/tmp/lemano-export-ufw.tar", "/var/tmp/lemano-export-tables", "/var/tmp/lemano-export-sysctl"
 	h.cleanup("if [ -f " + saved + " ]; then\n" +
@@ -51,6 +56,28 @@ func TestAnsibleExportUfw(t *testing.T) {
 		// apply out.
 		"ufw allow OpenSSH >/dev/null && ufw default deny incoming >/dev/null && ufw allow 8080/tcp >/dev/null && " +
 		"ufw deny 2323/tcp >/dev/null && ufw --force enable >/dev/null")
+	// A pair where the order decides: port 8080 is allowed to everybody
+	// (above), and one address is denied that port by a rule in front of
+	// it. ufw takes the first rule that matches, so that address stays
+	// out; written after the allow, the deny would never be reached.
+	h.cleanup("systemctl stop lemano-e2e-listen 2>/dev/null || true")
+	h.root("systemd-run --quiet --unit=lemano-e2e-listen -- python3 -m http.server 8080 --bind 0.0.0.0 --directory /tmp")
+	h.root("ufw insert 1 deny from " + denied.target.Host + " to any port 8080 proto tcp >/dev/null")
+	order := ufwOrder(h)
+	t.Logf("ufw status numbered on the source:\n%s", strings.Join(order, "\n"))
+	if len(order) < 4 || !strings.Contains(order[0], denied.target.Host) || !strings.Contains(order[0], "DENY") {
+		t.Fatalf("the deny is not the first rule: %q", order)
+	}
+	probe := func(when string) {
+		t.Helper()
+		if tcpOpen(denied, h.target.Host, 8080) {
+			t.Errorf("%s: %s reached port 8080, the deny in front of the allow did not hold", when, denied.name)
+		}
+		if !tcpOpen(allowed, h.target.Host, 8080) {
+			t.Errorf("%s: %s could not reach port 8080, which is allowed to everybody else", when, allowed.name)
+		}
+	}
+	probe("on the source")
 
 	e := newEnv(t)
 	key := credentialPath(t, h.target.Credential)
@@ -85,6 +112,12 @@ func TestAnsibleExportUfw(t *testing.T) {
 	if got := h.root("ufw status | head -1"); !strings.Contains(got, "Status: active") {
 		t.Errorf("ufw after the apply: %q, want active", got)
 	}
+	// The rules stand in the order of the source, and the deny in front of
+	// the allow still holds.
+	if got := ufwOrder(h); !slices.Equal(got, order) {
+		t.Errorf("ufw status numbered after the apply:\n%s\nwant the order of the source:\n%s", strings.Join(got, "\n"), strings.Join(order, "\n"))
+	}
+	probe("after the apply")
 
 	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
 	rc := e.expect(0, "ansible", "check", filepath.Join(out, "site.yml"), "-i", inv, "--tags", "role_firewall",
@@ -121,4 +154,24 @@ func TestAnsibleExportUfw(t *testing.T) {
 			t.Errorf("no ufw rule for port %s compared: %+v", port, hc.Objects)
 		}
 	}
+}
+
+// ufwOrder returns the rules of ufw status numbered in the order ufw
+// evaluates them, without their numbers and with single spaces.
+func ufwOrder(h *revertHost) []string {
+	h.t.Helper()
+	var rules []string
+	for _, line := range strings.Split(h.root("ufw status numbered"), "\n") {
+		if i := strings.Index(line, "] "); strings.HasPrefix(line, "[") && i > 0 {
+			rules = append(rules, strings.Join(strings.Fields(line[i+2:]), " "))
+		}
+	}
+	return rules
+}
+
+// tcpOpen reports whether from can open a TCP connection to addr:port.
+func tcpOpen(from *revertHost, addr string, port int) bool {
+	from.t.Helper()
+	out := from.root(fmt.Sprintf("timeout 4 bash -c 'exec 3<>/dev/tcp/%s/%d' 2>/dev/null && echo open || echo blocked", addr, port))
+	return strings.TrimSpace(out) == "open"
 }
