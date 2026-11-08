@@ -51,7 +51,7 @@ command says where its key is.
 |---|---|
 | `-i`, `--inventory` | An inventory source, as Ansible takes it. Repeatable. |
 | `--limit` | An Ansible host pattern that selects the hosts. Only the long form: `-l` is lemano's label selector. |
-| `--vault-id`, `--vault-password-file` | Where the vault password is, as `ansible-playbook` takes them. Repeatable. Passed to every Ansible command this command starts, to read the inventory (a vaulted `group_vars` file, for example). Without them, `ANSIBLE_VAULT_PASSWORD_FILE` and `ansible.cfg` apply. They are not passed on to `lemano discover`. |
+| `--vault-id`, `--vault-password-file` | Where the vault password is, as `ansible-playbook` takes them. Repeatable. Passed to every Ansible command this command starts, to read the inventory (a vaulted `group_vars` file, for example), and, in `ANSIBLE_VAULT_IDENTITY_LIST` (after the identities `ansible.cfg` already lists), to every Ansible process `lemano discover` starts in turn: so a login or sudo password kept in the vault (`ansible:` references) is read with the same password. Paths are made absolute. A value with a comma is refused (exit 2). `ANSIBLE_VAULT_PASSWORD_FILE` and `ansible.cfg` still apply, as for `ansible-playbook`; they are what a later plain `lemano discover` or a timer uses. They are not passed on to `lemano discover` as flags. |
 | `-f` | Refused: the target files are built from the inventory. Run `lemano discover -f` for your own files. |
 | any other | Passed to `lemano discover`, for example `-o json`, `--detailed-exitcode`, `--parallel`. |
 

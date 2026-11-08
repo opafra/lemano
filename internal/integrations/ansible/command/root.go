@@ -58,9 +58,13 @@ type Options struct {
 	// ReadInventory reads a run's inventory for record; nil means
 	// [ansible.RunInventory].
 	ReadInventory func(ctx context.Context, q ansible.Query, cwd, home string) (*ansible.Result, error)
-	// RunCore runs lemano with args; nil means the lemano installed
-	// beside this program, with this program's standard streams.
-	RunCore func(ctx context.Context, args []string) error
+	// RunCore runs lemano with args, env added to its environment; nil
+	// means the lemano installed beside this program, with this
+	// program's standard streams.
+	RunCore func(ctx context.Context, args []string, env []string) error
+	// ConfiguredVault returns the vault settings ansible.cfg and the
+	// environment give; nil means [ansible.ConfiguredVault].
+	ConfiguredVault func(ctx context.Context, dir string) ansible.VaultConfig
 	// Scan scans a playbook before a check; nil means [ansible.Scan].
 	Scan func(ctx context.Context, req ansible.ScanRequest, dir string) (*ansible.ScanResult, error)
 	// RunPlaybook runs ansible-playbook with args and env added to the

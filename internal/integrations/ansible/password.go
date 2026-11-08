@@ -268,7 +268,8 @@ func whyNoPassword(stdout, stderr []byte, status int) string {
 	case has("vault password file"):
 		return "Ansible cannot use the vault password file its configuration names (it is missing, unreadable or a folder)"
 	case has("no vault secrets found"):
-		return "its value is vault-encrypted and Ansible has no vault password (set vault_password_file in ansible.cfg or ANSIBLE_VAULT_PASSWORD_FILE, as for your own runs)"
+		return "its value is vault-encrypted and Ansible has no vault password (set vault_password_file in ansible.cfg or ANSIBLE_VAULT_PASSWORD_FILE, as for your own runs; " +
+			"lemano ansible discover, revert and end-trial also take --vault-password-file, --vault-id and --ask-vault-pass)"
 	case has("Decryption failed"):
 		return "its value is vault-encrypted and the vault password Ansible has does not decrypt it"
 	case has("is undefined"):
@@ -277,4 +278,23 @@ func whyNoPassword(stdout, stderr []byte, status int) string {
 		return "Ansible finds no such host in the inventory (is the inventory the one the reference names?)"
 	}
 	return fmt.Sprintf("Ansible gave no answer (exit status %d); run it by hand with the same inventory to see why", status)
+}
+
+// VaultHint says where a vault password is given, for the commands that
+// read an inventory: the options of lemano ansible, and the settings that
+// plain lemano commands (a timer, say) take from Ansible's configuration.
+const VaultHint = "give --vault-password-file FILE, --vault-id or --ask-vault-pass (-J) to lemano ansible; " +
+	"a later lemano discover or a timer needs vault_password_file in ansible.cfg or ANSIBLE_VAULT_PASSWORD_FILE"
+
+// vaultProblem names, in words of its own, a vault password problem that
+// the error output of an Ansible command shows; it is empty for any other
+// output. What Ansible printed is never shown: it can quote the inventory.
+func vaultProblem(stderr []byte) string {
+	switch {
+	case bytes.Contains(stderr, []byte("no vault secrets found")):
+		return "the inventory has vault-encrypted values and Ansible has no vault password: " + VaultHint
+	case bytes.Contains(stderr, []byte("Decryption failed")):
+		return "the inventory has vault-encrypted values and the vault password Ansible has does not decrypt them"
+	}
+	return ""
 }

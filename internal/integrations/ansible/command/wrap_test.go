@@ -46,7 +46,7 @@ func wrapApp(t *testing.T, limit *string, core *[]string) *app {
 			*limit = l
 			return &ansible.Result{Hosts: []ansible.Host{{Name: "web1", Inventory: "web1"}, {Name: "web2", Inventory: "web2"}}}, nil
 		},
-		RunCore: func(_ context.Context, args []string) error {
+		RunCore: func(_ context.Context, args []string, _ []string) error {
 			*core = append([]string(nil), args...)
 			return nil
 		},
@@ -114,7 +114,7 @@ func TestWrappedDiscoverRunsTheCore(t *testing.T) {
 				Skipped: []ansible.Skip{{Host: "local", Kind: ansible.SkipNotSSH, Reason: "ansible_connection is local"}},
 			}, nil
 		},
-		RunCore: func(_ context.Context, args []string) error {
+		RunCore: func(_ context.Context, args []string, _ []string) error {
 			got = args
 			folder = args[2]
 			info, err := os.Stat(folder)

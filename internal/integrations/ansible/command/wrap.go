@@ -121,9 +121,10 @@ reads it (repeatable); without, Ansible's configured inventory is used.
 With HOST names, only those hosts are read; without, every host of the
 inventory. A host with no Lemano target gets one. The vault options of
 ansible-playbook, --vault-id and --vault-password-file (repeatable), are
-given to every Ansible command that reads the inventory, so that a
-vaulted group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE works as for
-Ansible. Every other flag goes to lemano discover, whose output and exit
+given to every Ansible command below this one, so that a vaulted
+group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE and ansible.cfg
+apply as for Ansible, and are what a later lemano discover or a timer
+uses. Every other flag goes to lemano discover, whose output and exit
 code are this command's.
 
 A host key Lemano has not pinned is checked against your known_hosts
@@ -143,9 +144,9 @@ code 4, with its fingerprint): check the fingerprint, then give
   lemano ansible revert -i hosts.ini web1 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial`,
 		Long: `Run lemano revert on a host of an Ansible inventory, reached with the
 inventory's own settings, with no target file to keep. --vault-id and
---vault-password-file are given to the Ansible commands that read the
-inventory. Every other flag but -i goes to lemano revert: its preview, its question, its trial, its output
-and its exit code are this command's.`,
+--vault-password-file are given to the Ansible commands below this one.
+Every other flag but -i goes to lemano revert: its preview, its question,
+its trial, its output and its exit code are this command's.`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.runWrapped(cmd, "revert", args)
@@ -201,6 +202,12 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 		hosts, rest = w.names, nil
 	}
 
+	vs, err := a.startVault(ctx, w.vaultIDs, w.vaultFiles)
+	if err != nil {
+		return err
+	}
+	defer vs.stop()
+
 	c, err := a.recordClient()
 	if err != nil {
 		return storeError(err)
@@ -214,7 +221,7 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 		_, _ = fmt.Fprintf(a.opts.Stderr, "lemano ansible: created your Lemano store (%s) and its key (%s). Back up the key: without it this history cannot be read.\n", made.Store, made.Key)
 	}
 	cwd, _ := os.Getwd()
-	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd, Limit: w.limit, VaultIDs: w.vaultIDs, VaultPasswordFiles: w.vaultFiles}, hosts, list.Items)
+	plan, skipped, err := a.planFromInventory(ctx, RecordSource{Inventories: w.inventories, Cwd: cwd, Limit: w.limit, VaultIDs: w.vaultIDs, VaultPasswordFiles: vs.files}, hosts, list.Items)
 	_ = c.Close()
 	if err != nil {
 		return err
@@ -266,14 +273,14 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 		}
 		core = append(core, "--approve-command", strings.Join(quoted, " "))
 	}
-	return a.runCore(ctx, core)
+	return a.runCore(ctx, core, vs.env)
 }
 
 // runCore runs lemano from the folder of this program, with this
 // program's standard streams, and gives its exit code back.
-func (a *app) runCore(ctx context.Context, args []string) error {
+func (a *app) runCore(ctx context.Context, args, env []string) error {
 	if a.opts.RunCore != nil {
-		return a.opts.RunCore(ctx, args)
+		return a.opts.RunCore(ctx, args, env)
 	}
 	folder, err := sibling.Folder()
 	if err != nil {
@@ -281,6 +288,9 @@ func (a *app) runCore(ctx context.Context, args []string) error {
 	}
 	cmd := exec.CommandContext(ctx, filepath.Join(folder, "lemano"), args...) //nolint:gosec // lemano, installed beside this program
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = a.opts.Stdin, a.opts.Stdout, a.opts.Stderr
+	if len(env) > 0 {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	err = cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {

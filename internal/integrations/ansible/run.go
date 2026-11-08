@@ -92,11 +92,22 @@ func (q Query) selection() []string {
 // output, which can quote lines of the inventory, passwords among them;
 // the same command, run by hand, shows it.
 func Run(ctx context.Context, q Query) (*Inventory, error) {
-	out, status, err := execute(ctx, Command, q.Args(), ansibleEnv(), runTimeout)
+	if _, err := exec.LookPath(Command); err != nil {
+		return nil, fmt.Errorf("%s was not found on PATH: install ansible-core, or save the output of "+
+			"'ansible-inventory --list' on a machine that has it and use --from-json", Command)
+	}
+	// Its error output is read for the marks of a vault without a
+	// password, and never shown.
+	stderr := cappedBuffer{limit: maxFailureOutput}
+	defer func() { clear(stderr.buf.Bytes()) }()
+	out, status, err := executeCapturing(ctx, Command, q.Args(), ansibleEnv(), "", runTimeout, MaxInventorySize, &stderr)
 	if err != nil {
 		return nil, err
 	}
 	if status != 0 {
+		if why := vaultProblem(stderr.buf.Bytes()); why != "" {
+			return nil, fmt.Errorf("%s exited with status %d: %s", Command, status, why)
+		}
 		return nil, fmt.Errorf("%s exited with status %d; its error output is not shown here "+
 			"because it can quote the inventory, passwords included: run %s to see it",
 			Command, status, shownCommand(Command, q.Args()))

@@ -12,9 +12,10 @@ reads it (repeatable); without, Ansible's configured inventory is used.
 With HOST names, only those hosts are read; without, every host of the
 inventory. A host with no Lemano target gets one. The vault options of
 ansible-playbook, --vault-id and --vault-password-file (repeatable), are
-given to every Ansible command that reads the inventory, so that a
-vaulted group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE works as for
-Ansible. Every other flag goes to lemano discover, whose output and exit
+given to every Ansible command below this one, so that a vaulted
+group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE and ansible.cfg
+apply as for Ansible, and are what a later lemano discover or a timer
+uses. Every other flag goes to lemano discover, whose output and exit
 code are this command's.
 
 A host key Lemano has not pinned is checked against your known_hosts

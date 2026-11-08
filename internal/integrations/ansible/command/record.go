@@ -699,6 +699,9 @@ func (a *app) planFromInventory(ctx context.Context, src RecordSource, hosts []s
 			if s.Kind == ansible.SkipNotSSH {
 				r.Reason = "not an SSH host: " + s.Reason
 			}
+			if strings.Contains(s.Reason, "no vault secrets found") {
+				r.Fix = ansible.VaultHint
+			}
 			skipped = append(skipped, r)
 			continue
 		}

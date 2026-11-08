@@ -49,6 +49,13 @@ In the order you are likely to meet them:
 own settings, with no target file to keep, and are otherwise exactly
 `lemano discover`, `lemano revert` and `lemano target end-trial`.
 
+If the inventory has vaulted values, give `--vault-password-file FILE`
+or `--vault-id`: every Ansible process below the command
+uses it, including the one that reads a login or sudo password kept in
+the vault. A later plain `lemano discover`, or a timer, uses the vault
+password of `ansible.cfg` (`vault_password_file`) or
+`ANSIBLE_VAULT_PASSWORD_FILE`, as your playbooks do.
+
 ## What Lemano never does
 
 - It never fails a playbook: an error while recording becomes a warning,

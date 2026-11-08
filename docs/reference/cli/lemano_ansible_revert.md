@@ -7,9 +7,9 @@ Run lemano revert on a host of an Ansible inventory
 ```text
 Run lemano revert on a host of an Ansible inventory, reached with the
 inventory's own settings, with no target file to keep. --vault-id and
---vault-password-file are given to the Ansible commands that read the
-inventory. Every other flag but -i goes to lemano revert: its preview, its question, its trial, its output
-and its exit code are this command's.
+--vault-password-file are given to the Ansible commands below this one.
+Every other flag but -i goes to lemano revert: its preview, its question,
+its trial, its output and its exit code are this command's.
 ```
 
 ## Synopsis
