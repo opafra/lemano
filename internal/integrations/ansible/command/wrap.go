@@ -38,6 +38,8 @@ type wrapArgs struct {
 	// values: Lemano reads the inventory with them, and lemano discover
 	// and revert never see them.
 	vaultIDs, vaultFiles []string
+	// askVault is --ask-vault-pass: the password is asked for once.
+	askVault bool
 	// names are the positional arguments, and flags everything else, in
 	// their order.
 	names, flags []string
@@ -75,6 +77,8 @@ func splitWrapArgs(args []string, extra ...string) (wrapArgs, error) {
 				value = args[i] //nolint:gosec // G602: i+1 < len(args) is checked above
 			}
 			w.limit = value
+		case isAskFlag(a):
+			w.askVault = true
 		case name == "--vault-id" || name == "--vault-password-file" || name == "--vault-pass-file":
 			if !hasValue {
 				if i+1 >= len(args) {
@@ -120,12 +124,12 @@ with no target file to keep. With -i, the inventory is read as Ansible
 reads it (repeatable); without, Ansible's configured inventory is used.
 With HOST names, only those hosts are read; without, every host of the
 inventory. A host with no Lemano target gets one. The vault options of
-ansible-playbook, --vault-id and --vault-password-file (repeatable), are
-given to every Ansible command below this one, so that a vaulted
-group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE and ansible.cfg
-apply as for Ansible, and are what a later lemano discover or a timer
-uses. Every other flag goes to lemano discover, whose output and exit
-code are this command's.
+ansible-playbook, --vault-id, --vault-password-file (both repeatable) and
+--ask-vault-pass (-J), are given to every Ansible command below this
+one, so that a vaulted group_vars file is read; ANSIBLE_VAULT_PASSWORD_FILE
+and ansible.cfg apply as for Ansible, and are what a later lemano
+discover or a timer uses. Every other flag goes to lemano discover,
+whose output and exit code are this command's.
 
 A host key Lemano has not pinned is checked against your known_hosts
 files when they have the host. A host that neither has is refused (exit
@@ -143,10 +147,11 @@ code 4, with its fingerprint): check the fingerprint, then give
   lemano ansible revert -i hosts.ini web1 --to 12 /etc/nginx/nginx.conf
   lemano ansible revert -i hosts.ini web1 --to 12 --expect-plan hmac-sha256:3f0c...e9a1 --no-trial`,
 		Long: `Run lemano revert on a host of an Ansible inventory, reached with the
-inventory's own settings, with no target file to keep. --vault-id and
---vault-password-file are given to the Ansible commands below this one.
-Every other flag but -i goes to lemano revert: its preview, its question,
-its trial, its output and its exit code are this command's.`,
+inventory's own settings, with no target file to keep. --vault-id,
+--vault-password-file and --ask-vault-pass (-J) are given to the Ansible
+commands below this one. Every other flag but -i goes to lemano revert:
+its preview, its question, its trial, its output and its exit code are
+this command's.`,
 		DisableFlagParsing: true,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return a.runWrapped(cmd, "revert", args)
@@ -202,7 +207,7 @@ func (a *app) runWrapped(cmd *cobra.Command, verb string, args []string) error {
 		hosts, rest = w.names, nil
 	}
 
-	vs, err := a.startVault(ctx, w.vaultIDs, w.vaultFiles)
+	vs, err := a.startVault(ctx, w.vaultIDs, w.vaultFiles, w.askVault)
 	if err != nil {
 		return err
 	}

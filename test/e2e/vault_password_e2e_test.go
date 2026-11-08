@@ -16,8 +16,9 @@ import (
 // lemano ansible discover reach the Ansible process that reads the
 // passwords when lemano connects, not only the ones that read the
 // inventory. Without them the command fails and names the vault; with
-// the option the command works, and neither the vault password nor the
-// passwords appear in any output or file.
+// --ask-vault-pass the password typed on a terminal does the same, and
+// neither it nor the passwords appear in any output or file. (Without a
+// terminal -J is refused: a unit test covers that.)
 func TestAnsibleDiscoverVaultedPasswords(t *testing.T) {
 	t.Parallel()
 	requireAnsible(t)
@@ -52,6 +53,12 @@ func TestAnsibleDiscoverVaultedPasswords(t *testing.T) {
 
 	ok := e.expect(0, with("--vault-password-file", w.vaultFile)...)
 	t.Logf("lemano ansible discover --vault-password-file:\n%s", ok.output())
+
+	// The password asked for once, on a terminal; nothing else is typed.
+	asked := e.terminalAsking("Vault password: ", nil, []string{w.vaultPass}, with("-J")...)
+	if asked.Code != 0 {
+		t.Errorf("lemano ansible discover -J on a terminal: exit %d:\n%s", asked.Code, asked.Stdout)
+	}
 
 	w.scan(secrets{"the lab host's password": pwlab.password, "the vault password": w.vaultPass})
 	w.assertNothingRecorded()

@@ -40,6 +40,13 @@ func (e *env) terminal(answers []string, args ...string) result {
 // before it answers (a trial that runs out first) does so there.
 func (e *env) terminalHold(hold func(answer int), answers []string, args ...string) result {
 	e.t.Helper()
+	return e.terminalAsking(revertQuestionPrompt, hold, answers, args...)
+}
+
+// terminalAsking is terminalHold for a command whose questions end with
+// prompt.
+func (e *env) terminalAsking(prompt string, hold func(answer int), answers []string, args ...string) result {
+	e.t.Helper()
 	script, err := exec.LookPath("script")
 	if err != nil {
 		e.t.Skip("util-linux script is not installed: the tests of typed answers need a pseudo-terminal")
@@ -81,7 +88,7 @@ wait:
 		}
 		// The next answer is typed when its question is on the screen,
 		// not after a delay.
-		if next < len(answers) && strings.Count(out.String(), revertQuestionPrompt) > next {
+		if next < len(answers) && strings.Count(out.String(), prompt) > next {
 			if hold != nil {
 				hold(next)
 			}
@@ -101,7 +108,7 @@ wait:
 	if next < len(answers) {
 		e.t.Fatalf("%s ended after %d of %d questions", cmdline, next, len(answers))
 	}
-	if n := strings.Count(printed, revertQuestionPrompt); n > len(answers) {
+	if n := strings.Count(printed, prompt); n > len(answers) {
 		e.t.Fatalf("%s asked %d questions, the test answers %d", cmdline, n, len(answers))
 	}
 	return r

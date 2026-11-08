@@ -414,6 +414,7 @@ Flags:
   -o, --output FORMAT        json or yaml (default: text for people)
       --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
       --all-files            list each file of a forgotten folder, not one entry for it
+  -J, --ask-vault-pass      ask once for the vault password, without echo
 
 A folder of at least 10 files, every one owned by no package, that holds
 nothing else Lemano read, is shown as one forgotten entry with its file
@@ -448,6 +449,8 @@ type checkArgs struct {
 	// withSecrets reads the content of the files the rules keep hidden,
 	// for codify --with-secrets.
 	withSecrets bool
+	// askVault is --ask-vault-pass: the password is asked for once.
+	askVault bool
 }
 
 // playbookValueFlags are the flags of ansible-playbook that take their
@@ -500,6 +503,8 @@ func splitCheckArgs(args []string) (checkArgs, error) {
 			c.allFiles = true
 		case a == "--detailed-exitcode":
 			c.detailed = true
+		case isAskFlag(a):
+			c.askVault = true
 		case a == "--check" || a == "-C" || a == "--diff" || a == "-D":
 			// Always given.
 		case strings.HasPrefix(a, "-"):
@@ -565,6 +570,17 @@ type checkRun struct {
 // drifted files.
 func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error) {
 	cwd, _ := os.Getwd()
+	if ca.askVault {
+		// Asked once here, not by ansible-playbook alone: the scan and
+		// the reads need the password too. The script that gives it
+		// takes the place of the option on the playbook's command line.
+		script, stop, err := a.askVaultScript()
+		if err != nil {
+			return nil, err
+		}
+		defer stop()
+		ca.extra = append(slices.Clone(ca.extra), "--vault-password-file="+script)
+	}
 	scan := a.opts.Scan
 	if scan == nil {
 		scan = ansible.Scan

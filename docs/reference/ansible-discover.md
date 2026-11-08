@@ -52,8 +52,26 @@ command says where its key is.
 | `-i`, `--inventory` | An inventory source, as Ansible takes it. Repeatable. |
 | `--limit` | An Ansible host pattern that selects the hosts. Only the long form: `-l` is lemano's label selector. |
 | `--vault-id`, `--vault-password-file` | Where the vault password is, as `ansible-playbook` takes them. Repeatable. Passed to every Ansible command this command starts, to read the inventory (a vaulted `group_vars` file, for example), and, in `ANSIBLE_VAULT_IDENTITY_LIST` (after the identities `ansible.cfg` already lists), to every Ansible process `lemano discover` starts in turn: so a login or sudo password kept in the vault (`ansible:` references) is read with the same password. Paths are made absolute. A value with a comma is refused (exit 2). `ANSIBLE_VAULT_PASSWORD_FILE` and `ansible.cfg` still apply, as for `ansible-playbook`; they are what a later plain `lemano discover` or a timer uses. They are not passed on to `lemano discover` as flags. |
+| `-J`, `--ask-vault-pass` | Ask for the vault password once, on the terminal, without echo, before anything starts. See [Asking for the vault password](#asking-for-the-vault-password). Refused (exit 2) without a terminal. `--vault-id LABEL@prompt` is refused: use this option. |
 | `-f` | Refused: the target files are built from the inventory. Run `lemano discover -f` for your own files. |
 | any other | Passed to `lemano discover`, for example `-o json`, `--detailed-exitcode`, `--parallel`. |
+
+## Asking for the vault password
+
+With `-J` (`--ask-vault-pass`) the password is read once, on the
+controlling terminal, without echo. It is never on a command line and in
+no file: Lemano keeps it in the environment of the processes it starts
+and gives Ansible a small script, in a private folder removed when the
+command ends, that prints it from there. While those processes run, the
+password is readable by the same user and by root, as any environment is;
+and a task of a playbook that runs on the controller (`check` runs your
+playbook) runs with that environment. Without a terminal the option is
+refused with exit code 2: give `--vault-password-file`. `-J` works the
+same with `revert`, `end-trial` and `check`.
+
+A later plain `lemano discover`, and a timer, read the vault password the
+way Ansible does for any run: from `vault_password_file` in `ansible.cfg`
+or `ANSIBLE_VAULT_PASSWORD_FILE`.
 
 ## Example
 

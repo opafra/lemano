@@ -31,6 +31,7 @@ Flags:
   -o, --output FORMAT        json or yaml (default: text for people)
       --detailed-exitcode    exit 8 when something is drifted, missing or forgotten
       --all-files            list each file of a forgotten folder, not one entry for it
+  -J, --ask-vault-pass      ask once for the vault password, without echo
 
 A folder of at least 10 files, every one owned by no package, that holds
 nothing else Lemano read, is shown as one forgotten entry with its file

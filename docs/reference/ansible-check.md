@@ -30,7 +30,10 @@ when the `lemano.lemano.record` callback plugin is enabled (see
    `--vault-id` and `--vault-password-file` are given to the scan, to the
    reading of the inventory and to `ansible-playbook`, so that all of
    them read the same vaulted files; `ANSIBLE_VAULT_PASSWORD_FILE` works
-   as it does for `ansible-playbook`.
+   as it does for `ansible-playbook`. `-J` (`--ask-vault-pass`) asks for
+   the password once, without echo, and gives all of them the same
+   password (see
+   [asking for the vault password](ansible-discover.md#asking-for-the-vault-password)).
 2. Takes one pass on each host of the plays, after `--limit`, reached with
    the inventory's own settings, as
    [`lemano ansible discover`](ansible-discover.md) does. `--no-refresh`
