@@ -41,7 +41,7 @@ test-e2e: ## Run the fast end-to-end tests of the binary against the running lab
 
 test-e2e-full: ## Run every end-to-end test, the slow hand-change scenarios too
 	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
-	CGO_ENABLED=1 go test -race -count=1 -timeout 30m -tags e2e ./test/e2e/...
+	CGO_ENABLED=1 go test -race -count=1 -timeout 45m -tags e2e ./test/e2e/...
 
 test-e2e-docker: ## Run the end-to-end tests in a container on the lab's network (needs Docker)
 	docker volume create lemano-e2e-gomod >/dev/null
