@@ -204,8 +204,8 @@ func (e *Engine) targetSummary(ctx context.Context, t v1alpha1.Target, now, sinc
 		changed = ts.ObjectsChanged+len(ts.Facts)+len(ts.Kinds) > 0
 	}
 	failedRun := slices.ContainsFunc(ts.Generations, func(g v1alpha1.SummaryGeneration) bool {
-		return g.Run != nil && (g.Run.Outcome == v1alpha1.RunOutcomeFailed || g.Run.Outcome == v1alpha1.RunOutcomeUnreachable)
-	})
+		return g.Run != nil && runFailed(g.Run.Outcome)
+	}) || slices.ContainsFunc(ts.Runs, func(r v1alpha1.RunPass) bool { return runFailed(r.Outcome) })
 	switch {
 	case len(ts.Conditions) > 0:
 		ts.State = v1alpha1.SummaryAttention

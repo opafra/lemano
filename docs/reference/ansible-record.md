@@ -174,7 +174,7 @@ no task failed on it, Ansible reached it, and the pass read it whole.
 | `notAttributed` | Set instead of `unmatched` when the changes could not be attributed to the run, because no pass was taken just before it. |
 | `nothingChanged` | The pass found nothing changed and wrote no generation. |
 | `baseline` | The baseline moved to what the pass read. |
-| `outcome` | After a run: how Ansible ended on the host, `ok`, `failed` (a task failed, or a fatal error stopped the host) or `unreachable`. It is stored in the generation the pass wrote (`run.outcome` in `history -o json`; absent on generations recorded before it existed). A host that did not end `ok` keeps its baseline where it was. |
+| `outcome` | After a run: how Ansible ended on the host, `ok`, `failed` (a task failed, or a fatal error stopped the host) or `unreachable`. It is stored in the generation the pass wrote when it wrote one (`run.outcome` in `history -o json`; absent on generations recorded before it existed), and on the pass, so that a run which wrote no generation shows it as well (`outcome` of an entry of `runs`). A host that did not end `ok` keeps its baseline where it was. |
 | `reason`, `fix` | Why the host was not recorded, or what went wrong, in full (fingerprints, files), and what to do about it when there is something to do. |
 | `cause` | The reason in a few words, for a one-line report: `host key changed`, `unreachable`, `login failed`, `not an SSH host`, `no target`, `busy`. |
 | `notes` | What could not be used on a host that was recorded all the same, such as a `known_hosts` file that cannot be parsed. |

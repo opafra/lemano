@@ -127,6 +127,9 @@ type RunPass struct {
 	Unit  string `json:"unit,omitempty"`
 	// By is who ran it, when known.
 	By string `json:"by,omitempty"`
+	// Outcome is how the run ended on the host: ok, failed or
+	// unreachable; empty when not known.
+	Outcome string `json:"outcome,omitempty"`
 	// Result is the pass's result; Generation the generation it wrote,
 	// nil when it wrote none.
 	Result     PassResult `json:"result"`

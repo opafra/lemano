@@ -143,6 +143,11 @@ func runSummary(g store.Generation) string {
 	return runName(o.Tool, o.ID, o.Title, by) + runOutcomeText(o.Outcome)
 }
 
+// runFailed reports whether a run ended badly on the host.
+func runFailed(outcome string) bool {
+	return outcome == v1alpha1.RunOutcomeFailed || outcome == v1alpha1.RunOutcomeUnreachable
+}
+
 // runOutcomeText says how a run ended when it did not end well: " (failed
 // on the host)". An ok or unknown outcome says nothing.
 func runOutcomeText(outcome string) string {
@@ -214,10 +219,10 @@ func runPasses(passes []store.Pass, gens []v1alpha1.GenerationSummary) []v1alpha
 		}
 		rp := v1alpha1.RunPass{
 			PassID: p.ID, StartedAt: p.StartedAt, Tool: p.OutsideTool, ID: p.OutsideRun,
-			Title: p.OutsideTitle, Unit: p.OutsideUnit, By: p.OutsideBy,
+			Title: p.OutsideTitle, Unit: p.OutsideUnit, By: p.OutsideBy, Outcome: p.OutsideOutcome,
 			Result: v1alpha1.PassResult(p.Result), Generation: p.Generation,
 		}
-		name := runName(p.OutsideTool, p.OutsideRun, p.OutsideTitle, p.OutsideBy)
+		name := runName(p.OutsideTool, p.OutsideRun, p.OutsideTitle, p.OutsideBy) + runOutcomeText(p.OutsideOutcome)
 		switch {
 		case p.Generation != nil:
 			rp.Summary = bySeq[*p.Generation]

@@ -316,6 +316,7 @@ func (e *Engine) passLocked(ctx context.Context, run string, conn connector.Conn
 		p.outside = outside
 		p.rec.OutsideRun, p.rec.OutsidePhase = outside.ID, store.OutsidePhase(outside.Phase)
 		p.rec.OutsideTool, p.rec.OutsideTitle, p.rec.OutsideUnit, p.rec.OutsideBy = outside.Tool, outside.Title, outside.Unit, e.actor
+		p.rec.OutsideOutcome = outside.Outcome
 	}
 	p.rec.StartedAt = p.start
 	p.result = v1alpha1.DiscoverResult{Target: name, PassID: p.rec.ID}

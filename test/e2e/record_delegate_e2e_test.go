@@ -254,6 +254,59 @@ func TestAnsibleRecordFatalError(t *testing.T) {
 		t.Errorf("the end line says a baseline moved after a failed run:\n%s", out)
 	}
 	t.Logf("history of other:\n%s", e.expect(0, "history", "other").Stdout)
+
+	// A run that fails and changes nothing writes no generation, and the
+	// failure is still in history, as a run of its own, in the text and in
+	// the JSON.
+	w.write("nochange.yml", `- name: A play that fails and changes nothing
+  hosts: all
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Fail on one host
+      ansible.builtin.fail:
+        msg: on purpose
+      when: inventory_hostname == 'other'
+`)
+	gensBefore := map[string]int{"rec": len(recordHistory(e, "rec")), "other": len(recordHistory(e, "other"))}
+	t.Logf("the failed run that changes nothing:\n%s", w.run(nil, 2, "ansible-playbook", "nochange.yml"))
+	for _, name := range []string{"rec", "other"} {
+		h := decode[v1alpha1.History](t, e.expect(0, "history", name, "-o", "json"))
+		if len(h.Generations) != gensBefore[name] {
+			t.Errorf("%s: %d generations after a run that changed nothing, want %d", name, len(h.Generations), gensBefore[name])
+		}
+		var last *v1alpha1.RunPass
+		for i := range h.Runs {
+			if h.Runs[i].Title == "nochange.yml" {
+				last = &h.Runs[i]
+			}
+		}
+		if last == nil || last.Generation != nil || last.Outcome != v1alpha1.RunOutcomeFailed ||
+			!strings.Contains(last.Summary, "(failed on the host)") {
+			t.Errorf("%s: runs = %+v, want nochange.yml with outcome failed and no generation", name, h.Runs)
+		}
+		text := e.expect(0, "history", name).Stdout
+		if !strings.Contains(text, "(failed on the host): nothing changed") {
+			t.Errorf("%s: history does not show the failed run:\n%s", name, text)
+		}
+		sum := decode[v1alpha1.Summary](t, e.expect(0, "summary", "--since", "1h", "-o", "json"))
+		found := false
+		for _, ts := range sum.Targets {
+			if ts.Name != name {
+				continue
+			}
+			for _, r := range ts.Runs {
+				found = found || (r.Title == "nochange.yml" && r.Outcome == v1alpha1.RunOutcomeFailed)
+			}
+			if ts.State != v1alpha1.SummaryAttention {
+				t.Errorf("%s: summary state %q, want attention after a failed run", name, ts.State)
+			}
+		}
+		if !found {
+			t.Errorf("%s: the summary does not carry the failed run: %+v", name, sum.Targets)
+		}
+	}
 }
 
 func contains(list []string, s string) bool {

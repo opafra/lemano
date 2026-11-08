@@ -140,8 +140,10 @@ A host the run did not finish well says so, and that its baseline stayed:
 same outcome is in `lemano history` (the run is named "ansible run
 site.yml by root (failed on the host)"), in its JSON (`run.outcome`), and
 `lemano summary` lists a target whose run failed under "needs attention".
-A failed run that changed nothing writes no generation, so history does
-not show its outcome; the end line does.
+A failed run that changed nothing writes no generation, but the pass after
+it keeps the outcome: history lists it as a line without a number, named
+with its outcome, and in JSON as an entry of `runs` with `outcome`. The
+summary lists the target under "needs attention" in that case too.
 
 Each host that is not recorded is also a warning, with the details and
 what to do about it:
