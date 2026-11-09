@@ -71,7 +71,10 @@ same with `revert`, `end-trial` and `check`.
 
 A later plain `lemano discover`, and a timer, read the vault password the
 way Ansible does for any run: from `vault_password_file` in `ansible.cfg`
-or `ANSIBLE_VAULT_PASSWORD_FILE`.
+or `ANSIBLE_VAULT_PASSWORD_FILE`. Ansible reads a relative path in
+`vault_identity_list` from the folder it runs in, not from the folder of
+`ansible.cfg`; this command makes such a path absolute from the folder you
+run it in, but a timer runs elsewhere, so give full paths there.
 
 ## Example
 

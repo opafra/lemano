@@ -83,26 +83,33 @@ func vaultFromDump(b []byte) VaultConfig {
 // VaultIdentityList builds the value of [VaultIdentityListVar] for a
 // command line that gives vault options: the identities already
 // configured come first, as Ansible puts them, then each id and then each
-// password file as "IDENTITY@FILE". A file path is made absolute, since
-// the Ansible commands started further down run from other folders; a
-// source that is not a path (prompt) is kept. A value with a comma is
+// password file as "IDENTITY@FILE". A file path, configured or given, is
+// made absolute, since the Ansible commands started further down run
+// from other folders; a source that is not a path (prompt) is kept. A value with a comma is
 // refused: a comma separates the identities. The list is only what
 // Ansible would build from the same options, so a password file named in
 // ansible.cfg or ANSIBLE_VAULT_PASSWORD_FILE still applies, added by
 // Ansible itself.
 func VaultIdentityList(cfg VaultConfig, ids, files []string) (string, error) {
-	list := append([]string(nil), cfg.IdentityList...)
-	for _, id := range ids {
-		label, source, ok := strings.Cut(id, "@")
-		if !ok {
-			label, source = "", id
-		}
-		abs, err := absoluteSource(source)
+	var list []string
+	// A relative path in vault_identity_list is read from the folder
+	// Ansible runs in, not from the folder of ansible.cfg as its other
+	// paths are: it is made absolute here, from the folder this command
+	// runs in, as the user's own runs from it read it.
+	for _, id := range cfg.IdentityList {
+		abs, err := absoluteID(id)
 		if err != nil {
 			return "", err
 		}
-		if ok {
-			abs = label + "@" + abs
+		if strings.Contains(abs, ",") {
+			return "", fmt.Errorf("vault_identity_list entry %q has a comma once made absolute, which separates vault identities in ANSIBLE_VAULT_IDENTITY_LIST: give its full path in ansible.cfg", id)
+		}
+		list = append(list, abs)
+	}
+	for _, id := range ids {
+		abs, err := absoluteID(id)
+		if err != nil {
+			return "", err
 		}
 		if strings.Contains(abs, ",") {
 			return "", fmt.Errorf("--vault-id %q has a comma, which separates vault identities in ANSIBLE_VAULT_IDENTITY_LIST: rename the file or the identity", id)
@@ -120,6 +127,23 @@ func VaultIdentityList(cfg VaultConfig, ids, files []string) (string, error) {
 		list = append(list, cfg.Identity+"@"+abs)
 	}
 	return strings.Join(list, ","), nil
+}
+
+// absoluteID makes the source of a vault identity, LABEL@SOURCE or a bare
+// SOURCE, absolute; the label is kept.
+func absoluteID(id string) (string, error) {
+	label, source, ok := strings.Cut(id, "@")
+	if !ok {
+		label, source = "", id
+	}
+	abs, err := absoluteSource(source)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		abs = label + "@" + abs
+	}
+	return abs, nil
 }
 
 // absoluteSource makes a vault password source absolute: a path is

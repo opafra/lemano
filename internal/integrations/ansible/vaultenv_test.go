@@ -31,6 +31,19 @@ func TestVaultIdentityList(t *testing.T) {
 	}
 }
 
+// A relative path in the configured list is read from the folder this
+// command runs in, as Ansible reads it from the folder it runs in: it is
+// made absolute, so the commands that run from other folders read the
+// same file.
+func TestVaultIdentityListConfiguredRelativePath(t *testing.T) {
+	cfg := VaultConfig{IdentityList: []string{"dev@vp", "bare.pass", "prod@prompt"}, Identity: "default"}
+	got, err := VaultIdentityList(cfg, nil, nil)
+	want := strings.Join([]string{"dev@" + abs(t, "vp"), abs(t, "bare.pass"), "prod@prompt"}, ",")
+	if err != nil || got != want {
+		t.Errorf("list = %q, %v; want %q", got, err, want)
+	}
+}
+
 // A bare password file takes the identity Ansible is configured with.
 func TestVaultIdentityListUsesTheConfiguredIdentity(t *testing.T) {
 	got, err := VaultIdentityList(VaultConfig{Identity: "team"}, nil, []string{"/p"})

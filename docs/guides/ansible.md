@@ -54,7 +54,9 @@ If the inventory has vaulted values, give `--vault-password-file FILE`,
 uses it, including the one that reads a login or sudo password kept in
 the vault. A later plain `lemano discover`, or a timer, uses the vault
 password of `ansible.cfg` (`vault_password_file`) or
-`ANSIBLE_VAULT_PASSWORD_FILE`, as your playbooks do.
+`ANSIBLE_VAULT_PASSWORD_FILE`, as your playbooks do. A relative path in
+`vault_identity_list` is read from the folder Ansible runs in, so give
+full paths there for a timer.
 
 ## What Lemano never does
 
