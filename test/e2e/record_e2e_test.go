@@ -122,7 +122,13 @@ callbacks_enabled = %s
 
 func (w *recordWorld) write(name, content string) {
 	w.t.Helper()
-	if err := os.WriteFile(filepath.Join(w.dir, name), []byte(content), 0o600); err != nil { //nolint:gosec // a file of the test's own folder
+	// Through the folder's root, so that a name cannot lead out of it.
+	root, err := os.OpenRoot(w.dir)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := root.WriteFile(name, []byte(content), 0o600); err != nil {
 		w.t.Fatal(err)
 	}
 }
