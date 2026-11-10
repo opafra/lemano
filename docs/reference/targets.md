@@ -113,8 +113,46 @@ and the global switch `--ssh-config`, are in
 | `includePaths` | | Files or directories to read beyond the defaults (all of `/etc`, `/usr/local/etc`, the cron spool and each user's `authorized_keys`). |
 | `excludePaths` | | Files or directories not to read; `*`, `?` and `[...]` match within one path element. |
 | `contentExcludePaths` | | Files or directories read without storing their content: a change still shows, by a keyed hash. |
+| `acceptNotRead` | | Gaps this target accepts, as a list of `reason` and `paths`; see [What a pass does not read](#what-a-pass-does-not-read). |
 | `contentLimit` | `1Mi` | The largest file whose content is stored, at most `50M`. |
 | `packageCheckInterval` | `24h` | How often the package manager's full check of every package file runs, from `1h` to `8760h`; the other passes check only the package files whose metadata changed. See the File kind's [package files](../../kinds/file/README.md#package-files). |
+
+### What a pass does not read
+
+A pass names every reason it did not read something. Each reason is kept
+with the error (`reason` in `-o json`) and shown by `discover`, `get`,
+`history` and `summary`.
+
+| Reason | Meaning | Partial |
+|---|---|---|
+| `unsafeFolder` | The file is in a folder that users other than the one who would read it can change (a folder anyone can write to without the sticky bit, or one a group of users can change). Reading it could follow a link swapped in after the check. | yes |
+| `permissionDenied` | The account the pass ran as may not read it. On a target with `privilege: user` this is a skipped gap, never partial. | yes |
+| `notRegular` | A symbolic link or a special file, which are not read. | yes |
+| `vanished` | Listed, then gone when read: a race, not a gap. | no, listed only |
+| `unreadable`, `contentChanged`, `invalidPath` | The read began and failed or timed out; the content changed between the two reads of a pass; the path is not a valid name. | yes |
+| `stepFailed`, `stream`, `connection` | A step failed or ran out of time; the record stream was cut or wrong; the connection failed. | yes, and never accepted |
+
+`acceptNotRead` accepts the reasons `unsafeFolder`, `permissionDenied` and
+`notRegular`, one entry per reason, for the paths you name (matched like
+`excludePaths`; a folder covers what is below it):
+
+```yaml
+spec:
+  discovery:
+    acceptNotRead:
+      - reason: unsafeFolder
+        paths:
+          - /etc/app
+```
+
+An accepted gap does not make the pass partial, so the pass exits 0 and
+a generation is complete. It is never silent: the file stays listed with
+its reason and `accepted: true`, `get` counts it in its note, and `history`
+and `summary` carry it (`gapsNotRead` in `summary -o json`). Lemano does
+not see changes to a file it does not read. The same reason on a path the
+entry does not cover still makes the pass partial. When a pass is partial
+only for reasons that can be accepted, `lemano discover` ends with the
+lines to add, grouped by reason and folder.
 
 ## Limits
 
