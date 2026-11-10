@@ -95,9 +95,12 @@ func printHistory(cmd *cobra.Command, h *v1alpha1.History, passes bool) error {
 		}
 		var errs []string
 		for _, e := range p.Errors {
-			if e.Expected {
+			switch {
+			case e.Expected:
 				errs = append(errs, errorSubject(e)+": skipped (needs root)")
-			} else {
+			case e.Accepted:
+				errs = append(errs, errorSubject(e)+": accepted ("+e.Reason+")")
+			default:
 				errs = append(errs, errorSubject(e))
 			}
 		}

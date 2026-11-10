@@ -44,6 +44,17 @@ target declared with spec.connector.privilege: user is read as the login
 user without trying sudo: what it cannot read for lack of privilege is
 listed as skipped (needs root), and does not make the pass partial.
 
+Every reason a pass did not read something is named: unsafeFolder (the file
+is in a folder that users other than the reader can change), permissionDenied,
+notRegular (a link or a special file), vanished (listed, then gone when
+read), unreadable, contentChanged, and the failures of a step, the stream
+or the connection. Each makes the pass partial (exit code 7), except
+vanished, which is a race and is only listed. For a reason about one path,
+spec.discovery.acceptNotRead in the target file accepts the paths you name:
+the pass is then complete, and the files stay listed with their reason in
+this command's output, in get, history and summary. When a pass is partial
+only for such reasons, the command prints the lines to add.
+
 With --detailed-exitcode, the exit code also says whether anything was
 recorded: 0 when no generation was written (nothing changed), 8 when at
 least one was written and nothing failed. A failure (exit codes 1 to 7 and
@@ -115,8 +126,11 @@ func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 	out := cmd.OutOrStdout()
 	for _, r := range resp.Results {
 		for _, e := range r.Errors {
-			if e.Expected {
+			switch {
+			case e.Expected:
 				_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s: %s\n", r.Target, errorSubject(e), e.Message)
+			case e.Accepted:
+				_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s: %s\n", e.Reason, r.Target, errorSubject(e), e.Message)
 			}
 		}
 	}
@@ -132,16 +146,41 @@ func errorSubject(e v1alpha1.PassError) string {
 }
 
 // countErrors counts a pass's expected privilege gaps and its other
-// errors.
+// errors, leaving out the accepted gaps (see acceptedNote).
 func countErrors(errs []v1alpha1.PassError) (expected, other int) {
 	for _, e := range errs {
-		if e.Expected {
+		switch {
+		case e.Expected:
 			expected++
-		} else {
+		case !e.Accepted:
 			other++
 		}
 	}
 	return expected, other
+}
+
+// acceptedNote says how many things a pass did not read and did not count
+// as a gap, with their reasons, or "" for none.
+func acceptedNote(errs []v1alpha1.PassError) string {
+	var reasons []string
+	counts := map[string]int{}
+	for _, e := range errs {
+		if !e.Accepted {
+			continue
+		}
+		if counts[e.Reason] == 0 {
+			reasons = append(reasons, e.Reason)
+		}
+		counts[e.Reason]++
+	}
+	parts := make([]string, len(reasons))
+	for i, r := range reasons {
+		parts[i] = fmt.Sprintf("%d %s", counts[r], r)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "not read, accepted: " + strings.Join(parts, ", ")
 }
 
 // skippedNote says how many things a pass skipped because they need
@@ -192,6 +231,9 @@ func discoverNote(r v1alpha1.DiscoverResult) string {
 	if n := skippedNote(r.Errors); n != "" {
 		notes = append(notes, n)
 	}
+	if n := acceptedNote(r.Errors); n != "" {
+		notes = append(notes, n)
+	}
 	if len(notes) == 0 {
 		return "-"
 	}
@@ -216,10 +258,11 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detai
 			partial = append(partial, r)
 			if !json {
 				for _, e := range r.Errors {
-					if !e.Expected {
-						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s\n", r.Target, e.Kind, e.Scope, e.Message)
+					if !e.Expected && !e.Accepted {
+						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s (%s)\n", r.Target, e.Kind, e.Scope, e.Message, e.Reason)
 					}
 				}
+				printAcceptHint(cmd.ErrOrStderr(), r)
 			}
 			code = max(code, ExitPartial)
 		}

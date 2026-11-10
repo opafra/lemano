@@ -139,6 +139,10 @@ type TargetSummary struct {
 	LastCompletePass *time.Time `json:"lastCompletePass,omitempty"`
 	// Overdue is set when the next pass is due and has not happened.
 	Overdue bool `json:"overdue,omitempty"`
+	// GapsNotRead counts what the latest pass did not read, by reason and
+	// whether the target accepts it; expected privilege gaps are not
+	// listed.
+	GapsNotRead []NotReadGap `json:"gapsNotRead,omitempty"`
 	// KindsNotRead counts the kinds the latest generation did not read:
 	// failed, skipped because they need root, or not supported.
 	KindsNotRead int `json:"kindsNotRead"`
@@ -187,6 +191,15 @@ type SummaryNotReadReason struct {
 	Passes int `json:"passes,omitempty"`
 	// Kinds names the kinds that failed, for NotReadKindsFailed.
 	Kinds []string `json:"kinds,omitempty"`
+}
+
+// NotReadGap counts what the latest pass did not read for one reason.
+// Gaps the target accepts (Accepted) do not make the pass partial; the
+// pass still names them.
+type NotReadGap struct {
+	Reason   string `json:"reason"`
+	Count    int    `json:"count"`
+	Accepted bool   `json:"accepted,omitempty"`
 }
 
 // SummaryGeneration is one generation written in a summary's period.

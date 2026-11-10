@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/store"
 	"github.com/opafra/lemano/internal/targets"
 )
@@ -489,7 +490,32 @@ func (e *Engine) summaryPasses(ctx context.Context, ts *v1alpha1.TargetSummary, 
 			Reason: v1alpha1.NotReadKindsFailed, Since: last.StartedAt, Kinds: slices.Clone(last.KindsFailed),
 		})
 	}
+	ts.GapsNotRead = gapsNotRead(last.Errors)
+	for _, g := range ts.GapsNotRead {
+		if g.Accepted {
+			ts.Notes = append(ts.Notes, fmt.Sprintf("%d not read, accepted: %s", g.Count, g.Reason))
+		}
+	}
 	return nil
+}
+
+// gapsNotRead counts the errors of a pass by reason, apart from expected
+// privilege gaps, in the order the reasons first appear.
+func gapsNotRead(errs []store.PassError) []v1alpha1.NotReadGap {
+	var out []v1alpha1.NotReadGap
+	for _, e := range errs {
+		if e.Expected {
+			continue
+		}
+		reason := cmp.Or(e.Reason, discovery.ReasonOf(e.Kind, e.Scope, e.Message))
+		i := slices.IndexFunc(out, func(g v1alpha1.NotReadGap) bool { return g.Reason == reason && g.Accepted == e.Accepted })
+		if i < 0 {
+			out = append(out, v1alpha1.NotReadGap{Reason: reason, Accepted: e.Accepted})
+			i = len(out) - 1
+		}
+		out[i].Count++
+	}
+	return out
 }
 
 // summaryActions lists the commands that act on what a target's summary

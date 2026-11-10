@@ -28,6 +28,17 @@ target declared with spec.connector.privilege: user is read as the login
 user without trying sudo: what it cannot read for lack of privilege is
 listed as skipped (needs root), and does not make the pass partial.
 
+Every reason a pass did not read something is named: unsafeFolder (the file
+is in a folder that users other than the reader can change), permissionDenied,
+notRegular (a link or a special file), vanished (listed, then gone when
+read), unreadable, contentChanged, and the failures of a step, the stream
+or the connection. Each makes the pass partial (exit code 7), except
+vanished, which is a race and is only listed. For a reason about one path,
+spec.discovery.acceptNotRead in the target file accepts the paths you name:
+the pass is then complete, and the files stay listed with their reason in
+this command's output, in get, history and summary. When a pass is partial
+only for such reasons, the command prints the lines to add.
+
 With --detailed-exitcode, the exit code also says whether anything was
 recorded: 0 when no generation was written (nothing changed), 8 when at
 least one was written and nothing failed. A failure (exit codes 1 to 7 and

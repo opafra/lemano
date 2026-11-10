@@ -174,9 +174,12 @@ func printLastPassErrors(cmd *cobra.Command, t v1alpha1.Target) {
 	}
 	out := cmd.OutOrStdout()
 	for _, e := range t.Status.LastPass.Errors {
-		if e.Expected {
+		switch {
+		case e.Expected:
 			_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s\n", errorSubject(e), e.Message)
-		} else {
+		case e.Accepted:
+			_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s\n", e.Reason, errorSubject(e), e.Message)
+		default:
 			_, _ = fmt.Fprintf(out, "read error: %s: %s\n", errorSubject(e), e.Message)
 		}
 	}
@@ -191,6 +194,9 @@ func passNote(p v1alpha1.PassSummary, c *v1alpha1.Coverage) string {
 		notes = append(notes, fmt.Sprintf("%d read error(s)", other))
 	}
 	if n := skippedNote(p.Errors); n != "" {
+		notes = append(notes, n)
+	}
+	if n := acceptedNote(p.Errors); n != "" {
 		notes = append(notes, n)
 	}
 	if c != nil && len(c.KindsSkipped) > 0 {
