@@ -63,6 +63,16 @@ func TestExportCheckout(t *testing.T) {
 	if !strings.Contains(readme, "Checkout//etc/local/code: "+NotExportedCheckout) {
 		t.Errorf("README does not list the checkout to copy by hand:\n%s", readme)
 	}
+	// The README says the new machine needs access to each repository, and
+	// names the folder, never the address, which may carry a token.
+	for _, s := range []string{"## Checkouts", "- web1: /etc/app/code\n", "deploy", "--skip-tags role_checkouts"} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q:\n%s", s, readme)
+		}
+	}
+	if strings.Contains(readme, "git.example.com") {
+		t.Errorf("README names a repository address:\n%s", readme)
+	}
 	// The export's own tasks claim the checkout, so a check of the
 	// export finds it in sync.
 	found := false

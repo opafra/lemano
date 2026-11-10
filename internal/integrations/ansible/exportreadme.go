@@ -136,6 +136,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	sourceSection(w, plans)
 	sshSection(w, plans)
 	dataSection(w, plans)
+	checkoutsSection(w, plans)
 
 	w("## Roles\n\n| Role | What it holds | Hosts |\n|---|---|---|\n")
 	for _, role := range sum.Roles {
@@ -243,6 +244,34 @@ func containerCount(h *hostExport) int {
 	}
 	n, _ := containersOf(h)
 	return len(n)
+}
+
+// checkoutsSection says what the checkouts need on the new machine. The
+// clone runs there, as the play's account, so that machine needs access to
+// each repository. The addresses are not repeated here: one may carry a
+// token.
+func checkoutsSection(w func(string, ...any), plans []*hostExport) {
+	var lines []string
+	for _, h := range plans {
+		r := h.roles[roleCheckouts]
+		if r == nil {
+			continue
+		}
+		for _, c := range r.lists["checkouts"] {
+			lines = append(lines, fmt.Sprintf("- %s: %v\n", h.host.Host, c.(map[string]any)["dest"]))
+		}
+	}
+	if len(lines) == 0 {
+		return
+	}
+	w("## Checkouts\n\nThe checkouts role clones each repository on the host itself, at the\ncommit the exported host is at:\n\n%s\n", strings.Join(lines, ""))
+	w("The clone runs on the new machine, as the account the play uses there,\n")
+	w("so that machine needs access to each repository before the run: a deploy\n")
+	w("key or credentials for a private repository, and for an SSH address\n")
+	w("(`git@...`) the server's host key in `known_hosts` (the `git` module\n")
+	w("refuses an unknown one). Without them the clone fails and the run stops\n")
+	w("there: give the access first, or leave the checkouts out with\n")
+	w("`--skip-tags role_checkouts` and clone them yourself.\n\n")
 }
 
 // dataSection says what the project does not move: the containers a host
