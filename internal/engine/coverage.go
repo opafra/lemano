@@ -4,6 +4,7 @@
 package engine
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -144,7 +145,8 @@ func apiPassErrors(errs []store.PassError) []v1alpha1.PassError {
 	}
 	out := make([]v1alpha1.PassError, len(errs))
 	for i, e := range errs {
-		out[i] = v1alpha1.PassError{Kind: e.Kind, Scope: e.Scope, Message: e.Message, Expected: e.Expected}
+		out[i] = v1alpha1.PassError{Kind: e.Kind, Scope: e.Scope, Message: e.Message, Expected: e.Expected,
+			Reason: cmp.Or(e.Reason, discovery.ReasonOf(e.Kind, e.Scope, e.Message)), Accepted: e.Accepted}
 	}
 	return out
 }

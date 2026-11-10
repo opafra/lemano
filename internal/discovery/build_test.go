@@ -423,6 +423,10 @@ func TestBuild(t *testing.T) {
 			got := buildFrom(t, tt.stream(t), in)
 			want := debianDocument()
 			tt.want(want)
+			// The reasons are tested on their own (TestReasonOf).
+			for i := range want.Errors {
+				Classify(&want.Errors[i], nil)
+			}
 			if diff := cmp.Diff(want, got); diff != "" {
 				t.Errorf("document mismatch (-want +got):\n%s", diff)
 			}

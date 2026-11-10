@@ -103,6 +103,11 @@ type PassError struct {
 	// Expected marks a privilege gap on a target that runs without root
 	// on purpose: skipped because it needs root. Left out when false.
 	Expected bool `json:"expected,omitempty"`
+	// Reason names why it was not read; Accepted marks a gap that does
+	// not make the pass partial (a race, or one the target file
+	// accepts). Both are left out when empty.
+	Reason   string `json:"reason,omitempty"`
+	Accepted bool   `json:"accepted,omitempty"`
 }
 
 // PassResult is the outcome of a pass.

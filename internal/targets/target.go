@@ -139,6 +139,14 @@ const (
 	MaxPackageCheckInterval = 8760 * time.Hour
 )
 
+// AcceptNotRead is an entry of spec.discovery.acceptNotRead.
+type AcceptNotRead struct {
+	// Reason is one of discovery.AcceptableReasons.
+	Reason string
+	// Paths are matched like ExcludePaths.
+	Paths []string
+}
+
 // Discovery is a target's spec.discovery: what to read beyond the
 // defaults.
 type Discovery struct {
@@ -156,6 +164,9 @@ type Discovery struct {
 	// read but whose content is never stored: they keep their metadata
 	// and a keyed hash only.
 	ContentExcludePaths []string
+	// AcceptNotRead are the gaps the target accepts: what a pass did not
+	// read, for a reason and paths, that does not make the pass partial.
+	AcceptNotRead []AcceptNotRead
 	// ContentLimit is the largest file whose content is stored, in bytes;
 	// [files.DefaultContentLimit] when the file does not say.
 	ContentLimit int64

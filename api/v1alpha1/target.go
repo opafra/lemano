@@ -66,8 +66,18 @@ type DiscoverySpec struct {
 	// ContentExcludePaths are files or directories, or patterns, read
 	// without storing their content.
 	ContentExcludePaths []string `json:"contentExcludePaths,omitempty"`
+	// AcceptNotRead are the gaps the target accepts: what a pass did not
+	// read, by reason and paths, that does not make the pass partial.
+	AcceptNotRead []AcceptNotRead `json:"acceptNotRead,omitempty"`
 	// ContentLimit is the largest file whose content is stored, in bytes.
 	ContentLimit int64 `json:"contentLimit"`
+}
+
+// AcceptNotRead is an entry of a target's acceptNotRead: errors of the
+// reason whose path is covered by one of the paths are accepted.
+type AcceptNotRead struct {
+	Reason string   `json:"reason"`
+	Paths  []string `json:"paths"`
 }
 
 // ConnectorSpec is a target's spec.connector, with defaults applied.

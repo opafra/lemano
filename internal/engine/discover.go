@@ -236,8 +236,25 @@ type pass struct {
 // gap of a fact or a kind is marked expected when the target runs without
 // root on purpose.
 func (p *pass) addError(kind, scope, message string) {
-	expected := p.gapsExpected && discovery.PermissionDenied(message) && p.readsFor(kind)
-	p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: kind, Scope: scope, Message: message, Expected: expected})
+	e := discovery.Error{Kind: kind, Scope: scope, Message: message,
+		Expected: p.gapsExpected && discovery.PermissionDenied(message) && p.readsFor(kind)}
+	discovery.Classify(&e, p.accept())
+	p.rec.Errors = append(p.rec.Errors, passError(e))
+}
+
+// accept is what the target file accepts as not read.
+func (p *pass) accept() []discovery.Accept {
+	out := make([]discovery.Accept, len(p.target.Discovery.AcceptNotRead))
+	for i, a := range p.target.Discovery.AcceptNotRead {
+		out[i] = discovery.Accept{Reason: a.Reason, Paths: a.Paths}
+	}
+	return out
+}
+
+// passError is the stored form of an error of the pass.
+func passError(e discovery.Error) store.PassError {
+	return store.PassError{Kind: e.Kind, Scope: e.Scope, Message: e.Message, Expected: e.Expected,
+		Reason: e.Reason, Accepted: e.Accepted}
 }
 
 // readsFor reports whether kind names something the pass reads on the
@@ -251,12 +268,12 @@ func (p *pass) readsFor(kind string) bool {
 	return ok
 }
 
-// unexpectedErrors counts the recorded errors that are not expected
-// privilege gaps.
+// unexpectedErrors counts the recorded errors that are neither expected
+// privilege gaps nor accepted.
 func (p *pass) unexpectedErrors() int {
 	n := 0
 	for _, e := range p.rec.Errors {
-		if !e.Expected {
+		if !e.Expected && !e.Accepted {
 			n++
 		}
 	}
@@ -503,6 +520,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		Kinds:         e.kinds,
 		Ran:           e.kinds.Names(),
 		GapsExpected:  p.gapsExpected,
+		Accept:        p.accept(),
 		Seal:          e.seal,
 		KeepData:      []string{checkoutFilesData},
 	})
@@ -512,7 +530,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		return p.record(ctx, nil)
 	}
 	for _, de := range doc.Errors {
-		p.rec.Errors = append(p.rec.Errors, store.PassError{Kind: de.Kind, Scope: de.Scope, Message: de.Message, Expected: de.Expected})
+		p.rec.Errors = append(p.rec.Errors, passError(de))
 	}
 	p.skew = doc.StartedAt.Sub(p.start.Truncate(time.Second))
 	p.rec.BootAppID = doc.Facts.BootAppID

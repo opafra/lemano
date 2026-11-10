@@ -75,6 +75,27 @@
               "maxItems": 256,
               "items": { "$ref": "#/$defs/absolutePath" }
             },
+            "acceptNotRead": {
+              "description": "Gaps this target accepts: files a pass does not read for a reason, on paths named here. An accepted gap does not make the pass partial; it is still listed, with its reason, wherever the pass is shown. The same reason on a path not named here still makes the pass partial. Only reasons about one path can be accepted: unsafeFolder (a folder users other than the reader can change), permissionDenied and notRegular (a symbolic link or a special file).",
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "required": ["reason", "paths"],
+                "additionalProperties": false,
+                "properties": {
+                  "reason": { "enum": ["unsafeFolder", "permissionDenied", "notRegular"] },
+                  "paths": {
+                    "description": "Absolute paths, matched like excludePaths: '*', '?' and '[...]' match within one path element, and a folder covers everything below it.",
+                    "type": "array",
+                    "uniqueItems": true,
+                    "minItems": 1,
+                    "maxItems": 256,
+                    "items": { "$ref": "#/$defs/absolutePath" }
+                  }
+                }
+              }
+            },
             "interval": {
               "description": "How often a discovery pass is expected to run on this target: a duration from 1m to 8760h, for example 30m or 1h. Lemano runs no background process; something else (a systemd timer, cron) runs lemano discover at this rhythm. A blind window is measured against it: one opens when no pass succeeded for two intervals. Default 1h.",
               "$ref": "#/$defs/duration",

@@ -19,6 +19,7 @@ import (
 	yaml "go.yaml.in/yaml/v3"
 
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/files"
 )
 
@@ -354,6 +355,21 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 	t.Discovery.IncludePaths = stringList(disc, "includePaths")
 	t.Discovery.ExcludePaths = stringList(disc, "excludePaths")
 	t.Discovery.ContentExcludePaths = stringList(disc, "contentExcludePaths")
+	if list, ok := disc["acceptNotRead"].([]any); ok {
+		for i, v := range list {
+			m, _ := v.(map[string]any)
+			reason := stringField(m, "reason")
+			if !slices.Contains(discovery.AcceptableReasons, reason) {
+				// The schema refuses it too; this keeps a file that
+				// skipped the schema from accepting a reason that can
+				// never be accepted.
+				issues = append(issues, issue{pos: c.keyOrValue("/spec/discovery/acceptNotRead/" + strconv.Itoa(i) + "/reason"),
+					msg: "must be one of " + strings.Join(discovery.AcceptableReasons, ", ")})
+				continue
+			}
+			t.Discovery.AcceptNotRead = append(t.Discovery.AcceptNotRead, AcceptNotRead{Reason: reason, Paths: stringList(m, "paths")})
+		}
+	}
 	t.Discovery.Interval = DefaultInterval
 	if s, ok := disc["interval"].(string); ok {
 		pos := c.pos["/spec/discovery/interval"]

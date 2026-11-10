@@ -49,8 +49,8 @@ func TestExpectedGapsLeaveThePassComplete(t *testing.T) {
 		t.Errorf("result = %s, want complete: every error is an expected gap; errors %+v", d.Result, d.Errors)
 	}
 	want := []Error{
-		{Kind: FactsKind, Scope: FactSSHPermitRootLogin, Message: "permission denied", Expected: true},
-		{Kind: "Sysctl", Scope: "sysctl -a", Message: "2 parameter(s) could not be read: permission denied", Expected: true},
+		{Kind: FactsKind, Scope: FactSSHPermitRootLogin, Message: "permission denied", Expected: true, Reason: ReasonPermissionDenied},
+		{Kind: "Sysctl", Scope: "sysctl -a", Message: "2 parameter(s) could not be read: permission denied", Expected: true, Reason: ReasonPermissionDenied},
 	}
 	if diff := cmp.Diff(want, d.Errors); diff != "" {
 		t.Errorf("errors (-want +got):\n%s", diff)

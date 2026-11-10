@@ -58,7 +58,17 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 		PackageCheckInterval: cmp.Or(d.PackageCheckInterval, targets.DefaultPackageCheckInterval).String(),
 		IncludePaths:         slices.Clone(d.IncludePaths), ExcludePaths: slices.Clone(d.ExcludePaths),
 		ContentExcludePaths: slices.Clone(d.ContentExcludePaths),
+		AcceptNotRead:       acceptAPI(d.AcceptNotRead),
 		ContentLimit:        d.ContentLimit,
+	}
+	return out
+}
+
+// acceptAPI is the API form of a target's accepted gaps.
+func acceptAPI(in []targets.AcceptNotRead) []v1alpha1.AcceptNotRead {
+	var out []v1alpha1.AcceptNotRead
+	for _, a := range in {
+		out = append(out, v1alpha1.AcceptNotRead{Reason: a.Reason, Paths: slices.Clone(a.Paths)})
 	}
 	return out
 }

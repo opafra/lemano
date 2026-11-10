@@ -51,6 +51,10 @@ type Input struct {
 	// (see PermissionDenied), is then expected: it is kept in Errors,
 	// marked Expected, and does not make the document partial.
 	GapsExpected bool
+	// Accept lists the gaps the target accepts (see Accept): errors they
+	// cover are kept in Errors, marked Accepted, and do not make the
+	// document partial.
+	Accept []Accept
 	// Seal turns a sensitive value into the keyed hash kept in its place:
 	// the sensitive fields of each kind (Kind.Sensitive) and the settings
 	// of ssh.effective that hold a command or free text. The document
@@ -194,7 +198,9 @@ func newBuilder(in Input) *builder {
 }
 
 func (b *builder) addError(kind, scope, message string) {
-	b.doc.Errors = append(b.doc.Errors, Error{Kind: kind, Scope: scope, Message: message})
+	e := Error{Kind: kind, Scope: scope, Message: message}
+	Classify(&e, b.in.Accept)
+	b.doc.Errors = append(b.doc.Errors, e)
 }
 
 // expectedGap reports whether an error the host reported is a privilege
@@ -240,7 +246,8 @@ func (b *builder) record(rec wire.Record) {
 		}
 		b.addError(r.Kind, r.Scope, r.Message)
 		if b.expectedGap(r.Kind, r.Message) {
-			b.doc.Errors[len(b.doc.Errors)-1].Expected = true
+			last := &b.doc.Errors[len(b.doc.Errors)-1]
+			last.Expected, last.Accepted = true, false
 		}
 	case *wire.Footer:
 		b.footer = true
@@ -570,11 +577,12 @@ func (b *builder) finish() *Document {
 	return d
 }
 
-// Unexpected counts the errors that are not expected privilege gaps.
+// Unexpected counts the errors that are neither expected privilege gaps
+// nor accepted.
 func Unexpected(errs []Error) int {
 	n := 0
 	for _, e := range errs {
-		if !e.Expected {
+		if !e.Expected && !e.Accepted {
 			n++
 		}
 	}
@@ -660,6 +668,9 @@ func (b *builder) objectsAndCoverage() {
 	for _, e := range d.Errors {
 		if e.Expected {
 			gaps[e.Kind] = true
+			continue
+		}
+		if e.Accepted {
 			continue
 		}
 		reported[e.Kind] = true

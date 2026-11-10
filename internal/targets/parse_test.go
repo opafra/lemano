@@ -81,6 +81,11 @@ func TestParseDiscovery(t *testing.T) {
 		"    includePaths: [/opt/app/etc, /srv/conf/app.ini]",
 		"    excludePaths: [/etc/secret, '/etc/*.bak']",
 		"    contentExcludePaths: [/etc/app/token, '/etc/ssl/private/*.key']",
+		"    acceptNotRead:",
+		"      - reason: unsafeFolder",
+		"        paths: [/etc/app, '/etc/x*']",
+		"      - reason: permissionDenied",
+		"        paths: [/etc/private]",
 		"    interval: 30m",
 		"    packageCheckInterval: 168h",
 		"    contentLimit: 512Ki")
@@ -89,9 +94,13 @@ func TestParseDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := Discovery{
-		IncludePaths:         []string{"/opt/app/etc", "/srv/conf/app.ini"},
-		ExcludePaths:         []string{"/etc/secret", "/etc/*.bak"},
-		ContentExcludePaths:  []string{"/etc/app/token", "/etc/ssl/private/*.key"},
+		IncludePaths:        []string{"/opt/app/etc", "/srv/conf/app.ini"},
+		ExcludePaths:        []string{"/etc/secret", "/etc/*.bak"},
+		ContentExcludePaths: []string{"/etc/app/token", "/etc/ssl/private/*.key"},
+		AcceptNotRead: []AcceptNotRead{
+			{Reason: "unsafeFolder", Paths: []string{"/etc/app", "/etc/x*"}},
+			{Reason: "permissionDenied", Paths: []string{"/etc/private"}},
+		},
 		Interval:             30 * time.Minute,
 		PackageCheckInterval: 168 * time.Hour,
 		ContentLimit:         512 << 10,
@@ -115,6 +124,11 @@ func TestParseDiscovery(t *testing.T) {
 		{"limit zero", "    contentLimit: \"0\"", "spec.discovery.contentLimit"},
 		{"limit unit", "    contentLimit: 1GB", "spec.discovery.contentLimit"},
 		{"unknown field", "    paths: [/etc]", "spec.discovery"},
+		{"accept a step failure", "    acceptNotRead: [{reason: stepFailed, paths: [/etc]}]", "spec.discovery.acceptNotRead"},
+		{"accept an unknown reason", "    acceptNotRead: [{reason: whatever, paths: [/etc]}]", "spec.discovery.acceptNotRead"},
+		{"accept a race", "    acceptNotRead: [{reason: vanished, paths: [/etc]}]", "spec.discovery.acceptNotRead"},
+		{"accept without paths", "    acceptNotRead: [{reason: unsafeFolder}]", "spec.discovery.acceptNotRead"},
+		{"accept a relative path", "    acceptNotRead: [{reason: unsafeFolder, paths: [etc/app]}]", "spec.discovery.acceptNotRead"},
 	} {
 		in := lines(apiLine, kindLine, "metadata:", "  name: t", "spec:",
 			"  connector:", "    type: ssh", "    host: h", "  discovery:", tc.line)

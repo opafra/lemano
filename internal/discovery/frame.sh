@@ -75,6 +75,9 @@ lemano_content() {
 	lemano_c_path=${lemano_c_path%x}
 	if [ -z "$lemano_c_path" ]; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a valid path")"
+	elif [ ! -e "$lemano_c_path" ] && [ ! -h "$lemano_c_path" ]; then
+		# Listed, and gone when read: a race, not a gap.
+		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "no longer exists")"
 	elif [ -h "$lemano_c_path" ] || [ ! -f "$lemano_c_path" ]; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a regular file")"
 	elif ! lemano_folder_owner "$lemano_c_path"; then

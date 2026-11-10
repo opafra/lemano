@@ -72,7 +72,8 @@ type Result string
 // without a document.
 const (
 	// ResultComplete: the stream was whole and nothing failed. Errors may
-	// still list expected privilege gaps, each marked Expected.
+	// still list expected privilege gaps, each marked Expected, and
+	// accepted gaps, each marked Accepted.
 	ResultComplete Result = "complete"
 	// ResultPartial: the stream was cut off or something could not be
 	// read that should have been; Errors says what.
@@ -234,6 +235,12 @@ type Error struct {
 	// on purpose: skipped because it needs root, so it does not make the
 	// pass partial.
 	Expected bool `json:"expected,omitempty"`
+	// Reason names why it was not read (see ReasonOf).
+	Reason string `json:"reason,omitempty"`
+	// Accepted marks a gap that does not make the pass partial: a race
+	// between listing and reading, or one the target file accepts. It is
+	// still listed.
+	Accepted bool `json:"accepted,omitempty"`
 }
 
 // PermissionDenied reports whether an error message reports a privilege

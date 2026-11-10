@@ -316,7 +316,7 @@ func TestContentScript(t *testing.T) {
 			for _, e := range got.Errors {
 				errs[e.Scope] = e.Message
 			}
-			if errs[link] != "not a regular file" || errs[missing] != "not a regular file" {
+			if errs[link] != "not a regular file" || errs[missing] != "no longer exists" {
 				t.Errorf("errors = %v, want the link and the missing file refused", errs)
 			}
 		})
