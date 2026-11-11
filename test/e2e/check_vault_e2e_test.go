@@ -148,8 +148,8 @@ func TestAnsibleDiscoverVaultedGroupVars(t *testing.T) {
 	t.Parallel()
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	leaseExclusive(t, hostRevertFresh)
-	h := lab.host(t, hostRevertFresh, nil)
+	leaseExclusive(t, hostRevertRocky2)
+	h := lab.host(t, hostRevertRocky2, nil)
 
 	e := newEnv(t)
 	key := credentialPath(t, h.target.Credential)

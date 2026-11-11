@@ -28,8 +28,8 @@ func TestForgottenFolderAndEmptyPlay(t *testing.T) {
 	t.Parallel()
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	leaseExclusive(t, hostRevertRocky)
-	h := lab.host(t, hostRevertRocky, nil)
+	leaseExclusive(t, hostRevertRocky2)
+	h := lab.host(t, hostRevertRocky2, nil)
 	h.cleanup("rm -rf " + bulkDir)
 	marker := "mk" + randomHex(t, 8)
 	h.root(fmt.Sprintf(`rm -rf %[1]s && mkdir -p %[1]s/data && i=0

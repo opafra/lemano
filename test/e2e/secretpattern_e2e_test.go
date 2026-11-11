@@ -24,8 +24,8 @@ const patternDir = "/etc/lemano-pattern"
 func TestSecretsByPattern(t *testing.T) {
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	leaseExclusive(t, hostRevertRocky)
-	h := lab.host(t, hostRevertRocky, nil)
+	leaseExclusive(t, hostRevertRocky2)
+	h := lab.host(t, hostRevertRocky2, nil)
 	h.cleanup("rm -rf " + patternDir)
 	marker := "mk" + randomHex(t, 8)
 	// Built here, so that no file of the repository holds a key header.

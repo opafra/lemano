@@ -41,8 +41,8 @@ func TestAnsibleCodifySecretsAndSshd(t *testing.T) {
 		t.Skip("no git on PATH to apply the patch")
 	}
 	lab := newRevertLab(t)
-	leaseExclusive(t, hostRevertRocky)
-	h := lab.host(t, hostRevertRocky, nil)
+	leaseExclusive(t, hostRevertRocky2)
+	h := lab.host(t, hostRevertRocky2, nil)
 	h.cleanup(fmt.Sprintf("rm -rf %s %s", codifySecretDir, codifyDropIn))
 	h.root(fmt.Sprintf("rm -rf %s %s", codifySecretDir, codifyDropIn))
 

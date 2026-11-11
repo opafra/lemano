@@ -58,6 +58,7 @@ const (
 const (
 	hostRevertDebian   = "revert-debian"
 	hostRevertRocky    = "revert-rocky"
+	hostRevertRocky2   = "revert-rocky-2"
 	hostRevertUbuntu   = "revert-ubuntu-26-04"
 	hostRevertInner    = "revert-inner"
 	hostRevertPassword = "revert-password"

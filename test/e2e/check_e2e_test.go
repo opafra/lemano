@@ -74,8 +74,8 @@ func TestAnsibleCheck(t *testing.T) {
 	t.Parallel()
 	requirePlaybook(t)
 	lab := newRevertLab(t)
-	leaseExclusive(t, hostRevertRocky)
-	h := lab.host(t, hostRevertRocky, nil)
+	leaseExclusive(t, hostRevertRocky2)
+	h := lab.host(t, hostRevertRocky2, nil)
 
 	// Two dependencies are marked as installed by hand: cronie-anacron,
 	// which the lab's image added after the system's install but before
