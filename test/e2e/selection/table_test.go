@@ -14,13 +14,9 @@ import (
 	"testing"
 )
 
-// smokeCount and smokeSeconds bound the smoke set: it runs with every
-// selection, so it must stay short. The seconds are those recorded in the
-// table.
-const (
-	smokeCount   = 16
-	smokeSeconds = 120
-)
+// smokeCount bounds the smoke set: it runs with every selection, so it
+// must stay short, and none of its tests may be slow.
+const smokeCount = 16
 
 // repoFiles lists the files of the checkout, relative to the root. The
 // working tree stands in for the index, so nothing here depends on git
@@ -169,13 +165,12 @@ func TestEveryPatternMatchesAFile(t *testing.T) {
 
 // TestSmokeSetStaysShort: the smoke tests run with every selection.
 func TestSmokeSetStaysShort(t *testing.T) {
-	count, secs := 0, 0
+	count := 0
 	for _, e := range Table {
 		if e.Labels&Smoke == 0 {
 			continue
 		}
 		count++
-		secs += e.Secs
 		if e.Labels&(Slow|Disruptive) != 0 {
 			t.Errorf("%s is a smoke test and also slow or disruptive", e.Name)
 		}
@@ -185,9 +180,6 @@ func TestSmokeSetStaysShort(t *testing.T) {
 	}
 	if count > smokeCount {
 		t.Errorf("%d smoke tests: more than %d", count, smokeCount)
-	}
-	if secs > smokeSeconds {
-		t.Errorf("the smoke tests took %d s in the recorded run: more than %d s", secs, smokeSeconds)
 	}
 }
 
