@@ -147,11 +147,13 @@ func (w *recordWorld) run(env []string, code int, name string, args ...string) s
 	cmd.Env = append(cmd.Env, env...)
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
+	start := time.Now()
 	err := cmd.Run()
 	got := 0
 	if err != nil {
 		got = codeOf(w.t, err)
 	}
+	w.t.Logf("%s %s: exit %d in %s", name, strings.Join(args, " "), got, time.Since(start).Round(100*time.Millisecond))
 	if got != code {
 		w.t.Fatalf("%s %s: exit %d, want %d:\n%s", name, strings.Join(args, " "), got, code, out.String())
 	}

@@ -145,13 +145,14 @@ func (e *env) run(args ...string) result {
 	var stdout, stderr bytes.Buffer
 	cmd := e.command(ctx, args)
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	start := time.Now()
 	err := cmd.Run()
 	if ctx.Err() != nil {
 		e.t.Fatalf("lemano %s did not finish in %s\nstdout:\n%s\nstderr:\n%s", strings.Join(args, " "), runTimeout, stdout.String(), stderr.String())
 	}
 	r := result{Code: codeOf(e.t, err), Stdout: stdout.String(), Stderr: stderr.String()}
 	e.record(args, r)
-	e.t.Logf("lemano %s: exit %d\n%s%s", strings.Join(args, " "), r.Code, r.Stdout, r.Stderr)
+	e.t.Logf("lemano %s: exit %d in %s\n%s%s", strings.Join(args, " "), r.Code, time.Since(start).Round(100*time.Millisecond), r.Stdout, r.Stderr)
 	return r
 }
 

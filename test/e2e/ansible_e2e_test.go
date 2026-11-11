@@ -19,6 +19,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // These tests use a real Ansible: ansible-inventory, ansible and
@@ -627,9 +628,10 @@ func (e *env) runIn(dir string, args ...string) result {
 	cmd := e.command(ctx, args)
 	cmd.Dir = dir
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	start := time.Now()
 	r := result{Code: codeOf(e.t, cmd.Run()), Stdout: stdout.String(), Stderr: stderr.String()}
 	e.record(args, r)
-	e.t.Logf("lemano %s (in %s): exit %d\n%s%s", strings.Join(args, " "), dir, r.Code, r.Stdout, r.Stderr)
+	e.t.Logf("lemano %s (in %s): exit %d in %s\n%s%s", strings.Join(args, " "), dir, r.Code, time.Since(start).Round(100*time.Millisecond), r.Stdout, r.Stderr)
 	return r
 }
 
