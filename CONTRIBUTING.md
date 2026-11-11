@@ -46,6 +46,8 @@ golangci-lint.
 | `make test-integration` | Runs the integration tests against the running lab |
 | `make test-e2e` | Runs the fast end-to-end tests of the binary against the running lab (`go test -short`) |
 | `make test-e2e-full` | Runs every end-to-end test, the slow hand-change scenarios too (what CI runs) |
+| `make test-e2e-select` | Prints the end-to-end tests that your changes since `BASE` (default `main`) reach, and why |
+| `make test-e2e-changed` | Runs those tests (what a pull request runs in CI) |
 | `make test-e2e-docker` | Runs the end-to-end tests in a container on the lab's network |
 | `make test-e2e-ansible-docker` | Runs every end-to-end test in a container on the lab's network that also has `ansible-core`, so that the tests that use a real Ansible run |
 | `make check` | Runs every check except the lab and the integration tests |
@@ -133,6 +135,43 @@ one, and `LEMANO_LAB_STATE` names another folder of target files
 (`lab/.state/vm` for the virtual machine). `make test-e2e-docker` runs the
 `tests` service of `lab/compose.yaml`; it fetches the Go modules in a first
 step and then runs the tests without a route to the outside.
+
+#### Running only the tests a change reaches
+
+The whole suite takes the better part of an hour, and the tests that change a
+host queue for it, so run the tests your change can affect:
+
+```sh
+make test-e2e-select     # print the tests, and which changed file chose each
+make test-e2e-changed    # run them (BASE=main by default; BASE=origin/main in a fork)
+```
+
+The changes are the files that differ from the merge base with `BASE`:
+committed, staged, unstaged, and new files that git does not ignore. Each test
+is listed in `test/e2e/selection/table.go` with the paths of the code it
+exercises, and a changed file selects the tests that list it:
+
+- a changed file that no test lists selects the whole suite, and the output
+  names the file; so does a change under `lab/`, or to `go.mod` or `go.sum`;
+- changes only under `docs/`, `site/`, to Markdown files, to unit tests or to
+  other files that no end-to-end test depends on select nothing;
+- a changed end-to-end test file selects its own tests, and the tests that use
+  a function, type or variable it declares;
+- the smoke tests (a few seconds each, shared hosts only) are added to every
+  selection that is not empty, because they exercise what every pass uses.
+
+The table gives each test labels: `smoke`; `slow` (minutes alone); `exclusive`
+(holds a lab host to itself); `disruptive` (changes one of the lab's shared
+hosts and puts it back). The pull request checks run the selection; the whole
+suite runs every night and when started by hand, and should be run before a
+release or when a maintainer asks for it (`make test-e2e-full`).
+
+To add a test, add its entry to the table: its name, its file, its labels, the
+time it takes (to the nearest second, from a run), and the repository-relative
+globs of the code it runs (`**` crosses folders, `{a,b}` is either), as narrow
+as is safe. The unit test in `test/e2e/selection` fails for a test that is
+missing from the table, an entry that names no test, a pattern that matches no
+file, and a smoke set that has grown too long. Run it with `make test`.
 
 The tests that import an Ansible inventory and ask Ansible for passwords use a
 real `ansible-inventory`, `ansible` and `ansible-vault`, and are skipped

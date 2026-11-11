@@ -19,6 +19,7 @@ make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker
 make test-integration   # integration tests against the running lab
 make test-e2e           # fast end-to-end tests of the lemano binary against the running lab (-short)
 make test-e2e-full      # every end-to-end test, the slow hand-change scenarios too
+make test-e2e-changed   # the end-to-end tests the changes since BASE (default main) reach
 make lab-down    # stop the lab
 ```
 
