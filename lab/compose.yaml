@@ -132,6 +132,9 @@ services:
   # so that the revert tests can run side by side:
   #   revert-debian        the files, the validators, the trials (Debian family)
   #   revert-rocky         the same on the RHEL family
+  #   revert-rocky-2       a second RHEL host for the tests that apply a
+  #                        project to one host, so that they do not all queue
+  #                        for revert-rocky
   #   revert-ubuntu-26-04  the same where sudo is sudo-rs (cgroup v2 only)
   #   revert-inner         reached only through the bastion
   #   revert-password      the nosudo image, with a login and a sudo password
@@ -147,6 +150,11 @@ services:
   revert-rocky:
     <<: *lab-host
     hostname: revert-rocky
+    image: lemano-lab/rocky-9:dev
+
+  revert-rocky-2:
+    <<: *lab-host
+    hostname: revert-rocky-2
     image: lemano-lab/rocky-9:dev
 
   revert-ubuntu-26-04:
