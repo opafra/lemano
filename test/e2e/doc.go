@@ -40,6 +40,9 @@
 // a host through several passes, are the slow ones: "go test -short" leaves
 // them out, as "make test-e2e" does, and "make test-e2e-full" runs them.
 //
+// Every test is listed in selection/table.go with the code it exercises, so
+// that "make test-e2e-changed" runs only the tests a change reaches.
+//
 // Every test is parallel. A test takes a lease on each lab host it uses
 // before it touches the host (see lease_e2e_test.go): a shared lease if it
 // only reads the host, an exclusive one if it changes the host or needs to
