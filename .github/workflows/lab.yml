@@ -2,13 +2,18 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # Starts the test lab (Linux hosts with systemd, reached over SSH) and runs
-# the integration tests and the end-to-end tests against it.
+# the integration tests and the end-to-end tests against it. A pull request
+# and a push to main run the end-to-end tests that the change reaches (see
+# test/e2e/selection); the whole suite runs every night and on demand.
 name: Lab
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,12 +36,15 @@ jobs:
   lab:
     name: lab
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Check out the source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The selection of the end-to-end tests compares the change with
+          # the merge base, which a shallow clone does not have.
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -76,10 +84,21 @@ jobs:
       - name: Build the end-to-end test image
         run: docker build --tag lemano-ansible-runner:ci lab/images/ansible-runner
 
-      # The full set: `make test-e2e` leaves out the slow hand-change
-      # scenarios, which a pull request's checks should still run.
+      # A pull request runs the tests its changes reach, compared with the
+      # branch it targets; a push to main, those that the push changed. The
+      # nightly run and a run started by hand run the whole suite, the slow
+      # hand-change scenarios too.
       - name: End-to-end tests
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
         run: |
+          case "$EVENT_NAME" in
+            pull_request) target=test-e2e-changed base="origin/$BASE_REF" ;;
+            push) target=test-e2e-changed base="$BEFORE" ;;
+            *) target=test-e2e-full base=main ;;
+          esac
           docker run --rm \
             --network lemano-lab \
             --user "$(id -u):$(id -g)" \
@@ -88,7 +107,7 @@ jobs:
             --env HOME=/tmp --env GOCACHE=/tmp/gocache \
             --env GOMODCACHE=/gomodcache --env GOFLAGS=-mod=readonly \
             --env GOPROXY=off --env GOTOOLCHAIN=local \
-            lemano-ansible-runner:ci make test-e2e-full
+            lemano-ansible-runner:ci make "$target" BASE="$base"
 
       - name: Show the lab's state
         if: failure()
