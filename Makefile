@@ -10,7 +10,7 @@ GOVULNCHECK_VERSION := v1.9.0
 # The address the website is built for: make site SITE_URL=https://example.org/
 SITE_URL ?= http://localhost:1313/
 
-.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
+.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -42,6 +42,20 @@ test-e2e: ## Run the fast end-to-end tests of the binary against the running lab
 test-e2e-full: ## Run every end-to-end test, the slow hand-change scenarios too
 	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
 	CGO_ENABLED=1 go test -race -count=1 -timeout 45m -tags e2e ./test/e2e/...
+
+# BASE is the branch the changes are compared with: the files that differ
+# from its merge base with HEAD, committed or not, and new files.
+BASE ?= main
+
+test-e2e-select: ## Print the end-to-end tests that the changes since BASE reach, and why
+	go run ./test/e2e/selection -base "$(BASE)"
+
+test-e2e-changed: ## Run the end-to-end tests that the changes since BASE reach (all of them when a change reaches code no test claims)
+	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up' first" >&2; exit 1; }
+	@go run ./test/e2e/selection -base "$(BASE)"
+	@run=$$(go run ./test/e2e/selection -base "$(BASE)" -o run) || exit 1; \
+	if [ -z "$$run" ]; then echo "no end-to-end test to run"; exit 0; fi; \
+	CGO_ENABLED=1 go test -race -count=1 -timeout 45m -tags e2e -run "$$run" ./test/e2e/...
 
 test-e2e-docker: ## Run the end-to-end tests in a container on the lab's network (needs Docker)
 	docker volume create lemano-e2e-gomod >/dev/null
