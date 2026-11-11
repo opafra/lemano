@@ -179,13 +179,20 @@ lemano_with_timeout() {
 # account (setpriv), or empty. It returns 1 with a fixed text in
 # lemano_fo_reason when no single account may act: folders on the way
 # belong to different users, a folder that every user may write to is
-# not sticky, or the account cannot be taken.
+# not sticky, or the account cannot be taken. Then lemano_fo_folder
+# holds the folder that failed the check, the highest one that, once
+# accepted, covers every file below it with the same fault, or is empty
+# when no folder is to blame.
 # shellcheck disable=SC2034 # the lemano_fo_ results are read by the caller
 lemano_folder_owner() {
 	lemano_fo_uid=
 	lemano_fo_gid=
 	lemano_fo_as=
 	lemano_fo_reason=
+	lemano_fo_folder=
+	lemano_fo_first=
+	lemano_fo_ff=
+	lemano_fo_cf=
 	[ "$(id -u)" = 0 ] || return 0
 	lemano_fo_path=$1
 	lemano_fo_dir=${1%/*}
@@ -204,11 +211,12 @@ lemano_folder_owner() {
 		[ "$lemano_fo_p" != // ] || lemano_fo_p=/
 		if ! lemano_fo_st=$(stat -c '%u %g %a' -- "$lemano_fo_p" 2>/dev/null </dev/null); then
 			lemano_fo_reason="could not read the owner of a folder"
+			lemano_fo_folder=$lemano_fo_p
 			return 1
 		fi
 		# shellcheck disable=SC2086 # three plain numbers
 		set -- $lemano_fo_st
-		[ "$1" = 0 ] || lemano_fo_users="$lemano_fo_users $1:$2"
+		[ "$1" = 0 ] || lemano_fo_add "$1:$2" "$lemano_fo_p"
 		lemano_fo_sticky=
 		lemano_fo_m=$(printf '%04d' "$3")
 		lemano_fo_g=$(printf '%s' "$lemano_fo_m" | cut -c3)
@@ -219,6 +227,7 @@ lemano_folder_owner() {
 			1 | 3 | 5 | 7) lemano_fo_sticky=1 ;;
 			*)
 				lemano_fo_reason="a folder every user can change"
+				lemano_fo_folder=$lemano_fo_p
 				return 1
 				;;
 			esac
@@ -233,7 +242,12 @@ lemano_folder_owner() {
 			# group adds no one: the owner of each entry counts instead.
 			case $lemano_fo_o in
 			2 | 3 | 6 | 7) ;;
-			*) lemano_fo_group_members "$2" "$1" || return 1 ;;
+			*)
+				if ! lemano_fo_group_members "$2" "$1"; then
+					lemano_fo_folder=$lemano_fo_p
+					return 1
+				fi
+				;;
 			esac
 			;;
 		esac
@@ -249,7 +263,7 @@ lemano_folder_owner() {
 		if lemano_fo_st=$(stat -c '%u %g' -- "$lemano_fo_path" 2>/dev/null </dev/null); then
 			# shellcheck disable=SC2086 # two plain numbers
 			set -- $lemano_fo_st
-			[ "$1" = 0 ] || lemano_fo_users="$lemano_fo_users $1:$2"
+			[ "$1" = 0 ] || lemano_fo_add "$1:$2" "$lemano_fo_real"
 		fi
 	fi
 	for lemano_fo_u in $lemano_fo_users; do
@@ -260,12 +274,14 @@ lemano_folder_owner() {
 			lemano_fo_uid=
 			lemano_fo_gid=
 			lemano_fo_reason="folders of different users"
+			lemano_fo_folder=${lemano_fo_cf:-$lemano_fo_real}
 			return 1
 		fi
 	done
 	[ -n "$lemano_fo_uid" ] || return 0
 	if ! command -v setpriv >/dev/null 2>&1; then
 		lemano_fo_reason="a folder another user can change, and setpriv, which acts as that user, is not installed"
+		lemano_fo_folder=${lemano_fo_ff:-$lemano_fo_real}
 		return 1
 	fi
 	# The account's own groups when it has an entry; the folder's group
@@ -309,9 +325,24 @@ lemano_fo_group_members() {
 			lemano_fo_reason="a folder a group of users can change"
 			return 1
 		fi
-		lemano_fo_users="$lemano_fo_users $lemano_fo_x"
+		lemano_fo_add "$lemano_fo_x" "${lemano_fo_p-}"
 	done
 	return 0
+}
+
+# lemano_fo_add UID:GID FOLDER: adds an account that can change FOLDER to
+# lemano_fo_users, and remembers the folder of the first account
+# (lemano_fo_ff) and the first folder where another account appears
+# (lemano_fo_cf), which lemano_folder_owner names when it refuses.
+# shellcheck disable=SC2034 # lemano_fo_ff and lemano_fo_cf are read by the caller
+lemano_fo_add() {
+	lemano_fo_users="$lemano_fo_users $1"
+	if [ -z "${lemano_fo_first-}" ]; then
+		lemano_fo_first=${1%%:*}
+		lemano_fo_ff=$2
+	elif [ -z "${lemano_fo_cf-}" ] && [ "$lemano_fo_first" != "${1%%:*}" ]; then
+		lemano_fo_cf=$2
+	fi
 }
 
 # lemano_low_priority: prints the words that run a command at a low

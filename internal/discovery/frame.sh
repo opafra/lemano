@@ -81,7 +81,7 @@ lemano_content() {
 	elif [ -h "$lemano_c_path" ] || [ ! -f "$lemano_c_path" ]; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a regular file")"
 	elif ! lemano_folder_owner "$lemano_c_path"; then
-		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not read: $lemano_fo_reason")"
+		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not read: ${lemano_fo_reason}${lemano_fo_folder:+: $lemano_fo_folder}")"
 	elif ! $lemano_fo_as test -r "$lemano_c_path"; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "permission denied")"
 	else

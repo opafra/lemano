@@ -745,7 +745,7 @@ hash_tree() {
 		return 0
 	fi
 	if ! lemano_folder_owner "$ht_p/."; then
-		printf 'R\t%s\t%s\n' "$lemano_fo_reason" "$ht_p"
+		printf 'R\t%s\t%s\t%s\n' "$lemano_fo_reason" "$lemano_fo_folder" "$ht_p"
 		return 0
 	fi
 	# The groups whose members are known to be the account alone, or no
@@ -792,7 +792,8 @@ hash_tree() {
 # lemano_folder_owner names for PATH (START, or "START/." for a folder's
 # files). Root acts itself only when the folder's resolved path is the
 # one walked: otherwise a folder on the way was swapped for a link since
-# the walk. A refused START prints "R reason START", and one read as
+# the walk. A refused START prints "R reason folder START" (folder is
+# the one that failed the check, or empty), and one read as
 # another account "A START", so that its files are reported with a
 # reason.
 hash_folder() {
@@ -802,7 +803,7 @@ hash_folder() {
 	shift 3
 	[ $# -gt 0 ] || set -- -false
 	if ! lemano_folder_owner "$hf_path"; then
-		printf 'R\t%s\t%s\n' "$lemano_fo_reason" "$hf_start"
+		printf 'R\t%s\t%s\t%s\n' "$lemano_fo_reason" "$lemano_fo_folder" "$hf_start"
 		return 0
 	fi
 	if [ -z "$lemano_fo_uid" ]; then
@@ -987,7 +988,7 @@ fi
 		next
 	}
 	$1 == "H" { hash[substr(after($0, 2), length(root) + 1)] = $2; next }
-	$1 == "R" { refused[substr(after($0, 2), length(root) + 1)] = $2; next }
+	$1 == "R" { refused[substr(after($0, 3), length(root) + 1)] = ($3 == "") ? $2 : $2 ": " substr($3, (index($3, root) == 1) ? length(root) + 1 : 1); next }
 	$1 == "A" { asuser[substr(after($0, 1), length(root) + 1)] = 1; next }
 	$1 == "N" { newline_names++; next }
 	$1 == "T" { if (last != "") lemano_o("File", last, "target", after($0, 1)); last = ""; next }

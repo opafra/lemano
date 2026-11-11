@@ -4,6 +4,9 @@
 package discovery
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/opafra/lemano/internal/wire"
@@ -17,6 +20,12 @@ func TestReasonOf(t *testing.T) {
 		{"File", "/etc/app/a", "not read: a folder every user can change", ReasonUnsafeFolder},
 		{"File", "/etc/app/a", "not read: a folder a group of users can change", ReasonUnsafeFolder},
 		{"File", "/etc/app/a", "not read: folders of different users", ReasonUnsafeFolder},
+		{"File", "/etc/app/a", "not read: a folder every user can change: /etc/app", ReasonUnsafeFolder},
+		{"File", "/etc/app/a", "not read: folders of different users: /etc/app/sub", ReasonUnsafeFolder},
+		{"File", "/etc/app/a", "not read: a folder another user can change, and setpriv, which acts as that user, is not installed: /etc/app", ReasonUnsafeFolder},
+		{"File", "/etc/app/a", "not read: could not read the owner of a folder: /etc/app", ReasonOther},
+		{"File", "/etc/app/a", "not read: something a new script says", ReasonOther},
+		{"File", "/etc/app/a", "not read: something a new script says: /etc/app", ReasonOther},
 		{"File", "/etc/app/a", "not read: the folder does not exist", ReasonVanished},
 		{"File", "/etc/app/a", "no longer exists", ReasonVanished},
 		{"File", "/etc/app/a", "not a regular file", ReasonNotRegular},
@@ -119,5 +128,81 @@ func TestAcceptedGapsLeaveThePassComplete(t *testing.T) {
 	}
 	if d = buildFrom(t, stream, objectInput(t)); d.Result != ResultPartial || Unexpected(d.Errors) != 2 {
 		t.Errorf("no entry: result %s, unexpected %d; want partial, 2", d.Result, Unexpected(d.Errors))
+	}
+}
+
+func TestFolderOf(t *testing.T) {
+	for _, tc := range []struct{ message, text, folder string }{
+		{"not read: a folder every user can change: /etc/app", "not read: a folder every user can change", "/etc/app"},
+		{"not read: folders of different users: /etc/a b: c/d", "not read: folders of different users", "/etc/a b: c/d"},
+		{"not read: a folder every user can change", "not read: a folder every user can change", ""},
+		{"permission denied: /etc/a", "permission denied: /etc/a", ""},
+	} {
+		text, folder := FolderOf(tc.message)
+		if text != tc.text || folder != tc.folder {
+			t.Errorf("FolderOf(%q) = %q, %q; want %q, %q", tc.message, text, folder, tc.text, tc.folder)
+		}
+	}
+}
+
+// The folder rule's messages are fixed texts in the host scripts. Every
+// "not read" message a script can print must have a reason chosen on
+// purpose here, so that a new message cannot become acceptable by
+// default.
+func TestNotReadMessagesAreClassified(t *testing.T) {
+	list := []struct{ text, reason string }{
+		{"the folder does not exist", ReasonVanished},
+		{"a folder every user can change", ReasonUnsafeFolder},
+		{"a folder a group of users can change", ReasonUnsafeFolder},
+		{"folders of different users", ReasonUnsafeFolder},
+		{"a folder another user can change, and setpriv, which acts as that user, is not installed", ReasonUnsafeFolder},
+		{"could not read the owner of a folder", ReasonOther},
+		{"the user who can change its folder cannot read it", ReasonPermissionDenied},
+	}
+	want := map[string]string{}
+	for _, c := range list {
+		want[c.text] = c.reason
+	}
+	var scripts []string
+	for _, pattern := range []string{"*.sh", "../../kinds/*.sh", "../../kinds/*/*.sh", "../writestep/*.sh"} {
+		m, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scripts = append(scripts, m...)
+	}
+	if len(scripts) < 10 {
+		t.Fatalf("found only %d host scripts: %v", len(scripts), scripts)
+	}
+	// A literal error message that starts with "not read: ", and the
+	// assignments of the folder rule's reason (which the frame prefixes
+	// with "not read: "). Field values that say "not read" are not errors.
+	literal := regexp.MustCompile(`(?m)^[^#\n]*(?:lemano_e\(|lemano_emit_error|'E\t)[^\n]*"not read: ([^"$]+)"`)
+	assigned := regexp.MustCompile(`lemano_fo_reason="([^"$]+)"`)
+	found := map[string]bool{}
+	for _, f := range scripts {
+		b, err := os.ReadFile(f) //nolint:gosec // a host script of this repository
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, re := range []*regexp.Regexp{literal, assigned} {
+			for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+				text := m[1]
+				found[text] = true
+				reason, ok := want[text]
+				if !ok {
+					t.Errorf("%s: %q is a not-read message with no reason chosen in this test", f, text)
+					continue
+				}
+				if got := ReasonOf("File", "/etc/app/a", "not read: "+text); got != reason {
+					t.Errorf("%q: ReasonOf = %q, want %q", text, got, reason)
+				}
+			}
+		}
+	}
+	for text := range want {
+		if !found[text] {
+			t.Errorf("%q is expected here but no host script prints it", text)
+		}
 	}
 }

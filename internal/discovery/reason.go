@@ -65,7 +65,41 @@ const (
 	messageVanished    = "no longer exists"
 	messageInvalidPath = "not a valid path"
 	messageNotReadFmt  = "not read: "
+	// messageAsOwner: the file is in a folder its owner can change, and
+	// the owner cannot read it.
+	messageAsOwner = "not read: the user who can change its folder cannot read it"
+	// messageNoFolder: the folder of the file does not exist when read.
+	messageNoFolder = "not read: the folder does not exist"
 )
+
+// unsafeFolderMessages are the messages of the host's folder rule (the
+// fixed texts of lemano_folder_owner): no single account may open the
+// file, because users who differ from the one who would read it can
+// change a folder on its way. Each may be followed by ": " and the
+// folder that failed the check. A "not read" message that is not listed
+// here or above is not acceptable: it names no folder rule.
+var unsafeFolderMessages = []string{
+	"not read: a folder every user can change",
+	"not read: a folder a group of users can change",
+	"not read: folders of different users",
+	"not read: a folder another user can change, and setpriv, which acts as that user, is not installed",
+}
+
+// FolderOf splits a "not read" message that names the folder that failed
+// the host's folder rule ("not read: a folder every user can change:
+// /etc/app") into the fixed text and the folder. A message without a
+// folder (older generations, other reasons) is returned whole with an
+// empty folder. The fixed texts hold no ": /", so the folder, an
+// absolute path, starts at the first one.
+func FolderOf(message string) (text, folder string) {
+	if !strings.HasPrefix(message, messageNotReadFmt) {
+		return message, ""
+	}
+	if i := strings.Index(message, ": /"); i >= 0 {
+		return message[:i], message[i+2:]
+	}
+	return message, ""
+}
 
 // Classify sets the Reason of e from its kind, scope and message, and
 // marks it Accepted when it is a race (vanished) or when one of accept
@@ -93,6 +127,7 @@ func Classify(e *Error, accept []Accept) {
 // ReasonOf names why something was not read, from the kind, scope and
 // message of its error.
 func ReasonOf(kind, scope, message string) string {
+	message, _ = FolderOf(message)
 	switch kind {
 	case "wire", "script":
 		return ReasonStream
@@ -102,14 +137,16 @@ func ReasonOf(kind, scope, message string) string {
 	switch {
 	case message == messageNotRegular:
 		return ReasonNotRegular
-	case message == messageVanished, message == "not read: the folder does not exist":
+	case message == messageVanished, message == messageNoFolder:
 		return ReasonVanished
 	case message == messageInvalidPath:
 		return ReasonInvalidPath
-	case message == "not read: the user who can change its folder cannot read it":
+	case message == messageAsOwner:
 		return ReasonPermissionDenied
-	case strings.HasPrefix(message, messageNotReadFmt):
+	case slices.Contains(unsafeFolderMessages, message):
 		return ReasonUnsafeFolder
+	case strings.HasPrefix(message, messageNotReadFmt):
+		return ReasonOther
 	case message == "the content could not be read":
 		return ReasonUnreadable
 	case PermissionDenied(message):

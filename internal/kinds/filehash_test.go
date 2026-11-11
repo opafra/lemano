@@ -151,8 +151,8 @@ func TestFileHashInAUserFolder(t *testing.T) {
 		}
 	}
 	for p, want := range map[string]string{
-		"/etc/app/open/o.conf":   "not read: a folder every user can change",
-		"/etc/app/shared/s.conf": "not read: a folder a group of users can change",
+		"/etc/app/open/o.conf":   "not read: a folder every user can change: /etc/app/open",
+		"/etc/app/shared/s.conf": "not read: a folder a group of users can change: /etc/app/shared",
 	} {
 		if h := hashes[p]; h != nil {
 			t.Errorf("%s hashed in a folder no single account may act in: %v", p, h)
@@ -224,7 +224,7 @@ func TestFileHashRefusedFolder(t *testing.T) {
 	for _, e := range got.Errors {
 		if e.Scope == "/etc/a/b/f.conf" {
 			found = true
-			if e.Message != "not read: folders of different users" {
+			if e.Message != "not read: folders of different users: /etc/a/b" {
 				t.Errorf("error %q", e.Message)
 			}
 		}
