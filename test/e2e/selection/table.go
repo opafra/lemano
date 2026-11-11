@@ -165,7 +165,7 @@ var Table = []Test{
 	{"TestPackageHandChange", "handchange_e2e_test.go", Exclusive | Disruptive, 0, []string{"kinds/{package,file}/**", "internal/files/**", "internal/cli/diff.go"}},
 	{"TestFileHandChange", "handchange_e2e_test.go", Exclusive | Disruptive, 0, []string{"kinds/file/**", "internal/files/**", "internal/cli/diff.go", "internal/discovery/content.go"}},
 	{"TestUserAndGroupHandChange", "handchange_e2e_test.go", Exclusive | Disruptive, 0, []string{"kinds/{user,group}/**", "internal/cli/diff.go"}},
-	{"TestSshAuthorizedKeyHandChange", "handchange_e2e_test.go", Exclusive | Disruptive, 0, []string{"kinds/sshauthorizedkey/**", "internal/files/{keyring,sshserver}.go", "internal/cli/diff.go"}},
+	{"TestSshAuthorizedKeyHandChange", "handchange_e2e_test.go", Exclusive | Disruptive, 0, []string{"kinds/sshauthorizedkey/**", "kinds/file/read.sh", "kinds/helpers.sh", "internal/files/{keyring,sshserver}.go", "internal/cli/diff.go"}},
 	{"TestSudoRuleHandChange", "handchange_e2e_test.go", Exclusive | Disruptive, 0, []string{"kinds/sudorule/**", "internal/cli/diff.go"}},
 	{"TestCheckout", "checkout_e2e_test.go", Exclusive | Slow, 203, []string{"kinds/checkout/**", "internal/engine/checkoutfiles.go", "internal/store/checkoutfiles.go", "internal/store/migrations/0008_*.sql", "internal/integrations/ansible/{export,exportsources}.go"}},
 	{"TestCheckoutKeptBlobIds", "checkout_e2e_test.go", Exclusive, 46, []string{"kinds/checkout/**", "internal/engine/checkoutfiles.go", "internal/store/checkoutfiles.go", "internal/store/migrations/0008_*.sql"}},
