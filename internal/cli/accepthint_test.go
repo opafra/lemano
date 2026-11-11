@@ -48,3 +48,27 @@ func TestAcceptHint(t *testing.T) {
 		}
 	}
 }
+
+// A gap that names the folder that failed is accepted by that folder:
+// files in several subfolders give one entry. A gap without it (an older
+// generation) falls back to the file's own folder.
+func TestAcceptHintNamesTheFailedFolder(t *testing.T) {
+	named := func(scope, folder string) v1alpha1.PassError {
+		return v1alpha1.PassError{Kind: "File", Scope: scope, Reason: "unsafeFolder",
+			Message: "not read: a folder every user can change: " + folder}
+	}
+	r := v1alpha1.DiscoverResult{Target: "web", Errors: []v1alpha1.PassError{
+		named("/etc/app/a/one.conf", "/etc/app"), named("/etc/app/b/two.conf", "/etc/app"),
+		named("/etc/app/c/d/three.conf", "/etc/app"), named("/etc/lib/x.conf", "/etc/lib"),
+		gap("/etc/old/sub/y.conf", "unsafeFolder"),
+	}}
+	var out bytes.Buffer
+	printAcceptHint(&out, r)
+	want := "- reason: unsafeFolder\n          paths:\n            - /etc/app\n            - /etc/lib\n            - /etc/old/sub\n"
+	if !strings.Contains(out.String(), want) {
+		t.Errorf("hint lacks %q:\n%s", want, out.String())
+	}
+	if strings.Contains(out.String(), "/etc/app/") {
+		t.Errorf("hint names a subfolder of the failed folder:\n%s", out.String())
+	}
+}

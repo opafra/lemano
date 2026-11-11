@@ -18,6 +18,20 @@ import (
 // accept (spec.discovery.acceptNotRead).
 var acceptableReasons = []string{"unsafeFolder", "permissionDenied", "notRegular"}
 
+// hintFolder is the folder to accept for a gap: the folder that failed the
+// host's check when the message names it ("not read: a folder every user
+// can change: /etc/app", an absolute path after the first ": /"), so one
+// entry covers every file below it, or else the file's own folder, for a
+// generation that did not record it.
+func hintFolder(e v1alpha1.PassError) string {
+	if strings.HasPrefix(e.Message, "not read: ") {
+		if i := strings.Index(e.Message, ": /"); i >= 0 {
+			return path.Clean(e.Message[i+2:])
+		}
+	}
+	return path.Dir(e.Scope)
+}
+
 // printAcceptHint ends the report of a partial pass that is partial only
 // because of gaps about single paths: it prints the lines to add to the
 // target file to accept them, by reason and folder, and says what
@@ -34,7 +48,7 @@ func printAcceptHint(w io.Writer, r v1alpha1.DiscoverResult) {
 		if byReason[e.Reason] == nil {
 			byReason[e.Reason] = map[string]bool{}
 		}
-		byReason[e.Reason][path.Dir(e.Scope)] = true
+		byReason[e.Reason][hintFolder(e)] = true
 	}
 	if len(byReason) == 0 {
 		return
