@@ -16,7 +16,9 @@ import (
 // is not read inside: the pass is partial and names the reason. The
 // target file can accept the folder: the pass is then complete, and the
 // files stay listed with their reason. The same reason in a folder the
-// file does not name makes the pass partial again.
+// file does not name makes the pass partial again. The lines to accept
+// name the folder that failed, once, however many subfolders hold files,
+// and accepting it covers a subfolder made later.
 func TestNotReadUnsafeFolder(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -29,6 +31,11 @@ func TestNotReadUnsafeFolder(t *testing.T) {
 	for _, dir := range []string{open, other} {
 		h.root("install -d -m 0777 " + dir + " && printf 'a\n' >" + dir + "/one.conf && printf 'b\n' >" + dir + "/two.conf")
 	}
+	// Files in two subfolders of the unsafe folder: the folder that
+	// failed is the open one, not each subfolder.
+	for _, sub := range []string{"sub1", "sub2"} {
+		h.root("install -d -m 0755 " + open + "/" + sub + " && printf 's\n' >" + open + "/" + sub + "/deep.conf")
+	}
 
 	// Partial by default, with the reason and the lines to accept it.
 	res := r.e.expect(7, "discover", r.name, "-f", r.e.targetsDir)
@@ -40,6 +47,9 @@ func TestNotReadUnsafeFolder(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output lacks the line to accept the gap, %q:\n%s", want, out)
 		}
+	}
+	if strings.Count(out, "- "+open+"\n") != 1 || strings.Contains(out, "- "+open+"/") {
+		t.Errorf("the hint does not name the unsafe folder once:\n%s", out)
 	}
 	json := r.e.discover(7, r.name)
 	if json.Result != "partial" {
@@ -78,12 +88,12 @@ func TestNotReadUnsafeFolder(t *testing.T) {
 	accept(open, other)
 	res = r.e.expect(0, "discover", r.name, "-f", r.e.targetsDir)
 	out = res.output()
-	for _, f := range []string{open + "/one.conf", open + "/two.conf", other + "/one.conf", other + "/two.conf"} {
+	for _, f := range []string{open + "/one.conf", open + "/two.conf", open + "/sub1/deep.conf", open + "/sub2/deep.conf", other + "/one.conf", other + "/two.conf"} {
 		if !strings.Contains(out, "not read, accepted (unsafeFolder): "+r.name+": File "+f) {
 			t.Errorf("an accepted file is not listed (%s):\n%s", f, out)
 		}
 	}
-	if !strings.Contains(r.e.expect(0, "get", "target", r.name).output(), "accepted: 4 unsafeFolder") {
+	if !strings.Contains(r.e.expect(0, "get", "target", r.name).output(), "accepted: 6 unsafeFolder") {
 		t.Errorf("get does not count the accepted gaps")
 	}
 	hist := r.e.expect(0, "history", r.name, "--passes").output()
@@ -92,6 +102,13 @@ func TestNotReadUnsafeFolder(t *testing.T) {
 	}
 	if sum := r.e.expect(0, "summary", r.name, "-o", "json").output(); !strings.Contains(sum, `"gapsNotRead"`) || !strings.Contains(sum, `"accepted": true`) {
 		t.Errorf("summary -o json does not count the accepted gaps:\n%s", sum)
+	}
+
+	// A subfolder made later in an accepted folder stays accepted.
+	h.root("install -d -m 0755 " + open + "/sub3 && printf 't\n' >" + open + "/sub3/deep.conf")
+	out = r.e.expect(0, "discover", r.name, "-f", r.e.targetsDir).output()
+	if !strings.Contains(out, "not read, accepted (unsafeFolder): "+r.name+": File "+open+"/sub3/deep.conf") {
+		t.Errorf("a file in a new subfolder of an accepted folder is not accepted:\n%s", out)
 	}
 
 	// A new folder, not named: partial again.
