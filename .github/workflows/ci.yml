@@ -35,7 +35,11 @@ jobs:
   test:
     name: test
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Measured in a container limited to 2 CPUs and 8 GB, as a standard
+    # runner is, with a cold build cache: the build takes about 1.3 minutes
+    # and the unit tests with the race detector about 9. The limit is twice
+    # that, with the runner's own set-up.
+    timeout-minutes: 25
     steps:
       - name: Check out the source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +60,9 @@ jobs:
   lint:
     name: lint
     runs-on: ubuntu-24.04
+    # golangci-lint takes about 2.7 minutes on 2 CPUs with a cold cache
+    # (measured); the limit leaves room for the action's download of the
+    # linter and for the type-checking cache to be built.
     timeout-minutes: 15
     steps:
       - name: Check out the source
@@ -75,6 +82,8 @@ jobs:
         with:
           version: v2.15.0
 
+  # Each step is a few seconds of work on top of compiling the one command
+  # it runs (estimated, not measured).
   checks:
     name: checks
     runs-on: ubuntu-24.04
@@ -122,6 +131,8 @@ jobs:
       - name: ShellCheck, as POSIX sh
         run: |
           find . \( -path ./.git -o -path ./lab/.state \) -prune -o -name '*.sh' -print | sort >scripts.txt
+          # The file names are meant to split: none has a space.
+          # shellcheck disable=SC2046
           docker run --rm --network none -v "$PWD:/src:ro" -w /src \
             koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d \
             --shell=sh $(cat scripts.txt)
