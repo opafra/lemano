@@ -16,7 +16,7 @@
 # prints the footer, so a step may run in a child shell of its own and be
 # stopped by its time limit without losing the count.
 #
-# Nothing is written to the host's disk.
+# The frame writes nothing to the host's disk.
 # shellcheck disable=SC2154 # lemano_lib and LEMANO_* are set before the frame
 
 set -u

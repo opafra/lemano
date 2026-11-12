@@ -3,8 +3,8 @@
 
 // Package ssh is the SSH connector: it reaches a target over one SSH
 // connection, runs scripts sent on standard input as "sudo -n sh -s" or
-// "sh -s", and streams their output back. Nothing is written to the
-// target's disk.
+// "sh -s", and streams their output back. The connector writes nothing on
+// the host itself; what changes a host is the script a caller sends.
 //
 // Host keys are pinned in an OpenSSH-format known_hosts file of Lemano's
 // own. An unknown key is refused unless [Config.AcceptNewHostKey] is set,

@@ -45,8 +45,10 @@ least one was written and nothing failed. A failure (exit codes 1 to 7 and
 130) always takes precedence over 8, so a change never hides a failure.
 Without the flag a pass that writes a generation exits 0.
 
-Lemano runs no background process: to discover on a schedule, run this
-command from a systemd timer or cron at the target's interval.
+Lemano has no daemon: a pass runs when something starts it (a systemd
+timer, cron, or the Ansible callback after a playbook). To discover on a
+schedule, run this command from a systemd timer or cron at the target's
+interval.
 ```
 
 ## Synopsis
@@ -60,7 +62,7 @@ lemano discover [NAME...] [-l SELECTOR] [-f PATH]
 ```sh
 lemano discover web-07
 lemano discover -l role=web,env=prod -f targets/
-lemano discover -f lab/.state --accept-new-host-key
+lemano discover -f web-07.yaml --accept-new-host-key
 lemano discover -f targets/ --detailed-exitcode
 ```
 

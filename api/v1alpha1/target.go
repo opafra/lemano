@@ -245,10 +245,10 @@ type TargetStatus struct {
 	ObjectConditions []ObjectConditionCount `json:"objectConditions,omitempty"`
 }
 
-// Schedule is when passes are expected on a target. Lemano runs no
-// background process: the schedule only says when something else (a
-// systemd timer, cron) should have run `lemano discover`, so that a pass
-// that did not happen shows.
+// Schedule is when passes are expected on a target. Lemano has no daemon:
+// the schedule only says when something else (a systemd timer, cron, or
+// the Ansible callback) should have run a pass, so that a pass that did
+// not happen shows.
 type Schedule struct {
 	// Interval is the target's spec.discovery.interval, as a Go duration.
 	Interval string `json:"interval"`

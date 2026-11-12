@@ -97,7 +97,7 @@
               }
             },
             "interval": {
-              "description": "How often a discovery pass is expected to run on this target: a duration from 1m to 8760h, for example 30m or 1h. Lemano runs no background process; something else (a systemd timer, cron) runs lemano discover at this rhythm. A blind window is measured against it: one opens when no pass succeeded for two intervals. Default 1h.",
+              "description": "How often a discovery pass is expected to run on this target: a duration from 1m to 8760h, for example 30m or 1h. Lemano has no daemon; something else (a systemd timer, cron, the Ansible callback) starts a pass at this rhythm. A blind window is measured against it: one opens when no pass succeeded for two intervals. Default 1h.",
               "$ref": "#/$defs/duration",
               "default": "1h"
             },

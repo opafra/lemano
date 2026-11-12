@@ -12,18 +12,19 @@
 #   RHEL family: rpm -qa, the versionlock plugin's list for held, and
 #   dnf check-update, from dnf's cache, for candidate.
 #
-# Nothing is written on the host. apt-mark and apt-cache rebuild apt's
-# cache files under /var/cache/apt when they run as root and the files
-# are out of date. lemano_apt_run therefore reads a current cache as an
-# ordinary account, which cannot write one, and turns the cache files off
-# when the cache is not current. dnf never runs as root: it writes its history database and its
-# logs even when it only reads from its cache. lemano_dnf_run runs it as
-# an ordinary account, whose only trace is a small folder under /var/tmp;
-# without such an account, or without a cache, candidate is recorded as
-# unavailable, with the reason NeedsDnf or NoDnfCache. manual, origin and
-# installedWithSystem are in dnf's history database, which the engine
-# reads: the step records them as unavailable with the reason NeedsDnf
-# for the engine to fill.
+# A read leaves nothing on the host except, on the RHEL family, the small
+# dnf folder under /var/tmp named below. apt-mark and apt-cache rebuild
+# apt's cache files under /var/cache/apt when they run as root and the
+# files are out of date. lemano_apt_run therefore reads a current cache as
+# an ordinary account, which cannot write one, and turns the cache files
+# off when the cache is not current. dnf never runs as root: it writes
+# its history database and its logs even when it only reads from its
+# cache. lemano_dnf_run runs it as an ordinary account, whose only trace
+# is a small folder under /var/tmp; without such an account, or without a
+# cache, candidate is recorded as unavailable, with the reason NeedsDnf
+# or NoDnfCache. manual, origin and installedWithSystem are in dnf's
+# history database, which the engine reads: the step records them as
+# unavailable with the reason NeedsDnf for the engine to fill.
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library

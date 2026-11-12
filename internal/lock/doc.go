@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package lock gives each target one writer at a time. Any command that
-// can write a generation for a target (discover now, apply and revert
-// later) takes the target's lock first with [Locker.Acquire] and frees it
-// with [Lock.Release] when it is done.
+// writes for a target (discover, revert, baseline, rekey,
+// confirm-identity, end-trial) takes the target's lock first with
+// [Locker.Acquire] and frees it with [Lock.Release] when it is done.
 //
 // # Behaviour
 //
@@ -22,8 +22,8 @@
 // level, only when it can be certain that the holder is gone: the lock was
 // taken on this host (same host name) and its process no longer exists.
 // A lock from another host, or held by a process that still exists, is
-// never taken over; only [Locker.ForceUnlock] frees it. Where the package cannot tell whether a process
-// exists, it assumes the process is alive.
+// never taken over; only [Locker.ForceUnlock] frees it. Where the package
+// cannot tell whether a process exists, it assumes the process is alive.
 //
 // "No longer exists" is more than a failed kill(pid, 0). A zombie (exited
 // but not yet reaped) counts as gone. On Linux a process that started

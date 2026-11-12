@@ -21,7 +21,7 @@ import (
 
 // The commands sent to the login shell. The script itself always arrives
 // on standard input, so the login shell only ever parses these fixed
-// strings, and nothing is written to the target's disk.
+// strings.
 const (
 	shellCommand = "sh -s"
 	sudoCommand  = "sudo -n sh -s"
@@ -152,7 +152,7 @@ func (s *session) Concurrency(ctx context.Context, mode connector.SudoMode) (int
 	return connector.MaxConcurrentScripts, nil
 }
 
-// How a script is run.
+// runHow says how a script is run.
 type runHow int
 
 const (
