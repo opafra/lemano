@@ -6,6 +6,7 @@
     "name": "The Lemano Authors",
     "url": "https://github.com/opafra"
   },
+  "license": "Apache-2.0",
   "homepage": "https://github.com/opafra/lemano",
   "repository": "https://github.com/opafra/lemano",
   "keywords": ["lemano", "linux", "servers", "ansible", "drift"],
