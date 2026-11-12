@@ -26,8 +26,13 @@ env:
   GOTOOLCHAIN: local
 
 jobs:
+  # A scheduled run does nothing while the repository is private: it would
+  # spend the plan's runner minutes every day. The payload of a scheduled
+  # run carries the repository, so the first run after it becomes public
+  # starts by itself.
   govulncheck:
     name: govulncheck
+    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

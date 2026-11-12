@@ -7,12 +7,22 @@
 # (FirewallRule, Mount, Sysctl) after changing each by hand, with a CIFS
 # mount that carries a password. It runs nightly and on demand, not on pull
 # requests, and is not a required check.
+#
+# Only the virtual machine is in the lab's state, so the tests that need the
+# container lab's other hosts (the revert hosts, the password hosts, the
+# bastion) skip themselves, and the others run on the one host. The nightly
+# run is the fast set (-short); a run started by hand can ask for every test.
 name: VM smoke
 
 on:
   schedule:
     - cron: "41 2 * * *"
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Run every end-to-end test, the slow hand-change scenarios too"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,10 +48,19 @@ defaults:
     shell: bash
 
 jobs:
+  # A scheduled run does nothing while the repository is private: it would
+  # spend the plan's runner minutes every night. The payload of a scheduled
+  # run carries the repository, so the first run after it becomes public
+  # starts by itself. A run started by hand always runs.
   vm:
     name: vm
+    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    # The worst case adds up: image download and tools 5 minutes, the wait
+    # for SSH 15 (a boot without KVM; about 1 with it), the tests 45 (the
+    # Makefile's limit for every test; 20 for the fast set), the check of
+    # the kinds 5.
+    timeout-minutes: 75
     steps:
       - name: Check out the source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -122,12 +141,16 @@ jobs:
       - name: Install what the kinds read on the VM
         run: sh lab/vm/kinds.sh provision "$VM_PORT"
 
-      # Depends on the end-to-end suite and its test-e2e target.
+      # The reboot test is part of the fast set: it reboots the VM and
+      # needs no other host.
       - name: End-to-end tests, including the reboot test
         env:
           LEMANO_E2E_REBOOT: "1"
+          FULL: ${{ inputs.full }}
         run: |
-          LEMANO_LAB_STATE="$PWD/lab/.state/vm" make test-e2e-full
+          target=test-e2e
+          if [ "$FULL" = true ]; then target=test-e2e-full; fi
+          LEMANO_LAB_STATE="$PWD/lab/.state/vm" make "$target"
 
       - name: Build the binary
         run: make build
