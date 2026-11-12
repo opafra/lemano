@@ -186,8 +186,9 @@ func adaptSource(p string, src []byte, f *v1alpha1.Facts) ([]byte, bool) {
 	return src, false
 }
 
-// jinjaMarks are what a template reads as its own syntax: a file holding
-// one cannot be written as a template without changing its meaning.
+// holdsJinja reports whether src holds what a template reads as its
+// own syntax: a file holding one cannot be written as a template
+// without changing its meaning.
 func holdsJinja(src []byte) bool {
 	s := string(src)
 	return strings.Contains(s, "{{") || strings.Contains(s, "{%") || strings.Contains(s, "{#")

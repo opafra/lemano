@@ -168,7 +168,6 @@ type CheckReport struct {
 	Warnings []string `json:"warnings,omitempty"`
 }
 
-// findings reports whether anything is drifted, missing or forgotten.
 // ranTasks reports whether a task other than fact gathering ran on a
 // host (was not skipped).
 func ranTasks(tasks []ansible.TaskResult) bool {
@@ -181,6 +180,7 @@ func ranTasks(tasks []ansible.TaskResult) bool {
 	return false
 }
 
+// findings reports whether anything is drifted, missing or forgotten.
 func (r *CheckReport) findings() bool {
 	for _, h := range r.Hosts {
 		if h.Counts.Drifted+h.Counts.Missing+h.Counts.Forgotten > 0 {

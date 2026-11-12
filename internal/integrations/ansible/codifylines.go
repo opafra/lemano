@@ -305,7 +305,7 @@ func equalLines(a, b string) bool {
 	return strings.TrimRight(a, "\n") == strings.TrimRight(b, "\n")
 }
 
-// oneLine shortens a text for a preview.
+// previewText shortens a text for a preview.
 func previewText(s string) string {
 	s = strings.TrimRight(s, "\n")
 	if i := strings.IndexByte(s, '\n'); i >= 0 {
@@ -340,8 +340,8 @@ func (c *codifier) serverValue(t *TaskResult, short string, lines []string) (str
 	return serverLine(lines, re, line)
 }
 
-// mark records the planned edits, to take back what an edit that cannot
-// be made would leave.
+// editMark is what [codifier.mark] returns: the planned edits,
+// to take back what an edit that cannot be made would leave.
 type editMark struct {
 	files map[string]int
 	hv    map[string]int

@@ -403,8 +403,6 @@ type argEdit struct {
 	values map[string]string
 }
 
-// fileArgs are the arguments of a file task codify can set from the
-// server, and the status field each one compares with.
 // driftSpec is an argument of a task codify can set from the server: how
 // to read the server's value, compare it with the task's and write it as
 // the task writes its own.
@@ -1360,7 +1358,7 @@ func (c *codifier) patchTemplate(f *Finding, path string, tmpl, after, server []
 	return len(where) > 0, ""
 }
 
-// hunk is a change of a unified diff without context: the indexes (from
+// textHunk is a change of a unified diff without context: the indexes (from
 // 0) of the lines removed from the first text and added from the second,
 // and the line of the first text the change follows (from 1).
 type textHunk struct {
@@ -1587,8 +1585,8 @@ func (c *codifier) forgottenItem(f *Finding, hostIdx []int) (forgottenItem, stri
 	return it, ""
 }
 
-// manages returns, for each tasks file of the project, the claims of its
-// tasks, to find the role that already manages the same thing.
+// claimsByFile returns, for each tasks file of the project, the claims
+// of its tasks, to find the role that already manages the same thing.
 func (c *codifier) claimsByFile() map[string][]Claim {
 	out := map[string][]Claim{}
 	for _, h := range c.hosts {

@@ -294,11 +294,11 @@ func NewPasswords(prompt Prompter, lookupEnv func(string) (string, bool)) *Passw
 // ErrSecretNotFound means a secret store has no secret of that name.
 var ErrSecretNotFound = errors.New("no such secret")
 
-// SecretProvider holds secrets that references name as secret://<name>:
-// Lemano's own encrypted store, or later an external secret manager
-// behind the same form. Secret returns the value for the caller to wipe;
-// a missing secret gives an error matching ErrSecretNotFound that names
-// it, never a value.
+// SecretProvider holds secrets that references name as
+// secret://<name>: Lemano's own encrypted store, or an external
+// secret manager behind the same form. Secret returns the value
+// for the caller to wipe; a missing secret gives an error matching
+// ErrSecretNotFound that names it, never a value.
 type SecretProvider interface {
 	Secret(ctx context.Context, name string) (*Secret, error)
 }

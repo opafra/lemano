@@ -45,7 +45,8 @@ type Generation struct {
 	Status Status `json:"status"`
 	// Observation is the discovery pass behind the observed side.
 	Observation *Observation `json:"observation,omitempty"`
-	// Desired is the declared side, from layer 2 on; nil before.
+	// Desired is the declared side of a generation; it is nil when
+	// the generation has only an observed side.
 	Desired *Desired `json:"desired,omitempty"`
 	// Objects maps each resource's identity ("Kind/identity") to the hash
 	// of its object record.
@@ -160,10 +161,10 @@ type Observation struct {
 	FinishedAt  time.Time `json:"finishedAt"`
 	KindsRead   []string  `json:"kindsRead"`
 	KindsFailed []string  `json:"kindsFailed"`
-	// KindsSkipped are the kinds skipped because they need root, on a
-	// target that runs without root on purpose; their objects are absent. Left out when
-	// there are none, so a generation of a target read as root has no
-	// such field.
+	// KindsSkipped are the kinds skipped because they need root,
+	// on a target that runs without root on purpose; their objects
+	// are absent. Left out when there are none, so a generation of
+	// a target read as root has no such field.
 	KindsSkipped []string `json:"kindsSkipped,omitempty"`
 	// KindsUnsupported are the kinds that cannot apply on the host at all;
 	// their objects are absent. Left out when there are none, like
@@ -231,7 +232,7 @@ const KeptContent = "content"
 // when the pass did not list the file).
 const KeptPackageCheck = "packageCheck"
 
-// Desired is the declared side of a generation (layer 2).
+// Desired is the declared side of a generation.
 type Desired struct {
 	Specs       []SpecRef        `json:"specs"`
 	ObjectsHash canonical.Digest `json:"objectsHash"`
@@ -446,7 +447,7 @@ func (g *Generation) prepare() error {
 	case g.Seq != 0 || g.Parent != nil || !g.Hash.IsZero():
 		return fmt.Errorf("%w: seq, parent and hash are set by the store", ErrInvalid)
 	case len(g.Signatures) != 0:
-		return fmt.Errorf("%w: signatures are not written yet", ErrInvalid)
+		return fmt.Errorf("%w: signatures are not supported", ErrInvalid)
 	case g.Target == "":
 		return fmt.Errorf("%w: target is empty", ErrInvalid)
 	case !validUID(g.TargetUID):

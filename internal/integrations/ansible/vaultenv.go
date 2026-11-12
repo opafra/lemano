@@ -80,16 +80,16 @@ func vaultFromDump(b []byte) VaultConfig {
 	return cfg
 }
 
-// VaultIdentityList builds the value of [VaultIdentityListVar] for a
-// command line that gives vault options: the identities already
-// configured come first, as Ansible puts them, then each id and then each
-// password file as "IDENTITY@FILE". A file path, configured or given, is
-// made absolute, since the Ansible commands started further down run
-// from other folders; a source that is not a path (prompt) is kept. A value with a comma is
-// refused: a comma separates the identities. The list is only what
-// Ansible would build from the same options, so a password file named in
-// ansible.cfg or ANSIBLE_VAULT_PASSWORD_FILE still applies, added by
-// Ansible itself.
+// VaultIdentityList builds the value of [VaultIdentityListVar]
+// for a command line that gives vault options: the identities
+// already configured come first, as Ansible puts them, then each
+// id and then each password file as "IDENTITY@FILE". A file path,
+// configured or given, is made absolute, since the Ansible commands
+// started further down run from other folders; a source that is not
+// a path (prompt) is kept. A value with a comma is refused: a comma
+// separates the identities. The list is only what Ansible would build
+// from the same options, so a password file named in ansible.cfg or
+// ANSIBLE_VAULT_PASSWORD_FILE still applies, added by Ansible itself.
 func VaultIdentityList(cfg VaultConfig, ids, files []string) (string, error) {
 	var list []string
 	// A relative path in vault_identity_list is read from the folder

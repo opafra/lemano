@@ -5,12 +5,12 @@
 // v1alpha1: the requests a client sends to the engine, the responses it
 // gets back, and the errors it can receive.
 //
-// The command-line tool depends on this package and on package client
-// only, never on the engine's internals. The client in use today calls
-// the engine in the same process; a network client can later carry the
-// same types. JSON field names are part of the contract: they are what
-// `-o json` and `-o yaml` print, so they only change with a new version
-// of this package.
+// The command-line tool depends on this package and on package
+// client only, never on the engine's internals. The client in use
+// today calls the engine in the same process; the same types can be
+// carried over a network. JSON field names are part of the contract:
+// they are what `-o json` and `-o yaml` print, so they only change
+// with a new version of this package.
 //
 // Objects that users also write as files, such as [Target], take the KRM
 // shape (apiVersion, kind, metadata, spec, status), as Kubernetes objects

@@ -70,7 +70,7 @@
 //
 // The hash chain detects any change to a generation that has a successor.
 // The latest generation can be rewritten together with its hash by anyone
-// who can write the file; signatures, a later addition, close that gap.
+// who can write the file; signatures would close that gap.
 //
 // # Concurrency
 //

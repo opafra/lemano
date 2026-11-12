@@ -61,13 +61,15 @@ func NeedsDnfHistory(doc *Document) bool {
 }
 
 // ApplyDnfHistory fills in the manual, origin and installedWithSystem
-// fields of those Package objects from h. A package counts as installed
-// by hand when dnf's reason for it is user or unknown, as dnf's own list
-// of user-installed packages counts it; it came with the system when the
-// history's first transaction installed it. Its origin is the repository dnf recorded for the installed
-// version (a repository ID, @System or @commandline), or "local" when no
-// transaction names that version: it was installed with rpm directly. With
-// h nil, the fields stay unavailable with reason instead.
+// fields of those Package objects from h. A package counts as
+// installed by hand when dnf's reason for it is user or unknown,
+// as dnf's own list of user-installed packages counts it; it came
+// with the system when the history's first transaction installed
+// it. Its origin is the repository dnf recorded for the installed
+// version (a repository ID, @System or @commandline), or "local"
+// when no transaction names that version: it was installed with
+// rpm directly. With h nil, the fields stay unavailable with reason
+// instead.
 func ApplyDnfHistory(doc *Document, h *dnfhistory.History, reason string) {
 	for i := range doc.Objects {
 		o := &doc.Objects[i]

@@ -790,11 +790,11 @@ func accessFile(p string) bool {
 // sshListenNote is said in the plan for the restart of the SSH server.
 const sshListenNote = "restarts the SSH server because a file that decides where it listens is reverted; if the port changes, the fresh login on the target's port fails and the change is undone, otherwise change the target's port afterwards"
 
-// listenRestart adds (for the socket and unit files; the configuration is
-// reloaded only when asked, as before) the restart of the SSH server when the plan writes or
-// deletes a file that decides where it listens (its socket, its unit): a
-// plain reload does not move a socket. It runs as part of the same write
-// step, so a trial covers it.
+// listenRestart adds (for the socket and unit files; the configuration
+// is reloaded only when asked) the restart of the SSH server when
+// the plan writes or deletes a file that decides where it listens
+// (its socket, its unit): a plain reload does not move a socket. It
+// runs as part of the same write step, so a trial covers it.
 func (pl *planner) listenRestart() {
 	touched := false
 	for _, st := range pl.plan.steps {

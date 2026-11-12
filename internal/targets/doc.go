@@ -29,10 +29,11 @@
 // # Credentials are references
 //
 // A credential is one of agent, file:<path>, env:<NAME> or
-// secret://<path>, parsed by [connector.ParseCredential]. A relative file:
-// path is resolved against the directory of the file that declares it, so
-// a directory of targets and keys can be moved as a whole. Anything that looks like private
-// key material in any field is rejected without being echoed.
+// secret://<path>, parsed by [connector.ParseCredential]. A relative
+// file: path is resolved against the directory of the file that
+// declares it, so a directory of targets and keys can be moved as a
+// whole. Anything that looks like private key material in any field
+// is rejected without being echoed.
 //
 // # Limits
 //
