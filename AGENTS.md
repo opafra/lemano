@@ -45,7 +45,7 @@ detector and golangci-lint v2. A change is ready when
 
 - Packages are named for the concept they provide (`store`, `wire`,
   `targets`), never `util`, `common` or `helpers`. Each package has a
-  `doc.go` with its package comment.
+  package comment.
 - Code outside `api/` and `client/` lives under `internal/`.
 - Errors are returned, never ignored, and wrapped with context:
   `fmt.Errorf("open store %s: %w", path, err)`. Error strings are lowercase
@@ -72,7 +72,9 @@ The rules that must never be broken:
 - SSH host keys are pinned. An unknown key is refused unless the operator
   accepts it explicitly; a changed key is always refused.
 - A host's raw machine ID and boot ID are never stored or logged.
-- Nothing is installed or left behind on a managed server.
+- Nothing is installed on a managed server. Reads write nothing to its
+  disk; only `lemano revert` writes, and on Red Hat family servers the
+  package read leaves dnf's own cache folder in `/var/tmp`.
 - Scripts sent to servers are POSIX `sh` and pass ShellCheck in POSIX
   mode. A kind's step never aborts the pass: what it cannot read becomes
   an error record.
@@ -100,6 +102,6 @@ with an SPDX header:
 // SPDX-License-Identifier: AGPL-3.0-only
 ```
 
-Files under `schemas/` and `kinds/` use `Apache-2.0` instead. Documentation and test
+Files under `schemas/`, `kinds/` and `skills/` use `Apache-2.0` instead. Documentation and test
 data carry no header; the `LICENSE` file of their directory applies.
 `make headers` checks this.

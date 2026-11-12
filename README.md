@@ -345,7 +345,7 @@ Please report security issues privately, as described in
 
 The Lemano engine and command-line tool are licensed under the
 [GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
-Two parts are licensed differently, each with the licence file in its
+Three parts are licensed differently, each with the licence file in its
 folder:
 
 - the JSON Schemas in `schemas/` and the kind scripts in `kinds/`:
@@ -357,6 +357,10 @@ folder:
   [GNU General Public License v3.0 or later](integrations/ansible/collection/COPYING)
   (`GPL-3.0-or-later`), the licence Ansible's collection rules ask of
   plugins.
+
+The website in `site/` uses IBM Plex fonts under the SIL Open Font License
+and the FlexSearch library under Apache-2.0, with their licence files
+beside them.
 
 `lemano-ansible` includes one script under `GPL-3.0-or-later`,
 `internal/integrations/ansible/scan.py`, because it uses Ansible's own

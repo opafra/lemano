@@ -40,6 +40,8 @@ golangci-lint.
 | `make verify` | Checks downloaded modules against `go.sum` |
 | `make vuln` | Runs `govulncheck` at a pinned version |
 | `make headers` | Checks that source files carry the licence header |
+| `make docs` | Rewrites the command reference pages under `docs/reference/cli/` from the commands' help; CI fails when they are out of date (`go run ./cmd/gendocs -check`) |
+| `make test-collection` | Runs the unit tests of the Ansible collection's plugin (needs Python 3 and ansible-core) |
 | `make shellcheck` | Checks every `.sh` file with [ShellCheck](https://www.shellcheck.net) as POSIX `sh` (needs `shellcheck`; CI runs it from a pinned image) |
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
@@ -166,9 +168,8 @@ hosts and puts it back). The pull request checks run the selection; the whole
 suite runs every night and when started by hand, and should be run before a
 release or when a maintainer asks for it (`make test-e2e-full`).
 
-To add a test, add its entry to the table: its name, its file, its labels, the
-time it takes (to the nearest second, from a run), and the repository-relative
-globs of the code it runs (`**` crosses folders, `{a,b}` is either), as narrow
+To add a test, add its entry to the table: its name, its file, its labels, and the
+repository-relative globs of the code it runs (`**` crosses folders, `{a,b}` is either), as narrow
 as is safe. The unit test in `test/e2e/selection` fails for a test that is
 missing from the table, an entry that names no test, a pattern that matches no
 file, and a smoke set that has grown too long. Run it with `make test`.
@@ -278,9 +279,11 @@ approach can be agreed before you spend time on it.
 
 By contributing, you agree that your contribution is licensed under the
 licence of the files you change: `AGPL-3.0-only` for the engine and the
-command-line tool, `Apache-2.0` for `schemas/` and `kinds/`,
-`GPL-3.0-or-later` for `integrations/ansible/collection/`. New files start with an
-SPDX header, for example in Go:
+command-line tool, `Apache-2.0` for `schemas/`, `kinds/` and `skills/`,
+`GPL-3.0-or-later` for `integrations/ansible/collection/`. The website
+in `site/` carries its fonts under the SIL Open Font License and its
+search library under Apache-2.0, each with its licence file beside it.
+New files start with an SPDX header, for example in Go:
 
 ```go
 // SPDX-FileCopyrightText: The Lemano Authors

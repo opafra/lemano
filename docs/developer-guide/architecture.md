@@ -63,11 +63,11 @@ it later without changing the CLI.
 
 ## Codemap
 
-Packages marked *planned* do not exist yet.
-
 | Path | What it holds |
 |---|---|
 | `cmd/lemano` | The `main` package. It only starts the CLI. |
+| `cmd/lemano-ansible` | The `main` package of the Ansible integration, `lemano-ansible`. |
+| `cmd/gendocs` | Writes the command reference pages under `docs/reference/cli/` from the command tree; `make docs` runs it and CI runs it with `-check`. |
 | `internal/cli` | The commands, one file per command, built with cobra; output formats and exit codes. Imports only `api/v1alpha1` and `client`. |
 | `api/v1alpha1` | Request and response types and typed errors: the boundary between the CLI and the engine. |
 | `client` | The client the CLI uses to reach the engine, today in the same process. It finds the store and the key, and loads target files. |
@@ -78,6 +78,9 @@ Packages marked *planned* do not exist yet.
 | `internal/crypto` | Key providers, sealed store keys, blob encryption, keyed hashes. |
 | `internal/connector` | The connector contract: how the engine reaches a target. |
 | `internal/connector/ssh` | The SSH connector: sessions, host key pinning, jump hosts, proxy commands, identities, timeouts, `sudo`. |
+| `internal/clidoc` | Writes one Markdown reference page per command from the command tree. |
+| `internal/exitcode` | The exit codes of `lemano` and of the programs installed beside it, and their mapping to the reasons of the API. |
+| `internal/writestep` | The scripts that write on a host for a revert: writing a file, validating it, the answers it records, and the trial's undo. Sent only with a revert's write step, never with a pass. |
 | `internal/term` | Reads a password on the terminal without echo, and tells whether a file is a terminal. |
 | `internal/connector/sshconfig` | Resolves the settings a target file leaves out from the user's ssh configuration with `ssh -G`. |
 | `internal/connector/fake` | An in-memory connector that replays recorded output, for tests. |
@@ -99,6 +102,8 @@ Packages marked *planned* do not exist yet.
 | `lab` | The test hosts: container images and a Compose file, scripts that start and stop them and write their target files, cloud-init data for a VM, and the script that reads the kinds that need a VM (`needsVM` in their `kind.yaml`) on it. |
 | `test/integration` | Integration tests of the engine's packages against the lab, behind the `integration` build tag. |
 | `test/e2e` | End-to-end tests of the built `lemano` binary against the lab: exit codes, `-o json` output and the files it writes. Behind the `e2e` build tag. |
+| `skills` | The agent skill (`skills/lemano`), under Apache-2.0. |
+| `scripts` | Repository scripts, such as the check of the licence headers (`make headers`). |
 | `docs` | User and contributor documentation. |
 | `site` | The website, built with Hugo: the landing, install, community, security and blog pages, and the pages of `docs/`, read from `docs/` at build time. A module of its own (`site/go.mod`) that holds only the theme. |
 
@@ -206,8 +211,10 @@ whatever else it fixes.
   ID itself.
 - **Nothing is installed or written on target hosts, except by a
   revert.** Scripts travel over the SSH session and the commands of a pass
-  only read: a pass writes no file on the host. The host still logs the
-  login, and some tools update their own metadata as they read. Only
+  only read: the connector writes no file on the host. The host still logs
+  the login, and some tools update their own metadata as they read; on
+  Red Hat family hosts the package read leaves dnf's own cache folder in
+  `/var/tmp`. Only
   `lemano revert` writes, and only the files and kernel parameters of its
   plan, plus a trial's root-only folder and timer (`lemano target
   end-trial` runs or removes a trial's folder that a reboot left). The
