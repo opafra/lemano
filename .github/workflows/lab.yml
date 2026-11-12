@@ -87,7 +87,9 @@ jobs:
       # A pull request runs the tests its changes reach, compared with the
       # branch it targets; a push to main, those that the push changed. The
       # nightly run and a run started by hand run the whole suite, the slow
-      # hand-change scenarios too.
+      # hand-change scenarios too, and so does a push whose previous commit
+      # is unknown (the first push, a new branch: the all-zero commit ID) or
+      # is no longer in the history (after a force-push).
       - name: End-to-end tests
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -96,7 +98,13 @@ jobs:
         run: |
           case "$EVENT_NAME" in
             pull_request) target=test-e2e-changed base="origin/$BASE_REF" ;;
-            push) target=test-e2e-changed base="$BEFORE" ;;
+            push)
+              if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                target=test-e2e-changed base="$BEFORE"
+              else
+                target=test-e2e-full base=main
+              fi
+              ;;
             *) target=test-e2e-full base=main ;;
           esac
           docker run --rm \

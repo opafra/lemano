@@ -103,6 +103,10 @@ jobs:
       - name: Licence headers
         run: make headers
 
+      # The command reference pages are generated from the commands' help.
+      - name: Command reference pages are up to date
+        run: go run ./cmd/gendocs -check
+
   # Every shell script, the ones sent to servers first of all, is checked
   # as POSIX sh, from a pinned ShellCheck image.
   shellcheck:
@@ -155,3 +159,50 @@ jobs:
         run: |
           go version -m "bin/lemano-linux-${GOARCH}" | tee build-info.txt
           grep -q 'build[[:space:]]CGO_ENABLED=0' build-info.txt
+
+  # The unit tests of the Ansible collection's plugin, in the image that
+  # holds ansible-core (installed from requirements that pin every file by
+  # hash). The image is built here, with network access; the tests have none.
+  collection:
+    name: collection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the test image
+        run: docker build --tag lemano-ansible-runner:ci lab/images/ansible-runner
+
+      - name: Unit tests of the collection
+        run: |
+          docker run --rm --network none \
+            --user "$(id -u):$(id -g)" \
+            --volume "$PWD:/src" --workdir /src \
+            --env HOME=/tmp --env GOTOOLCHAIN=local \
+            lemano-ansible-runner:ci make test-collection
+
+  # The website builds with Hugo, which fails on any warning and on a link
+  # from one documentation page to another that does not exist. The theme
+  # is a Go module that Hugo downloads, so this job has network access.
+  site:
+    name: site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the website
+        run: |
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            --volume "$PWD:/src" --workdir /src/site \
+            --env HOME=/tmp --env HUGO_CACHEDIR=/tmp/hugo-cache \
+            ghcr.io/gohugoio/hugo:v0.169.0@sha256:a146e0639230bbc73358e6563240f0a6103466f0390b80a457c775068ec802a9 \
+            --gc --minify --panicOnWarning --printPathWarnings \
+            --baseURL https://example.org/ --destination /tmp/public
