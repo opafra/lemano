@@ -2,9 +2,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # Starts the test lab (Linux hosts with systemd, reached over SSH) and runs
-# the integration tests and the end-to-end tests against it. A pull request
-# and a push to main run the end-to-end tests that the change reaches (see
-# test/e2e/selection); the whole suite runs every night and on demand.
+# the integration tests and the end-to-end tests against it.
+#
+# The end-to-end suite is split into shards (test/e2e/selection/shards.go).
+# Each shard is a job of its own: it starts only the lab hosts its tests use
+# and runs only those tests, so that a job fits a standard runner (2 vCPU,
+# 8 GB while the repository is private) and the shards run side by side. A
+# pull request and a push to main run the shards that the change reaches
+# (see test/e2e/selection); the whole suite runs every night and on demand.
+#
+# The job named "lab" at the end is the one status check that stands for
+# all of them.
 name: Lab
 
 on:
@@ -25,7 +33,8 @@ concurrency:
 env:
   GO_VERSION: "1.27.3"
   GOTOOLCHAIN: local
-  # The Go image the tests run in. Keep it in step with GO_VERSION.
+  # The Go image the integration tests run in. Keep it in step with
+  # GO_VERSION.
   GO_IMAGE: golang:1.27.3@sha256:f20d83a83e18dbd2a4714b8ffd4b30b287b6243962dd75608e86abcc63ba4efc
 
 defaults:
@@ -33,10 +42,20 @@ defaults:
     shell: bash
 
 jobs:
-  lab:
-    name: lab
+  # Decides which shards run. A scheduled run does nothing while the
+  # repository is private: a private repository pays for its runner
+  # minutes, and a night's run is hours of them. The payload of a scheduled
+  # run carries the repository, so the first run after it becomes public
+  # starts by itself. A run started by hand always runs.
+  plan:
+    name: plan
+    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      mode: ${{ steps.plan.outputs.mode }}
+      base: ${{ steps.plan.outputs.base }}
     steps:
       - name: Check out the source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,6 +64,64 @@ jobs:
           # The selection of the end-to-end tests compares the change with
           # the merge base, which a shallow clone does not have.
           fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      # A pull request runs the tests its changes reach, compared with the
+      # branch it targets; a push to main, those that the push changed. The
+      # nightly run and a run started by hand run the whole suite, the slow
+      # hand-change scenarios too, and so does a push whose previous commit
+      # is unknown (the first push, a new branch: the all-zero commit ID) or
+      # is no longer in the history (after a force-push).
+      - name: Choose the shards
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          mode=full base=main
+          case "$EVENT_NAME" in
+            pull_request) mode=changed base="origin/$BASE_REF" ;;
+            push)
+              if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                mode=changed base="$BEFORE"
+              fi
+              ;;
+          esac
+          if [ "$mode" = changed ]; then
+            go run ./test/e2e/selection -base "$base"
+            shards=$(go run ./test/e2e/selection -base "$base" -shards -changed -o json)
+          else
+            shards=$(go run ./test/e2e/selection -shards -o json)
+          fi
+          {
+            echo "mode=$mode"
+            echo "base=$base"
+            echo "shards=$shards"
+          } >>"$GITHUB_OUTPUT"
+          echo "shards: $shards"
+
+  # The tests that read the lab's hosts one by one: the hosts the tests of
+  # test/integration go over, which are the six with a target file.
+  integration:
+    name: integration
+    needs: plan
+    runs-on: ubuntu-24.04
+    # About two minutes of tests on a 12-CPU machine; the rest is building
+    # six images and starting the hosts, which a 2 vCPU runner does in about
+    # a quarter of an hour at most.
+    timeout-minutes: 25
+    env:
+      LEMANO_LAB_HOSTS: debian-12 debian-12-nosudo debian-13 ubuntu-24-04 ubuntu-26-04 rocky-9
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
@@ -77,6 +154,55 @@ jobs:
             --env GOPROXY=off --env GOTOOLCHAIN=local \
             "$GO_IMAGE" make test-integration
 
+      - name: Show the lab's state
+        if: failure()
+        run: |
+          docker ps --all
+          docker compose --file lab/compose.yaml --profile '*' logs --no-color --tail 50
+
+      - name: Stop the lab
+        if: always()
+        run: make lab-down
+
+  # One shard of the end-to-end suite, on a lab of its own.
+  e2e:
+    name: e2e (${{ matrix.shard }})
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    # The tests stop after 40 minutes (the Makefile's limit for a shard).
+    # Before them come the modules, the image with Ansible and the hosts'
+    # images: a few minutes each on a 2 vCPU runner with a cold cache. The
+    # shards are cut so that a whole one takes well under half of this on
+    # such a runner (see "make test-e2e-shards" and the report of the
+    # selection tool).
+    timeout-minutes: 60
+    strategy:
+      # A failing shard does not hide what the others found.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Download the Go modules
+        run: make deps
+
+      # Only this shard's hosts are built and started.
+      - name: Start the lab
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: make lab-up-shard SHARD="$SHARD"
+
       # The tests that use a real Ansible are skipped in the plain Go image.
       # This one is that image plus ansible-core, installed from requirements
       # that pin every file by hash. It is built here, with network access;
@@ -84,29 +210,22 @@ jobs:
       - name: Build the end-to-end test image
         run: docker build --tag lemano-ansible-runner:ci lab/images/ansible-runner
 
-      # A pull request runs the tests its changes reach, compared with the
-      # branch it targets; a push to main, those that the push changed. The
-      # nightly run and a run started by hand run the whole suite, the slow
-      # hand-change scenarios too, and so does a push whose previous commit
-      # is unknown (the first push, a new branch: the all-zero commit ID) or
-      # is no longer in the history (after a force-push).
+      # The tests of the shard, or those of it that the change reaches.
       - name: End-to-end tests
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-          BEFORE: ${{ github.event.before }}
+          SHARD: ${{ matrix.shard }}
+          MODE: ${{ needs.plan.outputs.mode }}
+          BASE: ${{ needs.plan.outputs.base }}
         run: |
-          case "$EVENT_NAME" in
-            pull_request) target=test-e2e-changed base="origin/$BASE_REF" ;;
-            push)
-              if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-                target=test-e2e-changed base="$BEFORE"
-              else
-                target=test-e2e-full base=main
-              fi
-              ;;
-            *) target=test-e2e-full base=main ;;
-          esac
+          if [ "$MODE" = changed ]; then
+            run=$(go run ./test/e2e/selection -base "$BASE" -shard "$SHARD" -changed -o run)
+          else
+            run=$(go run ./test/e2e/selection -shard "$SHARD" -o run)
+          fi
+          if [ -z "$run" ]; then
+            echo "no test of $SHARD is reached by the change"
+            exit 0
+          fi
           docker run --rm \
             --network lemano-lab \
             --user "$(id -u):$(id -g)" \
@@ -115,7 +234,8 @@ jobs:
             --env HOME=/tmp --env GOCACHE=/tmp/gocache \
             --env GOMODCACHE=/gomodcache --env GOFLAGS=-mod=readonly \
             --env GOPROXY=off --env GOTOOLCHAIN=local \
-            lemano-ansible-runner:ci make "$target" BASE="$base"
+            --env LEMANO_E2E_RUN="$run" \
+            lemano-ansible-runner:ci make test-e2e-shard SHARD="$SHARD"
 
       - name: Show the lab's state
         if: failure()
@@ -126,3 +246,23 @@ jobs:
       - name: Stop the lab
         if: always()
         run: make lab-down
+
+  # The one status check for the whole workflow: it fails when a shard or
+  # the integration tests failed, whichever shards there were, and passes
+  # when none was needed. It does not run when the plan did not (a scheduled
+  # run of a private repository).
+  lab:
+    name: lab
+    needs: [plan, integration, e2e]
+    if: always() && needs.plan.result != 'skipped'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
