@@ -75,12 +75,18 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      # The version is exact, and the action also checks .golangci.yml
-      # against the linter's schema before it runs.
+      # The version is the Makefile's GOLANGCI_LINT_VERSION, the one make
+      # lint expects, so a local run and CI use the same linter.
+      - name: Read the linter version from the Makefile
+        id: linter
+        run: echo "version=$(sed -n 's/^GOLANGCI_LINT_VERSION := //p' Makefile)" >>"$GITHUB_OUTPUT"
+
+      # The action also checks .golangci.yml against the linter's schema
+      # before it runs.
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
-          version: v2.15.0
+          version: ${{ steps.linter.outputs.version }}
 
   # Each step is a few seconds of work on top of compiling the one command
   # it runs (estimated, not measured).
@@ -114,7 +120,7 @@ jobs:
 
       # The command reference pages are generated from the commands' help.
       - name: Command reference pages are up to date
-        run: go run ./cmd/gendocs -check
+        run: make docs-check
 
   # Every shell script, the ones sent to servers first of all, is checked
   # as POSIX sh, from a pinned ShellCheck image.
@@ -184,16 +190,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Build the test image
-        run: docker build --tag lemano-ansible-runner:ci lab/images/ansible-runner
-
       - name: Unit tests of the collection
-        run: |
-          docker run --rm --network none \
-            --user "$(id -u):$(id -g)" \
-            --volume "$PWD:/src" --workdir /src \
-            --env HOME=/tmp --env GOTOOLCHAIN=local \
-            lemano-ansible-runner:ci make test-collection
+        run: make test-collection-docker
 
   # The website builds with Hugo, which fails on any warning and on a link
   # from one documentation page to another that does not exist. The theme

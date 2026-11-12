@@ -17,8 +17,9 @@ go mod tidy -diff          # prints nothing when go.mod and go.sum are tidy
 go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 ```
 
-Linting uses [golangci-lint](https://golangci-lint.run) v2 with the
-configuration in [.golangci.yml](.golangci.yml):
+Linting uses [golangci-lint](https://golangci-lint.run), at the version
+`GOLANGCI_LINT_VERSION` in the [Makefile](Makefile) (the one CI runs), with
+the configuration in [.golangci.yml](.golangci.yml):
 
 ```sh
 golangci-lint run ./...
@@ -27,7 +28,7 @@ golangci-lint run ./...
 ### Using make
 
 The [Makefile](Makefile) wraps the same commands. `make lint` needs
-golangci-lint.
+golangci-lint, and warns when the installed version is not the one CI runs.
 
 | Target | What it does |
 |---|---|
@@ -40,8 +41,10 @@ golangci-lint.
 | `make verify` | Checks downloaded modules against `go.sum` |
 | `make vuln` | Runs `govulncheck` at a pinned version |
 | `make headers` | Checks that source files carry the licence header |
-| `make docs` | Rewrites the command reference pages under `docs/reference/cli/` from the commands' help; CI fails when they are out of date (`go run ./cmd/gendocs -check`) |
+| `make docs` | Rewrites the command reference pages under `docs/reference/cli/` from the commands' help |
+| `make docs-check` | Fails if those pages are out of date (part of `make check`, and of CI) |
 | `make test-collection` | Runs the unit tests of the Ansible collection's plugin (needs Python 3 and ansible-core) |
+| `make test-collection-docker` | Runs the same tests in a container built from `lab/images/ansible-runner`, which has both (needs Docker; what CI runs) |
 | `make shellcheck` | Checks every `.sh` file with [ShellCheck](https://www.shellcheck.net) as POSIX `sh` (needs `shellcheck`; CI runs it from a pinned image) |
 | `make lab-up` | Builds and starts the test lab (needs Docker) |
 | `make lab-down` | Stops the lab and deletes its state |
