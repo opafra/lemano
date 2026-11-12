@@ -19,7 +19,7 @@ spec:
     host: web-07.example.com
     port: 22
     user: lemano
-    credential: file:keys/web-07
+    credential: file:../keys/web-07
     privilege: root
     sshConfig: true
     timeouts:

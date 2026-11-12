@@ -21,6 +21,11 @@ the tests.
 - **Volatile fields** (a restart counter, a file's times, a mount's usage,
   firewall counters) are shown with each pass and never stored: they never
   write a generation.
+- **Size of a generation.** A generation is one document with a line per
+  object, and the store accepts at most 8 MiB of it (tens of thousands of
+  objects). Past that the pass is recorded as partial with an error, no
+  generation is written, and the error suggests `excludePaths` for the
+  trees with many files.
 - **Sensitive fields.** A field that is free text an administrator may have
   put a secret in (a cron command, a sudo command, the command an SSH key
   is forced to run, a CIFS password in a mount's options) is stored as a

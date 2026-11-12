@@ -31,7 +31,7 @@ body:
     id: workstation
     attributes:
       label: Workstation
-      description: The operating system and architecture Lemano runs on, for example Ubuntu 24.04 amd64 or macOS 15 arm64.
+      description: The operating system and architecture Lemano runs on, for example Ubuntu 24.04 amd64 or Debian 13 arm64.
     validations:
       required: false
   - type: textarea

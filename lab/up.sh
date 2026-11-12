@@ -12,7 +12,8 @@
 #   6. writes one Lemano target file per host into lab/.state/, and the
 #      addresses of the bastion and of the host behind it, which only the
 #      bastion reaches, into lab/.state/jump/addresses, and the address and
-#      the throwaway password of each of the two password hosts into\n#      lab/.state/password/ and lab/.state/password-2/,
+#      the throwaway password of each of the two password hosts into
+#      lab/.state/password/ and lab/.state/password-2/,
 #      and the addresses of the hosts only the revert tests write on, and
 #      the password of one of them, into lab/.state/revert/.
 #

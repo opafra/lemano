@@ -51,7 +51,8 @@ make build          # writes bin/lemano and bin/lemano-ansible
 ```
 
 Describe a server in a target file. The credential names a private key
-file; it is never copied into the store:
+file, relative to the target file's folder (here `keys/web-01` beside the
+`targets` folder); it is never copied into the store:
 
 ```yaml
 # targets/web-01.yaml
@@ -66,7 +67,7 @@ spec:
     type: ssh
     host: 192.0.2.10
     user: lemano
-    credential: file:keys/web-01
+    credential: file:../keys/web-01
 ```
 
 Create the store and its key, then run a first discovery. The first
