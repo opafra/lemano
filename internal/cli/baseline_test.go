@@ -97,8 +97,8 @@ func TestDiffBaseline(t *testing.T) {
 	}
 }
 
-// TestNotReadShown is acceptance item 3 of L1.2 on the CLI: diff and get
-// target name a source not read and the objects kept for it.
+// TestNotReadShown checks that diff and get target name a source
+// not read and the objects kept for it.
 func TestNotReadShown(t *testing.T) {
 	nr := []v1alpha1.SourceNotRead{{Kind: "Cron", Source: "/etc/crontab", PassID: "pass-2", Objects: []string{"Cron//etc/crontab/0a1b2c3d4e5f", "Cron//etc/crontab/abcdefabcdef"}}}
 	fc := &fakeClient{t: t,

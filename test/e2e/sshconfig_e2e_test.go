@@ -152,9 +152,9 @@ func (e *env) plantKey(addr string) string {
 	return gossh.FingerprintSHA256(planted)
 }
 
-// TestSSHConfigAlias is acceptance item 1: a target whose host is an alias
-// of the ssh configuration is reached with its HostName, User, Port and
-// IdentityFile, and a value the target file states wins.
+// TestSSHConfigAlias checks that a target whose host is an alias
+// of the ssh configuration is reached with its HostName, User,
+// Port and IdentityFile, and a value the target file states wins.
 func TestSSHConfigAlias(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
@@ -201,8 +201,8 @@ Host lab-wrong-user
 	}
 }
 
-// TestSSHConfigMatchAndInclude is acceptance item 2 against a real host:
-// the settings come from an Include and a Match final block, as ssh
+// TestSSHConfigMatchAndInclude checks against a real host that the
+// settings come from an Include and a Match final block, as ssh
 // applies them.
 func TestSSHConfigMatchAndInclude(t *testing.T) {
 	t.Parallel()
@@ -230,10 +230,10 @@ func TestSSHConfigMatchAndInclude(t *testing.T) {
 	}
 }
 
-// TestJumpHostFromSSHConfig is acceptance item 3 for jump hosts from the
-// ssh configuration: the host behind the bastion is reached through it,
-// the bastion's key is pinned, refused while unknown, always refused when
-// changed, and re-pinned with --jump.
+// TestJumpHostFromSSHConfig covers jump hosts from the ssh
+// configuration: the host behind the bastion is reached through it,
+// the bastion's key is pinned, refused while unknown, always refused
+// when changed, and re-pinned with --jump.
 func TestJumpHostFromSSHConfig(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
@@ -306,10 +306,10 @@ Host lab-behind
 	e.discover(0, "behind")
 }
 
-// TestProxyCommandFromSSHConfig is acceptance item 4 for a proxy command
-// from the ssh configuration: the host behind the bastion is reached
-// through "ssh -W", and a failing command gives its exit status and
-// standard error, never the command.
+// TestProxyCommandFromSSHConfig covers a proxy command from the
+// ssh configuration: the host behind the bastion is reached through
+// "ssh -W", and a failing command gives its exit status and standard
+// error, never the command.
 func TestProxyCommandFromSSHConfig(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
@@ -350,8 +350,8 @@ Host lab-broken
 	}
 }
 
-// TestSSHConfigCannotWeakenHostKeys is acceptance item 5: settings of the
-// ssh configuration about host keys change nothing.
+// TestSSHConfigCannotWeakenHostKeys checks that settings of the ssh
+// configuration about host keys change nothing.
 func TestSSHConfigCannotWeakenHostKeys(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)
@@ -386,10 +386,10 @@ func TestSSHConfigCannotWeakenHostKeys(t *testing.T) {
 	}
 }
 
-// TestWithoutSSHConfig is acceptance item 6: without OpenSSH a target
-// works from its own file and Lemano says, once, that the configuration
-// was not read; with resolution turned off, it is not read at all (a
-// Match exec block would leave a trace).
+// TestWithoutSSHConfig checks that without OpenSSH a target works
+// from its own file and Lemano says, once, that the configuration
+// was not read; with resolution turned off, it is not read at all
+// (a Match exec block would leave a trace).
 func TestWithoutSSHConfig(t *testing.T) {
 	t.Parallel()
 	requireOpenSSH(t)

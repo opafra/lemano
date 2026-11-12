@@ -16,9 +16,9 @@ import (
 	"golang.org/x/crypto/ssh/knownhosts"
 )
 
-// TestUnknownHostKeyRefused is the first half of acceptance item 12: a host
-// whose key is not pinned is refused without --accept-new-host-key, with
-// exit code 4 and the key's fingerprint, and nothing is pinned or recorded.
+// TestUnknownHostKeyRefused checks that a host whose key is not
+// pinned is refused without --accept-new-host-key, with exit code
+// 4 and the key's fingerprint, and nothing is pinned or recorded.
 func TestUnknownHostKeyRefused(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
@@ -55,10 +55,10 @@ func TestUnknownHostKeyRefused(t *testing.T) {
 	}
 }
 
-// TestChangedHostKeyRefused is the second half of acceptance item 12, and
-// the way back: a host that presents another key than the pinned one is
-// refused with exit code 4, even with --accept-new-host-key, and the
-// operator re-pins it with the exact fingerprint.
+// TestChangedHostKeyRefused checks that a host that presents another
+// key than the pinned one is refused with exit code 4, even with
+// --accept-new-host-key, and that the operator re-pins it with the
+// exact fingerprint.
 func TestChangedHostKeyRefused(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-13")

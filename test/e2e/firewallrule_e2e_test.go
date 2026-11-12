@@ -41,12 +41,12 @@ func packetsOf(t *testing.T, r remote, comment string) int {
 	return n
 }
 
-// TestFirewallRuleHandChange is acceptance items 1, 3 and 4 of L1.1 for the
-// FirewallRule kind: rules added by hand show as added objects, named by
-// their comments, and the base chain's policy as an object of its own;
-// reloading the same rules (new handles) and traffic through a counter
-// change nothing; a rule inserted at the top moves every rule below it.
-// The test changes a host, so it runs on its own, and it removes the table.
+// TestFirewallRuleHandChange covers the FirewallRule kind: rules
+// added by hand show as added objects, named by their comments, and
+// the base chain's policy as an object of its own; reloading the same
+// rules (new handles) and traffic through a counter change nothing;
+// a rule inserted at the top moves every rule below it.  The test
+// changes a host, so it runs on its own, and it removes the table.
 func TestFirewallRuleHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -115,8 +115,8 @@ func TestFirewallRuleHandChange(t *testing.T) {
 	e.expect(0, "verify", h.name)
 }
 
-// TestFirewallRuleNeedsRoot is acceptance item 9 for the FirewallRule kind:
-// on the host declared privilege: user, the kind is skipped (needs root),
+// TestFirewallRuleNeedsRoot covers the FirewallRule kind: on the
+// host declared privilege: user, the kind is skipped (needs root),
 // not failed, and the pass is complete.
 func TestFirewallRuleNeedsRoot(t *testing.T) {
 	t.Parallel()

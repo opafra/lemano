@@ -17,7 +17,7 @@ import (
 	"github.com/opafra/lemano/internal/integrations/ansible"
 )
 
-// recordClient is a client that records the passes asked of it: each
+// recordFake is a client that records the passes asked of it: each
 // discover writes generation 7 with one changed object, and baselines
 // are accepted.
 type recordFake struct {

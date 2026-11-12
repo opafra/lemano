@@ -28,15 +28,16 @@ func rootOn(t *testing.T, h labHost) labHost {
 	return h
 }
 
-// TestNoSudoHostHardenedPermissions is acceptance item 9 of L1.1 with
-// permissions a unit test run as root cannot see: on the host declared
-// privilege: user, a crontab only root may read and a cron directory only
-// root may enter are listed as skipped (needs root), the crontab for the
-// Cron and the File kind and the directory for the File kind, and the pass
-// is still complete (exit code 0). The entries read from the crontab
-// before are kept and marked not read, not recorded as removed. Putting
-// the permissions back reads them again. The test changes the host as root, so it runs on its own,
-// and it restores the modes.
+// TestNoSudoHostHardenedPermissions checks, with permissions a unit
+// test run as root cannot see: on the host declared privilege: user,
+// a crontab only root may read and a cron directory only root may
+// enter are listed as skipped (needs root), the crontab for the
+// Cron and the File kind and the directory for the File kind, and
+// the pass is still complete (exit code 0). The entries read from
+// the crontab before are kept and marked not read, not recorded as
+// removed. Putting the permissions back reads them again. The test
+// changes the host as root, so it runs on its own, and it restores
+// the modes.
 func TestNoSudoHostHardenedPermissions(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -58,7 +59,7 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 		t.Fatalf("the first pass: result = %q, errors = %+v; want changed with only expected gaps", b.first.Result, b.first.Errors)
 	}
 	cronBefore := b.first.Coverage.Objects["Cron"]
-	// Acceptance item 2 of L1.2: the first generation is the baseline.
+	// The first generation is the baseline.
 	if out := e.expect(0, "baseline", h.name); !strings.Contains(out.Stdout, "Baseline of "+h.name+": generation 0 (accepted now") {
 		t.Errorf("baseline: stdout = %q", out.Stdout)
 	}
@@ -78,8 +79,8 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 			t.Errorf("after hardening: errors = %+v, want %s %s: permission denied, expected", res.Errors, want.kind, want.scope)
 		}
 	}
-	// Acceptance item 3 of L1.2: the entries of the crontab that cannot be
-	// read any more are kept, marked not read, not recorded as removed.
+	// The entries of the crontab that cannot be read any more are
+	// kept, marked not read, not recorded as removed.
 	if res.Coverage == nil || len(res.Coverage.KindsFailed) != 0 || !slices.Contains(res.Coverage.KindsRead, "Cron") || res.Coverage.Objects["Cron"] != cronBefore {
 		t.Errorf("after hardening: coverage = %+v, want Cron read, nothing failed, and the %d Cron objects kept", res.Coverage, cronBefore)
 	}
@@ -161,19 +162,20 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 	e.settle(t, h)
 }
 
-// TestUfwEnabled is acceptance item 3 of L1.1 for the ufw view of the
-// FirewallRule kind, on a host where ufw is installed and off: with a rule
-// and ufw enabled, the rule is an object of the ufw view, loaded and
-// enabled, besides the rules ufw put into the kernel; disabling ufw takes
-// the view away. The test changes the host, and it puts /etc/ufw back and
+// TestUfwEnabled covers the ufw view of the FirewallRule kind, on a
+// host where ufw is installed and off: with a rule and ufw enabled,
+// the rule is an object of the ufw view, loaded and enabled, besides
+// the rules ufw put into the kernel; disabling ufw takes the view
+// away. The test changes the host, and it puts /etc/ufw back and
 // takes ufw's chains out of the kernel.
 //
-// It is the one test that is not parallel. Turning ufw on makes the kernel
-// load the modules of its log target, which every container shares, and
-// the first time they are loaded they set net.netfilter.nf_log.* in the
-// network namespace of every host. A pass on any host would see that, so
-// the test runs before any parallel test starts, and the baselines made
-// before it are dropped when it ends.
+// It is the one test that is not parallel. Turning ufw on makes
+// the kernel load the modules of its log target, which every
+// container shares, and the first time they are loaded they set
+// net.netfilter.nf_log.* in the network namespace of every host. A
+// pass on any host would see that, so the test runs before any
+// parallel test starts, and the baselines made before it are dropped
+// when it ends.
 func TestUfwEnabled(t *testing.T) {
 	slowScenario(t)
 	h := pickHost(t, true, "ubuntu-24-04")

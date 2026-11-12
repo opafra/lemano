@@ -52,9 +52,9 @@ func TestServiceRead(t *testing.T) {
 		if sshd["fragmentPath"] == nil || sshd["restart"] == nil {
 			t.Errorf("Service %s = %v, want its unit file and effective Restart=", name, sshd)
 		}
-		// Decision 13: on Ubuntu 26.04 ssh.service is started by ssh.socket
-		// on demand (it is inactive until the first connection, which a
-		// test's own session already is), and the status says so.
+		// On Ubuntu 26.04 ssh.service is started by ssh.socket on
+		// demand (it is inactive until the first connection, which
+		// a test's own session already is), and the status says so.
 		if h.name == "ubuntu-26-04" {
 			by, _ := sshd["triggeredBy"].([]any)
 			if !slices.Contains(by, any("ssh.socket")) {
@@ -64,11 +64,11 @@ func TestServiceRead(t *testing.T) {
 	})
 }
 
-// TestServiceHandChange is acceptance items 3 and 4 of L1.1 for the
-// Service kind. A unit made by hand is one added object; starting it is
-// one changed object; restarting it moves its start time and counters,
-// which are volatile, and writes nothing. The test changes a host, so it
-// runs hosts one after the other, and it removes the unit.
+// TestServiceHandChange covers the Service kind. A unit made by hand
+// is one added object; starting it is one changed object; restarting
+// it moves its start time and counters, which are volatile, and
+// writes nothing. The test changes a host, so it runs hosts one
+// after the other, and it removes the unit.
 func TestServiceHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -113,7 +113,7 @@ func TestServiceHandChange(t *testing.T) {
 				t.Errorf("diff 0 2: objects = %+v, want %s added", d.Objects, key)
 			}
 
-			// Acceptance item 4: a restart moves volatile fields only.
+			// A restart moves volatile fields only.
 			before := runReadStep(t, h, "Service", true).objects[unit]
 			r.must(t, "sleep 1\nsystemctl restart "+unit+".service", true)
 			after := runReadStep(t, h, "Service", true).objects[unit]

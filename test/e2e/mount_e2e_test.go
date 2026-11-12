@@ -40,12 +40,12 @@ func TestMountRead(t *testing.T) {
 	})
 }
 
-// TestMountHandChange is acceptance items 3 and 4 of L1.1 for the Mount
-// kind. A line added to fstab is one added object; mounting it is one
-// changed object; writing to the filesystem moves its usage, which is
-// volatile, and writes nothing; unmounting it is one changed object. The
-// test changes a host, so it runs hosts one after the other, and it puts
-// fstab and the mount point back.
+// TestMountHandChange covers the Mount kind. A line added to fstab
+// is one added object; mounting it is one changed object; writing
+// to the filesystem moves its usage, which is volatile, and writes
+// nothing; unmounting it is one changed object. The test changes a
+// host, so it runs hosts one after the other, and it puts fstab and
+// the mount point back.
 func TestMountHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestMountHandChange(t *testing.T) {
 				t.Errorf("Mount %s = %v, want a tmpfs of 1 MiB mounted", dir, mounted)
 			}
 
-			// Acceptance item 4: usage moves, nothing is written.
+			// Usage moves, nothing is written.
 			r.must(t, "dd if=/dev/zero of="+dir+"/data bs=1k count=300 2>/dev/null", true)
 			used := func(st map[string]any) int64 {
 				u, _ := st["usage"].(map[string]any)

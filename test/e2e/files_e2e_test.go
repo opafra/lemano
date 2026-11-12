@@ -14,11 +14,11 @@ import (
 	"testing"
 )
 
-// TestPackageAndFileKinds reads every lab host and checks the Package and
-// File kinds: both are read, with objects, and nothing failed (acceptance
-// item 1 of L1.1); the first pass fetches file content and the store holds
-// none of it in plain text (item 5); on the host without sudo, what only
-// root may read is skipped, never failed (item 9).
+// TestPackageAndFileKinds reads every lab host and checks the Package
+// and File kinds: both are read, with objects, and nothing failed;
+// the first pass fetches file content and the store holds none of
+// it in plain text; on the host without sudo, what only root may
+// read is skipped, never failed.
 func TestPackageAndFileKinds(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {

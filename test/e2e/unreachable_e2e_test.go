@@ -118,10 +118,9 @@ func (p *tarpit) waitConn(t *testing.T, within time.Duration) {
 	}
 }
 
-// TestUnreachableTarget is the first half of acceptance item 14, which
-// needs no lab host: a target that cannot be reached gives exit code 3, and
-// the pass is logged as unreachable all the same, with a blind window that
-// is still open.
+// TestUnreachableTarget checks, with no lab host needed, that a target
+// that cannot be reached gives exit code 3, and the pass is logged
+// as unreachable all the same, with a blind window that is still open.
 func TestUnreachableTarget(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -169,9 +168,9 @@ func TestUnreachableTarget(t *testing.T) {
 	}
 }
 
-// TestBlindWindow is acceptance item 14 with a host that was seen before: it
-// becomes unreachable, and history --passes shows the window from the last
-// pass that saw it to the first one that sees it again.
+// TestBlindWindow checks that when a host that was seen before
+// becomes unreachable, history --passes shows the window from the
+// last pass that saw it to the first one that sees it again.
 func TestBlindWindow(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")

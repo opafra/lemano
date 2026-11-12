@@ -11,12 +11,13 @@ import (
 	"testing"
 )
 
-// TestSysctlHandChange is acceptance item 3 of L1.1 for the Sysctl kind:
-// a kernel parameter changed by hand writes generation 1, and diff lists
+// TestSysctlHandChange covers the Sysctl kind: a kernel
+// parameter changed by hand writes generation 1, and diff lists
 // exactly that object as changed. The parameter belongs to the
-// container's own network namespace and moves no other parameter (unlike
-// net.ipv4.ip_forward, which also sets every interface's forwarding). The
-// test changes a host, so it runs on its own, and it puts the value back.
+// container's own network namespace and moves no other parameter
+// (unlike net.ipv4.ip_forward, which also sets every interface's
+// forwarding). The test changes a host, so it runs on its own,
+// and it puts the value back.
 func TestSysctlHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()

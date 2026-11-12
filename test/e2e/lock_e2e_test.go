@@ -29,9 +29,9 @@ func holdTarget(t *testing.T, e *env, name string) *proc {
 	return holder
 }
 
-// TestSecondWriterRefused is acceptance item 18: while one lemano process
-// holds a target's lock, a second one for the same target fails at once with
-// exit code 5, names the holder and says how to release the lock.
+// TestSecondWriterRefused checks that while one lemano process holds
+// a target's lock, a second one for the same target fails at once
+// with exit code 5, names the holder and says how to release the lock.
 func TestSecondWriterRefused(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -64,8 +64,8 @@ func TestSecondWriterRefused(t *testing.T) {
 	}
 }
 
-// TestOtherTargetNotHeldUp is the second half of acceptance item 18: a lock
-// is per target, so a pass on another target runs while one is held.
+// TestOtherTargetNotHeldUp checks that a lock is per target, so a
+// pass on another target runs while one is held.
 func TestOtherTargetNotHeldUp(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
@@ -84,10 +84,10 @@ func TestOtherTargetNotHeldUp(t *testing.T) {
 	}
 }
 
-// TestStaleLockTakenOver is acceptance item 19: a lemano process killed with
-// SIGKILL while it holds a lock leaves the lock behind, and the next pass
-// takes it over, and logs it, because the process that held it is gone. The
-// pass after that finds the lock released the normal way.
+// TestStaleLockTakenOver checks that a lemano process killed with
+// SIGKILL while it holds a lock leaves the lock behind, and the next
+// pass takes it over, and logs it, because the process that held it
+// is gone. The pass after that finds the lock released the normal way.
 func TestStaleLockTakenOver(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)

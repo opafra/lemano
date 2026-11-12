@@ -24,7 +24,8 @@ func sealedBytes(t *testing.T, s *Store, id crypto.KeyedHash) []byte {
 	return sealed
 }
 
-// TestBlobRoundTrip is the store's part of acceptance item 3.
+// TestBlobRoundTrip writes a blob, reads it back and checks that
+// the store holds none of it in plain text.
 func TestBlobRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t)

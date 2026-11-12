@@ -29,12 +29,12 @@ var cryptPrefix = regexp.MustCompile(`\$(1|2[abxy]?|5|6|7|y|gy)\$`)
 // so the store is searched for the whole shape only.
 var cryptHash = regexp.MustCompile(`\$(1|2[abxy]?|5|6|7|y|gy)\$[./A-Za-z0-9$]{20,}`)
 
-// TestAccountKinds reads every lab host and checks the account kinds:
-// read with objects where the pass runs as root, the lab's own account,
-// key and sudo rule among the objects, and never a password hash in the
-// output or the store (acceptance item 6 of L1.1). On the host declared
-// to run without root, what needs root is skipped (needs root) and the
-// pass stays complete (acceptance item 9).
+// TestAccountKinds reads every lab host and checks the account
+// kinds: read with objects where the pass runs as root, the lab's
+// own account, key and sudo rule among the objects, and never a
+// password hash in the output or the store. On the host declared to
+// run without root, what needs root is skipped (needs root) and the
+// pass stays complete.
 func TestAccountKinds(t *testing.T) {
 	t.Parallel()
 	fingerprint := labKeyFingerprint(t)

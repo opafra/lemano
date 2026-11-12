@@ -17,9 +17,9 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// TestVerify is acceptance item 4: the hash chain of an untouched history
-// verifies, and one byte changed in the stored generation breaks it at that
-// generation, with exit code 6.
+// TestVerify checks that the hash chain of an untouched history
+// verifies, and one byte changed in the stored generation breaks it
+// at that generation, with exit code 6.
 func TestVerify(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-13")

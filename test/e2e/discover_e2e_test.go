@@ -11,9 +11,9 @@ import (
 	"testing"
 )
 
-// TestFirstDiscover is acceptance item 9 on every lab host: the first
-// discover, with --accept-new-host-key, pins the host key and writes
-// generation 0 with the facts of the identity pass and the right family.
+// TestFirstDiscover checks that on every lab host the first discover,
+// with --accept-new-host-key, pins the host key and writes generation
+// 0 with the facts of the identity pass and the right family.
 func TestFirstDiscover(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
@@ -66,8 +66,7 @@ func TestFirstDiscover(t *testing.T) {
 		if st.DerivedLabels["family"] != f.Family {
 			t.Errorf("derived label family = %q, want %q", st.DerivedLabels["family"], f.Family)
 		}
-		// Acceptance item 1 of L1.1, for the kinds built so far: the first
-		// pass reads them and get target shows the coverage.
+		// The first pass reads them and get target shows the coverage.
 		if st.Coverage == nil || len(st.Coverage.KindsFailed) != 0 || !slices.Contains(st.Coverage.KindsRead, "Sysctl") || st.Coverage.Objects["Sysctl"] == 0 {
 			t.Errorf("get target: coverage = %+v, want Sysctl read with objects and nothing failed", st.Coverage)
 		}
@@ -106,10 +105,10 @@ func TestFirstDiscover(t *testing.T) {
 	})
 }
 
-// TestSecondDiscoverWritesNothing is acceptance item 10 on every lab host:
-// a second discover with nothing changed writes no generation, and the
-// history records the pass as unchanged. The pass identifiers differ, so
-// the second pass is a new pass and not the first one read again.
+// TestSecondDiscoverWritesNothing checks, on every lab host, that a
+// second discover with nothing changed writes no generation, and the
+// history records the pass as unchanged. The pass identifiers differ,
+// so the second pass is a new pass and not the first one read again.
 func TestSecondDiscoverWritesNothing(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
@@ -127,7 +126,7 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 			t.Errorf("second discover: result = %q, generation = %v, changed = %v, objects = %+v; want %s, no generation",
 				second.Result, second.Generation, second.Changed, second.Objects, wantSecond)
 		}
-		// Acceptance item 2 of L1.1: an unchanged host sends no content.
+		// An unchanged host sends no content.
 		if second.Content != nil {
 			t.Errorf("second discover fetched content: %+v", second.Content)
 		}
@@ -157,8 +156,8 @@ func TestSecondDiscoverWritesNothing(t *testing.T) {
 	})
 }
 
-// TestHostnameChange is acceptance item 11: a counted fact that changed on
-// the host writes generation 1, and diff shows exactly that fact. The test
+// TestHostnameChange checks that a counted fact that changed on the
+// host writes generation 1, and diff shows exactly that fact. The test
 // changes a host, so it runs on its own, and it puts the name back.
 func TestHostnameChange(t *testing.T) {
 	t.Parallel()
@@ -238,10 +237,10 @@ func noSudoHost(t *testing.T) labHost {
 	return labHost{}
 }
 
-// TestNoSudoHost is acceptance item 15: on the host where lemano has no
-// sudo, the pass runs as the login user and says so. The lab declares the
-// host with privilege: user, so what needs root is skipped and
-// the pass is complete.
+// TestNoSudoHost checks that on the host where lemano has no sudo,
+// the pass runs as the login user and says so. The lab declares the
+// host with privilege: user, so what needs root is skipped and the
+// pass is complete.
 func TestNoSudoHost(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
@@ -252,9 +251,9 @@ func TestNoSudoHost(t *testing.T) {
 	b := firstPass(t, h)
 	e := b.env(t)
 
-	// Acceptance item 9 of L1.1: what needs root is reported as permission
-	// denied, marked expected, and the rest is read; exit code 0 (the
-	// shared first discovery of the host expects it).
+	// What needs root is reported as permission denied, marked
+	// expected, and the rest is read; exit code 0 (the shared first
+	// discovery of the host expects it).
 	res := b.first
 	if res.Privilege != "user" || res.Result != "changed" || res.Generation == nil {
 		t.Errorf("no-sudo host: privilege = %q, result = %q, generation = %v; want user, changed, generation 0", res.Privilege, res.Result, res.Generation)

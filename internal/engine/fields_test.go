@@ -15,7 +15,7 @@ import (
 	"github.com/opafra/lemano/internal/kinds"
 )
 
-// record decodes a record as the engine reads it, numbers as written.
+// testRecord decodes a record as the engine reads it, numbers as written.
 func testRecord(t *testing.T, doc string) map[string]any {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(doc))
@@ -162,10 +162,10 @@ func TestDiffRecords(t *testing.T) {
 	}
 }
 
-// TestDiffFieldsOfSensitiveObjects is acceptance item 1 of L1.2 on the
-// engine: diff names the field that changed in each changed object, and
-// a sensitive field shows as changed with no value at all, neither the
-// text nor its keyed hash.
+// TestDiffFieldsOfSensitiveObjects checks that diff names the field
+// that changed in each changed object, and that a sensitive field
+// shows as changed with no value at all, neither the text nor its
+// keyed hash.
 func TestDiffFieldsOfSensitiveObjects(t *testing.T) {
 	h := newHarness(t)
 	h.eng.kinds = sensitiveKinds(t)

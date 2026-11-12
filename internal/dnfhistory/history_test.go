@@ -50,7 +50,7 @@ CREATE TABLE rpm (
 INSERT INTO repo VALUES (1, 'baseos'), (2, '@System'), (3, '@commandline');
 `
 
-// item is one row of a test transaction.
+// testItem is one row of a test transaction.
 type testItem struct {
 	name, version, arch string
 	action              Action

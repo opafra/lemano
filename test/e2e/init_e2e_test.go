@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// TestInit is acceptance item 1: init creates the store and a key file with
+// TestInit checks that init creates the store and a key file with
 // mode 0600, and a second init refuses to replace either.
 func TestInit(t *testing.T) {
 	t.Parallel()

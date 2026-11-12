@@ -102,9 +102,8 @@ chmod 600 /root/.ssh/authorized_keys`, true)
 
 	// What people read: the table, the diff, the history, the target.
 	e.expect(0, "discover", h.name, "-f", e.targetsDir)
-	// Acceptance item 1 of L1.2: the diff names the changed fields, and a
-	// sensitive one shows as changed with no value, not even its keyed
-	// hash.
+	// The diff names the changed fields, and a sensitive one shows
+	// as changed with no value, not even its keyed hash.
 	text := e.expect(0, "diff", h.name, "1", "2")
 	if want := "  ~ " + keyID + "\n      ~ status.command: (sensitive value)\n"; !strings.Contains(text.Stdout, want) {
 		t.Errorf("diff 1 2 does not say %q:\n%s", want, text.Stdout)

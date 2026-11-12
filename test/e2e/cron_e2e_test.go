@@ -69,10 +69,9 @@ func TestCronRead(t *testing.T) {
 	})
 }
 
-// TestCronNoSudoHost is acceptance item 9 of L1.1 for the Cron kind: on the
-// host declared privilege: user, the spool the login cannot list is a
-// skipped gap, the crontabs it can read are objects, and the pass is
-// complete.
+// TestCronNoSudoHost covers the Cron kind: on the host declared
+// privilege: user, the spool the login cannot list is a skipped gap,
+// the crontabs it can read are objects, and the pass is complete.
 func TestCronNoSudoHost(t *testing.T) {
 	t.Parallel()
 	h := noSudoHost(t)
@@ -92,12 +91,12 @@ func TestCronNoSudoHost(t *testing.T) {
 	}
 }
 
-// TestCronHandChange is acceptance item 3 of L1.1 for the Cron kind: an
-// entry added to /etc/cron.d is one added object, an edited command is
-// the old object removed and the new one added (the name follows the
-// command), and an entry in a user's crontab is one added object. The test
-// changes a host, so it runs hosts one after the other, and it puts the
-// host back.
+// TestCronHandChange covers the Cron kind: an entry added to
+// /etc/cron.d is one added object, an edited command is the old object
+// removed and the new one added (the name follows the command),
+// and an entry in a user's crontab is one added object. The test
+// changes a host, so it runs hosts one after the other, and it puts
+// the host back.
 func TestCronHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()

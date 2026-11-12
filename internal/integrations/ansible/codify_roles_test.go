@@ -121,9 +121,9 @@ func TestCodifyForgottenIntoASharedRole(t *testing.T) {
 	}
 }
 
-// The export writes the selected objects alone: forgotten objects left
-// out by --skip (a key, a sudo rule) and a setting the project already manages are not
-// merged into the user's roles.
+// The export writes the selected objects alone: forgotten objects
+// left out by --skip (a key, a sudo rule) and a setting the project
+// already manages are not merged into the user's roles.
 func TestCodifyExportWritesTheSelectedAlone(t *testing.T) {
 	root := codifyProject(t)
 	eh := fixtureHost("web1")

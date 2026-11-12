@@ -11,12 +11,13 @@ import (
 	"testing"
 )
 
-// TestIdentityChanged is acceptance item 13: a host whose machine ID was
-// rewritten raises IdentityChanged and exit code 4 and gets no ordinary
-// generation; confirm-identity gives the target a new targetUid; the next
-// pass writes the generation that starts the new life. The raw machine ID
-// and boot ID appear nowhere lemano writes or prints. The test rewrites the
-// machine ID of a host, so it runs on its own, and it puts the old one back.
+// TestIdentityChanged checks that a host whose machine ID was
+// rewritten raises IdentityChanged and exit code 4 and gets no
+// ordinary generation; confirm-identity gives the target a new
+// targetUid; the next pass writes the generation that starts the
+// new life. The raw machine ID and boot ID appear nowhere lemano
+// writes or prints. The test rewrites the machine ID of a host,
+// so it runs on its own, and it puts the old one back.
 func TestIdentityChanged(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, true, "debian-12")

@@ -73,7 +73,7 @@ func cronStream(objs []testutil.Object, denied ...string) fake.Response {
 	}
 }
 
-// keys of the Cron objects of a generation, sorted.
+// cronKeys returns the keys of the Cron objects of a generation, sorted.
 func cronKeys(g store.Generation) []string {
 	var out []string
 	for k := range g.Objects {
@@ -85,12 +85,12 @@ func cronKeys(g store.Generation) []string {
 	return out
 }
 
-// TestSourceNotReadKeepsItsObjects is acceptance item 3 of L1.2 on the
-// engine: when a kind that was read cannot read one of its files (the
-// system crontab) or directories (/etc/cron.d), the objects read from
-// them before are kept unchanged, marked not read with the pass that
-// could not read them, instead of being recorded as removed; the pass is
-// still complete on a target run without root on purpose.
+// TestSourceNotReadKeepsItsObjects checks that when a kind that
+// was read cannot read one of its files (the system crontab) or
+// directories (/etc/cron.d), the objects read from them before are
+// kept unchanged, marked not read with the pass that could not read
+// them, instead of being recorded as removed; the pass is still
+// complete on a target run without root on purpose.
 func TestSourceNotReadKeepsItsObjects(t *testing.T) {
 	h := newHarness(t)
 	h.eng.kinds = cronKinds(t)

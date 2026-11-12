@@ -35,9 +35,8 @@ func fieldDiff() *v1alpha1.Diff {
 	}
 }
 
-// TestDiffFields is acceptance item 1 of L1.2 on the CLI: each changed
-// object lists its changed fields, dotted, and a sensitive field shows
-// without a value.
+// TestDiffFields checks that each changed object lists its changed
+// fields, dotted, and a sensitive field shows without a value.
 func TestDiffFields(t *testing.T) {
 	fc := &fakeClient{t: t, diff: func(v1alpha1.DiffRequest) (*v1alpha1.Diff, error) { return fieldDiff(), nil }}
 	code, stdout, _ := run(t, fc, "diff", "web-07", "0", "1")

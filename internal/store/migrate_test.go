@@ -52,8 +52,8 @@ func embeddedMigrations(t *testing.T) []migration {
 	return m
 }
 
-// TestMigrationsFreshAndCurrent is acceptance item 5: migrations apply on
-// a fresh store and are no-ops on a current one.
+// TestMigrationsFreshAndCurrent checks that migrations apply on a
+// fresh store and are no-ops on a current one.
 func TestMigrationsFreshAndCurrent(t *testing.T) {
 	ctx := context.Background()
 	migrations := embeddedMigrations(t)

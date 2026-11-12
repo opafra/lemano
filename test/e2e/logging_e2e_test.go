@@ -70,9 +70,9 @@ func debugSession(t *testing.T, e *env, h labHost) {
 	}
 }
 
-// TestDebugLogsKeepSecrets is acceptance item 21: with debug logging, no
-// run prints a private key, the store's key file, or a passphrase, and none
-// of them is written into the store.
+// TestDebugLogsKeepSecrets checks that with debug logging, no run
+// prints a private key, the store's key file, or a passphrase,
+// and none of them is written into the store.
 func TestDebugLogsKeepSecrets(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")

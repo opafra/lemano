@@ -127,13 +127,13 @@ func coverageHas(t *testing.T, e *env, h labHost, kind string) bool {
 	return tg.Status.Coverage.Objects[kind] > 0
 }
 
-// TestSysctlConditions is acceptance item 4 of L1.2: a kernel parameter
-// that the configuration sets to a value other than the live one shows
-// LiveDiffersFromPersisted; two files that disagree show SetElsewhere with
-// its note; once the live value follows, the first goes away. Conditions
-// are computed when shown: the passes write only the generations the host's
-// own change makes. The test changes a host, so it runs on its own, and it
-// puts the host back.
+// TestSysctlConditions checks that a kernel parameter that
+// the configuration sets to a value other than the live one
+// shows LiveDiffersFromPersisted; two files that disagree show
+// SetElsewhere with its note; once the live value follows, the first
+// goes away. Conditions are computed when shown: the passes write
+// only the generations the host's own change makes. The test changes
+// a host, so it runs on its own, and it puts the host back.
 func TestSysctlConditions(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()

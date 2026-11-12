@@ -15,10 +15,10 @@ import (
 
 func seqPtr(n int64) *int64 { return &n }
 
-// TestBaseline is acceptance item 2 of L1.2 on the engine: a generation
-// is accepted as the baseline, diff --baseline and get target show each
-// object in sync, changed, added or missing, and setting the same
-// baseline again changes nothing.
+// TestBaseline checks that a generation is accepted as the baseline,
+// diff --baseline and get target show each object in sync, changed,
+// added or missing, and setting the same baseline again changes
+// nothing.
 func TestBaseline(t *testing.T) {
 	h := newHarness(t)
 	h.host("web-07",

@@ -22,11 +22,12 @@ const (
 	rebootWait = 5 * time.Minute
 )
 
-// TestReboot is acceptance item 15b: after the host reboots, the next pass
-// says so and writes no generation, because the boot ID and the uptime are
-// recorded on the pass and never count as a change. It reboots the host it
-// runs on, so it only runs when LEMANO_E2E_REBOOT=1, against the virtual
-// machine of the lab's second tier (LEMANO_LAB_STATE=lab/.state/vm).
+// TestReboot checks that after the host reboots, the next
+// pass says so and writes no generation, because the boot ID
+// and the uptime are recorded on the pass and never count as a
+// change. It reboots the host it runs on, so it only runs when
+// LEMANO_E2E_REBOOT=1, against the virtual machine of the lab's
+// second tier (LEMANO_LAB_STATE=lab/.state/vm).
 func TestReboot(t *testing.T) {
 	if os.Getenv(rebootEnv) != "1" {
 		t.Skipf("set %s=1 to reboot the lab host: only a virtual machine can reboot", rebootEnv)

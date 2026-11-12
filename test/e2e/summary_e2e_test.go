@@ -28,11 +28,12 @@ import (
 // line and the webhook recipe.
 var examplesDir = filepath.Join("..", "..", "docs", "examples")
 
-// TestSummary is acceptance item 3 of L1.5b: after a pass, a file written
-// by hand through sudo and a package installed by hand, a second pass and
-// lemano summary shows the package grouped by the log that recorded it and
-// the file attributed to the user; a target that cannot be reached is not
-// read; --out writes whole files; --detailed-exitcode gives 8 or 0.
+// TestSummary checks that after a pass, a file written by hand
+// through sudo and a package installed by hand, a second pass and
+// lemano summary shows the package grouped by the log that recorded
+// it and the file attributed to the user; a target that cannot be
+// reached is not read; --out writes whole files; --detailed-exitcode
+// gives 8 or 0.
 func TestSummary(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()

@@ -43,9 +43,9 @@ func minutesIn(out, prefix string) (int, bool) {
 	return n, err == nil
 }
 
-// TestDetailedExitcode is acceptance item 6 of L1.2: with
-// --detailed-exitcode, discover exits 8 after a written generation, 0 when
-// nothing changed, and the failure's own code when a pass fails.
+// TestDetailedExitcode checks that with --detailed-exitcode, discover
+// exits 8 after a written generation, 0 when nothing changed, and
+// the failure's own code when a pass fails.
 func TestDetailedExitcode(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")
@@ -80,9 +80,8 @@ func TestDetailedExitcode(t *testing.T) {
 	}
 }
 
-// TestSchedule is acceptance item 5 of L1.2: the target's interval is
-// shown with the next pass, which becomes overdue, and drives blind
-// windows.
+// TestSchedule checks that the target's interval is shown with the
+// next pass, which becomes overdue, and drives blind windows.
 func TestSchedule(t *testing.T) {
 	t.Parallel()
 	h := pickHost(t, false, "debian-12")

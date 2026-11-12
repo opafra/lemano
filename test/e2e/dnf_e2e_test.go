@@ -55,9 +55,9 @@ func (e *env) records(keys ...string) map[string]map[string]any {
 	return out
 }
 
-// TestDnfManual is acceptance item 8 of L1.2: on Rocky, the packages the
-// lab's image installed by name are manual, their dependencies are not,
-// from dnf's history with its write-ahead log; dnf never runs as root.
+// TestDnfManual checks that on Rocky, the packages the lab's image
+// installed by name are manual, their dependencies are not, from
+// dnf's history with its write-ahead log; dnf never runs as root.
 // The packages the lab added after the image's build (procps-ng,
 // nftables, cronie) are in the last transaction.
 func TestDnfManual(t *testing.T) {
@@ -107,11 +107,11 @@ func TestDnfManual(t *testing.T) {
 // modification times of everything dnf run as root would have written.
 const dnfWrites = `stat -c '%n %Y' /var/log/dnf.log /var/log/dnf.rpm.log /var/log/dnf.librepo.log /var/log/hawkey.log /var/lib/dnf/history.sqlite /var/lib/dnf/history.sqlite-wal /var/cache/dnf /var/cache/dnf/* 2>&1 | sort`
 
-// TestDnfPendingUpdates is the pending-updates item of the L1.2 follow-up:
-// on Rocky the counts come from dnf's cache, run as the login user (the
-// account a pass through sudo came from), never as root. The lab
-// image holds no repository metadata, so both counts are NoDnfCache, never
-// NeedsDnf; and nothing dnf writes as root is touched: the only trace is the
+// TestDnfPendingUpdates checks the pending updates: on Rocky the
+// counts come from dnf's cache, run as the login user (the account a
+// pass through sudo came from), never as root. The lab image holds no
+// repository metadata, so both counts are NoDnfCache, never NeedsDnf;
+// and nothing dnf writes as root is touched: the only trace is the
 // small folder the account's own dnf keeps in /var/tmp.
 func TestDnfPendingUpdates(t *testing.T) {
 	t.Parallel()

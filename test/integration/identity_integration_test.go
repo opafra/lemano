@@ -42,9 +42,9 @@ func TestLabHosts(t *testing.T) {
 	}
 }
 
-// TestIdentityPass is the first part of acceptance item 9: on every host a
-// pass connects, pins the host key, runs the identity script and gets a
-// complete discovery document with the facts of the platform.
+// TestIdentityPass checks that on every host a pass connects,
+// pins the host key, runs the identity script and gets a complete
+// discovery document with the facts of the platform.
 func TestIdentityPass(t *testing.T) {
 	forEachHost(t, func(t *testing.T, h labHost) {
 		id := runIdentity(t, h)
@@ -173,9 +173,9 @@ func TestAppSpecificIDMatchesSystemd(t *testing.T) {
 	})
 }
 
-// TestPrivilege is acceptance item 15: the pass runs as root through
-// sudo -n where lemano may, and falls back to the login user where it may
-// not, without failing, unless root is required.
+// TestPrivilege checks that the pass runs as root through sudo -n
+// where lemano may, and falls back to the login user where it may not,
+// without failing, unless root is required.
 func TestPrivilege(t *testing.T) {
 	forEachHost(t, func(t *testing.T, h labHost) {
 		want, known := platforms[h.name]

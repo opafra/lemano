@@ -74,8 +74,8 @@ func TestVerifyIntact(t *testing.T) {
 	}
 }
 
-// TestVerifyOneByteChanged is acceptance item 4: changing any single byte
-// of a stored generation's JSON makes Verify name that generation.
+// TestVerifyOneByteChanged checks that changing any single byte of
+// a stored generation's JSON makes Verify name that generation.
 func TestVerifyOneByteChanged(t *testing.T) {
 	f := newChain(t)
 	ctx := context.Background()

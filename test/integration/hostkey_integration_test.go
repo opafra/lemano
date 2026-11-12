@@ -22,10 +22,10 @@ import (
 	"github.com/opafra/lemano/internal/connector"
 )
 
-// TestHostKeyPinning is acceptance item 12 and the pinning half of item 9
-// on every host: an unknown key is refused with its fingerprint; with
-// accept-new it is pinned on first contact; the pinned key then works
-// without the flag; a different key is refused, flag or not.
+// TestHostKeyPinning checks on every host that an unknown key
+// is refused with its fingerprint; with accept-new it is pinned
+// on first contact; the pinned key then works without the flag;
+// a different key is refused, flag or not.
 func TestHostKeyPinning(t *testing.T) {
 	forEachHost(t, func(t *testing.T, h labHost) {
 		kh := knownHostsPath(t)

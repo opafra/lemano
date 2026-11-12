@@ -17,20 +17,20 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 )
 
-// This file holds the hand-change scenarios of the kinds that have none of
-// their own file: Package, File, User, Group, SshAuthorizedKey and
-// SudoRule (acceptance item 3 of L1.1). Each changes a lab host behind
-// lemano's back, one object at a time, and checks that a pass lists
-// exactly that object of its kind as added, changed or removed, that the
-// diff says the same, and that a pass with nothing changed writes nothing.
-// A change to a host usually moves objects of other kinds too (a new user
-// is also a line in /etc/passwd), so each scenario judges its own kind.
+// This file holds the hand-change scenarios of the kinds that have
+// none of their own file: Package, File, User, Group, SshAuthorizedKey
+// and SudoRule. Each changes a lab host behind lemano's back, one
+// object at a time, and checks that a pass lists exactly that object
+// of its kind as added, changed or removed, that the diff says the
+// same, and that a pass with nothing changed writes nothing.  A change
+// to a host usually moves objects of other kinds too (a new user is
+// also a line in /etc/passwd), so each scenario judges its own kind.
 //
-// The scenarios change hosts, so they are slow: they skip under -short.
-// They change each host on its own and put it back, and a scenario has
-// the host to itself while it runs (see lease_e2e_test.go): the hosts of
-// one scenario run side by side, and a host runs the scenarios one after
-// the other.
+// The scenarios change hosts, so they are slow: they skip
+// under -short.  They change each host on its own and put it
+// back, and a scenario has the host to itself while it runs (see
+// lease_e2e_test.go): the hosts of one scenario run side by side,
+// and a host runs the scenarios one after the other.
 
 // eachRootHost runs fn on every host where lemano has sudo, as parallel
 // subtests: a scenario changes only its own host, so the hosts do not meet.
@@ -95,15 +95,15 @@ dpkg -i "$d/lemano-e2e.deb" >/dev/null
 rm -rf "$d"`
 }
 
-// TestPackageHandChange is acceptance item 3 of L1.1 for the Package kind,
-// with the File kind's view of a package's configuration file (item 7): a
-// package installed by hand is one added Package, and its configuration
-// file one added File, owned by the package; a new version is one changed
-// Package and, as the file was untouched, a changed File; editing the file
-// by hand marks it modified; purging the package removes both. The package
-// is made on the host with dpkg-deb, as the lab has no repository. The
-// scenario runs on the Debian family; the RHEL family has no tool to make
-// a package without a build host.
+// TestPackageHandChange covers the Package kind, with the File kind's
+// view of a package's configuration file: a package installed by hand
+// is one added Package, and its configuration file one added File,
+// owned by the package; a new version is one changed Package and,
+// as the file was untouched, a changed File; editing the file by hand
+// marks it modified; purging the package removes both. The package is
+// made on the host with dpkg-deb, as the lab has no repository. The
+// scenario runs on the Debian family; the RHEL family has no tool
+// to make a package without a build host.
 func TestPackageHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -154,11 +154,10 @@ func TestPackageHandChange(t *testing.T) {
 	})
 }
 
-// TestFileHandChange is acceptance item 3 of L1.1 for the File kind: a
-// file made under /etc is one added File, owned by no package, with its
-// content fetched; new content is one changed File and fetches content
-// again; a new mode is one changed File and fetches none; removing it is
-// one removed File.
+// TestFileHandChange covers the File kind: a file made under /etc is
+// one added File, owned by no package, with its content fetched; new
+// content is one changed File and fetches content again; a new mode is
+// one changed File and fetches none; removing it is one removed File.
 func TestFileHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -226,11 +225,11 @@ done
 rm -rf "$d"
 fi`
 
-// TestUserAndGroupHandChange is acceptance item 3 of L1.1 for the User and
-// Group kinds: two groups and a user made by hand are three added objects;
-// putting the user in the second group by hand and giving it a shell is
-// one changed User and one changed Group; deleting them is three removed
-// objects.
+// TestUserAndGroupHandChange covers the User and Group kinds: two
+// groups and a user made by hand are three added objects; putting
+// the user in the second group by hand and giving it a shell is
+// one changed User and one changed Group; deleting them is three
+// removed objects.
 func TestUserAndGroupHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -288,11 +287,11 @@ func authorizedKey(t *testing.T) (line, fingerprint string) {
 	return strings.TrimSpace(string(gossh.MarshalAuthorizedKey(sshPub))), "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
 }
 
-// TestSshAuthorizedKeyHandChange is acceptance item 3 of L1.1 for the
-// SshAuthorizedKey kind: a key added to a user's authorized_keys file is
-// one added object, named by the account and the key's fingerprint;
-// adding options to its line is one changed object; emptying the file
-// removes it. The user is made for the scenario and removed with it.
+// TestSshAuthorizedKeyHandChange covers the SshAuthorizedKey kind:
+// a key added to a user's authorized_keys file is one added object,
+// named by the account and the key's fingerprint; adding options to
+// its line is one changed object; emptying the file removes it. The
+// user is made for the scenario and removed with it.
 func TestSshAuthorizedKeyHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()
@@ -337,10 +336,9 @@ func TestSshAuthorizedKeyHandChange(t *testing.T) {
 	})
 }
 
-// TestSudoRuleHandChange is acceptance item 3 of L1.1 for the SudoRule
-// kind: a sudoers file added under /etc/sudoers.d is one added object,
-// named by its path; a changed rule is one changed object; removing the
-// file removes it.
+// TestSudoRuleHandChange covers the SudoRule kind: a sudoers file
+// added under /etc/sudoers.d is one added object, named by its path;
+// a changed rule is one changed object; removing the file removes it.
 func TestSudoRuleHandChange(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()

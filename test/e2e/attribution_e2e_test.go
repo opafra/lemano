@@ -20,11 +20,11 @@ type attributionDiff struct {
 	Attribution []v1alpha1.Attribution `json:"attribution"`
 }
 
-// TestAttribution is acceptance item 9 of L1.2: a file written through
-// sudo is attributed to the sudo command, kept as its keyed hash, and on
-// the Debian family a package installed by hand is attributed to dpkg's
-// log, with its configuration file. The command line holds a marker that
-// must appear nowhere lemano writes.
+// TestAttribution checks that a file written through sudo is
+// attributed to the sudo command, kept as its keyed hash, and on the
+// Debian family a package installed by hand is attributed to dpkg's
+// log, with its configuration file. The command line holds a marker
+// that must appear nowhere lemano writes.
 func TestAttribution(t *testing.T) {
 	slowScenario(t)
 	t.Parallel()

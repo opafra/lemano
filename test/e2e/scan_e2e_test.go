@@ -100,9 +100,10 @@ func scanTree(dirs, skip []string, fn func(path string, data []byte)) error {
 	return nil
 }
 
-// idForms returns the ways a 128-bit ID is written, by the name of each: 32
-// hex digits, or a UUID with dashes, in lower and in upper case. The input is
-// in either of the first two forms, in any case. A raw ID is a leak in any of them.
+// idForms returns the ways a 128-bit ID is written, by the name of
+// each: 32 hex digits, or a UUID with dashes, in lower and in upper
+// case. The input is in either of the first two forms, in any case. A
+// raw ID is a leak in any of them.
 func idForms(id string) map[string]string {
 	plain := strings.ToLower(strings.ReplaceAll(id, "-", ""))
 	dashed := plain[:8] + "-" + plain[8:12] + "-" + plain[12:16] + "-" + plain[16:20] + "-" + plain[20:]

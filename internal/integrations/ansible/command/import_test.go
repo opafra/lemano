@@ -12,7 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 )
 
-// importResponse is what an import into a file of 15 hosts answers: one
+// sampleResponse is what an import into a file of 15 hosts answers: one
 // added, one updated, one gone, one kept.
 func sampleResponse() *ImportResponse {
 	return &ImportResponse{
