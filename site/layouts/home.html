@@ -97,7 +97,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         <div><dt><a href="{{ relURL "install/#supported-systems" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/ansible/" }}">Ansible</a></dt><dd>Your inventory, read by Ansible's own <code>ansible-inventory</code>, and a callback that records every playbook run.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd timers or cron</a></dt><dd>Lemano runs no background process: a timer or a cron job runs each pass.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd timers or cron</a></dt><dd>Lemano has no daemon: a timer or a cron job runs each pass.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/daily-summary/#prometheus" }}">Prometheus</a></dt><dd>The summary as gauges per server, for node_exporter's textfile collector.</dd></div>
         <div><dt><a href="{{ relURL "docs/reference/kinds/#containermount" }}">Docker and Podman</a></dt><dd>The bind mounts of every container, read with <code>docker</code> or <code>podman</code>, so the files they use are explained.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/agents/" }}">Coding agents</a></dt><dd>An agent skill gives your agent the commands, the JSON fields and the exit codes.</dd></div>
@@ -111,7 +111,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       <div class="lm-split">
         <div class="lm-split-text">
           <h2>Know which server nobody looked at</h2>
-          <p>Lemano runs no background process: a systemd timer or a cron job runs a pass every hour, then writes the summary of the last day to a file, whatever the pass's result.</p>
+          <p>Lemano has no daemon: a systemd timer or a cron job runs a pass every hour, then writes the summary of the last day to a file, whatever the pass's result.</p>
           <p>A server no pass has reached for two intervals has a blind window open. The summary names it, with how long it has gone unseen, rather than counting it unchanged; a timer that silently stopped shows up the same way.</p>
           <p>On a quiet day the summary is one line: <code class="lm-nowrap">1 server since 02:13: 1 unchanged.</code></p>
           <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/scheduling/" }}">Running discovery on a schedule</a> <a class="lm-more" href="{{ relURL "docs/guides/daily-summary/" }}">Seeing what changed every day</a></p>

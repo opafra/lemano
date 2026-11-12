@@ -59,9 +59,11 @@ sudo install -m 0755 bin/lemano bin/lemano-ansible /usr/local/bin/
 
 ## The Ansible collection
 
-Only if you use Ansible and want every playbook run recorded: the
-`lemano.lemano` collection holds the `record` callback. It needs
-ansible-core 2.16 or later. From the repository folder:
+Only if you use Ansible and want every playbook run recorded, or want to
+check servers against your playbooks: the `lemano.lemano` collection
+holds the `record` callback that `lemano ansible check` and
+`lemano ansible codify` rely on. It asks for ansible-core 2.16 or later and is tested with 2.21.
+From the repository folder:
 
 ```sh
 ansible-galaxy collection build integrations/ansible/collection
@@ -69,15 +71,16 @@ ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
 ```
 
 [Recording Ansible runs](/docs/guides/recording-ansible-runs/) shows how
-to enable it in `ansible.cfg`. The other `lemano ansible` commands need
-only `lemano-ansible` and Ansible itself; see
+to enable it in `ansible.cfg`. The other `lemano ansible` commands
+(`import`, `discover`, `revert`, `export`) need only `lemano-ansible` and
+Ansible itself; see
 [Lemano and Ansible](/docs/guides/ansible/).
 
 ## Supported systems
 
 Lemano runs on Linux and is tested on Debian 12 and 13, Ubuntu 24.04 and
-26.04 and Rocky Linux 9 in containers, and on real Ubuntu 24.04 and 26.04
-servers. It should work on any Linux server with SSH, a POSIX shell and
+26.04 and Rocky Linux 9 in containers; releases are also checked by hand
+on Ubuntu 24.04 and 26.04 servers. It should work on any Linux server with SSH, a POSIX shell and
 the usual system tools. On a server outside the Debian and Red Hat
 families, packages are not read: the `Package` kind says it is not
 supported there.

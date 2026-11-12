@@ -28,8 +28,8 @@ address, or read [llms.txt](/llms.txt) for the list.
   `lemano summary`: what changed since yesterday, who did it, and the
   command to act on each server.
 - [Running discovery on a schedule](guides/scheduling/)\
-  A systemd timer or cron runs `lemano discover`; Lemano runs no
-  background process.
+  A systemd timer or cron runs `lemano discover`; Lemano has no
+  daemon.
 - [Storing passwords and keys](guides/secrets/)\
   A target file never holds a password or a key: it names where to find
   one.

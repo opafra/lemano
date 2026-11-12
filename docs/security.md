@@ -51,8 +51,7 @@ control:
 - **A proxy command**, from your ssh configuration or from a target file's
   `spec.connector.proxyCommand`. It runs through your shell with your
   rights. A target file with a `proxyCommand` runs that command on the
-  machine of whoever runs `lemano discover` with it, as an inventory does
-  under other tools: review target files from others as you would review a
+  machine of whoever runs `lemano discover` with it: review target files from others as you would review a
   script.
 
 Lemano runs no other local command. Turn reading the ssh configuration off
@@ -237,11 +236,40 @@ database, not a password. The rules name what they found and never quote
 it. They find common secrets, not every secret; keep other files out with
 `contentExcludePaths`.
 
+## What verify proves
+
+Each generation is stored as a canonical JSON document that names the
+SHA-256 hash of the generation before it and the hash of every object it
+lists. `lemano verify` walks a target's generations from number 0 and
+recomputes them: the document's own hash, the parent hash, the hash of
+each object record, and that every blob an object refers to is present
+(blobs are checked for presence, not decrypted). It reports the first
+generation where this fails.
+
+So it finds a generation or object that was changed, damaged or removed
+from inside the history, because the generations after it name its hash.
+It does not detect:
+
+- the newest generations being removed, with nothing after them to name
+  the hash;
+- a store rewritten from some generation onward, hashes included, by
+  someone who can write the store file and recompute them, which needs
+  only the file, since the hashes are not keyed.
+
+The history is evidence of what happened, not protection against someone
+who controls the store. Keep a copy of the latest generation's hash
+somewhere the store's users cannot write (`lemano history -o json` shows
+each generation's `hash`), and compare it after a verify.
+
 ## On the servers
 
-Nothing is installed on a server, and discovery writes nothing there:
-its scripts travel over the SSH session and only read. A server is
-written to only when you run `lemano revert`, described below. The login
+Nothing is installed on a server. The connector writes nothing to the
+server's disk and reading changes nothing in its configuration: the
+scripts travel over the SSH session and only read. The one trace of a
+read is on Red Hat family servers, where counting pending updates with
+`dnf -C` as an ordinary account leaves dnf's own cache folder in
+`/var/tmp`. A server is written to only when you run `lemano revert`,
+described below. The login
 account is a dedicated one (`lemano` by default) that escalates with
 `sudo -n` when allowed.
 

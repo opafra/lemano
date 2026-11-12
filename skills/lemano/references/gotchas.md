@@ -34,7 +34,7 @@ that period is seen only when it ends, and its time is the next pass's,
 not the change's. Say so when a question is about when something happened:
 give the interval the two passes bound.
 
-Lemano runs no background process. If `summary` shows `overdue` or a target
+Lemano has no daemon: a pass runs only when something starts it (a timer, cron, or the Ansible callback after a recorded run). If `summary` shows `overdue` or a target
 not read, the scheduled `discover` (systemd timer or cron) is not
 running; tell the human, do not start a daemon.
 

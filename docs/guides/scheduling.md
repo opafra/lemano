@@ -1,8 +1,11 @@
 # Running discovery on a schedule
 
-Lemano runs no background process. A pass happens when something runs
-`lemano discover`: you, a systemd timer or cron. This page shows the last
-two and how Lemano tells you when a pass did not happen. After each pass
+Lemano has no daemon. A pass happens when something runs
+`lemano discover`: you, a systemd timer or cron (or, after a recorded
+playbook run, the Ansible callback, which may also start the full package
+check in the background at low priority; see
+[Recording Ansible runs](recording-ansible-runs.md)). This page shows the
+timer and cron and how Lemano tells you when a pass did not happen. After each pass
 the jobs below write `lemano summary` to a file; [seeing what changed
 every day](daily-summary.md) shows what to do with it.
 

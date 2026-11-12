@@ -17,7 +17,7 @@ Use Lemano to:
 - See exactly what changed between two points in time
 - Put files and kernel parameters back to how a generation recorded them
 - Notice when a server was reinstalled, rebooted, or could not be reached
-- Prove that the recorded history has not been altered
+- Check that the recorded history is intact
 
 ## Status
 
@@ -32,10 +32,13 @@ operating system, kernel, pending updates and the effective SSH settings.
 It records a generation when something changes, logs every pass, and
 verifies the history. It shows changes field by field, compares a server
 with an accepted baseline, and reverts files and kernel parameters to an
-earlier generation. The next milestones compare servers with Ansible.
+earlier generation.
 
-Further ahead: declare the state a server should have, preview the exact
-change before it is made, apply it, and revert it.
+With Ansible, Lemano reads your inventory as its list of servers, records
+what each playbook run changed, checks servers against your playbooks (what
+is in sync, drifted, missing or managed by none of them), proposes edits
+to your roles for changes made by hand, and exports a server as a new
+Ansible project. See [Lemano and Ansible](docs/guides/ansible.md).
 
 ## Quick start
 
@@ -111,9 +114,10 @@ web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no err
 ```
 
 `lemano history web-01 --passes` lists every generation and every pass,
-with the periods when the server was not seen. Lemano runs no background
-process: [schedule](docs/guides/scheduling.md) `lemano discover` with a
-systemd timer or cron.
+with the periods when the server was not seen. Lemano has no daemon: a
+pass runs only when you, a timer or Ansible start it, so
+[schedule](docs/guides/scheduling.md) `lemano discover` with a systemd
+timer or cron.
 
 The daily loop: the timer runs a pass every hour, then `lemano summary`,
 which says in one line what changed since yesterday and, below it, which
@@ -241,7 +245,10 @@ questions to start with.
 - **An encrypted, verifiable store.** One SQLite file holds the history.
   Content is encrypted with keys sealed by your key file or passphrase, and
   each generation records the hash of the one before it, so
-  `lemano verify` finds any change to the history.
+  `lemano verify` finds a generation, object or blob that was changed,
+  damaged or removed from inside the stored history. It cannot see the
+  newest generations being removed, or a store rewritten by someone who
+  holds its key; see [Security](docs/security.md#what-verify-proves).
 - **Secrets stay out.** Credentials are references, never values. The
   server's raw machine ID and boot ID are never stored.
 
@@ -265,6 +272,10 @@ is not supported there, which does not make the pass partial.
   one pass on keeps the objects read from it before, marked not read; a
   file that can be listed but not read keeps its content fields.
 - There are no packages or releases; build from source.
+- `lemano verify` detects damage and changes inside the stored history,
+  not its truncation or a full rewrite by someone who holds the store's
+  key. Keep a copy of the latest generation's hash elsewhere if you need
+  that guarantee.
 - The store lives on one machine. The key protects a copied or stolen
   store, not a compromised workstation.
 
