@@ -78,10 +78,6 @@ enableGitInfo = false
     pageRef = "/install"
     weight = 2
   [[menus.main]]
-    name = "Blog"
-    pageRef = "/blog"
-    weight = 3
-  [[menus.main]]
     name = "Community"
     pageRef = "/community"
     weight = 4

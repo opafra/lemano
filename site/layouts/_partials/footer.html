@@ -15,8 +15,7 @@ and the copyright line.
   (dict "title" "Community" "links" (slice
     (dict "name" "Discussions" "url" (printf "%s/discussions" $repo))
     (dict "name" "Issues" "url" (printf "%s/issues" $repo))
-    (dict "name" "Contributing" "url" (printf "%s/blob/main/CONTRIBUTING.md" $repo))
-    (dict "name" "Blog" "url" ("blog/" | relURL))))
+    (dict "name" "Contributing" "url" (printf "%s/blob/main/CONTRIBUTING.md" $repo))))
   (dict "title" "Project" "links" (slice
     (dict "name" "Source on GitHub" "url" $repo)
     (dict "name" "Install" "url" ("install/" | relURL))
