@@ -50,6 +50,8 @@ golangci-lint.
 | `make test-e2e-full` | Runs every end-to-end test, the slow hand-change scenarios too (what CI runs) |
 | `make test-e2e-select` | Prints the end-to-end tests that your changes since `BASE` (default `main`) reach, and why |
 | `make test-e2e-changed` | Runs those tests (what a pull request runs in CI) |
+| `make test-e2e-shards` | Lists the shards the whole end-to-end suite is split into, and what each runs |
+| `make lab-up-shard SHARD=name`, `make test-e2e-shard SHARD=name` | Start only the hosts of one shard, and run its tests (what one CI job runs) |
 | `make test-e2e-docker` | Runs the end-to-end tests in a container on the lab's network |
 | `make test-e2e-ansible-docker` | Runs every end-to-end test in a container on the lab's network that also has `ansible-core`, so that the tests that use a real Ansible run |
 | `make check` | Runs every check except the lab and the integration tests |
@@ -194,6 +196,33 @@ take releases at least a week old, and check that the build and the tests
 pass. Both Ansible and the lab's hosts are needed for these tests, so they run
 in CI's Lab job, in that image, and nowhere else.
 
+#### Shards
+
+The whole suite does not fit one standard CI runner (2 vCPU, 8 GB while a
+repository is private), so CI splits it into shards, one job each, run side
+by side. A shard starts only the lab hosts its tests use (`LEMANO_LAB_HOSTS`
+names them for `lab/up.sh`; `make lab-up` still starts every host) and runs
+only its tests. Each shard has its own copy of the hosts, so the tests of two
+shards never queue for one host. The shards are in
+`test/e2e/selection/shards.go`:
+
+```sh
+make test-e2e-shards                    # what each shard starts and runs
+make lab-up-shard SHARD=ansible-3       # build and start its hosts
+make test-e2e-shard SHARD=ansible-3     # run its tests
+```
+
+A test goes to the shard that starts the hosts it names. The tests that go
+over every host with a target file (a read or a hand change of each kind on
+each platform) are in `EveryHost` and run in each of the three `base-` shards,
+each on its own hosts. The unit test in `test/e2e/selection` fails for a test
+that is in no shard or in two, and for a test whose shard does not start a
+host the test names (it reads the tests' code to find them), so a new test
+cannot fall outside the shards. The shards are balanced by the time their tests
+took in a recorded run: `go run ./test/e2e/selection -report LOG` reads the
+output of a `go test -v` run of the whole suite and prints the work of each
+shard, so a shard that has grown can lose a test.
+
 The test that reboots the virtual machine runs only with
 `LEMANO_E2E_REBOOT=1`, against the machine's target files; containers cannot
 reboot.
@@ -207,11 +236,17 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
   builds for `linux/amd64` and `linux/arm64`.
 - **govulncheck**: known vulnerabilities in the code and its dependencies. It
   also runs every night, so a new advisory can fail a build with no code change.
-- **Lab**: starts the test lab and runs the integration and end-to-end tests.
+- **Lab**: starts the test lab and runs the integration tests and the
+  end-to-end shards (see above) that the change reaches; the whole suite runs
+  every night and when started by hand. The job named `lab` stands for all of
+  them.
 
 These must pass before a pull request is merged. A separate nightly job boots
 a Debian 12 virtual machine for the reboot tests; it does not run on pull
-requests. Workflows run with a read-only token, and every action is pinned to a
+requests. The nightly jobs (the whole suite, the virtual machine, the
+vulnerability scan) do nothing while the repository is private, where the
+runner minutes are paid for, and start by themselves once it is public; a run
+started by hand always runs. Workflows run with a read-only token, and every action is pinned to a
 full commit SHA; keep it that way in changes to the workflow files.
 
 ## Dependencies
