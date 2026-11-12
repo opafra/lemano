@@ -10,6 +10,9 @@
 *.out
 /coverage.*
 
+# Python bytecode, written when the collection's tests run
+__pycache__/
+
 # The test lab's throwaway keys and target files
 /lab/.state/
 
