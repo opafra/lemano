@@ -10,8 +10,8 @@ import (
 )
 
 // Bech32 as specified in BIP 173, without its 90-character limit on the
-// whole string, as age does for its keys. Strings are all lowercase or all
-// uppercase, and the checksum is always computed over the lowercase form.
+// whole string. Strings are all lowercase or all uppercase, and the
+// checksum is always computed over the lowercase form.
 //
 // Errors name positions, never characters, because the strings decoded
 // here are secret keys.

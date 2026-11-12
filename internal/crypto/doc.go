@@ -22,8 +22,8 @@
 // key from a passphrase with PBKDF2-HMAC-SHA-512 (600,000 iterations, a
 // 32-byte salt), which makes guessing a passphrase costly. The
 // derivation runs once each time the store is opened, not per blob.
-// Providers backed by a cloud key service can be added later: they return
-// a provider key the same way, and the store keys stay as they are.
+// A provider backed by a key service returns a provider key the same way,
+// and the store keys stay as they are.
 //
 // [Keyring.Sealed] returns the store keys sealed under the provider key,
 // together with the provider's non-secret metadata (such as the PBKDF2
@@ -40,7 +40,8 @@
 // Changing the passphrase or the key file seals the same store keys again
 // under the new provider key, either explicitly with [Keyring.Reseal] or
 // through [OpenKeyring]'s fallback provider: the store keys open with the
-// old key and are sealed again under the new one. Blobs are not touched and keyed hashes do not change.
+// old key and are sealed again under the new one. Blobs are not touched
+// and keyed hashes do not change.
 //
 // Replacing the wrapping key itself, which is rarely needed, is done with
 // [Keyring.RotateWrappingKey]: new blobs use the new key, existing blobs
@@ -69,7 +70,7 @@
 // # Key file
 //
 // A key file holds one line: the provider key in Bech32 (BIP 173, without
-// its length limit, as age does) under the human-readable part
+// its length limit) under the human-readable part
 // "LEMANO-KEY-", in uppercase, followed by a newline. The file has mode
 // 0600, and a file that other users can read or write is refused.
 //

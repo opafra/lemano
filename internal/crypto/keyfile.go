@@ -31,8 +31,7 @@ func DefaultKeyPath() (string, error) {
 }
 
 // Key file format: one line holding the 32-byte provider key in Bech32 with
-// the human-readable part "lemano-key-", written in uppercase, as age
-// writes its secret keys:
+// the human-readable part "lemano-key-", written in uppercase:
 //
 //	LEMANO-KEY-1<52 data characters><6 checksum characters>\n
 //
@@ -142,8 +141,8 @@ type KeyFileProvider struct {
 	Path string
 }
 
-// Provide reads the key file. Like OpenSSH with private keys, it refuses a
-// file that other users can read or write.
+// Provide reads the key file. It refuses a file that other users
+// can read or write.
 func (p KeyFileProvider) Provide(ctx context.Context, meta []byte) ([]byte, []byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err

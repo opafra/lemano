@@ -76,8 +76,8 @@ func parseSealed(b []byte) (sealedBlob, error) {
 }
 
 // Seal encrypts plaintext under a fresh data key wrapped by the current
-// wrapping key. It returns the plaintext's keyed hash, which identifies the blob and
-// must be passed to Open, and the sealed bytes.
+// wrapping key. It returns the plaintext's keyed hash, which identifies
+// the blob and must be passed to Open, and the sealed bytes.
 func (r *Keyring) Seal(plaintext []byte) (KeyedHash, []byte, error) {
 	id := r.Hash(plaintext)
 	out, err := r.sealAs(id, plaintext)
