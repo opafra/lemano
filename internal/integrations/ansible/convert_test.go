@@ -14,10 +14,10 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
-// testOptions read ~ as /home/op, a relative path from /work, and ~root as
+// testOptions read ~ as /home/ops, a relative path from /work, and ~root as
 // /root; no other user exists.
 var testOptions = Options{
-	Home: "/home/op",
+	Home: "/home/ops",
 	Cwd:  "/work",
 	LookupHome: func(name string) (string, error) {
 		if name == "root" {
@@ -70,7 +70,7 @@ func TestConvertSavedOutput(t *testing.T) {
 	const proxy = "ssh -W %h:%p -q jump@bastion.example.com"
 	want := map[string]Host{
 		"web-01": {
-			Name: "web-01", Inventory: "web-01", Address: "10.0.1.11", Port: 2222, User: "deploy", KeyFile: "/home/op/.ssh/web_key",
+			Name: "web-01", Inventory: "web-01", Address: "10.0.1.11", Port: 2222, User: "deploy", KeyFile: "/home/ops/.ssh/web_key",
 			ProxyCommand: proxy, Groups: []string{"eu-west.1", "internal", "web"},
 		},
 		"web-02": {
@@ -134,7 +134,7 @@ func TestConvertEvaluatedInventory(t *testing.T) {
 		"v-01":    {Name: "v-01", Inventory: "v-01", Address: "192.0.2.1", User: "vaulted-user", Groups: []string{"vaulted_users"}},
 		"k-01":    {Name: "k-01", Inventory: "k-01", Address: "192.0.2.3", KeyFile: "/keys/vaulted_key", Groups: []string{"vaulted_keys"}},
 		"t-01":    {Name: "t-01", Inventory: "t-01", Address: "t-01.example.invalid", Port: 2022, ProxyJump: "ops@jump.example.invalid:2200", Groups: []string{"templated"}},
-		"t-02":    {Name: "t-02", Inventory: "t-02", Address: "192.0.2.5", User: "op", ProxyJump: "ops@jump.example.invalid:2200", Groups: []string{"templated"}},
+		"t-02":    {Name: "t-02", Inventory: "t-02", Address: "192.0.2.5", User: "ops", ProxyJump: "ops@jump.example.invalid:2200", Groups: []string{"templated"}},
 		"home-01": {Name: "home-01", Inventory: "home-01", Address: "192.0.2.18", KeyFile: "/root/.ssh/id_rich", Groups: []string{"misc"}},
 		"b-02": {
 			Name: "b-02", Inventory: "b-02", Address: "192.0.2.7", PrivilegeUser: true, Groups: []string{"flags"},
@@ -342,7 +342,7 @@ func TestConvertVariables(t *testing.T) {
 		{"template in the args", map[string]any{"ansible_ssh_common_args": "-J {{ jump }}"}, "ansible_ssh_common_args is a template", SkipFailed, Host{}},
 		{"vault-encrypted host", map[string]any{"ansible_host": vault}, "ansible_host is vault-encrypted", SkipFailed, Host{}},
 		{"list instead of text", map[string]any{"ansible_user": []any{"a"}}, "not a text value", SkipFailed, Host{}},
-		{"key file with ~", map[string]any{"ansible_ssh_private_key_file": "~/.ssh/id"}, "", "", Host{Name: "h", Inventory: "h", Address: "h", KeyFile: "/home/op/.ssh/id"}},
+		{"key file with ~", map[string]any{"ansible_ssh_private_key_file": "~/.ssh/id"}, "", "", Host{Name: "h", Inventory: "h", Address: "h", KeyFile: "/home/ops/.ssh/id"}},
 		{"key file of another user", map[string]any{"ansible_ssh_private_key_file": "~root/.ssh/id"}, "", "", Host{Name: "h", Inventory: "h", Address: "h", KeyFile: "/root/.ssh/id"}},
 		{"key file of a user that does not exist", map[string]any{"ansible_ssh_private_key_file": "~bob/.ssh/id"}, "does not exist on this machine", SkipFailed, Host{}},
 		{"relative key file", map[string]any{"ansible_ssh_private_key_file": "keys/k"}, "", "", Host{
@@ -428,7 +428,7 @@ func TestConvertAnsibleConfigurationProvidesDefaults(t *testing.T) {
 	const common = "ssh_common_args of the Ansible configuration is used: the inventory does not set it"
 	want := map[string]Host{
 		"plain-01": {
-			Name: "plain-01", Inventory: "plain-01", Address: "192.0.2.21", Port: 2299, User: "cfguser", KeyFile: "/home/op/.ssh/cfg_key",
+			Name: "plain-01", Inventory: "plain-01", Address: "192.0.2.21", Port: 2299, User: "cfguser", KeyFile: "/home/ops/.ssh/cfg_key",
 			ProxyJump: "cfg@bastion.example.invalid:2200", Notes: []string{common},
 		},
 		// What the host sets wins, setting by setting, as in Ansible.
@@ -440,7 +440,7 @@ func TestConvertAnsibleConfigurationProvidesDefaults(t *testing.T) {
 		// on ssh's command line, so its jump host wins over the host's
 		// ProxyCommand, as OpenSSH uses the first.
 		"cfgproxy-01": {
-			Name: "cfgproxy-01", Inventory: "cfgproxy-01", Address: "192.0.2.24", Port: 2299, User: "cfguser", KeyFile: "/home/op/.ssh/cfg_key",
+			Name: "cfgproxy-01", Inventory: "cfgproxy-01", Address: "192.0.2.24", Port: 2299, User: "cfguser", KeyFile: "/home/ops/.ssh/cfg_key",
 			ProxyJump: "cfg@bastion.example.invalid:2200", Notes: []string{common},
 		},
 	}

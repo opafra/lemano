@@ -210,7 +210,7 @@ func TestPasswordFailures(t *testing.T) {
 		{"no result for the host", `printf '` + answer("other", b64("x"), "-") + `'; exit 2`, "gave no answer (exit status 2)"},
 		{"no vault password", `echo 'Attempting to decrypt but no vault secrets found. ` + leaked + `' >&2; exit 2`, "has no vault password"},
 		{"no vault password on stdout", `printf 'web | FAILED! => {\n "msg": "no vault secrets found ` + leaked + `"\n}\n'; exit 2`, "has no vault password"},
-		{"vault password file", `echo "[ERROR]: The vault password file /home/op/.vault ` + leaked + ` was not found" >&2; exit 1`, "cannot use the vault password file"},
+		{"vault password file", `echo "[ERROR]: The vault password file /home/ops/.vault ` + leaked + ` was not found" >&2; exit 1`, "cannot use the vault password file"},
 		{"wrong vault password", `echo 'Decryption failed (no vault secrets were found that could decrypt) ` + leaked + `' >&2; exit 2`, "does not decrypt it"},
 		{"undefined", `echo "'nosuchvar' is undefined ` + leaked + `" >&2; exit 2`, "does not define"},
 		{"no such host", `echo 'leaves us with no hosts to target ` + leaked + `' >&2; exit 1`, "finds no such host"},
@@ -296,7 +296,7 @@ func TestPasswordHostPatternMatchesOnlyTheHost(t *testing.T) {
 
 func TestConfigFile(t *testing.T) {
 	for _, tc := range []struct{ name, script, want string }{
-		{"a file", `printf 'ansible [core 2.21.5]\n  config file = /home/op/proj/ansible.cfg\n  configured module search path = x\n'`, "/home/op/proj/ansible.cfg"},
+		{"a file", `printf 'ansible [core 2.21.5]\n  config file = /home/ops/proj/ansible.cfg\n  configured module search path = x\n'`, "/home/ops/proj/ansible.cfg"},
 		{"none", `printf 'ansible [core 2.21.5]\n  config file = None\n'`, ""},
 		{"a relative one is not trusted", `printf '  config file = ansible.cfg\n'`, ""},
 	} {

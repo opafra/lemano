@@ -65,7 +65,7 @@ func TestParseAdHocRealOutput(t *testing.T) {
 		t.Errorf("%d hosts evaluated and %d failed, want 17 and 2", len(values), len(failed))
 	}
 	v := values["t-02"]
-	if v["ansible_host"] != "192.0.2.5" || v["ansible_user"] != "op" || v["ansible_ssh_common_args"] != "-J ops@jump.example.invalid:2200" {
+	if v["ansible_host"] != "192.0.2.5" || v["ansible_user"] != "ops" || v["ansible_ssh_common_args"] != "-J ops@jump.example.invalid:2200" {
 		t.Errorf("t-02 = %v", v)
 	}
 	if values["t-01"]["ansible_port"] != json.Number("2022") {

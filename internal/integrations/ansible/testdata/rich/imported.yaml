@@ -110,7 +110,7 @@ spec:
   connector:
     type: ssh
     host: 192.0.2.5
-    user: op
+    user: ops
     proxyJump: ops@jump.example.invalid:2200
 ---
 apiVersion: lemano.dev/v1alpha1

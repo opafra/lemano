@@ -13,7 +13,7 @@ spec:
     host: 192.0.2.24
     port: 2299
     user: cfguser
-    credential: file:/home/op/.ssh/cfg_key
+    credential: file:/home/ops/.ssh/cfg_key
     proxyJump: cfg@bastion.example.invalid:2200
 ---
 apiVersion: lemano.dev/v1alpha1
@@ -40,7 +40,7 @@ spec:
     host: 192.0.2.21
     port: 2299
     user: cfguser
-    credential: file:/home/op/.ssh/cfg_key
+    credential: file:/home/ops/.ssh/cfg_key
     proxyJump: cfg@bastion.example.invalid:2200
 ---
 # ssh_common_args of the Ansible configuration is used: the inventory does not set it
@@ -54,5 +54,5 @@ spec:
     host: 192.0.2.22
     port: 2299
     user: cfguser
-    credential: file:/home/op/.ssh/cfg_key
+    credential: file:/home/ops/.ssh/cfg_key
     proxyJump: cfg@bastion.example.invalid:2200

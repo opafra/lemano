@@ -279,7 +279,7 @@ func hashedEntry(host string) string {
 }
 
 func TestRemoveHost(t *testing.T) {
-	const key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+	const key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGxZA7V2AACp25jSZ5LeaWri2nR0Mg2BSetYui3aIde2"
 	hashed := hashedEntry("[127.0.0.1]:2222")
 	tests := []struct {
 		name string

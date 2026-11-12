@@ -27,7 +27,7 @@ const (
 	exportSudoers = "/etc/sudoers.d/lemano-export"
 	exportCron    = "/etc/cron.d/lemano-export"
 	exportSysctl  = "/etc/sysctl.d/90-lemano-export.conf"
-	exportKey     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl lemexp@laptop"
+	exportKey     = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGxZA7V2AACp25jSZ5LeaWri2nR0Mg2BSetYui3aIde2 lemano-test"
 	// exportKeyword is a word of the sudo rule: it must never be in an
 	// exported file in plain text.
 	exportKeyword = "NOPASSWD"
@@ -108,7 +108,7 @@ func noPlainSecret(t *testing.T, dir string) {
 	t.Helper()
 	for _, f := range tree(t, dir) {
 		b := readFile(t, filepath.Join(dir, f))
-		for _, s := range []string{"s3cr3t-export", exportKeyword, "AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnk", "/bin/true"} {
+		for _, s := range []string{"s3cr3t-export", exportKeyword, "AAAAC3NzaC1lZDI1NTE5AAAAIGxZA7V", "/bin/true"} {
 			if strings.Contains(b, s) {
 				t.Errorf("%s holds %q in plain text", f, s)
 			}

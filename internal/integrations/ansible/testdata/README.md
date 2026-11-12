@@ -8,7 +8,7 @@ from these files in place of Ansible; they are recorded, not written:
 |---|---|
 | `rich/list.json` | the output of `ansible-inventory --list -i rich` |
 | `rich/evaluate.txt` | the output of the `ansible ... --module-name=debug` run that evaluates the hosts (the order of the hosts is whatever Ansible's forks gave) |
-| `rich/imported.yaml` | what `lemano ansible import -i rich` prints, without `--out`, run in `/work` with `HOME=/home/op`; the password reference names the inventory as `/work/rich`, which the tests replace with the path the file would write |
+| `rich/imported.yaml` | what `lemano ansible import -i rich` prints, without `--out`, run in `/work` with `HOME=/home/ops`; the password reference names the inventory as `/work/rich`, which the tests replace with the path the file would write |
 | `vault-password` | the vault password of `rich/group_vars/`, for these fixtures only (a file in `rich/` would be read as part of the inventory) |
 
 To record them again, use the Ansible test image (`lab/images/ansible-runner`)
@@ -16,8 +16,8 @@ and a built `lemano`. In a container of that image, with the lemano binary
 and `rich/hosts.yml` available:
 
 ```sh
-export LC_ALL=C.UTF-8 HOME=/home/op
-mkdir -p /home/op /work/rich/group_vars && cd /work
+export LC_ALL=C.UTF-8 HOME=/home/ops
+mkdir -p /home/ops /work/rich/group_vars && cd /work
 cp .../rich/hosts.yml rich/hosts.yml
 echo 'dummy-vault-password-for-the-fixtures' > vault-password
 ansible-vault encrypt_string --vault-password-file vault-password --name ansible_user -- vaulted-user > rich/group_vars/vaulted_users.yml
