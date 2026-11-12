@@ -10,7 +10,7 @@ GOVULNCHECK_VERSION := v1.9.0
 # The address the website is built for: make site SITE_URL=https://example.org/
 SITE_URL ?= http://localhost:1313/
 
-.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-down lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
+.PHONY: help deps build test test-collection test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-up-shard lab-down test-e2e-shards test-e2e-shard lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -27,6 +27,10 @@ test: ## Run unit tests with the race detector (needs cgo and a C compiler)
 
 lab-up: ## Build and start the test lab (needs Docker), and write its target files
 	sh lab/up.sh
+
+lab-up-shard: ## Build and start only the hosts of one shard of the suite, SHARD=name (needs Docker)
+	@test -n "$(SHARD)" || { echo "set SHARD to one of: $$(go run ./test/e2e/selection -shards | tr '\n' ' ')" >&2; exit 1; }
+	LEMANO_LAB_HOSTS="$$(go run ./test/e2e/selection -shard "$(SHARD)" -o hosts)" sh lab/up.sh
 
 lab-down: ## Stop the test lab and delete its state
 	sh lab/down.sh
@@ -46,6 +50,15 @@ test-e2e-full: ## Run every end-to-end test, the slow hand-change scenarios too
 # BASE is the branch the changes are compared with: the files that differ
 # from its merge base with HEAD, committed or not, and new files.
 BASE ?= main
+
+test-e2e-shards: ## List the shards that the whole end-to-end suite is split into, and what each runs
+	@for s in $$(go run ./test/e2e/selection -shards); do go run ./test/e2e/selection -shard $$s; done
+
+test-e2e-shard: ## Run the end-to-end tests of one shard, SHARD=name (only the tests of the -run pattern LEMANO_E2E_RUN, if set), against the lab that lab-up-shard started
+	@test -d "$${LEMANO_LAB_STATE:-lab/.state}" || { echo "the lab is not running: run 'make lab-up-shard SHARD=$(SHARD)' first" >&2; exit 1; }
+	@run="$${LEMANO_E2E_RUN:-}"; \
+	if [ -z "$$run" ]; then run=$$(go run ./test/e2e/selection -shard "$(SHARD)" -o run) || exit 1; fi; \
+	CGO_ENABLED=1 go test -race -count=1 -timeout 40m -tags e2e -run "$$run" ./test/e2e/...
 
 test-e2e-select: ## Print the end-to-end tests that the changes since BASE reach, and why
 	go run ./test/e2e/selection -base "$(BASE)"

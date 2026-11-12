@@ -14,9 +14,18 @@
 // website, unit tests) select nothing. The smoke tests are added to every
 // selection that is not empty.
 //
+// The whole suite is also split into shards, each run by a job of its own
+// on a lab that starts only the hosts its tests use (see shards.go).
+//
 // Usage:
 //
 //	go run ./test/e2e/selection [-base main] [-o text|json|run] [-changed-from FILE]
+//	go run ./test/e2e/selection -shards [-o json] [-changed]
+//	go run ./test/e2e/selection -shard NAME -o hosts|run [-changed]
+//	go run ./test/e2e/selection -report LOG
+//
+// With -changed, the shards and their tests are those that the changes
+// (see above) reach: a shard none of whose tests is reached is not named.
 //
 // With -changed-from (a file, or - for standard input) the changed files
 // are read from a list, one path per line, instead of being asked of git.
@@ -48,11 +57,27 @@ func run(args []string, stdout io.Writer, stdin io.Reader) error {
 	base := fs.String("base", "main", "the branch to compare with")
 	format := fs.String("o", "text", "output: text, json, or run (only the -run pattern)")
 	from := fs.String("changed-from", "", "read the changed files from this file (- for standard input) instead of asking git")
+	shard := fs.String("shard", "", "print the hosts (-o hosts) or the -run pattern (-o run) of this shard of the whole suite")
+	list := fs.Bool("shards", false, "print the names of the shards, one per line, or as a JSON array with -o json")
+	only := fs.Bool("changed", false, "with -shard or -shards: only what the changes since -base reach (see -changed-from)")
+	report := fs.String("report", "", "read the output of a go test -v run of the whole suite from this file and print the work of each shard")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *format != "text" && *format != "json" && *format != "run" {
+	if *format != "text" && *format != "json" && *format != "run" && *format != "hosts" {
 		return fmt.Errorf("unknown output %q", *format)
+	}
+	if *report != "" {
+		return writeShardReport(stdout, *report)
+	}
+
+	// The shards and their tests are known without looking at the changes,
+	// and so without git, unless -changed asks for those the changes reach.
+	if (*list || *shard != "") && !*only {
+		if *list {
+			return writeShardNames(stdout, *format, nil)
+		}
+		return writeShard(stdout, *shard, *format, nil)
 	}
 
 	root, err := repoRoot()
@@ -72,6 +97,18 @@ func run(args []string, stdout io.Writer, stdin io.Reader) error {
 	sel, err := Select(root, changed, Table)
 	if err != nil {
 		return err
+	}
+	if *only {
+		restrict := sel.Tests
+		if restrict == nil {
+			restrict = []string{}
+		}
+		if *list {
+			return writeShardNames(stdout, *format, restrict)
+		}
+		if *shard != "" {
+			return writeShard(stdout, *shard, *format, restrict)
+		}
 	}
 	switch *format {
 	case "run":
@@ -190,4 +227,65 @@ func git(root string, args ...string) ([]byte, error) {
 		return nil, errors.New(strings.TrimSpace(stderr.String() + " " + err.Error()))
 	}
 	return out, nil
+}
+
+// writeShardNames prints the shards' names, for a job matrix.
+// With restrict set, only the shards that have a test among those are named.
+func writeShardNames(w io.Writer, format string, restrict []string) error {
+	names := make([]string, 0, len(Shards))
+	for _, s := range Shards {
+		if restrict == nil || len(s.Restrict(restrict)) > 0 {
+			names = append(names, s.Name)
+		}
+	}
+	if format == "json" {
+		return json.NewEncoder(w).Encode(names)
+	}
+	_, err := fmt.Fprintln(w, strings.Join(names, "\n"))
+	return err
+}
+
+// writeShard prints what one shard runs: the lab hosts it starts, the
+// pattern of its tests, or both.
+// With restrict set, the pattern and the list are those of the tests among
+// restrict, and the pattern is empty when the shard has none.
+func writeShard(w io.Writer, name, format string, restrict []string) error {
+	s, err := ShardByName(name)
+	if err != nil {
+		return err
+	}
+	tests := s.RunTests()
+	pattern := s.RunPattern()
+	if restrict != nil {
+		tests = s.Restrict(restrict)
+		pattern = patternOf(tests)
+	}
+	switch format {
+	case "hosts":
+		_, err = fmt.Fprintln(w, strings.Join(s.Hosts, " "))
+	case "run":
+		_, err = fmt.Fprintln(w, pattern)
+	case "json":
+		err = json.NewEncoder(w).Encode(struct {
+			Name  string   `json:"name"`
+			Hosts []string `json:"hosts"`
+			Tests []string `json:"tests"`
+		}{s.Name, s.Hosts, tests})
+	default:
+		_, err = fmt.Fprintf(w, "%s: %d tests on %s\n", s.Name, len(s.RunTests()), strings.Join(s.Hosts, " "))
+	}
+	return err
+}
+
+func writeShardReport(w io.Writer, file string) error {
+	f, err := os.Open(file) //nolint:gosec // the log the person running the command names
+	if err != nil {
+		return err
+	}
+	defer func() { _ = f.Close() }()
+	timings, err := ReadTimings(f)
+	if err != nil {
+		return err
+	}
+	return WriteReport(w, timings)
 }
