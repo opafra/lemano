@@ -8,8 +8,8 @@ Lemano keeps a history of your Linux servers: what is on each one, what
 changed, and when. It connects over SSH, installs nothing on the server,
 and records every observed state as a numbered generation in a local,
 encrypted store. Generations are hash-chained, so the history can be
-verified, and any two of them can be compared. Lemano writes nothing on a
-server unless you run `lemano revert`.
+verified, and any two of them can be compared. Reading a server changes
+nothing in its configuration; only `lemano revert` writes to it.
 
 Use Lemano to:
 
