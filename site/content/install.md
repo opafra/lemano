@@ -11,7 +11,7 @@ on this page with the first release.
 
 You need, on the machine you will run Lemano from:
 
-- Go 1.27.3 or later;
+- Go 1.27.4 or later;
 - Git;
 - `make`.
 

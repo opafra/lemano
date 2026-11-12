@@ -42,7 +42,7 @@ Ansible project. See [Lemano and Ansible](docs/guides/ansible.md).
 
 ## Quick start
 
-Build from source with Go 1.27.3 or later:
+Build from source with Go 1.27.4 or later:
 
 ```sh
 git clone https://github.com/opafra/lemano.git

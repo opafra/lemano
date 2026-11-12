@@ -10,9 +10,9 @@
 # a run on a host whose password comes from the inventory. Both come from
 # the base image's Debian archive, like python3-venv.
 #
-# Base image (official, by digest): golang:1.27.3, the image the other
+# Base image (official, by digest): golang:1.27.4, the image the other
 # tests run in.
-FROM golang:1.27.3@sha256:f20d83a83e18dbd2a4714b8ffd4b30b287b6243962dd75608e86abcc63ba4efc
+FROM golang:1.27.4@sha256:5e8afd493a7124a8586e134d9b532731161d4b9becf9dee5a5956b107426f93d
 
 ARG DEBIAN_FRONTEND=noninteractive
 

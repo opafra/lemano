@@ -99,7 +99,7 @@ instead, for example:
 
 ```sh
 docker run --rm --network lemano-lab -v "$PWD:/src" -w /src \
-  golang:1.27.3 make test-integration
+  golang:1.27.4 make test-integration
 ```
 
 `lab/vm/seed.sh` writes the cloud-init data, a throwaway key and a target file
