@@ -95,13 +95,11 @@ run, and a change to a file, package, service, sysctl setting, user or
 group that a changed task names carries the task's name.
 
 At the end of the run the plugin says, in one or two lines, what was
-recorded and what was not (here the first run ever, with no store yet;
-`pw` logs in with the password its inventory gives):
+recorded and what was not (here the first run ever, with no store yet):
 
 ```text
 lemano: created your Lemano store (/home/alice/.local/share/lemano/lemano.db) and its key (/home/alice/.config/lemano/key). Back up the key: without it this history cannot be read.
-lemano: recorded rec (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved), pw (nothing changed; new target; baseline moved)
-lemano: not recorded: controller (not an SSH host), wrongkey (host key changed)
+lemano: recorded rec (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved), web-02 (nothing changed; new target; baseline moved)
 ```
 
 For each recorded host the line gives counts, never a path or a value:
@@ -117,6 +115,13 @@ For each recorded host the line gives counts, never a path or a value:
 - `3 changes found before the run`: what the pass before the run found.
   These are drift, attributed as any other change and never to the run;
   the line says nothing when there are none.
+
+A host that cannot be recorded gets a line of its own, with the reason: here
+a host that Ansible reaches without SSH, and one whose host key changed:
+
+```text
+lemano: not recorded: controller (not an SSH host), wrongkey (host key changed)
+```
 
 A run after someone changed a file, added another and set the sysctl value
 by hand, whose playbook put the file right and set the value again:
