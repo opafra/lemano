@@ -62,16 +62,43 @@ Set the timer or cron line to the same rhythm as the interval.
 
 ## The account that runs it
 
-The store, its key and the pinned host keys belong to the account that ran
-`lemano init` and `lemano discover` the first time: by default
-`~/.local/share/lemano/lemano.db`, `~/.config/lemano/key` and
-`~/.config/lemano/known_hosts`. The scheduled job must run as that account,
-with the credentials the target files reference. A timer or cron job has no
-SSH agent, so use `file:<path>` or `env:<NAME>` rather than `agent`; the key
-files must be readable by that account only. Pin the host keys once by hand
-(`lemano discover --accept-new-host-key`) before scheduling: an unknown or
-changed key is refused, and the jobs below do not pass the flag that
-accepts a new one.
+The schedule runs as an account on the machine that runs Lemano. The
+examples call it `lemano`; it is not the `lemano` login that
+[Getting started](../../README.md#quick-start) creates on each server, and
+the two need not share a name. The store, its key and the pinned host
+keys belong to this account, so create it with a home folder, then run
+`lemano init` and the first discovery as it:
+
+```sh
+sudo useradd --create-home --shell /usr/sbin/nologin lemano
+sudo -H -u lemano lemano init
+sudo -H -u lemano lemano discover -f /etc/lemano/targets --accept-new-host-key
+```
+
+`init` prints where it put things, and asks you to back up the key file.
+With the account's home as the default, they are:
+
+| What | Where |
+|---|---|
+| the store | `/home/lemano/.local/share/lemano/lemano.db` |
+| its key | `/home/lemano/.config/lemano/key` |
+| the pinned host keys | `/home/lemano/.config/lemano/known_hosts` |
+| the latest summary | `/var/lib/lemano/summary.txt`, written by the unit below |
+
+A systemd unit with `User=lemano` runs with that account's home, so it
+finds the same files. `StateDirectory=lemano` only makes `/var/lib/lemano`
+for the summary: the store is not there. To keep the store elsewhere, set
+`LEMANO_STORE` (or pass `--store`) in the unit and in your own shell; the
+key and `known_hosts` follow `XDG_CONFIG_HOME`, which an account without a
+home must also set.
+
+Put the target files in `/etc/lemano/targets`, and the private keys they
+name beside them, in a folder only this account can read: with
+`credential: file:../keys/web-07`, a key at `/etc/lemano/keys/web-07`,
+owned by `lemano`, mode 0600. A timer or cron job has no SSH agent, so use
+`file:<path>` or `env:<NAME>` rather than `agent`. Pin the host keys once
+by hand, as above, before scheduling: an unknown or changed key is
+refused, and the jobs below do not pass the flag that accepts a new one.
 
 Two passes never overlap: a pass takes the target's lock, and a second
 command meets it as exit code 5. A pass that outlasts the interval makes the
@@ -139,9 +166,10 @@ systemctl list-timers lemano-discover.timer
   including 7 (a pass that could not read everything), so `OnFailure=` and
   `systemctl --failed` see a pass that went wrong.
 
-Both unit files are in [`docs/examples/`](../examples/); the end-to-end
-tests check them with `systemd-analyze verify` and start the service once,
-which runs the pass, then the summary, and writes the file.
+Both unit files are in [`docs/examples/`](../examples/). Check them with
+`systemd-analyze verify`, and start the service once with
+`systemctl start lemano-discover.service`: it runs the pass, then the
+summary, and writes the file.
 
 ### Telling a change from no change
 
@@ -178,8 +206,9 @@ which is what `lemano discover` does for every failure and every partial
 pass. The summary after the `;` runs whatever the pass's exit code, and
 writes to its file, not to standard output. Create `/var/lib/lemano`,
 owned by `lemano`, first. The line is
-[`docs/examples/lemano-discover.cron`](../examples/lemano-discover.cron). Cron does not run a job it missed while the machine was off, so a
-host that is often down is better served by the timer above.
+[`docs/examples/lemano-discover.cron`](../examples/lemano-discover.cron).
+Cron does not run a job it missed while the machine was off, so a host
+that is often down is better served by the timer above.
 
 To act on a change, use the flag and read the code:
 
