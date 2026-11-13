@@ -18,7 +18,7 @@ Pick one. Each installs the same files.
 
 | Agent | Command |
 |---|---|
-| Many agents (Claude Code, Codex, Cursor, Gemini CLI, and more) | `npx skills add opafra/lemano` |
+| Many agents (`npx skills add` lists the ones it supports) | `npx skills add opafra/lemano` |
 | Any agent `gh skill` supports | `gh skill install opafra/lemano lemano` |
 | Claude Code, as a plugin | `claude plugin marketplace add opafra/lemano`, then `claude plugin install lemano@lemano` |
 | Codex, as a plugin | `codex plugin marketplace add opafra/lemano`, then install `lemano` from it |

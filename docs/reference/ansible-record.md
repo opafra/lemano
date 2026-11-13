@@ -1,4 +1,4 @@
-# lemano ansible record
+# lemano ansible record (plugin protocol)
 
 ```text
 lemano ansible record begin    (a JSON request on standard input)

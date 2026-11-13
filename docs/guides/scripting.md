@@ -24,7 +24,8 @@ $ lemano version -o json
 `formatVersion` has a major and a minor number. A new field raises the
 minor number; a field removed or changed in meaning raises the major
 number. A reader checks the major number and ignores the fields it does
-not know.
+not know. A release prints its version in `engine`, such as `v0.1.0`; a
+build from source prints `dev`.
 
 ## Errors
 

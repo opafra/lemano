@@ -38,14 +38,11 @@ Nothing parses your configuration files but ssh itself.
 Lemano tells them apart by asking a second time with `-F none` (no
 configuration file at all) and keeping only what differs.
 
-A `User` equal to your local user name looks the same in both answers.
-For that case Lemano asks ssh once more, with a temporary configuration
-file (readable by you only, removed at once) that includes exactly the
-files ssh read, in the same order, and then sets a marker user last.
-The first value wins in ssh's configuration, so the marker shows only
-when no file sets `User`. Lemano checks that ssh read the same files
-through it; if not, it says so and keeps its default. `Match exec`
-commands run once for each of these questions.
+A `User` equal to your local user name looks the same in both answers, so
+Lemano asks ssh once more, through a temporary configuration file that is
+readable by you only and removed at once, to tell a `User` you set from
+the default. If it cannot be told, Lemano says so and keeps its own
+default. `Match exec` commands run once for each of these questions.
 
 ## Which value wins
 
