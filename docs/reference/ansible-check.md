@@ -72,9 +72,8 @@ only counted, with the reason "this run selected tasks by tag" (or
 "started at a task"), and coverage is not computed. The text starts with
 `forgotten: not listed, ...` and the JSON carries `selection`.
 
-The `lemano.lemano` collection must be installed
-(`ansible-galaxy collection install lemano.lemano`). Results are printed,
-never stored.
+The `lemano.lemano` collection must be installed, as the
+[Install page](../../site/content/install.md#the-ansible-collection) shows. Results are printed, never stored.
 
 ## States
 

@@ -10,7 +10,7 @@ Lemano is developed in the open on GitHub.
 - **Questions and ideas:** [GitHub Discussions](https://github.com/opafra/lemano/discussions).
 - **Bugs:** open an [issue](https://github.com/opafra/lemano/issues/new/choose)
   with the bug report form.
-- **Security issues:** never in a public issue; see [Security](/security/).
+- **Security issues:** never in a public issue; see the [security policy](../security/).
 
 Before posting, search the existing issues and discussions. Never paste
 private keys, passphrases or other secrets; redact host names and
@@ -24,7 +24,7 @@ explains how to build and test Lemano, run the test lab, write commit
 messages and open a pull request. Every commit is signed off under the
 [Developer Certificate of Origin](https://developercertificate.org/).
 
-The [architecture page](/docs/developer-guide/architecture/) is a map of
+The [architecture page](../docs/developer-guide/architecture/) is a map of
 the code and its invariants.
 
 ## Licence

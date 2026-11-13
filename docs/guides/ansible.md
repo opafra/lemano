@@ -17,13 +17,10 @@ guide it links to has the details.
   Enabled in `ansible.cfg`, it records every `ansible-playbook` run, and
   prints a comparison after the recap of a run in check mode. Recording,
   `lemano ansible check` and `lemano ansible codify` need it; the other
-  commands do not. It asks for ansible-core 2.16 or later and is tested
-  with 2.21. Build and install it from this repository:
-
-  ```sh
-  ansible-galaxy collection build integrations/ansible/collection
-  ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
-  ```
+  commands do not. The
+  [Install page](../../site/content/install.md#the-ansible-collection)
+  says how to build and install it and which ansible-core versions it
+  asks for. Then enable it in `ansible.cfg`:
 
   ```ini
   [defaults]

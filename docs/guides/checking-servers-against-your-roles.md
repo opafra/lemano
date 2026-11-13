@@ -10,7 +10,7 @@ it read on the host.
 ## Before you start
 
 - `lemano`, `lemano-ansible` and the `lemano.lemano` collection installed
-  on the controller (`ansible-galaxy collection install lemano.lemano`).
+  on the controller (see [how to install the collection](../../site/content/install.md#the-ansible-collection)).
 - A playbook and an inventory that reach the hosts. Nothing else: the
   first check creates the Lemano store and a target for each host, as
   [recording playbook runs](recording-ansible-runs.md) does.

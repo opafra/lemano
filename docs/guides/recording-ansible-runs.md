@@ -12,12 +12,8 @@ on each server, and what changed since.
 
 - `lemano` and `lemano-ansible` on the controller (the machine that runs
   `ansible-playbook`), installed side by side.
-- The Ansible collection `lemano.lemano`, from this repository:
-
-  ```sh
-  ansible-galaxy collection build integrations/ansible/collection
-  ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
-  ```
+- The Ansible collection `lemano.lemano`, installed as the
+  [Install page](../../site/content/install.md#the-ansible-collection) shows.
 
 Nothing else: no store to create, no target files to write and no first
 `lemano discover`. If Ansible can reach a host over SSH, Lemano reaches it
