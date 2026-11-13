@@ -91,7 +91,7 @@ the command fails. The global flags `--password-prompt` and
 `--sudo-password-prompt` do the same for every target whose file names
 no password. `lemano get target` shows only that a password was used and
 the kind of its reference. See [Storing passwords and keys in
-Lemano](../guides/secrets.md) and [Security](../security.md).
+Lemano](../guides/secrets.md) and [Security model](../security.md).
 
 ### Settings from your ssh configuration
 

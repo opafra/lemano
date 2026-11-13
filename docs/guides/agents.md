@@ -136,4 +136,4 @@ it. See [running Lemano from scripts and agents](scripting.md), the
 ## Next
 
 - [Running Lemano from scripts and agents](scripting.md)
-- [Security](../security.md)
+- [Security model](../security.md)

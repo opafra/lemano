@@ -154,7 +154,7 @@ standard error. Ansible prints each task's diff, except for tasks marked
 way. Lemano's own output and the patch follow the rules below.
 
 The content rules are those of `lemano diff` (see
-[security](../security.md)): the content of a file is shown, and written, only when every user on the
+[security model](../security.md)): the content of a file is shown, and written, only when every user on the
 host can read it, it is not a file of secrets (crontabs, sudoers files,
 `fstab`, authorized keys), it is text and it is stored. The content of a
 drifted file that is not shown is still compared in memory with the

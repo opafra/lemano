@@ -46,7 +46,7 @@ folder, as a `file:` path is; give `inventory` once per source, or not at
 all to use Ansible's default, and `config` not at all when no
 configuration file is in effect. Ansible must be installed on the machine
 that runs Lemano. Nothing of the value is stored by Lemano or by Ansible:
-the [security page](../security.md#asking-ansible-for-a-password) says how
+the [security model](../security.md#asking-ansible-for-a-password) says how
 Ansible is kept from recording it.
 
 ## The secret store
@@ -79,7 +79,7 @@ spec:
   used through the SSH agent only, and Lemano never asks for a passphrase.
 - A reference to a missing secret fails with the secret's name.
 
-How the values are protected is on the [security page](../security.md).
+How the values are protected is in the [security model](../security.md).
 
 ## Next
 

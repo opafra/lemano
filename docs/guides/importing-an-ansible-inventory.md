@@ -291,7 +291,7 @@ again.
   use. It is not stored, logged, shown in an error or put on a command line,
   and it is not copied into a file by Ansible either: Ansible is started
   with its log file off and no callback loaded or enabled, whatever your
-  `ansible.cfg` says (see the [security page](../security.md#asking-ansible-for-a-password)).
+  `ansible.cfg` says (see the [security model](../security.md#asking-ansible-for-a-password)).
 - Ansible must be installed where Lemano runs, and the configuration file
   the reference names must still be there. Your vault password has to come
   from a file or the environment, as for the import.

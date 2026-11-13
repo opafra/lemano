@@ -1,7 +1,20 @@
-# Security
+# Security model
 
 Lemano holds SSH access to servers and a history of what is on them. This
-page says what it trusts, what it keeps and what it refuses.
+page says what it trusts, what it keeps and what it refuses. To report a
+vulnerability, see the [security policy](../SECURITY.md).
+
+What you may be looking for:
+
+- [How is a server's host key checked?](#host-keys)
+- [What does Lemano run on my machine?](#commands-lemano-runs-on-your-machine)
+- [Where do keys and passwords go?](#credentials) and
+  [passwords](#passwords)
+- [What does it run through sudo, and which sudoers line does it need?](#what-sudo-runs)
+- [How are secrets kept out of what it shows?](#secrets-by-pattern)
+- [What does `lemano verify` prove?](#what-verify-proves)
+- [What does it write on my servers?](#on-the-servers) and
+  [what does a revert write?](#what-a-revert-writes)
 
 ## Host keys
 
@@ -137,9 +150,9 @@ the import, so that none of them sees the value:
   own name, and `ANSIBLE_CALLBACK_PLUGINS` names no folder, so neither a
   callback that needs enabling nor one that does not can be found.
 
-The end-to-end tests check this with a real Ansible whose `ansible.cfg` names
-a log file and two callbacks that copy every result into files, after
-checking that a plain run of Ansible does write them.
+This holds when your `ansible.cfg` names a log file and callbacks that copy
+every result into files: the settings above keep them from seeing the value,
+though a plain run of Ansible with the same file would write them.
 
 Naming a configuration file and an inventory in a target file makes Lemano
 run Ansible with them on your machine, and they can run code: a vault
@@ -271,7 +284,8 @@ read is on Red Hat family servers, where counting pending updates with
 `/var/tmp`. A server is written to only when you run `lemano revert`,
 described below. The login
 account is a dedicated one (`lemano` by default) that escalates with
-`sudo -n` when allowed.
+`sudo -n` when allowed. [Getting started](../README.md#quick-start) shows how
+to create it, give it your key and write the one sudoers line it needs.
 
 Between the package manager's full checks (daily by default), a package
 file outside `/etc` is checked only when its size, times, inode, mode or
@@ -377,8 +391,8 @@ changeable by fewer users than it is.
 
 Access control lists, extended attributes and file capabilities of the
 replaced file are not carried over, and the SELinux step has been run
-only against a stand-in for `restorecon`, because the lab's hosts do not
-enforce SELinux.
+only against a stand-in for `restorecon`: it has not yet been checked on a
+host that enforces SELinux.
 
 The content of a file travels inside the script, encoded in base64, on
 standard input: never on a command line, where other users of the server

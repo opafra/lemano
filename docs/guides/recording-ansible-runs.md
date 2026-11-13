@@ -82,7 +82,7 @@ warning and the end line of the run show its fingerprint, so that you can
 check it against the host. From then
 on, a different key is always refused, even when Ansible itself runs with
 `host_key_checking = False`; `lemano target rekey NAME` pins a new one
-once you have checked it. See [Security](../security.md#host-keys).
+once you have checked it. See [Security model](../security.md#host-keys).
 
 ## What a run records
 
