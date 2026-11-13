@@ -179,16 +179,16 @@ rec: generation 0 -> 1
 Facts: no change
 
 Objects:
-  + File//etc/lemano-e2e-record/first.conf
-  + File//etc/lemano-e2e-record/second.conf
-  ~ File//etc/lemano-e2e-record/app.conf
+  + File//etc/app/first.conf
+  + File//etc/app/second.conf
+  ~ File//etc/app/app.conf
       ~ content changed
-        --- /etc/lemano-e2e-record/app.conf (generation 0)
-        +++ /etc/lemano-e2e-record/app.conf (generation 1)
+        --- /etc/app/app.conf (generation 0)
+        +++ /etc/app/app.conf (generation 1)
         @@ -1 +1 @@
         -one
         +two
-  ~ File//etc/sysctl.d/90-lemano-e2e-record.conf
+  ~ File//etc/sysctl.d/90-redirects.conf
       ~ content changed
         ...
   ~ Sysctl/net.ipv4.conf.lo.accept_redirects
@@ -197,13 +197,13 @@ Objects:
       ~ status.sources.0.value: "0" -> "1"
 
 Attribution:
-  File//etc/lemano-e2e-record/first.conf: run (pass-01a184c4-...)
+  File//etc/app/first.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Write one file per host"
-  File//etc/lemano-e2e-record/second.conf: run (pass-01a184c4-...)
+  File//etc/app/second.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Write one file per host"
-  File//etc/lemano-e2e-record/app.conf: run (pass-01a184c4-...)
+  File//etc/app/app.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Deploy app config"
-  File//etc/sysctl.d/90-lemano-e2e-record.conf: run (pass-01a184c4-...)
+  File//etc/sysctl.d/90-redirects.conf: run (pass-01a184c4-...)
     ansible run site.yml: "Set accept_redirects at boot"
   Sysctl/net.ipv4.conf.lo.accept_redirects: run (pass-01a184c4-...)
     ansible run site.yml
@@ -273,7 +273,7 @@ reaches the host through the same inventory and is otherwise exactly
 `lemano revert`:
 
 ```sh
-lemano ansible revert -i inventories/prod/hosts.yml rec --to 0 /etc/lemano-e2e-record/app.conf
+lemano ansible revert -i inventories/prod/hosts.yml rec --to 0 /etc/app/app.conf
 ```
 
 ## Cost
