@@ -41,6 +41,52 @@ more than once, can name a directory, and `--limit` takes any Ansible host
 pattern (`web:&eu`). Without `-i`, Ansible's own default applies
 (`ansible.cfg`, `ANSIBLE_INVENTORY`).
 
+## What the report says
+
+For an inventory whose hosts all import cleanly, the report is one line,
+and the targets are on standard output:
+
+```text
+Preview: 3 targets from the 3 hosts of the inventory; nothing was written (give --out FILE to write them)
+```
+
+An inventory with more in it gets one section for each thing worth knowing.
+This one has most of them at once:
+
+```text
+Preview: 15 targets from the 19 hosts of the inventory; nothing was written (give --out FILE to write them)
+
+names changed to valid target names (4):
+  My Host -> my-host (made a valid target name; inventory name in a comment: it cannot be a label value)
+  WEB-01 -> web-01-859d (another inventory name maps to the same target name: a hash of this one is added; inventory name in the label ansible.lemano.host)
+  Web_Odd.Name -> web-odd.name (made a valid target name; inventory name in the label ansible.lemano.host)
+  web_01 -> web-01-1bcc (another inventory name maps to the same target name: a hash of this one is added; inventory name in the label ansible.lemano.host)
+
+not reached over SSH, so not targets (3):
+  d-01: ansible_connection is community.docker.docker, not SSH
+  l-01: ansible_connection is local, not SSH
+  w-01: ansible_connection is winrm, not SSH
+
+could not be imported: fix the inventory, or the value named (1):
+  x-01: Ansible could not evaluate its variables: Error processing keyword 'remote_user': 'undefined_thing' is undefined
+
+groups that cannot be a label, left out of the labels (1):
+  host (1 host): the label ansible.lemano.host holds the inventory name of a host whose target name differs
+
+in the targets as ansible:// references:
+  ansible_password: password taken from the inventory at each run, never stored (p-01)
+
+not stored or not imported:
+  ProxyCommand: looks like it holds a password or a token and is not imported: the target has no proxyCommand (p-01)
+  name: cannot be a label value: the inventory name is in a comment of the target (My Host)
+```
+
+With `--out`, the first line says what was written
+(`Wrote targets/prod.yaml: 15 added, 0 updated, 0 unchanged, 0 gone from the
+inventory (19 hosts in the inventory)`), and `-o json` and `-o yaml` give the
+whole report for scripts. This example exits with status 7, because of
+`x-01`: see [Hosts that are not imported](#hosts-that-are-not-imported).
+
 ## How the values are computed
 
 The import asks Ansible twice:
@@ -89,42 +135,6 @@ for a dozen hosts.
 A host whose variables Ansible cannot evaluate (an undefined variable, a
 vault value and no vault password) is listed with Ansible's one-line message:
 fix it, as Ansible itself would need you to.
-
-## What the report says
-
-```text
-Preview: 15 targets from the 19 hosts of the inventory; nothing was written (give --out FILE to write them)
-
-names changed to valid target names (4):
-  My Host -> my-host (made a valid target name; inventory name in a comment: it cannot be a label value)
-  WEB-01 -> web-01-859d (another inventory name maps to the same target name: a hash of this one is added; inventory name in the label ansible.lemano.host)
-  Web_Odd.Name -> web-odd.name (made a valid target name; inventory name in the label ansible.lemano.host)
-  web_01 -> web-01-1bcc (another inventory name maps to the same target name: a hash of this one is added; inventory name in the label ansible.lemano.host)
-
-not reached over SSH, so not targets (3):
-  d-01: ansible_connection is community.docker.docker, not SSH
-  l-01: ansible_connection is local, not SSH
-  w-01: ansible_connection is winrm, not SSH
-
-could not be imported: fix the inventory, or the value named (1):
-  x-01: Ansible could not evaluate its variables: Error processing keyword 'remote_user': 'undefined_thing' is undefined
-
-groups that cannot be a label, left out of the labels (1):
-  host (1 host): the label ansible.lemano.host holds the inventory name of a host whose target name differs
-
-in the targets as ansible:// references:
-  ansible_password: password taken from the inventory at each run, never stored (p-01)
-
-not stored or not imported:
-  ProxyCommand: looks like it holds a password or a token and is not imported: the target has no proxyCommand (p-01)
-  name: cannot be a label value: the inventory name is in a comment of the target (My Host)
-```
-
-With `--out`, the first line says what was written
-(`Wrote targets/prod.yaml: 15 added, 0 updated, 0 unchanged, 0 gone from the
-inventory (19 hosts in the inventory)`), and `-o json` and `-o yaml` give the
-whole report for scripts. This example exits with status 7, because of
-`x-01`: see [Hosts that are not imported](#hosts-that-are-not-imported).
 
 ## What each host becomes
 
