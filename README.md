@@ -42,6 +42,11 @@ Ansible project. See [Lemano and Ansible](docs/guides/ansible.md).
 
 ## Quick start
 
+Two words are used throughout. A *pass* is one read of a server. When a
+pass finds that something changed, Lemano records a new numbered
+*generation*. An *object* is one thing a pass reads: a file, a package, a
+service, a user.
+
 Build from source with Go 1.27.4 or later:
 
 ```sh
@@ -49,6 +54,46 @@ git clone https://github.com/opafra/lemano.git
 cd lemano
 make build          # writes bin/lemano and bin/lemano-ansible
 ```
+
+The examples below write `lemano`. Run `bin/lemano` from the repository
+folder instead, or copy the two binaries, which must stay together, onto
+your `PATH`: `sudo install -m 0755 bin/lemano bin/lemano-ansible
+/usr/local/bin/`.
+
+### What the server needs
+
+Lemano logs in with an SSH key and runs its scripts as root through
+`sudo`. On each server, create a login for it, give it your key and allow
+that one command. First make a key on your machine (a key with a
+passphrase works only through an SSH agent; see
+[storing passwords and keys](docs/guides/secrets.md)):
+
+```sh
+ssh-keygen -t ed25519 -N '' -f keys/web-01
+```
+
+Then, on the server, as root:
+
+```sh
+useradd --create-home --shell /bin/sh lemano
+install -d -m 0700 -o lemano -g lemano /home/lemano/.ssh
+echo 'ssh-ed25519 AAAA... lemano@workstation' > /home/lemano/.ssh/authorized_keys   # the line of keys/web-01.pub
+chown lemano:lemano /home/lemano/.ssh/authorized_keys
+chmod 0600 /home/lemano/.ssh/authorized_keys
+echo 'lemano ALL=(root) NOPASSWD: /bin/sh -s' > /etc/sudoers.d/lemano
+visudo -cf /etc/sudoers.d/lemano
+```
+
+The sudoers line lets the account run `sh -s`, which reads a script from
+standard input, and nothing else; [the security model](docs/security.md#what-sudo-runs)
+explains why, and what to do if sudo asks for a password. If you would
+rather not give the account sudo at all, set `privilege: user` in the
+target file below: Lemano then reads what an ordinary account can read,
+and lists what only root can read as skipped. If `ssh web-01` already
+works from your machine, you can use that alias as `host` instead and skip
+the account; [Using your SSH config](docs/guides/ssh-config.md) shows how.
+
+### Describe the server and read it
 
 Describe a server in a target file. The credential names a private key
 file, relative to the target file's folder (here `keys/web-01` beside the
@@ -75,7 +120,7 @@ connection pins the server's host key; after that, a changed key is always
 refused.
 
 ```sh
-$ bin/lemano init
+$ lemano init
 Created the store at /home/you/.local/share/lemano/lemano.db
 Created the key file at /home/you/.config/lemano/key (mode 0600)
 
@@ -83,24 +128,26 @@ The store is unrecoverable without this key. Back up the key file now,
 and keep the copy apart from the store and its backups: a printed copy works,
 as the key is one line of text with a checksum.
 
-$ bin/lemano discover -f targets --accept-new-host-key
+$ lemano discover -f targets --accept-new-host-key
 TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
 web-01   changed   0            root        first discovery; pinned SHA256:Ax4w84I5lO17nCN4oIWc/AlyfILs0uECccTPrbBxq1Y
 ```
+
+### See what changed
 
 Later passes write a new generation only when something changed. Here the
 server's host name was changed between two passes:
 
 ```sh
-$ bin/lemano discover -f targets
+$ lemano discover -f targets
 TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
 web-01   unchanged   -            root        -
 
-$ bin/lemano discover -f targets
+$ lemano discover -f targets
 TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
 web-01   changed   1            root        changed: hostname; objects: 0 added, 0 removed, 1 changed
 
-$ bin/lemano diff web-01 0 1
+$ lemano diff web-01 0 1
 web-01: generation 0 -> 1
 
 Facts:
@@ -110,13 +157,15 @@ Objects:
   ~ Sysctl/kernel.hostname
       ~ status.live: "web-01" -> "web-01-old"
 
-$ bin/lemano verify web-01
+$ lemano verify web-01
 web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no errors were found
 ```
 
 `lemano history web-01 --passes` lists every generation and every pass,
-with the periods when the server was not seen. Lemano has no daemon: a
-pass runs only when you, a timer or Ansible start it, so
+with the periods when the server was not seen; [reading the
+history](docs/guides/reading-the-history.md) shows its output, and how to
+list the objects of a generation. Lemano has no daemon: a pass runs only
+when you, a timer or Ansible start it, so
 [schedule](docs/guides/scheduling.md) `lemano discover` with a systemd
 timer or cron.
 
@@ -128,6 +177,8 @@ read, open conditions. Keep it in a file for a dashboard, in Prometheus
 form for node_exporter, or in a shell's login file: see
 [seeing what changed every day](docs/guides/daily-summary.md).
 
+### Contents and secrets
+
 A field that can hold a secret, such as a cron command or sshd's
 `ForceCommand`, shows in a diff as `(sensitive value)`, never with its value
 or its keyed hash.
@@ -137,7 +188,7 @@ read from the encrypted copies the store keeps and decrypted in memory for
 the command:
 
 ```sh
-$ bin/lemano diff web-01 1 2
+$ lemano diff web-01 1 2
   ~ File//etc/hosts
       ~ content changed
         --- /etc/hosts (generation 1)
@@ -157,15 +208,18 @@ is not a file of sealed text such as a crontab, a sudoers file or sshd's
 configuration, and that does not look like it holds secrets (a `.env`
 file, a private key, an assigned password or token).
 `--show-secrets` also shows the files that only some users can read, the
-files of sealed text and the files that look like they hold secrets; `--no-content` shows none. `-o json` and `-o yaml` carry the same
-content diffs, under the same rules.
+files of sealed text and the files that look like they hold secrets;
+`--no-content` shows none. `-o json` and `-o yaml` carry the same content
+diffs, under the same rules.
+
+### Compare with a baseline
 
 To compare a server with a state you have checked, accept a generation as
 its baseline. Every object is then in sync, changed, added or missing
 against it:
 
 ```sh
-$ bin/lemano baseline web-01 0
+$ lemano baseline web-01 0
 Baseline of web-01: generation 0 (accepted now by you)
 Against it, generation 1 has 1580 in sync, 1 changed, 0 added, 0 missing; see: lemano diff web-01 --baseline
 ```
@@ -173,11 +227,13 @@ Against it, generation 1 has 1580 in sync, 1 changed, 0 added, 0 missing; see: l
 `lemano diff web-01 --baseline` lists the objects that are not in sync,
 with their changed fields.
 
+### Put a file back
+
 To put files back, revert to a generation. Lemano takes the server's lock,
 reads it again, shows what the revert changes and asks before it writes:
 
 ```sh
-$ bin/lemano revert web-01 --to 1 /etc/hosts
+$ lemano revert web-01 --to 1 /etc/hosts
 web-01: revert to generation 1 (live state read just now, generation 2)
 
 Files:
@@ -212,7 +268,20 @@ or firewall files runs as a trial that the server undoes by itself unless
 you confirm it after a fresh login. See the
 [revert reference](docs/reference/revert.md).
 
-Run `bin/lemano --help` for every command and the exit codes.
+Run `lemano --help` for every command and the exit codes.
+
+### Next
+
+- [Reading the history](docs/guides/reading-the-history.md): the
+  generations, passes and objects Lemano keeps
+- [Running on a schedule](docs/guides/scheduling.md) and [seeing what
+  changed every day](docs/guides/daily-summary.md)
+- [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts
+  and keys you already have
+- [Reverting](docs/reference/revert.md): what a revert writes and how a
+  trial protects you
+- [Lemano and Ansible](docs/guides/ansible.md): your inventory, your
+  playbooks and your roles
 
 ## Use with a coding agent
 
@@ -249,7 +318,7 @@ questions to start with.
   `lemano verify` finds a generation, object or blob that was changed,
   damaged or removed from inside the stored history. It cannot see the
   newest generations being removed, or a store rewritten by someone who
-  holds its key; see [Security](docs/security.md#what-verify-proves).
+  holds its key; see [the security model](docs/security.md#what-verify-proves).
 - **Secrets stay out.** Credentials are references, never values. The
   server's raw machine ID and boot ID are never stored.
 
@@ -284,12 +353,14 @@ is not supported there, which does not make the pass partial.
 
 - [Kinds](docs/reference/kinds.md): the thirteen kinds a pass reads, what each
   reads, what it hides, and what needs root
+- [Reading the history](docs/guides/reading-the-history.md): generations,
+  passes, objects, and how to list and compare them
 - [Scripts and agents](docs/guides/scripting.md): JSON output, the error
   object, exit codes, and how a revert is approved without a terminal
 - [Command reference](docs/reference/cli/index.md): one page per command,
   written from the commands' own help
-- [Scheduling](docs/guides/scheduling.md): the discovery interval, a
-  systemd timer and a cron line, and blind windows
+- [Scheduling](docs/guides/scheduling.md): the account that runs it, the
+  discovery interval, a systemd timer and a cron line, and blind windows
 - [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts,
   proxy commands and keys from `~/.ssh/config`
 - [Storing passwords and keys in Lemano](docs/guides/secrets.md): which
@@ -322,8 +393,8 @@ is not supported there, which does not make the pass partial.
   a program installed beside `lemano` and run as `lemano ansible`
 - [Credential helpers](docs/reference/credential-helpers.md): how a
   password reference can name a program that gives the password
-- [Security](docs/security.md): what Lemano trusts, stores and never
-  honours
+- [Security model](docs/security.md): what Lemano trusts, stores, writes on
+  a server and never honours
 - [Exit codes](docs/reference/exit-codes.md): what each code of `lemano`
   means
 - [Architecture](docs/developer-guide/architecture.md): a map of the code
