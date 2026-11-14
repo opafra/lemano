@@ -3,17 +3,24 @@ SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
 The terminal of the home page (see DESIGN.md). Arguments: title (the
-title bar) and text (a real transcript: lines that start with "$ " are
-commands, the rest is output). Output lines keep Lemano's markers: "~"
-changed, "+" added, "-" removed; "#" lines are comments.
+title bar), text (a real transcript: lines that start with "$ " are
+commands, the rest is output) and, optionally, phoneCommands: a phone
+shows only that many commands and their output, so that the block stays
+short. Output lines keep Lemano's markers: "~" changed, "+" added, "-"
+removed; "#" lines are comments.
 
 Each command has a copy button, an icon at the right edge of its line,
 away from the text so that it never reads as output.
 */ -}}
+{{- $keep := .phoneCommands | default 0 -}}
+{{- $n := 0 -}}
 <figure class="lm-term">
   <figcaption class="lm-term-bar">{{ .title }}</figcaption>
   <pre class="lm-term-body"><code>
   {{- range $i, $line := split (strings.TrimRight "\n" .text) "\n" -}}
+    {{- if hasPrefix $line "$ " }}{{ $n = add $n 1 }}{{ end -}}
+    {{- $later := and (gt $keep 0) (gt $n $keep) -}}
+    {{- if $later }}<span class="lm-phone-hide">{{ end -}}
     {{- if $i }}{{ "\n" }}{{ end -}}
     {{- $t := strings.TrimLeft " " $line -}}
     {{- if hasPrefix $line "$ " -}}
@@ -32,6 +39,7 @@ away from the text so that it never reads as output.
     {{- else -}}
       {{- $line -}}
     {{- end -}}
+    {{- if $later }}</span>{{ end -}}
   {{- end -}}
   </code></pre>
 </figure>

@@ -368,6 +368,8 @@
   .lm-gen + .lm-gen::before, .lm-gen:not(:last-child)::after { left: calc(1rem + 1.125rem - 1px); }
   .lm-gens-cmd { padding: 0.6rem 1rem; }
   .lm-term-body, .lm-hero-shot .lm-term-body { font-size: 0.85rem; padding: 0.9rem 1rem; }
+  /* The hero's transcript stops after its second command on a phone. */
+  .lm-phone-hide { display: none; }
   .lm-btn { flex: 1 1 100%; justify-content: center; }
   .lm-rule { margin-bottom: 2rem; }
   .lm-how { padding: 1rem; }
