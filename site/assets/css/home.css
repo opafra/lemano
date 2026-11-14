@@ -31,7 +31,7 @@
 .lm-hero-text { max-width: 44rem; }
 .lm-hero-shot { margin-top: 3rem; min-width: 0; }
 .lm-hero-shot .lm-term { width: 100%; }
-.lm-hero-shot .lm-term-body { font-size: 0.85rem; line-height: 1.6; padding: 1rem 1.25rem 1.1rem; tab-size: 4; }
+.lm-hero-shot .lm-term-body { font-size: 0.85rem; line-height: 1.45; padding: 0.9rem 1.25rem 1rem; tab-size: 4; }
 .lm-hero-shot .lm-term-bar { font-size: 0.85rem; padding: 0.6rem 1.1rem; }
 @media (min-width: 1100px) {
   .lm-hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3.5rem; align-items: center; }

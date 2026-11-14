@@ -8,14 +8,20 @@ documentation (the README's quick start, the guides to scheduling, to the
 daily summary and to recording Ansible runs, the kinds reference, the
 ansible check reference) or, for the hero's session, the summary file,
 the revert's plan and the Ansible commands, written line by line in the
-formats the command-line tools print (internal/cli: summary, diff,
-revert; internal/integrations/ansible: check, codify, export), with
+formats the command-line tools print (internal/cli: discover, summary,
+diff, revert; internal/integrations/ansible: check, codify, export), with
 nothing they would not print. Attribution names the login
 account the server's logs record, never a person. Where a part is left
 out, the page says so with "...".
 */ -}}
 {{ define "main" }}
-{{- $session := `$ lemano summary
+{{- $session := `$ lemano discover -f targets
+TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
+app-01   unchanged   -            root        -
+db-01    unchanged   -            root        -
+web-01   changed     5            root        objects: 1 added, 0 removed, 1 changed
+
+$ lemano summary
 3 servers since yesterday 09:15: 1 changed, 2 unchanged.
 
 web-01: changed, generation 4 -> 5
@@ -209,7 +215,7 @@ Persistent=true</code></pre>
             </table>
             <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role base: 5 of 6 tasks map to objects (83%)</p>
           </figure>
-          {{ partial "terminal.html" (dict "title" "rec: a recorded run, then check, codify and export" "text" $ansible "phoneCommands" 2) }}
+          {{ partial "terminal.html" (dict "title" "rec: a recorded run, then check, codify and export" "text" $ansible "phoneCommands" 2 "wrap" true) }}
         </div>
       </div>
     </div>
