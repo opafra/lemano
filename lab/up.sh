@@ -90,8 +90,25 @@ if [ -n "${LEMANO_LAB_HOSTS:-}" ]; then
 	done
 fi
 
+# Some hosts reuse another host's image and have no build of their own:
+# build the hosts that provide those images too.
+builders=
+if [ -n "$wanted" ]; then
+	# shellcheck disable=SC2086 # the names are meant to split
+	images=$(compose --profile '*' config --images $wanted | sort -u)
+	builders=$(compose --profile '*' config | awk -v images="$images" '
+		BEGIN { n = split(images, list, "\n"); for (i = 1; i <= n; i++) need[list[i]] = 1 }
+		function emit() { if (svc != "" && built && (img in need)) print svc }
+		/^services:/ { in_services = 1; next }
+		in_services && /^[^ ]/ { emit(); svc = ""; in_services = 0 }
+		in_services && /^  [A-Za-z0-9._-]+:$/ { emit(); svc = substr($1, 1, length($1) - 1); built = 0; img = "" }
+		in_services && /^    build:/ { built = 1 }
+		in_services && /^    image:/ { img = $2 }
+		END { emit() }')
+fi
+
 # shellcheck disable=SC2086 # the names are meant to split
-hosts build $wanted
+hosts build $wanted $builders
 
 # The key pair is made with the ssh-keygen of one of the images built.
 if [ -n "$wanted" ]; then
