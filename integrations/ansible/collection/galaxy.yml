@@ -14,7 +14,7 @@ tags:
   - tools
 dependencies: {}
 repository: https://github.com/opafra/lemano
-documentation: https://github.com/opafra/lemano/blob/main/docs/guides/recording-ansible-runs.md
+documentation: https://github.com/opafra/lemano/blob/main/docs/guides/ansible/recording-ansible-runs.md
 issues: https://github.com/opafra/lemano/issues
 build_ignore:
   - tests

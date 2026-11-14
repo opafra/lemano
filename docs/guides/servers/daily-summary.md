@@ -57,7 +57,7 @@ Servers that did not change and need nothing are only counted. When no
 server needs you, the first line is the whole output.
 
 Other periods: `--since 168h` for a week, `--since baseline` for each
-server's changes since its [accepted baseline](../reference/summary.md#since-the-baseline),
+server's changes since its [accepted baseline](../../reference/lemano/summary.md#since-the-baseline),
 with the commands to accept them (`lemano baseline`) or go back
 (`lemano revert --to`). Servers that have no baseline yet are named on one
 line at the end, and do not count as needing you.
@@ -95,9 +95,10 @@ unchanged servers:
 lemano summary -o json --out /var/lib/lemano/summary.json
 ```
 
-Its fields are described in the [summary reference](../reference/summary.md).
-A summary names servers, objects, users and packages; it never holds a
-file's content, a sealed value or a command line. Past summaries are not
+Its fields are described in the [summary
+reference](../../reference/lemano/summary.md). A summary names servers,
+objects, users and packages; it never holds a file's content, a sealed
+value or a command line. Past summaries are not
 kept: the store holds the history, and `--since` computes any period
 again.
 
@@ -119,7 +120,7 @@ ExecStopPost=/usr/local/bin/lemano summary -o prometheus --out /var/lib/node_exp
 
 The folder must be writable by the `lemano` account and readable by
 node_exporter. The gauges are listed in the
-[summary reference](../reference/summary.md#prometheus).
+[summary reference](../../reference/lemano/summary.md#prometheus).
 
 The file is written after each pass, so its gauges stop moving when the
 passes stop: `lemano_pass_overdue` keeps the value of the last pass and
@@ -151,7 +152,7 @@ groups:
           description: "Run lemano summary {{ $labels.target }} for the command that answers it."
 ```
 
-The drop-in and the rules are in [`docs/examples/`](../examples/).
+The drop-in and the rules are in [`docs/examples/`](../../examples/).
 
 ## A message in Slack or Teams
 
@@ -203,15 +204,15 @@ change the `jq` filter to match it.
 Run the script after the summary, for example as one more `ExecStopPost=`
 line of the service. The message names servers, objects and users; post it
 only to a channel whose members may see them. The script is
-[`docs/examples/summary-webhook.sh`](../examples/summary-webhook.sh).
+[`docs/examples/summary-webhook.sh`](../../examples/summary-webhook.sh).
 
 ## Exit codes
 
 With `--detailed-exitcode`, `lemano summary` exits 8 when at least one
 server needs attention and 0 otherwise; a failure keeps its own code. See
-[exit codes](../reference/exit-codes.md).
+[exit codes](../../reference/lemano/exit-codes.md).
 
 ## Next
 
 - [Running discovery on a schedule](scheduling.md)
-- [`lemano summary` reference](../reference/summary.md)
+- [`lemano summary` reference](../../reference/lemano/summary.md)

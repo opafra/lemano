@@ -157,7 +157,7 @@ A host that reboots during the window keeps the new files. The next
 
 ## Where to read more
 
-[revert reference](https://github.com/opafra/lemano/blob/main/docs/reference/revert.md),
+[revert reference](https://github.com/opafra/lemano/blob/main/docs/reference/lemano/revert.md),
 [`lemano revert` command page](https://github.com/opafra/lemano/blob/main/docs/reference/cli/lemano_revert.md)
 and the section "Reverting: show, then approve" of
-[Running Lemano from scripts and agents](https://github.com/opafra/lemano/blob/main/docs/guides/scripting.md).
+[Running Lemano from scripts and agents](https://github.com/opafra/lemano/blob/main/docs/guides/servers/scripting.md).

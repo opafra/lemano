@@ -27,7 +27,7 @@ An `ansible://` reference is read by `lemano-ansible`, the Ansible
 integration, which is installed in the same folder as `lemano` and
 released with it. `lemano` itself knows nothing of Ansible: it hands the
 reference to that program, which asks Ansible (see [credential
-helpers](../reference/credential-helpers.md)).
+helpers](../../reference/lemano/credential-helpers.md)).
 
 `ansible://web-07?config=../ansible.cfg&inventory=../inventories/prod/hosts.yml`
 makes Lemano ask Ansible for the password of the inventory host `web-07`,
@@ -40,13 +40,13 @@ and Ansible runs in its folder, so the relative paths in it work from any
 folder), your vault settings and environment, without connecting to any
 host, and Lemano keeps it in memory only while it is used. The import
 writes these references for you: see [Importing an Ansible
-inventory](importing-an-ansible-inventory.md#passwords-from-the-inventory).
+inventory](../ansible/importing-an-ansible-inventory.md#passwords-from-the-inventory).
 A relative `config` or `inventory` is relative to the target file's
 folder, as a `file:` path is; give `inventory` once per source, or not at
 all to use Ansible's default, and `config` not at all when no
 configuration file is in effect. Ansible must be installed on the machine
 that runs Lemano. Nothing of the value is stored by Lemano or by Ansible:
-the [security model](../security.md#asking-ansible-for-a-password) says how
+the [security model](../../security.md#asking-ansible-for-a-password) says how
 Ansible is kept from recording it.
 
 ## The secret store
@@ -79,9 +79,9 @@ spec:
   used through the SSH agent only, and Lemano never asks for a passphrase.
 - A reference to a missing secret fails with the secret's name.
 
-How the values are protected is in the [security model](../security.md).
+How the values are protected is in the [security model](../../security.md).
 
 ## Next
 
-- [Credential helpers](../reference/credential-helpers.md)
-- [Target files](../reference/targets.md)
+- [Credential helpers](../../reference/lemano/credential-helpers.md)
+- [Target files](../../reference/lemano/targets.md)

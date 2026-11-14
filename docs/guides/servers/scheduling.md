@@ -3,10 +3,10 @@
 Lemano has no daemon. A pass happens when something runs
 `lemano discover`: you, a systemd timer or cron (or, after a recorded
 playbook run, the Ansible callback, which may also start the full package
-check in the background at low priority; see
-[Recording Ansible runs](recording-ansible-runs.md)). This page shows the
-timer and cron and how Lemano tells you when a pass did not happen. After each pass
-the jobs below write `lemano summary` to a file; [seeing what changed
+check in the background at low priority; see [Recording Ansible
+runs](../ansible/recording-ansible-runs.md)). This page shows the timer
+and cron and how Lemano tells you when a pass did not happen. After each
+pass the jobs below write `lemano summary` to a file; [seeing what changed
 every day](daily-summary.md) shows what to do with it.
 
 ## Where to run it
@@ -64,7 +64,7 @@ Set the timer or cron line to the same rhythm as the interval.
 
 The schedule runs as an account on the machine that runs Lemano. The
 examples call it `lemano`; it is not the `lemano` login that
-[Getting started](../../README.md#quick-start) creates on each server, and
+[Getting started](../../../README.md#quick-start) creates on each server, and
 the two need not share a name. The store, its key and the pinned host
 keys belong to this account, so create it with a home folder, then run
 `lemano init` and the first discovery as it:
@@ -166,7 +166,7 @@ systemctl list-timers lemano-discover.timer
   including 7 (a pass that could not read everything), so `OnFailure=` and
   `systemctl --failed` see a pass that went wrong.
 
-Both unit files are in [`docs/examples/`](../examples/). Check them with
+Both unit files are in [`docs/examples/`](../../examples/). Check them with
 `systemd-analyze verify`, and start the service once with
 `systemctl start lemano-discover.service`: it runs the pass, then the
 summary, and writes the file.
@@ -206,7 +206,7 @@ which is what `lemano discover` does for every failure and every partial
 pass. The summary after the `;` runs whatever the pass's exit code, and
 writes to its file, not to standard output. Create `/var/lib/lemano`,
 owned by `lemano`, first. The line is
-[`docs/examples/lemano-discover.cron`](../examples/lemano-discover.cron).
+[`docs/examples/lemano-discover.cron`](../../examples/lemano-discover.cron).
 Cron does not run a job it missed while the machine was off, so a host
 that is often down is better served by the timer above.
 
@@ -223,8 +223,8 @@ exit code of the command before the `;`. A failure leaves `$?` other than
 ## With Ansible
 
 When your targets come from an Ansible inventory, for example made by
-[recording playbook runs](recording-ansible-runs.md), the timer runs
-[`lemano ansible discover`](../reference/ansible-discover.md) instead: it
+[recording playbook runs](../ansible/recording-ansible-runs.md), the timer runs
+[`lemano ansible discover`](../../reference/ansible/discover.md) instead: it
 reaches each host with the inventory's own settings and needs no target
 file. In the service unit:
 
@@ -245,7 +245,7 @@ of `lemano discover`.
 
 ## Exit codes
 
-See [exit codes](../reference/exit-codes.md).
+See [exit codes](../../reference/lemano/exit-codes.md).
 
 ## Next
 

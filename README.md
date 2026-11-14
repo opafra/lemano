@@ -38,7 +38,7 @@ With Ansible, Lemano reads your inventory as its list of servers, records
 what each playbook run changed, checks servers against your playbooks (what
 is in sync, drifted, missing or managed by none of them), proposes edits
 to your roles for changes made by hand, and exports a server as a new
-Ansible project. See [Lemano and Ansible](docs/guides/ansible.md).
+Ansible project. See [Lemano and Ansible](docs/guides/ansible/index.md).
 
 ## Quick start
 
@@ -66,7 +66,7 @@ Lemano logs in with an SSH key and runs its scripts as root through
 `sudo`. On each server, create a login for it, give it your key and allow
 that one command. First make a key on your machine (a key with a
 passphrase works only through an SSH agent; see
-[storing passwords and keys](docs/guides/secrets.md)):
+[storing passwords and keys](docs/guides/servers/secrets.md)):
 
 ```sh
 ssh-keygen -t ed25519 -N '' -f keys/web-01
@@ -91,7 +91,8 @@ rather not give the account sudo at all, set `privilege: user` in the
 target file below: Lemano then reads what an ordinary account can read,
 and lists what only root can read as skipped. If `ssh web-01` already
 works from your machine, you can use that alias as `host` instead and skip
-the account; [Using your SSH config](docs/guides/ssh-config.md) shows how.
+the account; [Using your SSH config](docs/guides/servers/ssh-config.md)
+shows how.
 
 ### Describe the server and read it
 
@@ -163,11 +164,11 @@ web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no err
 
 `lemano history web-01 --passes` lists every generation and every pass,
 with the periods when the server was not seen; [reading the
-history](docs/guides/reading-the-history.md) shows its output, and how to
-list the objects of a generation. Lemano has no daemon: a pass runs only
-when you, a timer or Ansible start it, so
-[schedule](docs/guides/scheduling.md) `lemano discover` with a systemd
-timer or cron.
+history](docs/guides/servers/reading-the-history.md) shows its output, and
+how to list the objects of a generation. Lemano has no daemon: a pass runs
+only when you, a timer or Ansible start it, so
+[schedule](docs/guides/servers/scheduling.md) `lemano discover` with a
+systemd timer or cron.
 
 The daily loop: the timer runs a pass every hour, then `lemano summary`,
 which says in one line what changed since yesterday and, below it, which
@@ -175,7 +176,7 @@ servers need you and the command to act on each: who changed what,
 grouped ("12 packages upgraded by apt (unattended-upgrade)"), servers not
 read, open conditions. Keep it in a file for a dashboard, in Prometheus
 form for node_exporter, or in a shell's login file: see
-[seeing what changed every day](docs/guides/daily-summary.md).
+[seeing what changed every day](docs/guides/servers/daily-summary.md).
 
 ### Contents and secrets
 
@@ -266,31 +267,31 @@ edited by someone else in between is reported as changed since the
 preview, never overwritten. A revert of sshd's configuration, sudoers, PAM
 or firewall files runs as a trial that the server undoes by itself unless
 you confirm it after a fresh login. See the
-[revert reference](docs/reference/revert.md).
+[revert reference](docs/reference/lemano/revert.md).
 
 Run `lemano --help` for every command and the exit codes.
 
 ### Next
 
-- [Reading the history](docs/guides/reading-the-history.md): the
+- [Reading the history](docs/guides/servers/reading-the-history.md): the
   generations, passes and objects Lemano keeps
-- [Running on a schedule](docs/guides/scheduling.md) and [seeing what
-  changed every day](docs/guides/daily-summary.md)
-- [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts
-  and keys you already have
-- [Reverting](docs/reference/revert.md): what a revert writes and how a
+- [Running on a schedule](docs/guides/servers/scheduling.md) and [seeing what
+  changed every day](docs/guides/servers/daily-summary.md)
+- [Using your SSH config](docs/guides/servers/ssh-config.md): aliases,
+  jump hosts and keys you already have
+- [Reverting](docs/reference/lemano/revert.md): what a revert writes and how a
   trial protects you
-- [Lemano and Ansible](docs/guides/ansible.md): your inventory, your
+- [Lemano and Ansible](docs/guides/ansible/index.md): your inventory, your
   playbooks and your roles
 
 ## Use with a coding agent
 
 An agent skill in [`skills/lemano`](skills/lemano) teaches a coding agent
 the commands, the JSON output and the exit codes of Lemano, and the rules
-for using them: it records servers freely, and asks you before it writes on one.
-[Using Lemano from a coding agent](docs/guides/agents.md) has the install
-commands for Claude Code, Codex and other agents, a prompt to paste, and
-questions to start with.
+for using them: it records servers freely, and asks you before it writes
+on one. [Using Lemano from a coding agent](docs/guides/servers/agents.md)
+has the install commands for Claude Code, Codex and other agents, a prompt
+to paste, and questions to start with.
 
 ## How it works
 
@@ -351,51 +352,52 @@ is not supported there, which does not make the pass partial.
 
 ## Documentation
 
-- [Kinds](docs/reference/kinds.md): the thirteen kinds a pass reads, what each
-  reads, what it hides, and what needs root
-- [Reading the history](docs/guides/reading-the-history.md): generations,
-  passes, objects, and how to list and compare them
-- [Scripts and agents](docs/guides/scripting.md): JSON output, the error
+- [Kinds](docs/reference/lemano/kinds.md): the thirteen kinds a pass
+  reads, what each reads, what it hides, and what needs root
+- [Reading the history](docs/guides/servers/reading-the-history.md):
+  generations, passes, objects, and how to list and compare them
+- [Scripts and agents](docs/guides/servers/scripting.md): JSON output, the error
   object, exit codes, and how a revert is approved without a terminal
 - [Command reference](docs/reference/cli/index.md): one page per command,
   written from the commands' own help
-- [Scheduling](docs/guides/scheduling.md): the account that runs it, the
-  discovery interval, a systemd timer and a cron line, and blind windows
-- [Using your SSH config](docs/guides/ssh-config.md): aliases, jump hosts,
-  proxy commands and keys from `~/.ssh/config`
-- [Storing passwords and keys in Lemano](docs/guides/secrets.md): which
+- [Scheduling](docs/guides/servers/scheduling.md): the account that runs
+  it, the discovery interval, a systemd timer and a cron line, and blind
+  windows
+- [Using your SSH config](docs/guides/servers/ssh-config.md): aliases,
+  jump hosts, proxy commands and keys from `~/.ssh/config`
+- [Storing passwords and keys in Lemano](docs/guides/servers/secrets.md): which
   reference to use, and the encrypted secret store
-- [Lemano and Ansible](docs/guides/ansible.md): what the integration is,
+- [Lemano and Ansible](docs/guides/ansible/index.md): what the integration is,
   and which command fits which task
-- [Importing an Ansible inventory](docs/guides/importing-an-ansible-inventory.md):
+- [Importing an Ansible inventory](docs/guides/ansible/importing-an-ansible-inventory.md):
   write the hosts of an inventory as targets, with their groups as labels
-- [Recording Ansible runs](docs/guides/recording-ansible-runs.md): the
+- [Recording Ansible runs](docs/guides/ansible/recording-ansible-runs.md): the
   `lemano.lemano` collection's callback records what each playbook run
   changed on each host, task by task
-- [Checking servers against your roles](docs/guides/checking-servers-against-your-roles.md):
+- [Checking servers against your roles](docs/guides/ansible/checking-servers-against-your-roles.md):
   `lemano ansible check` shows what your playbook would change and what
-  is on each host that no role manages ([reference](docs/reference/ansible-check.md))
-- [Keeping your roles true to your servers](docs/guides/keeping-your-roles-true-to-your-servers.md):
+  is on each host that no role manages ([reference](docs/reference/ansible/check.md))
+- [Keeping your roles true to your servers](docs/guides/ansible/keeping-your-roles-true-to-your-servers.md):
   `lemano ansible codify` proposes the edits of your roles that keep a
-  change made on the server ([reference](docs/reference/ansible-codify.md))
-- [Bringing servers under Ansible](docs/guides/bringing-servers-under-ansible.md):
+  change made on the server ([reference](docs/reference/ansible/codify.md))
+- [Bringing servers under Ansible](docs/guides/ansible/bringing-servers-under-ansible.md):
   `lemano ansible export` writes what Lemano read on servers as a
-  ready-to-run Ansible project ([reference](docs/reference/ansible-export.md))
-- [`lemano ansible discover`](docs/reference/ansible-discover.md) and
-  [`lemano ansible revert`](docs/reference/ansible-revert.md) (and
-  [`end-trial`](docs/reference/ansible-end-trial.md)): discover and
+  ready-to-run Ansible project ([reference](docs/reference/ansible/export.md))
+- [`lemano ansible discover`](docs/reference/ansible/discover.md) and
+  [`lemano ansible revert`](docs/reference/ansible/revert.md) (and
+  [`end-trial`](docs/reference/ansible/end-trial.md)): discover and
   revert the hosts of an Ansible inventory, with no target file
-- [Target files](docs/reference/targets.md): every field of a target file
-- [`revert`](docs/reference/revert.md): what a revert writes, the
+- [Target files](docs/reference/lemano/targets.md): every field of a target file
+- [`revert`](docs/reference/lemano/revert.md): what a revert writes, the
   staleness check, trials, and how a revert is recorded
-- [`lemano ansible import`](docs/reference/ansible-import.md): the
+- [`lemano ansible import`](docs/reference/ansible/import.md): the
   command's flags, mapping and errors. It is the Ansible integration,
   a program installed beside `lemano` and run as `lemano ansible`
-- [Credential helpers](docs/reference/credential-helpers.md): how a
+- [Credential helpers](docs/reference/lemano/credential-helpers.md): how a
   password reference can name a program that gives the password
 - [Security model](docs/security.md): what Lemano trusts, stores, writes on
   a server and never honours
-- [Exit codes](docs/reference/exit-codes.md): what each code of `lemano`
+- [Exit codes](docs/reference/lemano/exit-codes.md): what each code of `lemano`
   means
 - [Architecture](docs/developer-guide/architecture.md): a map of the code
   and its invariants

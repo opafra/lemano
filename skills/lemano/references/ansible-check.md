@@ -107,7 +107,7 @@ not report forgotten objects for such a run.
 
 ## Where to read more
 
-[ansible-check reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-check.md)
+[ansible-check reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/check.md)
 (which modules map to which objects, the list of what counts as
 forgotten, running check mode yourself with the callback) and the guide
-[Checking servers against your roles](https://github.com/opafra/lemano/blob/main/docs/guides/checking-servers-against-your-roles.md).
+[Checking servers against your roles](https://github.com/opafra/lemano/blob/main/docs/guides/ansible/checking-servers-against-your-roles.md).

@@ -16,7 +16,7 @@ import (
 )
 
 // The credential helper protocol is documented in
-// docs/reference/credential-helpers.md. A helper is the sibling
+// docs/reference/lemano/credential-helpers.md. A helper is the sibling
 // lemano-SCHEME, run as "lemano-SCHEME credential get" with a JSON request
 // on standard input; it answers with JSON on standard output.
 

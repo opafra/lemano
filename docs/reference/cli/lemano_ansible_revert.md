@@ -29,7 +29,7 @@ lemano ansible revert -i hosts.ini web1 --to 12 --expect-plan hmac-sha256:3f0c..
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

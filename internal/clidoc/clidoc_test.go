@@ -48,7 +48,7 @@ func TestPages(t *testing.T) {
 		"| `-f`, `--force` |  |  | do it \\| now |",
 		"| `--mode` | string | `fast` | the mode |",
 		"| `--store` | string |  | path of the store |",
-		"[exit codes](../exit-codes.md)", "[tool](tool.md): the parent command",
+		"[exit codes](../lemano/exit-codes.md)", "[tool](tool.md): the parent command",
 	} {
 		if !strings.Contains(run, want) {
 			t.Errorf("tool_run.md lacks %q:\n%s", want, run)

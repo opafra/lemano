@@ -83,7 +83,7 @@ the tests.
   Lemano keeps sealed elsewhere (crontabs, sudoers files, `/etc/fstab`,
   sshd's configuration, `authorized_keys`: their hashes would otherwise be undone by the file's
   content), and does not look like it holds secrets by its name or its
-  content (see [Secrets by pattern](../security.md#secrets-by-pattern)).
+  content (see [Secrets by pattern](../../security.md#secrets-by-pattern)).
   Otherwise the line says `(not shown: ...)` with the reason, and for a
   secret found by pattern the name of the rule, never the text it matched.
   Directory permissions are not considered: a file with mode 0644 in a
@@ -130,7 +130,7 @@ the tests.
 Besides the objects, a pass records facts about the server itself (host
 name, operating system, kernel, virtualization, CPU count and memory,
 pending updates, whether a reboot is needed, and sshd's effective
-settings): see the [architecture](../developer-guide/architecture.md).
+settings): see the [architecture](../../developer-guide/architecture.md).
 
 ### Pending updates on the RHEL family
 
@@ -166,7 +166,7 @@ that the two runs of the facts step take.
 
 ## Package
 
-[Details](../../kinds/package/README.md). A package installed by the
+[Details](../../../kinds/package/README.md). A package installed by the
 system's package manager.
 
 - **Reads:** on the Debian family, `dpkg-query -W` (version,
@@ -201,7 +201,7 @@ system's package manager.
 
 ## File
 
-[Details](../../kinds/file/README.md). A file, directory or symbolic link
+[Details](../../../kinds/file/README.md). A file, directory or symbolic link
 in the configuration locations, with its content stored encrypted.
 
 - **Reads:** all of `/etc` and `/usr/local/etc`, `/usr/local/bin` and
@@ -211,7 +211,7 @@ in the configuration locations, with its content stored encrypted.
   in `spec.discovery.includePaths`, and any file the package manager
   reports as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a
   check of the files whose metadata changed on the other passes; see
-  [package files](../../kinds/file/README.md#package-files)). Ownership by
+  [package files](../../../kinds/file/README.md#package-files)). Ownership by
   a package comes from `dpkg-query -S` and rpm's file lists.
 - **Identity:** the absolute path.
 - **Hidden:** content is never in the object record: it is kept as an
@@ -236,7 +236,7 @@ in the configuration locations, with its content stored encrypted.
 
 ## Checkout
 
-[Details](../../kinds/checkout/README.md). A version-control checkout in
+[Details](../../../kinds/checkout/README.md). A version-control checkout in
 the configuration locations (a folder holding `.git`, `.hg` or `.svn`),
 such as an application deployed as a git clone: one object, not one per
 file.
@@ -258,7 +258,7 @@ file.
 
 ## Service
 
-[Details](../../kinds/service/README.md). A systemd service unit.
+[Details](../../../kinds/service/README.md). A systemd service unit.
 
 - **Reads:** `systemctl list-units` and `systemctl list-unit-files` for the
   units, then `systemctl show` for each: load, active and unit-file state,
@@ -278,7 +278,7 @@ file.
 
 ## Cron
 
-[Details](../../kinds/cron/README.md). One scheduled command: a line of a
+[Details](../../../kinds/cron/README.md). One scheduled command: a line of a
 crontab, or a script run from `/etc/cron.daily` and its siblings.
 
 - **Reads:** `/etc/crontab`, the files of `/etc/cron.d`, the users'
@@ -297,7 +297,7 @@ crontab, or a script run from `/etc/cron.daily` and its siblings.
 
 ## Mount
 
-[Details](../../kinds/mount/README.md). A filesystem mounted at a path, or
+[Details](../../../kinds/mount/README.md). A filesystem mounted at a path, or
 listed in `/etc/fstab`, or both.
 
 - **Reads:** `findmnt` for what the kernel lists, and `/etc/fstab` as a
@@ -318,7 +318,7 @@ listed in `/etc/fstab`, or both.
 
 ## ContainerMount
 
-[Details](../../kinds/containermount/README.md). A bind mount of a
+[Details](../../../kinds/containermount/README.md). A bind mount of a
 container: the host folder or file a container uses, and where it sees it.
 A file no package owns under such a folder is explained by that container.
 
@@ -336,7 +336,7 @@ A file no package owns under such a folder is explained by that container.
 
 ## User
 
-[Details](../../kinds/user/README.md). A local user account.
+[Details](../../../kinds/user/README.md). A local user account.
 
 - **Reads:** `/etc/passwd`, `/etc/shadow`, `/etc/group` and
   `/etc/login.defs` directly, not through the name service, and `lastlog`.
@@ -353,7 +353,7 @@ A file no package owns under such a folder is explained by that container.
 
 ## Group
 
-[Details](../../kinds/group/README.md). A local group.
+[Details](../../../kinds/group/README.md). A local group.
 
 - **Reads:** `/etc/group` directly.
 - **Identity:** the group name.
@@ -364,7 +364,7 @@ A file no package owns under such a folder is explained by that container.
 
 ## SshAuthorizedKey
 
-[Details](../../kinds/sshauthorizedkey/README.md). A public key that lets
+[Details](../../../kinds/sshauthorizedkey/README.md). A public key that lets
 someone log in as a local account: one key line of a file sshd reads.
 
 - **Reads:** for each account in `/etc/passwd`, the files given by
@@ -383,7 +383,7 @@ someone log in as a local account: one key line of a file sshd reads.
 
 ## SudoRule
 
-[Details](../../kinds/sudorule/README.md). A sudoers file that sudo reads,
+[Details](../../../kinds/sudorule/README.md). A sudoers file that sudo reads,
 with its rules, aliases, `Defaults` lines and includes parsed.
 
 - **Reads:** `/etc/sudoers` (or `/etc/sudoers-rs` where it exists) and the
@@ -401,7 +401,7 @@ with its rules, aliases, `Defaults` lines and includes parsed.
 
 ## FirewallRule
 
-[Details](../../kinds/firewallrule/README.md). A firewall rule, and the
+[Details](../../../kinds/firewallrule/README.md). A firewall rule, and the
 default policy of a base chain.
 
 - **Reads:** three views, each object saying which one it comes from:
@@ -426,7 +426,7 @@ default policy of a base chain.
 
 ## Sysctl
 
-[Details](../../kinds/sysctl/README.md). A kernel parameter, with its live
+[Details](../../../kinds/sysctl/README.md). A kernel parameter, with its live
 value and the value the configuration files set at boot.
 
 - **Reads:** `sysctl -a` for the live value, and the files `sysctl
@@ -453,7 +453,7 @@ or a note. `lemano get target NAME` counts, below its table, the objects
 that have each condition. A condition shown with a question mark (`Name?`)
 could not be evaluated on that status, and the reason follows the table.
 The expressions are written in each kind's `kind.yaml`; see the
-[kinds directory](../../kinds/README.md) for the language.
+[kinds directory](../../../kinds/README.md) for the language.
 
 | Kind | Condition | Holds when |
 |---|---|---|

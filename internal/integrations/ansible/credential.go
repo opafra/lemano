@@ -15,7 +15,7 @@ import (
 const maxCredentialRequest = 64 << 10
 
 // credentialRequest is what lemano sends a credential helper on standard
-// input (docs/reference/credential-helpers.md).
+// input (docs/reference/lemano/credential-helpers.md).
 type credentialRequest struct {
 	Reference string   `json:"reference"`
 	Target    string   `json:"target"`

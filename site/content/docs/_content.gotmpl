@@ -12,14 +12,22 @@ quick start.
 
 {{- $titles := dict
   "guides" "Guides"
+  "guides/servers" "Servers"
+  "guides/ansible" "Ansible"
   "reference" "Reference"
-  "reference/cli" "Command reference"
+  "reference/lemano" "Lemano"
+  "reference/ansible" "Ansible"
+  "reference/cli" "Commands"
   "developer-guide" "Developer guide"
 -}}
 {{- $weights := dict
   "guides" 20
+  "guides/servers" 1
+  "guides/ansible" 2
   "reference" 30
-  "reference/cli" 90
+  "reference/lemano" 1
+  "reference/ansible" 2
+  "reference/cli" 3
   "developer-guide" 40
 -}}
 
@@ -30,6 +38,7 @@ quick start.
     "kind" "section"
     "path" $dir
     "title" $title
+    "linkTitle" $title
     "weight" (index $weights $dir)
     "outputs" (slice "html" "markdown")
     "params" (dict "source" (printf "docs/%s/index.md" $dir))
@@ -46,54 +55,62 @@ quick start.
 {{- end -}}
 
 {{- /*
-Order of the pages in the sidebar, in the order a reader meets them:
-first the guides for every server, then the Ansible guides from their
-overview on; in the reference, the files and concepts, then the Ansible
-commands in the same order as their guides. A page not listed comes
-after the listed ones, by title.
+Order of the pages in each folder of the sidebar, in the order a reader
+meets them: the guides for every server, then the Ansible guides after
+their overview (the folder's own page); in the reference, the files and
+concepts, then the Ansible commands in the same order as their guides. A
+page not listed comes after the listed ones, by title.
 */ -}}
 {{- $order := slice
-  "guides/ssh-config"
-  "guides/reading-the-history"
-  "guides/daily-summary"
-  "guides/scheduling"
-  "guides/secrets"
-  "guides/scripting"
-  "guides/agents"
-  "guides/ansible"
-  "guides/importing-an-ansible-inventory"
-  "guides/recording-ansible-runs"
-  "guides/checking-servers-against-your-roles"
-  "guides/keeping-your-roles-true-to-your-servers"
-  "guides/bringing-servers-under-ansible"
-  "reference/targets"
-  "reference/kinds"
-  "reference/revert"
-  "reference/summary"
-  "reference/exit-codes"
-  "reference/credential-helpers"
-  "reference/ansible-import"
-  "reference/ansible-record"
-  "reference/ansible-discover"
-  "reference/ansible-check"
-  "reference/ansible-codify"
-  "reference/ansible-export"
-  "reference/ansible-revert"
-  "reference/ansible-end-trial"
+  "guides/servers/ssh-config"
+  "guides/servers/reading-the-history"
+  "guides/servers/daily-summary"
+  "guides/servers/scheduling"
+  "guides/servers/secrets"
+  "guides/servers/scripting"
+  "guides/servers/agents"
+  "guides/ansible/importing-an-ansible-inventory"
+  "guides/ansible/recording-ansible-runs"
+  "guides/ansible/checking-servers-against-your-roles"
+  "guides/ansible/keeping-your-roles-true-to-your-servers"
+  "guides/ansible/bringing-servers-under-ansible"
+  "reference/lemano/targets"
+  "reference/lemano/kinds"
+  "reference/lemano/revert"
+  "reference/lemano/summary"
+  "reference/lemano/exit-codes"
+  "reference/lemano/credential-helpers"
+  "reference/ansible/import"
+  "reference/ansible/record"
+  "reference/ansible/discover"
+  "reference/ansible/check"
+  "reference/ansible/codify"
+  "reference/ansible/export"
+  "reference/ansible/revert"
+  "reference/ansible/end-trial"
 -}}
 
-{{- /* Shorter names for the sidebar, where a long title wraps. */ -}}
+{{- /* Shorter names for the sidebar, where a long title wraps. Inside the
+Ansible reference, a command is named without "lemano ansible". */ -}}
 {{- $short := dict
-  "guides/daily-summary" "Daily summary"
-  "guides/scheduling" "Running on a schedule"
-  "guides/secrets" "Passwords and keys"
-  "guides/scripting" "Scripts and CI"
-  "guides/agents" "Coding agents"
-  "guides/importing-an-ansible-inventory" "Importing an inventory"
-  "guides/recording-ansible-runs" "Recording runs"
-  "guides/checking-servers-against-your-roles" "Checking against roles"
-  "guides/keeping-your-roles-true-to-your-servers" "Codifying into roles"
-  "guides/bringing-servers-under-ansible" "Exporting to Ansible"
+  "guides/servers/daily-summary" "Daily summary"
+  "guides/servers/scheduling" "Running on a schedule"
+  "guides/servers/secrets" "Passwords and keys"
+  "guides/servers/scripting" "Scripts and CI"
+  "guides/servers/agents" "Coding agents"
+  "guides/ansible/importing-an-ansible-inventory" "Importing an inventory"
+  "guides/ansible/recording-ansible-runs" "Recording runs"
+  "guides/ansible/checking-servers-against-your-roles" "Checking against roles"
+  "guides/ansible/keeping-your-roles-true-to-your-servers" "Codifying into roles"
+  "guides/ansible/bringing-servers-under-ansible" "Exporting to Ansible"
+  "reference/ansible/import" "import"
+  "reference/ansible/record" "record (plugin protocol)"
+  "reference/ansible/discover" "discover"
+  "reference/ansible/check" "check"
+  "reference/ansible/codify" "codify"
+  "reference/ansible/export" "export"
+  "reference/ansible/revert" "revert"
+  "reference/ansible/end-trial" "end-trial"
 -}}
 
 {{- /*

@@ -5,7 +5,7 @@ password. `lemano` does not know what is behind the reference: it keeps it
 as written, runs the program when a login or `sudo` needs the password, and
 reads the answer. Any program that follows the protocol on this page can be
 a helper. `lemano-ansible` is one: it answers the `ansible://` references
-that [`lemano ansible import`](ansible-import.md) writes.
+that [`lemano ansible import`](../ansible/import.md) writes.
 
 ## The reference
 

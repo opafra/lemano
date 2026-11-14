@@ -95,12 +95,12 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       <h2 id="lm-with-title">Works with what you already run</h2>
       <dl class="lm-with-list">
         <div><dt><a href="{{ relURL "install/#supported-systems" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/servers/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/ansible/" }}">Ansible</a></dt><dd>Your inventory, read by Ansible's own <code>ansible-inventory</code>, and a callback that records every playbook run.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/scheduling/" }}">systemd timers or cron</a></dt><dd>Lemano has no daemon: a timer or a cron job runs each pass.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/daily-summary/#prometheus" }}">Prometheus</a></dt><dd>The summary as gauges per server, for node_exporter's textfile collector.</dd></div>
-        <div><dt><a href="{{ relURL "docs/reference/kinds/#containermount" }}">Docker and Podman</a></dt><dd>The bind mounts of every container, read with <code>docker</code> or <code>podman</code>, so the files they use are explained.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/agents/" }}">Coding agents</a></dt><dd>An agent skill gives your agent the commands, the JSON fields and the exit codes.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/servers/scheduling/" }}">systemd timers or cron</a></dt><dd>Lemano has no daemon: a timer or a cron job runs each pass.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/servers/daily-summary/#prometheus" }}">Prometheus</a></dt><dd>The summary as gauges per server, for node_exporter's textfile collector.</dd></div>
+        <div><dt><a href="{{ relURL "docs/reference/lemano/kinds/#containermount" }}">Docker and Podman</a></dt><dd>The bind mounts of every container, read with <code>docker</code> or <code>podman</code>, so the files they use are explained.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/servers/agents/" }}">Coding agents</a></dt><dd>An agent skill gives your agent the commands, the JSON fields and the exit codes.</dd></div>
       </dl>
     </div>
   </section>
@@ -114,7 +114,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
           <p>Lemano has no daemon: a systemd timer or a cron job runs a pass every hour, then writes the summary of the last day to a file, whatever the pass's result.</p>
           <p>A server no pass has reached for two intervals has a blind window open. The summary names it, with how long it has gone unseen, rather than counting it unchanged; a timer that silently stopped shows up the same way.</p>
           <p>On a quiet day the summary is one line: <code class="lm-nowrap">1 server since 02:13: 1 unchanged.</code></p>
-          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/scheduling/" }}">Running discovery on a schedule</a> <a class="lm-more" href="{{ relURL "docs/guides/daily-summary/" }}">Seeing what changed every day</a></p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/scheduling/" }}">Running discovery on a schedule</a> <a class="lm-more" href="{{ relURL "docs/guides/servers/daily-summary/" }}">Seeing what changed every day</a></p>
         </div>
         <figure class="lm-report">
           <div class="lm-report-file">
@@ -153,8 +153,8 @@ Persistent=true</code></pre>
             <dt><span class="lm-state lm-state-forgotten">forgotten</span></dt><dd>On the host, meaningful, and no task manages it.</dd>
             <dt><span class="lm-state lm-state-untracked">not tracked</span></dt><dd>A task the comparison cannot use, with the reason.</dd>
           </dl>
-          <p class="lm-also">With the same playbooks it also <a href="{{ relURL "docs/guides/recording-ansible-runs/" }}">records every run</a>, <a href="{{ relURL "docs/guides/keeping-your-roles-true-to-your-servers/" }}">codifies a fix into the role</a> and <a href="{{ relURL "docs/guides/bringing-servers-under-ansible/" }}">exports a server to a new project</a>.</p>
-          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/" }}">Lemano and Ansible</a> <a class="lm-more" href="{{ relURL "docs/guides/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
+          <p class="lm-also">With the same playbooks it also <a href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">records every run</a>, <a href="{{ relURL "docs/guides/ansible/keeping-your-roles-true-to-your-servers/" }}">codifies a fix into the role</a> and <a href="{{ relURL "docs/guides/ansible/bringing-servers-under-ansible/" }}">exports a server to a new project</a>.</p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/" }}">Lemano and Ansible</a> <a class="lm-more" href="{{ relURL "docs/guides/ansible/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
         </div>
         <figure class="lm-check">
           <figcaption class="lm-check-head">
@@ -207,7 +207,7 @@ Persistent=true</code></pre>
           <p><code>lemano revert</code> reads the server again, shows what it will change and asks. Just before each write the server checks the file still matches the preview; a file edited in between is refused.</p>
           <p>A revert that writes a file controlling access to the server, such as sshd's configuration, sudoers or firewall rules, runs as a trial: unless you confirm after a fresh login, the server puts the old files back on its own when the window ends.</p>
           <p>The revert is recorded as a generation of its own, with how it was approved.</p>
-          <p><a class="lm-more" href="{{ relURL "docs/reference/revert/" }}">How a revert works</a></p>
+          <p><a class="lm-more" href="{{ relURL "docs/reference/lemano/revert/" }}">How a revert works</a></p>
         </div>
         <figure class="lm-plan">
           <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 4 /etc/nginx/nginx.conf --reload nginx</figcaption>
@@ -253,7 +253,7 @@ Persistent=true</code></pre>
           <h3>Every change, in order</h3>
           <p>A generation is written only when something changed, and records the hash of the one before it, so <code>lemano verify</code> can check the whole chain. A playbook run that changed nothing is still recorded, without a number.</p>
           <p>Here, one server's first generations: its first discovery, an Ansible run, a file added by hand between two runs, and a second run that changed nothing.</p>
-          <p><a class="lm-more" href="{{ relURL "docs/guides/recording-ansible-runs/" }}">Recording Ansible runs</a></p>
+          <p><a class="lm-more" href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">Recording Ansible runs</a></p>
         </div>
         {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
       </div>
@@ -264,7 +264,7 @@ Persistent=true</code></pre>
             <p>Each object is named by its kind and an identity that does not change when the object is edited, so a changed object is one object changed, not one removed and one added.</p>
           </div>
           <div>
-            <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings. <a class="lm-more" href="{{ relURL "docs/reference/kinds/" }}">Kinds, field by field</a></p>
+            <p>Besides the objects, a pass records facts about the server itself: host name, operating system, kernel, virtualization, CPU count and memory, pending updates, whether a reboot is needed, and sshd's effective settings. <a class="lm-more" href="{{ relURL "docs/reference/lemano/kinds/" }}">Kinds, field by field</a></p>
           </div>
         </div>
         <dl class="lm-kinds">

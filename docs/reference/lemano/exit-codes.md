@@ -4,7 +4,7 @@
 script can tell an unreachable host from a held lock or a broken history.
 `lemano --help` lists the same codes. With `-o json`, a failure also prints
 a JSON error object that carries the code and a `reason` a script can test:
-see [scripting](../guides/scripting.md).
+see [scripting](../../guides/servers/scripting.md).
 
 | Code | Meaning |
 |---|---|
@@ -34,7 +34,7 @@ It adds these cases:
   not reached over SSH does not count), after the targets were printed or
   written; `check` and `codify`, when a host could not be read or compared.
 - 8, only with `--detailed-exitcode`: `check`, when something is drifted,
-  missing or forgotten (see [ansible check](ansible-check.md)).
+  missing or forgotten (see [ansible check](../ansible/check.md)).
 
 ## Several targets
 

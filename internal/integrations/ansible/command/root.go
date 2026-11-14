@@ -213,7 +213,7 @@ interrupted.`,
 }
 
 // credentialCommand is the credential helper of the ansible:// references
-// of target files (docs/reference/credential-helpers.md).
+// of target files (docs/reference/lemano/credential-helpers.md).
 func (a *app) credentialCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "credential",

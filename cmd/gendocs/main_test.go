@@ -20,7 +20,7 @@ func TestCommittedPagesAreCurrent(t *testing.T) {
 func TestPagesHoldWhatTheHelpSays(t *testing.T) {
 	p := pages()
 	for name, want := range map[string][]string{
-		"lemano_revert.md":         {"# lemano revert", "lemano revert web-07 --to 12 --dry-run", "| `--auto-approve` |", "../exit-codes.md"},
+		"lemano_revert.md":         {"# lemano revert", "lemano revert web-07 --to 12 --dry-run", "| `--auto-approve` |", "../lemano/exit-codes.md"},
 		"lemano_ansible_check.md":  {"# lemano ansible check", "lemano ansible check site.yml"},
 		"lemano_target_rekey.md":   {"# lemano target rekey", "--fingerprint"},
 		"lemano_ansible_revert.md": {"# lemano ansible revert"},

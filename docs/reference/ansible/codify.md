@@ -1,11 +1,11 @@
 # lemano ansible codify
 
 Proposes the edits of your roles that keep each server as it is. It runs
-the same check as [`lemano ansible check`](ansible-check.md), with the
+the same check as [`lemano ansible check`](check.md), with the
 same arguments and the same safety scan, then, for each object that is
 drifted, missing or forgotten, shows what changed, who changed it and
 when, the content diff, and where the edit would go. The
-[guide](../guides/keeping-your-roles-true-to-your-servers.md) walks
+[guide](../../guides/ansible/keeping-your-roles-true-to-your-servers.md) walks
 through a first run.
 
 ```text
@@ -15,7 +15,7 @@ lemano ansible codify PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                       [--allow-unsafe-tasks] [--no-refresh] [ansible-playbook flags]
 ```
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_codify.md).
+The flags and examples of the command are also on its [generated page](../cli/lemano_ansible_codify.md).
 
 Use it when the server is right: a fix made by hand during an incident, a
 package installed and kept, a tuned setting. When the role is right, put
@@ -65,7 +65,7 @@ last line says how to put the servers back for them.
 | A missing object, on every checked host | The task is removed, or its item from the task's list of names or its `loop:` |
 | A forgotten package | A task added to the role that already installs packages, else to a new role `packages` added to the first playbook |
 | A forgotten file in `/etc` | A `copy` task, and the file in `files/`, added to the role that manages files in the same folder or the service named after it (an sshd drop-in goes to the role that manages sshd), else to a new role `files` |
-| A forgotten service, account, group, authorized key, sudo rule, cron entry, kernel setting, mount or firewall rule | The tasks [`lemano ansible export`](ansible-export.md) writes for it, with their values written into the tasks, added to the role that already manages that kind of object (a service's to the role that manages the service), else to a new role named as the export names it; handlers and files come with them. ufw is enabled by a task only when every ufw rule and default policy of the host is in your roles |
+| A forgotten service, account, group, authorized key, sudo rule, cron entry, kernel setting, mount or firewall rule | The tasks [`lemano ansible export`](export.md) writes for it, with their values written into the tasks, added to the role that already manages that kind of object (a service's to the role that manages the service), else to a new role named as the export names it; handlers and files come with them. ufw is enabled by a task only when every ufw rule and default policy of the host is in your roles |
 
 A variable is looked for where Ansible would find it, from the highest
 precedence down: the role's `vars/main.yml`, the project's
@@ -154,7 +154,7 @@ standard error. Ansible prints each task's diff, except for tasks marked
 way. Lemano's own output and the patch follow the rules below.
 
 The content rules are those of `lemano diff` (see
-[security model](../security.md)): the content of a file is shown, and written, only when every user on the
+[security model](../../security.md)): the content of a file is shown, and written, only when every user on the
 host can read it, it is not a file of secrets (crontabs, sudoers files,
 `fstab`, authorized keys), it is text and it is stored. The content of a
 drifted file that is not shown is still compared in memory with the

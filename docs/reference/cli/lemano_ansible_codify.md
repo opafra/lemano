@@ -60,7 +60,7 @@ lemano ansible codify site.yml -i hosts.ini --only htop --write
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

@@ -41,7 +41,7 @@ lemano ansible discover -i hosts.ini --vault-password-file .vault-pass
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

@@ -4,7 +4,7 @@ Turns the hosts of an Ansible inventory into targets. Without `--out` it prints
 them; with `--out FILE` it writes them to one generated file. It is a
 command of `lemano-ansible`, the Ansible integration, which is installed
 in the same folder as `lemano` and is run by `lemano ansible`. The
-[guide](../guides/importing-an-ansible-inventory.md) explains it with
+[guide](../../guides/ansible/importing-an-ansible-inventory.md) explains it with
 examples; this page is the reference.
 
 ```text
@@ -12,7 +12,7 @@ lemano ansible import [-i INVENTORY]... [--limit PATTERN] [--from-json FILE]
                              [--out FILE] [--prune] [-o json|yaml]
 ```
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_import.md).
+The flags and examples of the command are also on its [generated page](../cli/lemano_ansible_import.md).
 
 ## Flags
 

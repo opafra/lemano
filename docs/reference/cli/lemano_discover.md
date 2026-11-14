@@ -90,7 +90,7 @@ lemano discover -f targets/ --detailed-exitcode
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

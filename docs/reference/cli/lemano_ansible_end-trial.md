@@ -27,7 +27,7 @@ lemano ansible end-trial -i hosts.ini web1 --keep
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

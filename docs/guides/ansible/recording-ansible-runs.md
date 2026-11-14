@@ -13,7 +13,7 @@ on each server, and what changed since.
 - `lemano` and `lemano-ansible` on the controller (the machine that runs
   `ansible-playbook`), installed side by side.
 - The Ansible collection `lemano.lemano`, installed as the
-  [Install page](../../site/content/install.md#the-ansible-collection) shows.
+  [Install page](../../../site/content/install.md#the-ansible-collection) shows.
 
 Nothing else: no store to create, no target files to write and no first
 `lemano discover`. If Ansible can reach a host over SSH, Lemano reaches it
@@ -27,7 +27,7 @@ The loop, once enabled:
 1. every playbook run records itself;
 2. between runs, a timer runs `lemano ansible discover`, which reads the
    hosts of the same inventory (see
-   [Scheduling](scheduling.md#with-ansible));
+   [Scheduling](../servers/scheduling.md#with-ansible));
 3. to undo a change, `lemano ansible revert`, and `lemano ansible
    end-trial` to end a trial left unfinished.
 
@@ -78,7 +78,7 @@ warning and the end line of the run show its fingerprint, so that you can
 check it against the host. From then
 on, a different key is always refused, even when Ansible itself runs with
 `host_key_checking = False`; `lemano target rekey NAME` pins a new one
-once you have checked it. See [Security model](../security.md#host-keys).
+once you have checked it. See [Security model](../../security.md#host-keys).
 
 ## What a run records
 
@@ -269,7 +269,7 @@ lemano ansible discover -i inventories/prod/hosts.yml
 
 The generation before the run is what the host looked like before it:
 revert the run's changes to it, for the kinds `lemano revert` covers (see
-[revert](../reference/revert.md)), with `lemano ansible revert`, which
+[revert](../../reference/lemano/revert.md)), with `lemano ansible revert`, which
 reaches the host through the same inventory and is otherwise exactly
 `lemano revert`:
 
@@ -287,7 +287,7 @@ The passes around a run never run the package manager's full check of
 every package file (`dpkg --verify`, `rpm -Va`), which takes from seconds
 to minutes: they check only the package files whose size, times, inode,
 mode or owner changed since the previous pass (see the File kind's
-[package files](../../kinds/file/README.md#package-files)). The full
+[package files](../../../kinds/file/README.md#package-files)). The full
 check runs on the passes of `lemano discover` or `lemano ansible
 discover` when it is due, once a day by default.
 
@@ -305,7 +305,7 @@ playbook started on the same host meanwhile waits for it (the `timeout`
 option bounds the wait). A CI job that ends at once may stop it; the next
 `lemano discover` then runs it. If you only record runs and never run
 `lemano discover`, later full checks do not run: schedule `lemano
-discover` (see [Scheduling](scheduling.md)) to have them.
+discover` (see [Scheduling](../servers/scheduling.md)) to have them.
 
 ## AWX and Ansible Automation Platform
 
@@ -318,4 +318,4 @@ outlives the job.
 ## Reference
 
 The exchange between the plugin and `lemano-ansible` is described in
-[lemano ansible record](../reference/ansible-record.md).
+[lemano ansible record](../../reference/ansible/record.md).

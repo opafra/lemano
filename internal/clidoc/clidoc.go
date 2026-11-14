@@ -22,7 +22,7 @@ const IndexPage = "index.md"
 
 // exitCodesLink is where a page sends the reader for the exit codes,
 // relative to the folder of the pages.
-const exitCodesLink = "../exit-codes.md"
+const exitCodesLink = "../lemano/exit-codes.md"
 
 // Pages returns the page of every visible command under the roots and
 // of the commands below them, by file name, and the index page. A hidden

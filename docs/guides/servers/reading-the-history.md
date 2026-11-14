@@ -47,8 +47,9 @@ SEQ   CREATED                TRIGGER    STATUS     SUMMARY
 ```
 
 Each line is a generation, oldest first. `TRIGGER` says what started the
-pass that wrote it: `discover`, a [run of Ansible](recording-ansible-runs.md),
-or a `revert` or a trial. `STATUS` is `complete`, or `partial` when the
+pass that wrote it: `discover`, a [run of
+Ansible](../ansible/recording-ansible-runs.md), or a `revert` or a trial.
+`STATUS` is `complete`, or `partial` when the
 pass could not read everything. The summary says which facts changed and
 how many objects were added, removed or changed. Only a generation is
 numbered, and its number is what `diff` and `revert` take.
@@ -96,7 +97,7 @@ Package   nginx      Held         -
 declares (`Held`, a package pinned against upgrades). `--kind` keeps one
 kind, and `--flagged` keeps the objects that have a condition or a note,
 which is a short list of what deserves a look. The kinds, their
-identities and their conditions are in the [kinds reference](../reference/kinds.md#conditions).
+identities and their conditions are in the [kinds reference](../../reference/lemano/kinds.md#conditions).
 
 ## What changed between two generations
 
@@ -125,9 +126,9 @@ changed, with each field that differs below it; the facts that changed
 come first, under `Facts:`. Under `Attribution:` come the lines the host
 itself recorded about who made a change, when its logs say. A file's
 content is shown only when it is safe to: see
-[the security model](../security.md#secrets-by-pattern). To compare with a
+[the security model](../../security.md#secrets-by-pattern). To compare with a
 state you have checked rather than with the previous generation, accept a
-[baseline](../reference/cli/lemano_baseline.md) and use
+[baseline](../../reference/cli/lemano_baseline.md) and use
 `lemano diff web-01 --baseline`.
 
 ## For a script
@@ -140,5 +141,5 @@ information as data; see [running Lemano from scripts](scripting.md).
 - [Seeing what changed every day](daily-summary.md): one summary of what
   changed on all your servers
 - [Running on a schedule](scheduling.md)
-- [Reverting](../reference/revert.md): put a file back as a generation
+- [Reverting](../../reference/lemano/revert.md): put a file back as a generation
   recorded it

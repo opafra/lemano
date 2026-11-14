@@ -1,9 +1,9 @@
 # lemano ansible export
 
-Writes a ready-to-run Ansible project into `DIR` from what Lemano last read
-on each host: roles, a playbook, an inventory and a README. The
-[guide](../guides/bringing-servers-under-ansible.md) walks through a first
-export.
+Writes a ready-to-run Ansible project into `DIR` from what Lemano last
+read on each host: roles, a playbook, an inventory and a README. The
+[guide](../../guides/ansible/bringing-servers-under-ansible.md) walks
+through a first export.
 
 ```text
 lemano ansible export --out DIR [-i INVENTORY]... [--limit PATTERN]
@@ -12,14 +12,14 @@ lemano ansible export --out DIR [-i INVENTORY]... [--limit PATTERN]
                       [-o json|yaml]
 ```
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_export.md).
+The flags and examples of the command are also on its [generated page](../cli/lemano_ansible_export.md).
 
 ## Hosts
 
 The hosts are the inventory's, as Ansible reads it (`-i`, repeatable;
 without, Ansible's configured inventory), narrowed by `--limit` as
 `ansible-playbook --limit` takes it. `--vault-id` and `--vault-password-file` (repeatable) decrypt a vaulted inventory; `--vault-password-file` also encrypts the secrets with `--with-secrets`. Each host's latest generation is
-used: read the hosts first with [`lemano ansible discover`](ansible-discover.md).
+used: read the hosts first with [`lemano ansible discover`](discover.md).
 A host with no target is named on standard error and left out (exit 7).
 
 `--out` must name a new or empty folder: nothing is overwritten.
@@ -112,7 +112,7 @@ collections.
 ## What is exported
 
 By default, what matters on each host: the objects
-[`lemano ansible check`](ansible-check.md#what-counts-as-forgotten) would
+[`lemano ansible check`](check.md#what-counts-as-forgotten) would
 list as forgotten if no task managed them, chosen the same way: the
 export reads each host first (as the check does; `--no-refresh` skips
 it), so what came with the system image, files made by package scripts
@@ -216,7 +216,7 @@ content Lemano keeps sealed elsewhere (crontabs, sudo rules, `fstab`,
 authorized keys, `sshd_config`), or one whose name or content looks like
 it holds secrets, however readable it is: a `.env` file, a private key,
 a password or token assigned in a configuration file (see
-[Secrets by pattern](../security.md#secrets-by-pattern)).
+[Secrets by pattern](../../security.md#secrets-by-pattern)).
 
 - **By default**, the task reads the content from a variable that the
   role's defaults define with Ansible's `undef()` and a hint: until you

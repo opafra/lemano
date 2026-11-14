@@ -72,9 +72,9 @@ ask; it shows the fingerprint it pinned.
 ## Where to read more
 
 Full pages (the flags and exit codes above are from them):
-[discover](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-discover.md),
-[revert](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-revert.md),
-[end-trial](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-end-trial.md),
-[import](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-import.md),
+[discover](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/discover.md),
+[revert](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/revert.md),
+[end-trial](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/end-trial.md),
+[import](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/import.md),
 and the guide
-[Importing an Ansible inventory](https://github.com/opafra/lemano/blob/main/docs/guides/importing-an-ansible-inventory.md).
+[Importing an Ansible inventory](https://github.com/opafra/lemano/blob/main/docs/guides/ansible/importing-an-ansible-inventory.md).

@@ -74,7 +74,7 @@ lemano ansible export --out ansible-project -i hosts.ini --with-secrets --vault-
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

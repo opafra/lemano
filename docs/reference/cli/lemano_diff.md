@@ -127,7 +127,7 @@ lemano diff web-07 --baseline 5 -o json
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

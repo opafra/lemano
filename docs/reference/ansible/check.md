@@ -3,8 +3,9 @@
 Compares each host with what a playbook would do to it. Ansible evaluates
 the playbook (variables, templates, conditions, includes, vault) in check
 mode; Lemano compares what each task would do with what it read on the
-host just before. The [guide](../guides/checking-servers-against-your-roles.md)
-walks through a first check.
+host just before. The
+[guide](../../guides/ansible/checking-servers-against-your-roles.md) walks
+through a first check.
 
 ```text
 lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
@@ -12,7 +13,7 @@ lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
                      [--detailed-exitcode] [--all-files] [ansible-playbook flags]
 ```
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_check.md).
+The flags and examples of the command are also on its [generated page](../cli/lemano_ansible_check.md).
 
 The same comparison is printed by a plain `ansible-playbook --check` run
 when the `lemano.lemano.record` callback plugin is enabled (see
@@ -33,10 +34,10 @@ when the `lemano.lemano.record` callback plugin is enabled (see
    as it does for `ansible-playbook`. `-J` (`--ask-vault-pass`) asks for
    the password once, without echo, and gives all of them the same
    password (see
-   [asking for the vault password](ansible-discover.md#asking-for-the-vault-password)).
+   [asking for the vault password](discover.md#asking-for-the-vault-password)).
 2. Takes one pass on each host of the plays, after `--limit`, reached with
    the inventory's own settings, as
-   [`lemano ansible discover`](ansible-discover.md) does. `--no-refresh`
+   [`lemano ansible discover`](discover.md) does. `--no-refresh`
    compares with each host's latest generation instead.
 3. Runs `ansible-playbook --check --diff` with the inventories, the limit
    and every flag it does not know itself (`-e`, `--vault-password-file`,
@@ -73,7 +74,7 @@ only counted, with the reason "this run selected tasks by tag" (or
 `forgotten: not listed, ...` and the JSON carries `selection`.
 
 The `lemano.lemano` collection must be installed, as the
-[Install page](../../site/content/install.md#the-ansible-collection) shows. Results are printed, never stored.
+[Install page](../../../site/content/install.md#the-ansible-collection) shows. Results are printed, never stored.
 
 ## States
 
@@ -269,7 +270,7 @@ state it wants and what a file task sets are kept (`path`, `dest`,
 sysctl task's `value`, and a key's fingerprint, never the key):
 other arguments never leave Ansible. With ansible-core 2.19 or later, the
 plugin also keeps where Ansible says each of those values came from
-(file and line), which [`lemano ansible codify`](ansible-codify.md) uses
+(file and line), which [`lemano ansible codify`](codify.md) uses
 as a hint.
 
 ## Exit codes

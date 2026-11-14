@@ -7,8 +7,8 @@ lemano ansible record end      (a JSON request on standard input)
 
 The two commands the `lemano.lemano.record` callback plugin runs around a
 playbook. They are plumbing: not shown in the help, and not meant to be
-run by hand. The [guide](../guides/recording-ansible-runs.md) explains
-how to record runs; this page describes what the plugin and
+run by hand. The [guide](../../guides/ansible/recording-ansible-runs.md)
+explains how to record runs; this page describes what the plugin and
 `lemano-ansible` exchange, for those who write another plugin or debug
 this one.
 
@@ -27,7 +27,7 @@ manages.
 By default, from the run's own inventory: `lemano-ansible` runs
 `ansible-inventory --list` with the run's sources (`inventories`, read
 against `cwd`), once per command, and maps each host exactly as
-[`lemano ansible import`](ansible-import.md) does: address, port, user,
+[`lemano ansible import`](import.md) does: address, port, user,
 key file, jump hosts, proxy command, and `ansible://` references for the
 passwords the inventory sets, which Ansible answers at connection time.
 Nothing of this is written to the store or to a file of yours: the

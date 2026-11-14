@@ -1,15 +1,16 @@
 # lemano ansible discover
 
-Runs [`lemano discover`](cli/lemano_discover.md) on the hosts of an Ansible
+Runs [`lemano discover`](../cli/lemano_discover.md) on the hosts of an Ansible
 inventory, reached with the inventory's own settings, with no target file
 to keep. It is what a timer runs between playbook runs when the targets
-were made by [recording the runs](../guides/recording-ansible-runs.md).
+were made by [recording the
+runs](../../guides/ansible/recording-ansible-runs.md).
 
 ```text
 lemano ansible discover [-i INVENTORY]... [HOST]... [lemano discover flags]
 ```
 
-The flags and examples of the command are also on its [generated page](cli/lemano_ansible_discover.md).
+The flags and examples of the command are also on its [generated page](../cli/lemano_ansible_discover.md).
 
 ## What it does
 
@@ -19,7 +20,7 @@ The flags and examples of the command are also on its [generated page](cli/leman
    `ANSIBLE_INVENTORY`), exactly as `ansible-playbook` would find it.
 2. Builds a target file for each host in a private temporary folder
    (mode 700, files 600, removed afterwards), with the same mapping as
-   [`lemano ansible import`](ansible-import.md): connection settings and
+   [`lemano ansible import`](import.md): connection settings and
    password references from the inventory; name, labels and discovery
    settings from the host's Lemano target when it has one. A host with no
    target gets one.
@@ -30,7 +31,7 @@ The flags and examples of the command are also on its [generated page](cli/leman
    host's administrator, then give `--accept-new-host-key` to pin it. A
    changed key is always refused. (Recording a playbook run pins on
    first sight instead, since a run cannot stop to ask; see
-   [`record`](ansible-record.md#host-keys).)
+   [`record`](record.md#host-keys).)
 4. Runs `lemano discover -f FOLDER` from the folder of this program, with
    the target names and every other flag you gave. Its output, `-o json`
    and exit codes are this command's.
@@ -83,4 +84,4 @@ $ lemano ansible discover -i inventories/prod/hosts.yml
 ```
 
 A systemd timer or a cron line can run it every hour; see
-[Scheduling](../guides/scheduling.md#with-ansible).
+[Scheduling](../../guides/servers/scheduling.md#with-ansible).

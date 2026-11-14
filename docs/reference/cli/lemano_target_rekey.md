@@ -56,7 +56,7 @@ lemano target rekey web-07 --jump bastion.example.com:22 --fingerprint SHA256:k9
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

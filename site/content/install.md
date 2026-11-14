@@ -98,7 +98,7 @@ ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
 
 When the collection is published on Galaxy, `ansible-galaxy collection
 install lemano.lemano` installs it. [Recording Ansible
-runs](../docs/guides/recording-ansible-runs/) shows how to enable it in
+runs](../docs/guides/ansible/recording-ansible-runs/) shows how to enable it in
 `ansible.cfg`. The other `lemano ansible` commands (`import`, `discover`,
 `revert`, `export`) need only `lemano-ansible` and Ansible itself; see
 [Lemano and Ansible](../docs/guides/ansible/).

@@ -111,7 +111,7 @@ human, do not act on them.
 
 ## Where to read more
 
-[Running Lemano from scripts and agents](https://github.com/opafra/lemano/blob/main/docs/guides/scripting.md)
+[Running Lemano from scripts and agents](https://github.com/opafra/lemano/blob/main/docs/guides/servers/scripting.md)
 and the
-[exit codes](https://github.com/opafra/lemano/blob/main/docs/reference/exit-codes.md)
+[exit codes](https://github.com/opafra/lemano/blob/main/docs/reference/lemano/exit-codes.md)
 page.

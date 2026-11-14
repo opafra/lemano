@@ -65,9 +65,10 @@ error of the target that failed, or a count when several did. Without
 
 ## Exit codes
 
-See [exit codes](../reference/exit-codes.md). The ones a script most often
-tests: 0 success, 2 a wrong command line, 3 a target unreachable, 4 a host
-identity problem, 5 a lock held, 6 a history that does not verify, 7 a
+See [exit codes](../../reference/lemano/exit-codes.md). The ones a script
+most often tests: 0 success, 2 a wrong command line, 3 a target
+unreachable, 4 a host identity problem, 5 a lock held, 6 a history that
+does not verify, 7 a
 partial result, 8 a change (with `--detailed-exitcode`), 9 an approval
 missing. Treat any code you do not know as a failure.
 
@@ -147,4 +148,4 @@ hint.
 ## Next
 
 - [Using Lemano from a coding agent](agents.md)
-- [Exit codes](../reference/exit-codes.md)
+- [Exit codes](../../reference/lemano/exit-codes.md)

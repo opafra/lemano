@@ -301,7 +301,7 @@ again.
   use. It is not stored, logged, shown in an error or put on a command line,
   and it is not copied into a file by Ansible either: Ansible is started
   with its log file off and no callback loaded or enabled, whatever your
-  `ansible.cfg` says (see the [security model](../security.md#asking-ansible-for-a-password)).
+  `ansible.cfg` says (see the [security model](../../security.md#asking-ansible-for-a-password)).
 - Ansible must be installed where Lemano runs, and the configuration file
   the reference names must still be there. Your vault password has to come
   from a file or the environment, as for the import.
@@ -464,10 +464,10 @@ That is what `ansible_ssh_common_args: '-o ProxyCommand="ssh -W %h:%p -q
 user@gateway"'` makes Ansible do, and what an inventory that you did not
 write can make it do. Read the generated file before you run `discover` on
 it, as you would read a script. See the
-[target file reference](../reference/targets.md).
+[target file reference](../../reference/lemano/targets.md).
 
 ## Next
 
 - [Recording Ansible runs](recording-ansible-runs.md)
-- [`lemano ansible import` reference](../reference/ansible-import.md)
-- [Lemano and Ansible](ansible.md)
+- [`lemano ansible import` reference](../../reference/ansible/import.md)
+- [Lemano and Ansible](index.md)

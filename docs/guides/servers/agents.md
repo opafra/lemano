@@ -7,9 +7,9 @@ commands, the JSON fields, the exit codes and the rules it should follow.
 It is a set of Markdown files that any agent supporting the
 [Agent Skills](https://agentskills.io) format can load. It does not
 install Lemano: install `lemano` first (see the
-[README](../../README.md)).
+[README](../../../README.md)).
 
-The skill is in [`skills/lemano`](../../skills/lemano), under the Apache
+The skill is in [`skills/lemano`](../../../skills/lemano), under the Apache
 License 2.0 so that you can copy it into your own projects.
 
 ## Install the skill
@@ -130,10 +130,10 @@ host key of `lemano ansible discover`, `check`, `codify` and `export`: the
 command is refused with exit 4, the fingerprint is in the error, and
 `--accept-new-host-key` in the hint is yours to give after you have checked
 it. See [running Lemano from scripts and agents](scripting.md), the
-[exit codes](../reference/exit-codes.md) and the
-[`revert` reference](../reference/revert.md).
+[exit codes](../../reference/lemano/exit-codes.md) and the
+[`revert` reference](../../reference/lemano/revert.md).
 
 ## Next
 
 - [Running Lemano from scripts and agents](scripting.md)
-- [Security model](../security.md)
+- [Security model](../../security.md)

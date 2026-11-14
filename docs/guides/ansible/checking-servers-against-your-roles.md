@@ -10,7 +10,7 @@ it read on the host.
 ## Before you start
 
 - `lemano`, `lemano-ansible` and the `lemano.lemano` collection installed
-  on the controller (see [how to install the collection](../../site/content/install.md#the-ansible-collection)).
+  on the controller (see [how to install the collection](../../../site/content/install.md#the-ansible-collection)).
 - A playbook and an inventory that reach the hosts. Nothing else: the
   first check creates the Lemano store and a target for each host, as
   [recording playbook runs](recording-ansible-runs.md) does.
@@ -63,7 +63,7 @@ web1: 212 in sync, 3 drifted, 1 missing, 7 forgotten, 14 not tracked (coverage 8
   rules, cron entries, firewall rules, kernel settings and mounts set in
   `/etc`). Everything else is counted on the `not listed` line, with the
   reason it was left out. The
-  [reference](../reference/ansible-check.md#what-counts-as-forgotten) has
+  [reference](../../reference/ansible/check.md#what-counts-as-forgotten) has
   the rules per kind.
 - **runs that select tasks** (`--tags`, `--skip-tags`, `--start-at-task`)
   list nothing as forgotten: the tasks left out are never shown, so what
@@ -108,6 +108,6 @@ When the server is right and the role should say so, see
 
 ## Next
 
-- [`lemano ansible check` reference](../reference/ansible-check.md)
+- [`lemano ansible check` reference](../../reference/ansible/check.md)
 - [Bringing servers under Ansible](bringing-servers-under-ansible.md)
-- [Lemano and Ansible](ansible.md)
+- [Lemano and Ansible](index.md)

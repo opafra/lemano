@@ -18,7 +18,7 @@ guide it links to has the details.
   prints a comparison after the recap of a run in check mode. Recording,
   `lemano ansible check` and `lemano ansible codify` need it; the other
   commands do not. The
-  [Install page](../../site/content/install.md#the-ansible-collection)
+  [Install page](../../../site/content/install.md#the-ansible-collection)
   says how to build and install it and which ansible-core versions it
   asks for. Then enable it in `ansible.cfg`:
 
@@ -38,7 +38,7 @@ In the order you are likely to meet them:
 |---|---|---|
 | Turn the hosts of an inventory into targets | `lemano ansible import` | [Importing an Ansible inventory](importing-an-ansible-inventory.md) |
 | Record what each playbook run changed | the `record` callback | [Recording Ansible runs](recording-ansible-runs.md) |
-| Read the inventory's hosts between runs, from a timer | `lemano ansible discover` | [Scheduling](scheduling.md#with-ansible) |
+| Read the inventory's hosts between runs, from a timer | `lemano ansible discover` | [Scheduling](../servers/scheduling.md#with-ansible) |
 | See what a playbook would change, and what no role manages | `lemano ansible check` | [Checking servers against your roles](checking-servers-against-your-roles.md) |
 | Make your roles describe a fix made by hand | `lemano ansible codify` | [Keeping your roles true to your servers](keeping-your-roles-true-to-your-servers.md) |
 | Write a server as a new Ansible project | `lemano ansible export` | [Bringing servers under Ansible](bringing-servers-under-ansible.md) |
@@ -76,5 +76,5 @@ full paths there for a timer.
 
 ## See also
 
-- [`lemano ansible` commands](../reference/cli/lemano_ansible.md)
-- [Exit codes](../reference/exit-codes.md)
+- [`lemano ansible` commands](../../reference/cli/lemano_ansible.md)
+- [Exit codes](../../reference/lemano/exit-codes.md)

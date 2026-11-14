@@ -114,7 +114,7 @@ lemano ansible import --from-json inventory.json --out targets/all.yaml --prune
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

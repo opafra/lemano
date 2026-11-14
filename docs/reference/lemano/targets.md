@@ -3,7 +3,7 @@
 A target file declares the servers Lemano discovers: one YAML document per
 target, several per file allowed. `lemano discover -f PATH` reads every
 `.yaml` and `.yml` file under `PATH`, skipping documents of other groups.
-The JSON Schema is [`schemas/target.json`](../../schemas/target.json).
+The JSON Schema is [`schemas/target.json`](../../../schemas/target.json).
 
 ```yaml
 apiVersion: lemano.dev/v1alpha1
@@ -35,7 +35,7 @@ spec:
 | Field | Meaning |
 |---|---|
 | `name` | Unique across all the target files loaded: lowercase letters, digits, `-` and `.`, starting and ending with a letter or a digit, at most 253 characters. |
-| `labels` | Pairs to select targets with (`lemano discover -l env=prod`). A name is letters, digits, `-`, `_` and `.`, starting and ending with a letter or a digit, at most 63 characters; a value is empty or follows the same rule, and values YAML could read as another type (`"1.10"`) are quoted. `os`, `os.version`, `family` and `arch` are set by Lemano from what it discovers and cannot be declared. Names that start with `ansible.lemano.` are written by [`lemano ansible import`](../guides/importing-an-ansible-inventory.md) and only the files it generates may declare them. |
+| `labels` | Pairs to select targets with (`lemano discover -l env=prod`). A name is letters, digits, `-`, `_` and `.`, starting and ending with a letter or a digit, at most 63 characters; a value is empty or follows the same rule, and values YAML could read as another type (`"1.10"`) are quoted. `os`, `os.version`, `family` and `arch` are set by Lemano from what it discovers and cannot be declared. Names that start with `ansible.lemano.` are written by [`lemano ansible import`](../../guides/ansible/importing-an-ansible-inventory.md) and only the files it generates may declare them. |
 
 ## spec.connector
 
@@ -91,7 +91,8 @@ the command fails. The global flags `--password-prompt` and
 `--sudo-password-prompt` do the same for every target whose file names
 no password. `lemano get target` shows only that a password was used and
 the kind of its reference. See [Storing passwords and keys in
-Lemano](../guides/secrets.md) and [Security model](../security.md).
+Lemano](../../guides/servers/secrets.md) and [Security
+model](../../security.md).
 
 ### Settings from your ssh configuration
 
@@ -103,19 +104,19 @@ identity files, the agent socket, `ProxyJump`, `ProxyCommand` and a shorter
 here wins over any jump host or proxy command of the configuration. Host
 keys are always checked against Lemano's own `known_hosts`. The details,
 and the global switch `--ssh-config`, are in
-[Using your SSH config](../guides/ssh-config.md).
+[Using your SSH config](../../guides/servers/ssh-config.md).
 
 ## spec.discovery
 
 | Field | Default | Meaning |
 |---|---|---|
-| `interval` | `1h` | How often a pass is expected, from `1m` to `8760h`; see [Scheduling](../guides/scheduling.md). |
+| `interval` | `1h` | How often a pass is expected, from `1m` to `8760h`; see [Scheduling](../../guides/servers/scheduling.md). |
 | `includePaths` | | Files or directories to read beyond the defaults (all of `/etc`, `/usr/local/etc`, the cron spool and each user's `authorized_keys`). |
 | `excludePaths` | | Files or directories not to read; `*`, `?` and `[...]` match within one path element. |
 | `contentExcludePaths` | | Files or directories read without storing their content: a change still shows, by a keyed hash. |
 | `acceptNotRead` | | Gaps this target accepts, as a list of `reason` and `paths`; see [What a pass does not read](#what-a-pass-does-not-read). |
 | `contentLimit` | `1Mi` | The largest file whose content is stored, at most `50M`. |
-| `packageCheckInterval` | `24h` | How often the package manager's full check of every package file runs, from `1h` to `8760h`; the other passes check only the package files whose metadata changed. See the File kind's [package files](../../kinds/file/README.md#package-files). |
+| `packageCheckInterval` | `24h` | How often the package manager's full check of every package file runs, from `1h` to `8760h`; the other passes check only the package files whose metadata changed. See the File kind's [package files](../../../kinds/file/README.md#package-files). |
 
 ### What a pass does not read
 

@@ -85,6 +85,6 @@ They read a JSON request on standard input. Do not run them by hand.
 
 ## Where to read more
 
-[Recording Ansible runs](https://github.com/opafra/lemano/blob/main/docs/guides/recording-ansible-runs.md)
+[Recording Ansible runs](https://github.com/opafra/lemano/blob/main/docs/guides/ansible/recording-ansible-runs.md)
 and the
-[ansible-record reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-record.md).
+[ansible-record reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/record.md).

@@ -18,7 +18,7 @@ What a pass reads is defined by **kinds** (`Package`, `File`, `Sysctl`,
 ...). A kind is a folder under `kinds/`: a declaration (`kind.yaml`, checked
 against `schemas/kind.json`), a JSON Schema of its fields (`schema.json`)
 and a read step in POSIX `sh` (`read.sh`). The kinds are embedded in the
-binary and checked when the engine starts. [Kinds](../reference/kinds.md)
+binary and checked when the engine starts. [Kinds](../reference/lemano/kinds.md)
 lists the thirteen that exist and what each reads.
 
 A pass runs three scripts on the same connection, and two more when it
@@ -134,7 +134,7 @@ two small protocols that any program can implement.
  (1) the command line: arguments, standard streams and the exit code
      pass through unchanged
  (2) the credential helper protocol: JSON on standard input and output,
-     see docs/reference/credential-helpers.md
+     see docs/reference/lemano/credential-helpers.md
 ```
 
 The rules that keep it so:

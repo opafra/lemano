@@ -76,7 +76,7 @@ ansible-playbook -i ./ansible-web/inventory.yml ./ansible-web/site.yml --check -
 
 To rebuild a server on a new machine, give an inventory that names the new
 machine with the exported host's name, apply the project, and check the
-result with [`lemano ansible check`](../reference/ansible-check.md):
+result with [`lemano ansible check`](../../reference/ansible/check.md):
 everything exported should be in sync.
 
 ```sh
@@ -88,6 +88,6 @@ Each role is tagged `role_NAME`: `--tags role_users` applies one role.
 
 ## Next
 
-- [`lemano ansible export` reference](../reference/ansible-export.md)
+- [`lemano ansible export` reference](../../reference/ansible/export.md)
 - [Checking servers against your roles](checking-servers-against-your-roles.md)
-- [Lemano and Ansible](ansible.md)
+- [Lemano and Ansible](index.md)

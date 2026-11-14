@@ -154,6 +154,6 @@ Values Lemano holds only as keyed hashes are never written. Ansible's own
 
 ## Where to read more
 
-[ansible-codify reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-codify.md)
+[ansible-codify reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/codify.md)
 and the guide
-[Keeping your roles true to your servers](https://github.com/opafra/lemano/blob/main/docs/guides/keeping-your-roles-true-to-your-servers.md).
+[Keeping your roles true to your servers](https://github.com/opafra/lemano/blob/main/docs/guides/ansible/keeping-your-roles-true-to-your-servers.md).

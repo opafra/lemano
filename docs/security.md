@@ -57,7 +57,7 @@ Lemano runs two kinds of local command, both from configuration you
 control:
 
 - **`ssh -G`**, to read your ssh configuration (see
-  [Using your SSH config](guides/ssh-config.md)). It runs with your
+  [Using your SSH config](guides/servers/ssh-config.md)). It runs with your
   environment, standard input from `/dev/null`, no terminal and a 10-second
   limit. A `Match exec` block in your configuration runs its command then,
   as it would for `ssh` itself.
@@ -121,7 +121,7 @@ name one, and the password sudo asks for, by reference
 A password reference `ansible://<host>?config=<file>&inventory=<source>` has
 Lemano ask its credential helper `lemano-ansible` (a program installed
 beside `lemano`; see [credential
-helpers](reference/credential-helpers.md)), which runs `ansible` (the
+helpers](reference/lemano/credential-helpers.md)), which runs `ansible` (the
 `debug` action, which runs on your machine and
 connects to no host) to print the password variables of that one host: both
 the login and the sudo password of a target in one run, before the

@@ -78,7 +78,7 @@ only when the human asks, or after showing the output that calls for them:
 ## First look at a server
 
 A target file names the server (every field is in
-[targets.md](https://github.com/opafra/lemano/blob/main/docs/reference/targets.md)).
+[targets.md](https://github.com/opafra/lemano/blob/main/docs/reference/lemano/targets.md)).
 With a store (`lemano init`) and a target file:
 
 ```sh

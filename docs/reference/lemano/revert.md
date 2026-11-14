@@ -11,7 +11,7 @@ lemano revert NAME --to SEQ [PATH...] [--sysctl KEY]... [--delete-added]
               [--reload NAME]... [-f PATH]
 ```
 
-The flags and examples of the command are also on its [generated page](cli/lemano_revert.md).
+The flags and examples of the command are also on its [generated page](../cli/lemano_revert.md).
 
 ## What is reverted
 
@@ -86,7 +86,7 @@ Any other answer cancels, with exit code 1, and nothing is written.
   9 (`ConfirmationRequired`). Its error holds the command that approves
   the plan shown: yours plus `--expect-plan DIGEST`. A plan with nothing
   to revert needs no approval and exits 0. See
-  [scripting](../guides/scripting.md).
+  [scripting](../../guides/servers/scripting.md).
 
 The lock is held from the fresh pass to the end, so no other Lemano
 command reads or writes the target in between. The revert's generation

@@ -111,6 +111,6 @@ variables include real configuration such as firewall and SSH files, and that
 
 ## Where to read more
 
-[ansible-export reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible-export.md)
+[ansible-export reference](https://github.com/opafra/lemano/blob/main/docs/reference/ansible/export.md)
 (the task each object becomes) and the guide
-[Bringing servers under Ansible](https://github.com/opafra/lemano/blob/main/docs/guides/bringing-servers-under-ansible.md).
+[Bringing servers under Ansible](https://github.com/opafra/lemano/blob/main/docs/guides/ansible/bringing-servers-under-ansible.md).

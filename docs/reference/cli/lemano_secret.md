@@ -43,7 +43,7 @@ lemano secret delete ssh/web-07-sudo
 
 ## Exit codes
 
-See [exit codes](../exit-codes.md).
+See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 

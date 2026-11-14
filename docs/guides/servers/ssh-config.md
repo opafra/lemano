@@ -151,7 +151,7 @@ the pass ends. If it fails, the error gives its exit status and the start
 of what it wrote to standard error, never the command itself.
 
 A command in a proxy chain runs with your rights, like any line of your
-ssh configuration: see [Security model](../security.md).
+ssh configuration: see [Security model](../../security.md).
 
 ## Choosing the configuration file
 
@@ -182,6 +182,6 @@ could reach another host. The error gives ssh's exit status and message.
 
 ## Next
 
-- [Target files](../reference/targets.md)
+- [Target files](../../reference/lemano/targets.md)
 - [Storing passwords and keys](secrets.md)
 - [Seeing what changed every day](daily-summary.md)
