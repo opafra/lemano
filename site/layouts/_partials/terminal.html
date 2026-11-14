@@ -6,6 +6,9 @@ The terminal of the home page (see DESIGN.md). Arguments: title (the
 title bar) and text (a real transcript: lines that start with "$ " are
 commands, the rest is output). Output lines keep Lemano's markers: "~"
 changed, "+" added, "-" removed; "#" lines are comments.
+
+Each command has a copy button, an icon at the right edge of its line,
+away from the text so that it never reads as output.
 */ -}}
 <figure class="lm-term">
   <figcaption class="lm-term-bar">{{ .title }}</figcaption>
@@ -15,7 +18,7 @@ changed, "+" added, "-" removed; "#" lines are comments.
     {{- $t := strings.TrimLeft " " $line -}}
     {{- if hasPrefix $line "$ " -}}
       {{- $cmd := strings.TrimPrefix "$ " $line -}}
-      <span class="lm-cmd"><span class="lm-prompt" aria-hidden="true">$ </span>{{ $cmd }}<button type="button" class="lm-copy" data-copy="{{ $cmd }}" aria-label="Copy the command">copy</button></span>
+      <span class="lm-cmd"><span class="lm-prompt" aria-hidden="true">$ </span>{{ $cmd }}</span><button type="button" class="lm-copy" data-copy="{{ $cmd }}" aria-label="Copy the command: {{ $cmd }}" title="Copy the command"><svg class="lm-copy-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="5.5" y="5.5" width="8" height="8" rx="1" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M3.5 10.5h-1v-8h8v1" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span class="lm-copy-done">copied</span></button>
     {{- else if hasPrefix $t "#" -}}
       <span class="lm-dim">{{ $line }}</span>
     {{- else if or (hasPrefix $t "+++") (hasPrefix $t "---") (hasPrefix $t "@@") (eq $t "...") -}}
