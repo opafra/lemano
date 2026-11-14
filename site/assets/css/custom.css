@@ -220,6 +220,31 @@ body { font-feature-settings: "kern"; }
 .hextra-search-trigger-kbd, .hextra-search-input-kbd { font-size: 0.85rem !important; }
 .hextra-theme-toggle span, #backToTop { font-size: 0.85rem !important; }
 
+/* Documentation type: one scale, so that a section heading never comes
+   close to the page title: title 2.25rem, sections 1.6rem, subsections
+   1.25rem. Running text keeps a line length that reads (about 80
+   characters), with air between paragraphs; code blocks and tables keep
+   the full width. */
+.content h1 { font-size: 2.25rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
+.content h2 { margin-top: 2.75rem; padding-bottom: 0.45rem; font-size: 1.6rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; }
+.content h3 { margin-top: 2.1rem; font-size: 1.25rem; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; }
+.content h4 { margin-top: 1.75rem; font-size: 1.05rem; font-weight: 600; line-height: 1.4; letter-spacing: 0; }
+.content > :where(p, ul, ol, dl, blockquote) { max-width: 46rem; }
+.content :where(p, li) { line-height: 1.7; }
+.content > p { margin-top: 1.1rem; }
+.content > h1 + p, .content > div:first-child + p { margin-top: 1.25rem; }
+/* Inline code sits in the line without pushing the lines apart. */
+.content :where(:not(pre) > code) { padding: 0.1em 0.3em; line-height: 1; }
+@media (max-width: 767px) {
+  .content h1 { font-size: 1.85rem; }
+  .content h2 { margin-top: 2.25rem; font-size: 1.35rem; }
+  .content h3 { font-size: 1.15rem; }
+  /* "Copy page" as its icon on a phone, beside the title, not on a
+     row of its own before the text. */
+  .content > div:first-child:has(> h1) { flex-direction: row; align-items: flex-start; justify-content: space-between; }
+  .hextra-page-context-menu-copy > span { display: none; }
+}
+
 /* A page outside the documentation (the security policy) keeps the
    documentation's title: left, in ink, on the same scale. */
 #content > h1.hx\:text-center { margin-top: 0.5rem; text-align: left; color: var(--lm-ink); font-size: 2.25rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
