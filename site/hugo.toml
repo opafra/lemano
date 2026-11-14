@@ -101,8 +101,9 @@ enableGitInfo = false
     weight = 6
     [menus.main.params]
       type = "search"
-  # The light and dark switch, as an icon beside the search; the page
-  # opens light whatever the system's setting.
+  # The light and dark switch, as an icon beside the search: the only
+  # one (params.theme.displayToggle below turns off the sidebar's). The
+  # page opens light whatever the system's setting.
   [[menus.main]]
     name = "Theme"
     weight = 7
@@ -137,7 +138,9 @@ enableGitInfo = false
 
   [params.theme]
     default = "light"
-    displayToggle = true
+    # The switch is in the navigation (menus.main above), not again at
+    # the foot of the sidebar.
+    displayToggle = false
 
   # Search runs in the browser on an index built with the site. Its
   # library is served from assets/lib/flexsearch/, never from another
