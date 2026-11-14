@@ -177,7 +177,7 @@
   background: var(--lm-term-dim);
   box-shadow: 13px 0 0 var(--lm-term-dim), 26px 0 0 var(--lm-yellow);
 }
-.lm-term-body { margin: 0; padding: 1.15rem 1.3rem 1.3rem; overflow-x: auto; white-space: pre; font-size: 0.9rem; line-height: 1.65; background: transparent; }
+.lm-term-body { margin: 0; padding: 1.15rem 1.3rem 1.3rem; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.9rem; line-height: 1.65; background: transparent; }
 .lm-term-body code { font-size: inherit; background: none; padding: 0; color: inherit; border: 0; }
 .lm-cmd { color: #ffffff; font-weight: 600; }
 .lm-prompt { color: var(--lm-yellow); user-select: none; }
