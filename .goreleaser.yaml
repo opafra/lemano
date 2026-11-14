@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Builds and publishes a release when a version tag is pushed
+# (.github/workflows/release.yml). Pull requests run it as a snapshot, so a
+# broken file fails before a tag does.
+version: 2
+
+project_name: lemano
+
+# Two programs ship together: lemano finds lemano-ansible in its own folder.
+# Both are static and carry the version, with a leading v, through a linker
+# flag.
+builds:
+  - id: lemano
+    main: ./cmd/lemano
+    binary: lemano
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version=v{{ .Version }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+  - id: lemano-ansible
+    main: ./cmd/lemano-ansible
+    binary: lemano-ansible
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version=v{{ .Version }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+# One archive per platform, holding both programs.
+archives:
+  - id: lemano
+    formats: [tar.gz]
+    name_template: "lemano_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# The checksum file is signed without a key: the signature names the
+# release workflow that made it.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --yes
+      - --bundle=${signature}
+      - ${artifact}
+    output: true
+
+# One SBOM per archive, written by syft.
+sboms:
+  - artifacts: archive
+
+# A draft is published by hand after its files are checked; a tag with a
+# suffix such as -rc.1 is marked a pre-release.
+release:
+  github:
+    owner: opafra
+    name: lemano
+  draft: true
+  prerelease: auto
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - '^(docs|test|ci|chore|build)(\(.+\))?!?:'
+  groups:
+    - title: Features
+      regexp: '^feat(\(.+\))?!?:'
+      order: 0
+    - title: Fixes
+      regexp: '^fix(\(.+\))?!?:'
+      order: 1
+    - title: Others
+      order: 999
+
+# brews, not homebrew_casks: a cask is quarantined on macOS, and the
+# binaries are not notarized.
+brews:
+  - name: lemano
+    repository:
+      owner: opafra
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Formula
+    homepage: https://github.com/opafra/lemano
+    description: Keeps a verifiable history of your Linux servers, read over SSH
+    license: AGPL-3.0-only
+    # A pre-release does not reach the tap.
+    skip_upload: auto
+    install: |
+      bin.install "lemano"
+      bin.install "lemano-ansible"
+    test: |
+      assert_match version.to_s, shell_output("#{bin}/lemano version")
