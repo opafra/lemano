@@ -20,9 +20,20 @@ enableGitInfo = false
   # The documentation lives in ../docs, where it is read on GitHub too.
   # It is mounted, never copied: content/docs/_content.gotmpl turns each
   # file into a page.
+  # Install and Community are documentation pages: they sit in the docs
+  # section, with its sidebar, breadcrumb and type, while their files
+  # stay in content/ and their addresses stay /install/ and /community/
+  # (set in their front matter).
   [[module.mounts]]
     source = "content"
     target = "content"
+    files = ["! install.md", "! community.md"]
+  [[module.mounts]]
+    source = "content/install.md"
+    target = "content/docs/install.md"
+  [[module.mounts]]
+    source = "content/community.md"
+    target = "content/docs/community.md"
   [[module.mounts]]
     source = "layouts"
     target = "layouts"

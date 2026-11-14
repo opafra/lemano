@@ -1,5 +1,7 @@
 ---
 title: Community
+url: /community/
+weight: 50
 outputs: [html, markdown]
 ---
 

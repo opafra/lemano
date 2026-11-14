@@ -74,6 +74,9 @@ body { font-feature-settings: "kern"; }
 .hextra-theme-toggle-options button:hover, .hextra-theme-toggle-options button[aria-checked="true"] { color: var(--lm-ink) !important; background: var(--lm-paper-2) !important; }
 /* The theme marks the section you are in with a heavier weight. */
 .hextra-nav-container nav a.hx\:font-medium { color: var(--lm-ink); text-decoration: underline 2px var(--lm-yellow-deep); text-underline-offset: 6px; }
+/* Install and Community live in the documentation's section, so the
+   theme marks Docs too on them; only the page's own entry is marked. */
+.hextra-nav-container nav:has(a.hx\:font-medium:is([href$="/install"], [href$="/install/"], [href$="/community"], [href$="/community/"])) a.hx\:font-medium:is([href$="/docs"], [href$="/docs/"]) { color: var(--lm-ink-2); font-weight: 400; text-decoration: none; }
 
 /* Focus is always visible: an ink ring with a yellow core. */
 :where(a, button, summary, input, select, textarea):focus-visible {
@@ -216,3 +219,9 @@ body { font-feature-settings: "kern"; }
 .hextra-code-block pre, .hextra-code-block pre code, .hextra-code-block .chroma { font-size: 0.9rem !important; }
 .hextra-search-trigger-kbd, .hextra-search-input-kbd { font-size: 0.85rem !important; }
 .hextra-theme-toggle span, #backToTop { font-size: 0.85rem !important; }
+
+/* A page outside the documentation (the security policy) keeps the
+   documentation's title: left, in ink, on the same scale. */
+#content > h1.hx\:text-center { margin-top: 0.5rem; text-align: left; color: var(--lm-ink); font-size: 2.25rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.025em; }
+#content > h1.hx\:text-center + .hx\:mb-16 { margin-bottom: 1.25rem; }
+@media (max-width: 767px) { #content > h1.hx\:text-center { font-size: 1.85rem; } }

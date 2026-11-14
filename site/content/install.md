@@ -1,5 +1,7 @@
 ---
 title: Install
+url: /install/
+weight: 15
 outputs: [html, markdown]
 ---
 
