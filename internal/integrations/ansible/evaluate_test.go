@@ -176,7 +176,8 @@ func TestEvaluateErrors(t *testing.T) {
 		}
 	})
 	t.Run("ansible missing", func(t *testing.T) {
-		fakeAnsible(t, "true")
+		// Hide any Ansible installed on the test machine.
+		t.Setenv("PATH", fakeAnsible(t, "true"))
 		err := Evaluate(context.Background(), Query{}, inv())
 		if err == nil || !strings.Contains(err.Error(), "ansible was not found") {
 			t.Errorf("error = %v", err)

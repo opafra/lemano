@@ -50,6 +50,10 @@ func wrapApp(t *testing.T, limit *string, core *[]string) *app {
 			*core = append([]string(nil), args...)
 			return nil
 		},
+		// Defaults, whatever Ansible the test machine has.
+		ConfiguredVault: func(context.Context, string) ansible.VaultConfig {
+			return ansible.VaultConfig{Identity: "default"}
+		},
 	}}
 }
 

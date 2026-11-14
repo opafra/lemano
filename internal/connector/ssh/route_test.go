@@ -374,7 +374,8 @@ func TestProxyCommandFailure(t *testing.T) {
 	}{
 		{"exits", "sh -c 'printf \"boom\\033[31m\\n\" >&2; exit 3' " + marker, 3, `boom\x1b[31m`, "exited with status 3"},
 		{"exits at once without output", "true " + marker, 0, "", "exited with status 0"},
-		{"not found", "/nonexistent/proxy " + marker, 127, "not found", "exited with status 127"},
+		// The wording depends on the user's shell; every shell names the program.
+		{"not found", "/nonexistent/proxy " + marker, 127, "/nonexistent/proxy", "exited with status 127"},
 		{"unknown token", "nc %x " + marker, -1, "", "%x"},
 	}
 	for _, tt := range tests {

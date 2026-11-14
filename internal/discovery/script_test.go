@@ -174,7 +174,8 @@ func TestScriptSyntax(t *testing.T) {
 // never the raw stream.
 func runScript(t *testing.T, sh string, script []byte) []byte {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	// Longer than the step limit, so a slow step fails on its own.
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, sh, "-s")
 	cmd.Stdin = bytes.NewReader(script)
@@ -194,11 +195,12 @@ func runScript(t *testing.T, sh string, script []byte) []byte {
 // the machine running the tests and builds a document from its output.
 // Facts and kinds that need what the test machine may lack (a machine ID,
 // sshd, systemd, sysctl in a container) may fail, but the stream must be
-// whole and well formed.
+// whole and well formed. The package check is off: it is slow on machines
+// with many packages, and the end-to-end tests cover it.
 func TestScriptSmoke(t *testing.T) {
 	sch := compileSchema(t)
 	set := builtinKinds(t)
-	script, err := InventoryScript(InventoryOptions{PassID: testPass, Helpers: set.Helpers(), Steps: builtinSteps(set)})
+	script, err := InventoryScript(InventoryOptions{PassID: testPass, Helpers: set.Helpers(), Steps: builtinSteps(set), PackageCheck: "off"})
 	if err != nil {
 		t.Fatal(err)
 	}
