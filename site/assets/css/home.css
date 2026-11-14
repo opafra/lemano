@@ -33,8 +33,14 @@
 .lm-hero-shot .lm-term { width: 100%; }
 .lm-hero-shot .lm-term-body { font-size: 0.85rem; line-height: 1.45; padding: 0.9rem 1.25rem 1rem; tab-size: 4; }
 .lm-hero-shot .lm-term-bar { font-size: 0.85rem; padding: 0.6rem 1.1rem; }
+/* A wide screen too short for the hero's whole session (a laptop, or a
+   display scaled up) shows its first commands only; the revert has its
+   own section further down. */
+@media (min-width: 1100px) and (max-height: 899px) {
+  .lm-short-hide { display: none; }
+}
 @media (min-width: 1100px) {
-  .lm-hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3.5rem; align-items: center; }
+  .lm-hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 3.5rem; align-items: start; }
   .lm-hero-shot { margin-top: 0; }
   .lm-hero h1 { font-size: 3.6rem; }
   .lm-lead { font-size: 1.125rem; }
