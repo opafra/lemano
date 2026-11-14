@@ -226,9 +226,15 @@ jobs:
             echo "no test of $SHARD is reached by the change"
             exit 0
           fi
+          # The ssh client needs a passwd entry for the current user, and the
+          # image has none for the runner's uid.
+          passwd="$RUNNER_TEMP/passwd"
+          docker run --rm --entrypoint cat lemano-ansible-runner:ci /etc/passwd >"$passwd"
+          echo "runner:x:$(id -u):$(id -g)::/tmp:/bin/sh" >>"$passwd"
           docker run --rm \
             --network lemano-lab \
             --user "$(id -u):$(id -g)" \
+            --volume "$passwd:/etc/passwd:ro" \
             --volume "$PWD:/src" --workdir /src \
             --volume "$(go env GOMODCACHE):/gomodcache" \
             --env HOME=/tmp --env GOCACHE=/tmp/gocache \
