@@ -17,7 +17,7 @@ read [llms.txt](../llms.txt) for the list.
 - [Getting started](getting-started/)\
   A first server, a first diff, a first revert.
 - [Install](../install/)\
-  Build Lemano from source.
+  Download a release, use Homebrew or Go, or build from source.
 - [Using your SSH config](guides/servers/ssh-config/)\
   Reach servers the way ssh already does.
 

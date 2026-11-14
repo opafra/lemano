@@ -250,6 +250,13 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
   end-to-end shards (see above) that the change reaches; the whole suite runs
   every night and when started by hand. The job named `lab` stands for all of
   them.
+- **CI** also builds a snapshot release with GoReleaser (the job named
+  `release`), so a broken `.goreleaser.yaml` fails a pull request and not a
+  tag.
+- **Collection**: the Ansible collection's unit tests and `ansible-test
+  sanity` on ansible-core 2.20, 2.21 and the development branch. The
+  development branch may fail. It runs only when the collection changes,
+  and every week.
 
 These must pass before a pull request is merged. A separate nightly job boots
 a Debian 12 virtual machine for the reboot tests; it does not run on pull
@@ -258,6 +265,30 @@ vulnerability scan) do nothing while the repository is private, where the
 runner minutes are paid for, and start by themselves once it is public; a run
 started by hand always runs. Workflows run with a read-only token, and every action is pinned to a
 full commit SHA; keep it that way in changes to the workflow files.
+
+## Releasing
+
+For maintainers. A release is made by pushing a version tag; the
+[release workflow](.github/workflows/release.yml) does the rest.
+
+1. Choose a commit on `main` whose CI and Lab runs passed. Tag only that
+   commit.
+2. Tag a release candidate first, with a signed, annotated tag:
+   `git tag -s vX.Y.Z-rc.1 -m "vX.Y.Z-rc.1"`, then `git push origin vX.Y.Z-rc.1`.
+   A tag with a suffix such as `-rc.1` is marked a pre-release and is not
+   sent to the Homebrew tap.
+3. The workflow builds the archives for Linux and macOS, writes
+   `checksums.txt`, signs it, attests the archives and creates a **draft**
+   release with notes made from the commit messages. Install from the draft
+   and verify it as the README describes.
+4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
+   the same commit and publish its draft; the workflow also updates the
+   formula in `opafra/homebrew-tap`.
+
+The workflow reads the tap's token from the repository secret
+`HOMEBREW_TAP_TOKEN`, a token with write access to the contents of
+`opafra/homebrew-tap` only. A published release and its tag are never
+changed: a fix is a new version.
 
 ## Dependencies
 

@@ -5,20 +5,72 @@ weight: 15
 outputs: [html, markdown]
 ---
 
-Lemano has no release yet, so there are no binaries or packages to
-download: build it from source, as below. Release binaries will be listed
-on this page with the first release.
+Lemano has no release yet. The first one will be installed as described
+below; until then, build it from source.
 
 ## Before you start
 
-You need, on the machine you will run Lemano from:
-
-- Go 1.27.4 or later;
-- Git;
-- `make`.
+You need a Linux or macOS machine to run Lemano from, on amd64 or arm64.
+To build from source you also need Go 1.27.4 or later, Git and `make`.
 
 Nothing is installed on the servers Lemano reads, but each needs a login
 for it: see [what the servers need](#what-the-servers-need).
+
+## Download a release
+
+Download the archive for your platform from the
+[releases page](https://github.com/opafra/lemano/releases). It holds
+`lemano` and `lemano-ansible`, the Ansible integration, which `lemano
+ansible` runs and which must stay in the same folder as `lemano`.
+
+Verify the download before you run it. The checksum file is signed by the
+release workflow, and GitHub attests the archives:
+
+```sh
+# The checksum file was signed by this repository's release workflow.
+cosign verify-blob \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/opafra/lemano/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  checksums.txt
+
+# The archive you downloaded matches the signed checksums.
+sha256sum --check --ignore-missing checksums.txt
+
+# The archive was built from this repository by GitHub Actions.
+gh attestation verify lemano_VERSION_linux_amd64.tar.gz --owner opafra
+```
+
+Then put both programs in the same folder on your `PATH`:
+
+```sh
+tar -xzf lemano_VERSION_linux_amd64.tar.gz lemano lemano-ansible
+sudo install -m 0755 lemano lemano-ansible /usr/local/bin/
+```
+
+The macOS binaries are not signed or notarized. A file fetched with `curl`
+or `brew` runs as it is; one downloaded in a browser may need
+`xattr -d com.apple.quarantine lemano lemano-ansible`.
+
+## Homebrew
+
+On macOS and Linux:
+
+```sh
+brew install opafra/tap/lemano
+```
+
+The formula installs both programs.
+
+## With Go
+
+With Go 1.27.4 or later, `go install` puts both programs in `$GOBIN`
+(`~/go/bin` by default). Name both: installing `lemano` alone leaves out
+`lemano-ansible`.
+
+```sh
+go install github.com/opafra/lemano/cmd/lemano@latest github.com/opafra/lemano/cmd/lemano-ansible@latest
+```
 
 ## Build from source
 
@@ -34,22 +86,24 @@ make build
 - `bin/lemano-ansible`, the Ansible integration, which `lemano ansible`
   runs. Keep it in the same folder as `lemano`.
 
-## Check the build
+## Check the installation
 
 ```console
-$ bin/lemano version
+$ lemano version
 lemano dev
 ...
 ```
 
-The first line names the version, `dev` for a build from source; the
+The first line names the version: a release prints its own, such as
+`v0.1.0`, and a build from source prints `dev`. The
 lines after it give the versions of the wire format, the identity script,
 the store schema and the generation format, and the Go version it was
 built with.
 
-Run `bin/lemano --help` for the list of commands.
+Run `lemano --help` for the list of commands. After a build from source,
+run `bin/lemano` from the repository folder instead.
 
-## Put it on your PATH
+## Put a build on your PATH
 
 Copy both binaries to the same folder on your `PATH`, or run them from
 `bin/`. The scheduling examples in the documentation use
@@ -87,8 +141,8 @@ line is safe to give, and what a sudo password changes;
 Only if you use Ansible and want every playbook run recorded, or want to
 check servers against your playbooks: the `lemano.lemano` collection
 holds the `record` callback that `lemano ansible check` and
-`lemano ansible codify` rely on. It asks for ansible-core 2.16 or later
-and is tested with 2.21. Build and install it from the repository
+`lemano ansible codify` rely on. It asks for ansible-core 2.20 or later
+and is tested with 2.20 and 2.21. Build and install it from the repository
 folder:
 
 ```sh

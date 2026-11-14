@@ -40,6 +40,58 @@ is in sync, drifted, missing or managed by none of them), proposes edits
 to your roles for changes made by hand, and exports a server as a new
 Ansible project. See [Lemano and Ansible](docs/guides/ansible/index.md).
 
+## Install
+
+Download the archive for your platform (Linux or macOS, amd64 or arm64)
+from the [releases page](https://github.com/opafra/lemano/releases). It
+holds `lemano` and `lemano-ansible`, the Ansible integration, which must
+stay in the same folder.
+
+Verify the download before you run it. The checksum file is signed by the
+release workflow, and the archives are attested by GitHub:
+
+```sh
+# The checksum file was signed by this repository's release workflow.
+cosign verify-blob \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/opafra/lemano/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  checksums.txt
+
+# The archive you downloaded matches the signed checksums.
+sha256sum --check --ignore-missing checksums.txt
+
+# The archive was built from this repository by GitHub Actions.
+gh attestation verify lemano_VERSION_linux_amd64.tar.gz --owner opafra
+```
+
+Then install both programs together:
+
+```sh
+tar -xzf lemano_VERSION_linux_amd64.tar.gz lemano lemano-ansible
+sudo install -m 0755 lemano lemano-ansible /usr/local/bin/
+```
+
+With Homebrew (macOS and Linux):
+
+```sh
+brew install opafra/tap/lemano
+```
+
+With Go 1.27.4 or later, `go install` puts both programs in `$GOBIN`
+(`~/go/bin` by default). Name both: the second is the one that
+`lemano ansible` runs.
+
+```sh
+go install github.com/opafra/lemano/cmd/lemano@latest github.com/opafra/lemano/cmd/lemano-ansible@latest
+```
+
+The macOS binaries are not signed or notarized. A file fetched with `curl`
+or `brew` runs as it is; one downloaded in a browser may need
+`xattr -d com.apple.quarantine lemano lemano-ansible`.
+
+To build from source, see [Quick start](#quick-start).
+
 ## Quick start
 
 Two words are used throughout. A *pass* is one read of a server. When a
@@ -47,7 +99,7 @@ pass finds that something changed, Lemano records a new numbered
 *generation*. An *object* is one thing a pass reads: a file, a package, a
 service, a user.
 
-Build from source with Go 1.27.4 or later:
+Build from source with Go 1.27.4 or later, or [install a release](#install):
 
 ```sh
 git clone https://github.com/opafra/lemano.git
