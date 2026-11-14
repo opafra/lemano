@@ -13,19 +13,23 @@ make deps        # download modules (needs network)
 make build       # static binaries in bin/ (lemano and lemano-ansible)
 make test        # unit tests with the race detector
 make lint        # golangci-lint with .golangci.yml
-make check       # every check, including fmt-check, tidy-check, verify, vuln, headers
+make check       # every check, including fmt-check, tidy-check, verify, vuln, headers, docs-check
+make docs        # rewrite docs/reference/cli/ after changing a command or its help
 make shellcheck  # every .sh file, as POSIX sh (needs shellcheck)
+make test-collection         # unit tests of the Ansible collection (needs python3 and ansible-core)
+make test-collection-docker  # the same tests in a container (needs Docker)
 make lab-up      # start the Docker test lab and write lab/.state/ (needs Docker)
 make test-integration   # integration tests against the running lab
 make test-e2e           # fast end-to-end tests of the lemano binary against the running lab (-short)
 make test-e2e-full      # every end-to-end test, the slow hand-change scenarios too
-make test-e2e-changed   # the end-to-end tests the changes since BASE (default main) reach
+make test-e2e-select    # print the end-to-end tests the changes since BASE (default main) reach
+make test-e2e-changed   # run those tests
 make lab-down    # stop the lab
 ```
 
 They need Go at the version in `go.mod`, a C compiler for the race
-detector and golangci-lint v2. A change is ready when
-`make check` passes.
+detector and golangci-lint at the version in the Makefile
+(`GOLANGCI_LINT_VERSION`). A change is ready when `make check` passes.
 
 ## Commits and pull requests
 
@@ -102,6 +106,9 @@ with an SPDX header:
 // SPDX-License-Identifier: AGPL-3.0-only
 ```
 
-Files under `schemas/`, `kinds/` and `skills/` use `Apache-2.0` instead. Documentation and test
-data carry no header; the `LICENSE` file of their directory applies.
+Files under `schemas/`, `kinds/` and `skills/` use `Apache-2.0` instead;
+files under `integrations/ansible/` and
+`internal/integrations/ansible/scan.py` use `GPL-3.0-or-later`.
+Documentation and test data carry no header; the licence file of their
+directory applies.
 `make headers` checks this.
