@@ -1,16 +1,20 @@
 # SPDX-FileCopyrightText: The Lemano Authors
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# New releases are proposed only after a 7-day cooldown. Security updates
+# Version updates are grouped per ecosystem, monthly, after a 7-day
+# cooldown: each pull request runs the full test suite. Security updates
 # are not delayed.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
+    groups:
+      go:
+        patterns: ["*"]
     commit-message:
       prefix: build
       include: scope
@@ -18,9 +22,12 @@ updates:
   - package-ecosystem: gomod
     directory: /site
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
+    groups:
+      site:
+        patterns: ["*"]
     commit-message:
       prefix: build
       include: scope
@@ -28,9 +35,12 @@ updates:
   - package-ecosystem: pip
     directory: /lab/images/ansible-runner
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
+    groups:
+      ansible-runner:
+        patterns: ["*"]
     commit-message:
       prefix: build
       include: scope
@@ -38,9 +48,12 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
     commit-message:
       prefix: ci
       include: scope
@@ -49,9 +62,12 @@ updates:
     directories:
       - /lab/**
     schedule:
-      interval: weekly
+      interval: monthly
     cooldown:
       default-days: 7
+    groups:
+      lab-images:
+        patterns: ["*"]
     commit-message:
       prefix: build
       include: scope
