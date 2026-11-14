@@ -14,13 +14,15 @@ import (
 	// embedded copy is used only when the system has none.
 	_ "time/tzdata"
 
+	"github.com/opafra/lemano/internal/buildinfo"
 	"github.com/opafra/lemano/internal/cli"
 )
 
 // version is the release version, set at build time with
-// -ldflags "-X main.version=v0.1.0".
+// -ldflags "-X main.version=v0.1.0". A build by go install leaves it as it
+// is and the module's version is reported instead.
 var version = "dev"
 
 func main() {
-	os.Exit(cli.Main(version))
+	os.Exit(cli.Main(buildinfo.Version(version)))
 }

@@ -10,13 +10,15 @@ package main
 import (
 	"os"
 
+	"github.com/opafra/lemano/internal/buildinfo"
 	"github.com/opafra/lemano/internal/integrations/ansible/command"
 )
 
 // version is the release version, set at build time with
-// -ldflags "-X main.version=v0.1.0".
+// -ldflags "-X main.version=v0.1.0". A build by go install leaves it as it
+// is and the module's version is reported instead.
 var version = "dev"
 
 func main() {
-	os.Exit(command.Main(version))
+	os.Exit(command.Main(buildinfo.Version(version)))
 }
