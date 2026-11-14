@@ -87,6 +87,15 @@ const labKeyPlaceholder = "<lab key>"
 // its identity or status in place, and return false to leave the object
 // out.
 var kindNormalisers = map[string]func(o *fixtureObject, labKey string) bool{
+	// Install time and version depend on when the image was built.
+	"Package": func(o *fixtureObject, _ string) bool {
+		for _, field := range []string{"firstInstalled", "version"} {
+			if _, ok := o.Status[field]; ok {
+				o.Status[field] = placeholder
+			}
+		}
+		return true
+	},
 	"Sysctl": func(o *fixtureObject, _ string) bool {
 		delete(o.Status, "live")
 		_, persisted := o.Status["persisted"]

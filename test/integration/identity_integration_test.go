@@ -56,8 +56,8 @@ func TestIdentityPass(t *testing.T) {
 		if p, ok := platforms[h.name]; ok && p.user != "root" {
 			// Without root, sshd -T cannot run; every other fact is read.
 			want := []discovery.Error{
-				{Kind: "fact", Scope: discovery.FactSSHPermitRootLogin, Message: "permission denied"},
-				{Kind: "fact", Scope: discovery.FactSSHEffective, Message: "permission denied"},
+				{Kind: "fact", Scope: discovery.FactSSHPermitRootLogin, Message: "permission denied", Reason: discovery.ReasonPermissionDenied},
+				{Kind: "fact", Scope: discovery.FactSSHEffective, Message: "permission denied", Reason: discovery.ReasonPermissionDenied},
 			}
 			if !slices.Equal(doc.Errors, want) {
 				t.Errorf("errors = %+v, want only %+v", doc.Errors, want)
