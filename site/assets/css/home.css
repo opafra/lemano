@@ -346,7 +346,14 @@
 .dark .lm-btn-primary { border-color: var(--lm-yellow); }
 .dark .lm-btn-secondary { border-color: rgba(242, 241, 235, 0.6); }
 .dark .lm-gen-new .lm-gen-seq { border-color: var(--lm-yellow); }
-.dark .lm-band { background: #050505; border-top: 1px solid var(--lm-line); border-bottom: 1px solid var(--lm-line); }
+/* In the dark theme the bands keep their rhythm: the tinted ones a step
+   lighter than the page, the check band a lighter surface again, its
+   table and terminals darker than the band. */
+.dark .lm-section-tint, .dark .lm-install { background: #1b1b18; }
+.dark .lm-section-tint .lm-split-text code, .dark .lm-install .lm-defs code, .dark .lm-install .lm-head code { background: #0e0e0d; }
+.dark .lm-band { background: #272723; border-top: 1px solid var(--lm-line); border-bottom: 1px solid var(--lm-line); }
+.dark .lm-band .lm-check, .dark .lm-band .lm-term { background: #121211; }
+.dark .lm-band .lm-split-text code { background: #121211; }
 
 @media (max-width: 1100px) {
   .lm-hero h1 { font-size: 3.2rem; }
