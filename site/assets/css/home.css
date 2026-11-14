@@ -113,10 +113,15 @@
 /* The divider: the strip again, small, one generation longer each time. */
 .lm-rule { display: flex; align-items: center; gap: 0; margin: 0 0 2.25rem; }
 .lm-rule::after { content: ""; flex: 1; border-top: 1px solid var(--lm-line); margin-left: 0.5rem; }
-.lm-rule-gen { width: 0.75rem; height: 0.75rem; border: 1.5px solid var(--lm-ink); background: var(--lm-card); }
-.lm-rule-gen + .lm-rule-gen { margin-left: 1.25rem; position: relative; }
-.lm-rule-gen + .lm-rule-gen::before { content: ""; position: absolute; top: 50%; right: 100%; width: 1.25rem; border-top: 1.5px solid var(--lm-ink); margin-top: -0.75px; margin-right: 1.5px; }
-.lm-rule-new { background: var(--lm-yellow); }
+.lm-rule-gen {
+  display: inline-flex; justify-content: center; align-items: center;
+  width: 1.6rem; height: 1.6rem;
+  border: 1.5px solid var(--lm-ink); background: var(--lm-card); color: var(--lm-ink);
+  font-family: var(--hx-font-mono); font-size: 0.85rem; font-weight: 600; line-height: 1;
+}
+.lm-rule-gen + .lm-rule-gen { margin-left: 1.5rem; position: relative; }
+.lm-rule-gen + .lm-rule-gen::before { content: ""; position: absolute; top: 50%; right: 100%; width: 1.5rem; border-top: 1.5px solid var(--lm-ink); margin-top: -0.75px; margin-right: 1.5px; }
+.lm-rule-new { background: var(--lm-yellow); border-color: #141412; color: #141412; }
 
 /* Sections */
 .lm-section { padding: 3.5rem 0; }
@@ -144,9 +149,9 @@
 .lm-band .lm-more { color: #f2f1eb; text-decoration-color: var(--lm-yellow); }
 .lm-band .lm-more:hover { color: #141412; }
 .lm-band .lm-rule::after { border-color: rgba(255, 255, 255, 0.16); }
-.lm-band .lm-rule-gen { border-color: #f2f1eb; background: #141412; }
+.lm-band .lm-rule-gen { border-color: #f2f1eb; background: transparent; color: #f2f1eb; }
 .lm-band .lm-rule-gen + .lm-rule-gen::before { border-color: #f2f1eb; }
-.lm-band .lm-rule-new { background: var(--lm-yellow); }
+.lm-band .lm-rule-new { background: var(--lm-yellow); border-color: var(--lm-yellow); color: #141412; }
 .lm-band .lm-term { background: #1d1d1a; }
 
 /* Install */
