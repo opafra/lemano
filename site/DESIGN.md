@@ -8,7 +8,9 @@ any warning and on a link to a docs page that does not exist.
 ## Where things are
 
 - `content/`: the install, community and blog pages, and the front page's
-  content. The documentation pages are not here: `content/docs/_content.gotmpl`
+  content. Install and community are mounted into the documentation
+  section (`hugo.toml`), so they get its sidebar and frame while keeping
+  their addresses (`/install/`, `/community/`). The documentation pages are not here: `content/docs/_content.gotmpl`
   reads the Markdown files under `docs/` at build time (they carry no front
   matter, so GitHub shows them as written), and the order and shorter
   sidebar names of the groups are in that file. `docs/getting-started/` is
@@ -19,11 +21,16 @@ any warning and on a link to a docs page that does not exist.
 - `layouts/_partials/`: the terminal, the generation strip (`generations.html`),
   the diagram of how a pass works (`how-it-works.html`, inline SVG, drawn
   across and down so its text keeps its size), the mark and the footer.
+  The terminal's `phoneCommands` keeps only its first commands on a phone.
+  `head.html` is the theme's page head with the home page's title changed:
+  keep it in step with the theme's file when the theme is updated.
 - `content/docs/_index.md` is plain Markdown: a heading per group and a list
   of a link and one line each. `assets/css/docs-home.css` shows the lists
   as cards on that page only.
 - `layouts/_partials/repo-link.html` checks every link from a docs page to
-  another docs page and fails the build on a broken one.
+  another docs page and fails the build on a broken one. It also turns a
+  link to the README's quick start, to `SECURITY.md`, or to the install and
+  community pages' files into the site's page for it.
 - `hugo.toml`: the site's settings, including the output formats of the
   home page (`/llms.txt`).
 

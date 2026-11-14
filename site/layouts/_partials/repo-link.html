@@ -8,6 +8,10 @@ dest (the link), markdown (true for the Markdown version of a page).
 - a Markdown file under docs/ becomes its page's address (absolute in the
   Markdown version), and the build fails if no page has it;
 - SECURITY.md becomes the security page;
+- README.md#quick-start becomes the getting-started page, which is that
+  section of the README;
+- site/content/install.md and site/content/community.md become their
+  pages;
 - any other file of the repository becomes its address on GitHub.
 Absolute links, anchors and links of pages that are not repository files
 are returned as written.
@@ -33,6 +37,15 @@ are returned as written.
     {{- end -}}
   {{- else if eq $target "SECURITY.md" -}}
     {{- $page = site.GetPage "/security" -}}
+  {{- else if and (eq $target "README.md") (eq $u.Fragment "quick-start") -}}
+    {{- $page = site.GetPage "/docs/getting-started" -}}
+    {{- $fragment = "" -}}
+  {{- else if in (slice "site/content/install.md" "site/content/community.md") $target -}}
+    {{- $name := strings.TrimSuffix ".md" (path.Base $target) -}}
+    {{- $page = or (site.GetPage (printf "/docs/%s" $name)) (site.GetPage (printf "/%s" $name)) -}}
+    {{- if not $page -}}
+      {{- errorf "%s: broken link %q: no page has %s" $source $dest $target -}}
+    {{- end -}}
   {{- end -}}
   {{- if $page -}}
     {{- if $md -}}
