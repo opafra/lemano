@@ -6,10 +6,11 @@ The landing page; see DESIGN.md. Every statement is true of the code on
 main. Every output on the page is either copied from the
 documentation (the README's quick start, the guides to scheduling, to the
 daily summary and to recording Ansible runs, the kinds reference, the
-ansible check reference) or, for the hero's session, the summary file and
-the revert's plan, written line by line in the formats the command-line
-tool prints (internal/cli: summary, diff, revert), with nothing it would
-not print. Attribution names the login
+ansible check reference) or, for the hero's session, the summary file,
+the revert's plan and the Ansible commands, written line by line in the
+formats the command-line tools print (internal/cli: summary, diff,
+revert; internal/integrations/ansible: check, codify, export), with
+nothing they would not print. Attribution names the login
 account the server's logs record, never a person. Where a part is left
 out, the page says so with "...".
 */ -}}
@@ -65,6 +66,19 @@ Recorded as generation 6 (complete): reverted to 4.` -}}
   (dict "name" "FirewallRule" "what" "A firewall rule, and the default policy of a base chain.")
   (dict "name" "Sysctl" "what" "A kernel parameter, with its live value and the value the configuration files set at boot.")
 -}}
+{{- $ansible := `$ ansible-playbook -i inventory.yml site.yml
+...
+lemano: recorded rec (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved)
+$ lemano ansible check site.yml -i inventory.yml
+...
+rec: 3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)
+$ lemano ansible codify site.yml -i inventory.yml
+...
+nothing written: add --out FILE to write a patch, or --write to edit the files
+$ lemano ansible export -i inventory.yml --out ansible-rec
+lemano ansible: exported 1 host into ansible-rec
+...
+next: ansible-playbook -i ansible-rec/inventory.yml ansible-rec/site.yml --check` -}}
 {{- $build := `$ git clone https://github.com/opafra/lemano.git
 $ cd lemano
 $ make build
@@ -95,8 +109,8 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       <h2 id="lm-with-title">Works with what you already run</h2>
       <dl class="lm-with-list">
         <div><dt><a href="{{ relURL "install/#supported-systems" }}">Linux servers</a></dt><dd>Tested on Debian 12 and 13, Ubuntu 24.04 and 26.04, and Rocky Linux 9.</dd></div>
-        <div><dt><a href="{{ relURL "docs/guides/servers/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/ansible/" }}">Ansible</a></dt><dd>Your inventory, read by Ansible's own <code>ansible-inventory</code>, and a callback that records every playbook run.</dd></div>
+        <div><dt><a href="{{ relURL "docs/guides/servers/ssh-config/" }}">OpenSSH</a></dt><dd>Your ssh config: host aliases, users, keys, jump hosts and proxy commands. Host keys are pinned.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/servers/scheduling/" }}">systemd timers or cron</a></dt><dd>Lemano has no daemon: a timer or a cron job runs each pass.</dd></div>
         <div><dt><a href="{{ relURL "docs/guides/servers/daily-summary/#prometheus" }}">Prometheus</a></dt><dd>The summary as gauges per server, for node_exporter's textfile collector.</dd></div>
         <div><dt><a href="{{ relURL "docs/reference/lemano/kinds/#containermount" }}">Docker and Podman</a></dt><dd>The bind mounts of every container, read with <code>docker</code> or <code>podman</code>, so the files they use are explained.</dd></div>
@@ -156,44 +170,47 @@ Persistent=true</code></pre>
           <p class="lm-also">With the same playbooks it also <a href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">records every run</a>, <a href="{{ relURL "docs/guides/ansible/keeping-your-roles-true-to-your-servers/" }}">codifies a fix into the role</a> and <a href="{{ relURL "docs/guides/ansible/bringing-servers-under-ansible/" }}">exports a server to a new project</a>.</p>
           <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/" }}">Lemano and Ansible</a> <a class="lm-more" href="{{ relURL "docs/guides/ansible/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
         </div>
-        <figure class="lm-check">
-          <figcaption class="lm-check-head">
-            <span class="lm-check-host">rec</span>
-            <span class="lm-check-counts">3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked</span>
-            <span class="lm-check-cov">coverage 42%</span>
-          </figcaption>
-          <table>
-            <thead><tr><th scope="col">State</th><th scope="col">Object</th><th scope="col">Task, or why</th></tr></thead>
-            <tbody>
-              <tr>
-                <td><span class="lm-state lm-state-drifted">drifted</span></td>
-                <td><code>File//etc/app/app.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 4 -&gt; 8</span></td>
-                <td>role base, task "Deploy the app config" <span class="lm-check-place">roles/base/tasks/main.yml:9</span><span class="lm-check-who">changed by alice 2 hours ago (sudo)</span></td>
-              </tr>
-              <tr>
-                <td><span class="lm-state lm-state-missing">missing</span></td>
-                <td><code>File//etc/app/extra.conf</code></td>
-                <td>role base, task "Deploy the extra config" <span class="lm-check-place">roles/base/tasks/main.yml:14</span></td>
-              </tr>
-              <tr>
-                <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
-                <td><code>Package/htop</code></td>
-                <td>installed by hand (not as a dependency)</td>
-              </tr>
-              <tr>
-                <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
-                <td><code>SudoRule//etc/sudoers.d/ops</code></td>
-                <td>a sudo rule outside the distribution's</td>
-              </tr>
-              <tr>
-                <td><span class="lm-state lm-state-untracked">not tracked</span></td>
-                <td></td>
-                <td>role base, task "Reload the app" <span class="lm-check-place">roles/base/tasks/main.yml:25</span><span class="lm-check-who">shell or command</span></td>
-              </tr>
-            </tbody>
-          </table>
-          <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role base: 5 of 6 tasks map to objects (83%)</p>
-        </figure>
+        <div class="lm-check-col">
+          <figure class="lm-check">
+            <figcaption class="lm-check-head">
+              <span class="lm-check-host">rec</span>
+              <span class="lm-check-counts">3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked</span>
+              <span class="lm-check-cov">coverage 42%</span>
+            </figcaption>
+            <table>
+              <thead><tr><th scope="col">State</th><th scope="col">Object</th><th scope="col">Task, or why</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="lm-state lm-state-drifted">drifted</span></td>
+                  <td><code>File//etc/app/app.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 4 -&gt; 8</span></td>
+                  <td>role base, task "Deploy the app config" <span class="lm-check-place">roles/base/tasks/main.yml:9</span><span class="lm-check-who">changed by alice 2 hours ago (sudo)</span></td>
+                </tr>
+                <tr>
+                  <td><span class="lm-state lm-state-missing">missing</span></td>
+                  <td><code>File//etc/app/extra.conf</code></td>
+                  <td>role base, task "Deploy the extra config" <span class="lm-check-place">roles/base/tasks/main.yml:14</span></td>
+                </tr>
+                <tr>
+                  <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
+                  <td><code>Package/htop</code></td>
+                  <td>installed by hand (not as a dependency)</td>
+                </tr>
+                <tr>
+                  <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
+                  <td><code>SudoRule//etc/sudoers.d/ops</code></td>
+                  <td>a sudo rule outside the distribution's</td>
+                </tr>
+                <tr>
+                  <td><span class="lm-state lm-state-untracked">not tracked</span></td>
+                  <td></td>
+                  <td>role base, task "Reload the app" <span class="lm-check-place">roles/base/tasks/main.yml:25</span><span class="lm-check-who">shell or command</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role base: 5 of 6 tasks map to objects (83%)</p>
+          </figure>
+          {{ partial "terminal.html" (dict "title" "rec: a recorded run, then check, codify and export" "text" $ansible "phoneCommands" 2) }}
+        </div>
       </div>
     </div>
   </section>
@@ -329,7 +346,7 @@ Persistent=true</code></pre>
         <h2>Start with one server</h2>
         <p>Build Lemano, point it at a server you know, and change something by hand.</p>
       </div>
-      <a class="lm-btn lm-btn-ink" href="{{ relURL "docs/getting-started/" }}">Follow the quick start</a>
+      <a class="lm-btn lm-btn-ink" href="{{ relURL "docs/" }}">Read the documentation</a>
     </div>
   </section>
 
