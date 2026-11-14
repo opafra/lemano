@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: The Lemano Authors
 # SPDX-License-Identifier: GPL-3.0-or-later
+# GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
 # This file is self-contained: it works from the lemano.lemano collection
 # and copied alone into a callback_plugins/ folder.
@@ -552,16 +553,16 @@ def recorded_line(hosts):
     many hosts one summary that names only the hosts with changes no task
     names. hosts is a list of (text, result, before) tuples."""
     if len(hosts) <= MAX_LISTED:
-        return ", ".join(text for text, _, _ in hosts)
-    parts = ["%d hosts: %s" % (len(hosts), plural(sum(change_count(h) for _, h, _ in hosts), "change"))]
-    unmatched = sum(h.get("unmatched") or 0 for _, h, _ in hosts)
+        return ", ".join(text for text, _result, _before in hosts)
+    parts = ["%d hosts: %s" % (len(hosts), plural(sum(change_count(h) for _text, h, _before in hosts), "change"))]
+    unmatched = sum(h.get("unmatched") or 0 for _text, h, _before in hosts)
     if unmatched:
         parts.append("%d not matched to a task" % unmatched)
-    before = sum(b for _, _, b in hosts)
+    before = sum(count for _text, _result, count in hosts)
     if before:
         parts.append("%s found before the run" % plural(before, "change"))
     line = ", ".join(parts)
-    named = [h["host"] for _, h, _ in hosts if h.get("unmatched")]
+    named = [h["host"] for _text, h, _before in hosts if h.get("unmatched")]
     if named:
         more = " and %d more" % (len(named) - 3) if len(named) > 3 else ""
         line += " (not matched: %s%s)" % (", ".join(named[:3]), more)

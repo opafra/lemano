@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The Ansible collection's unit tests and ansible-test's sanity tests, on
+# the ansible-core versions the collection supports and on the development
+# branch, which may fail: it shows what the next release will break. The
+# job needs no Docker and no lab. It has path filters, so it is not a
+# required check; the weekly run catches a new ansible-core release.
+name: Collection
+
+on:
+  pull_request:
+    paths:
+      - "integrations/ansible/**"
+      - "internal/integrations/ansible/scan.py"
+      - ".github/workflows/collection.yml"
+  push:
+    branches: [main]
+    paths:
+      - "integrations/ansible/**"
+      - "internal/integrations/ansible/scan.py"
+      - ".github/workflows/collection.yml"
+  schedule:
+    - cron: "41 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # A scheduled run does nothing while the repository is private: it would
+  # spend the plan's runner minutes every week.
+  collection:
+    name: ansible-core ${{ matrix.name }}
+    if: github.event_name != 'schedule' || github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "2.20"
+            package: ansible-core==2.20.11
+            experimental: false
+          - name: "2.21"
+            package: ansible-core==2.21.6
+            experimental: false
+          # The one version that is not pinned: it is the branch itself.
+          - name: devel
+            package: https://github.com/ansible/ansible/archive/devel.tar.gz
+            experimental: true
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Every supported ansible-core runs on the controller Python 3.12.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Install ansible-core
+        run: python -m pip install "${{ matrix.package }}"
+
+      - name: Unit tests
+        run: make test-collection
+
+      # ansible-test finds a collection only at ansible_collections/NAMESPACE/NAME,
+      # so it runs on a copy placed there.
+      - name: Sanity tests
+        run: |
+          root="$RUNNER_TEMP/ansible_collections/lemano"
+          mkdir -p "$root"
+          cp -r integrations/ansible/collection "$root/lemano"
+          cd "$root/lemano"
+          ansible-test sanity --python 3.12 --color --verbose

@@ -360,18 +360,18 @@ class GitStateTest(unittest.TestCase):
             self.stdout = stdout
 
     def test_no_git(self):
-        got, _ = self.run_with([FileNotFoundError("git")])
+        got, _calls = self.run_with([FileNotFoundError("git")])
         self.assertEqual(got, ("", ""))
 
     def test_outside_a_repository(self):
-        got, _ = self.run_with([record.subprocess.CalledProcessError(128, "git")])
+        got, _calls = self.run_with([record.subprocess.CalledProcessError(128, "git")])
         self.assertEqual(got, ("", ""))
 
     def test_status_fails_or_times_out(self):
         for err in (record.subprocess.TimeoutExpired("git", 5), record.subprocess.CalledProcessError(1, "git")):
             got, calls = self.run_with([self.Done("abc123\n"), err])
             self.assertEqual(got, ("abc123", ""))
-            self.assertEqual([t for _, t in calls], [5, 5])
+            self.assertEqual([timeout for _args, timeout in calls], [5, 5])
 
     def test_clean_and_dirty(self):
         self.assertEqual(self.run_with([self.Done("abc\n"), self.Done("")])[0], ("abc", "true"))
@@ -593,7 +593,6 @@ class CheckModeTest(unittest.TestCase):
                 text = f.read()
         self.assertNotIn("contentKey", text)
         self.assertNotIn(key.hex(), text)
-
 
 
 class FakeStats:

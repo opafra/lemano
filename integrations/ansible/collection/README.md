@@ -17,7 +17,8 @@ ansible-galaxy collection build integrations/ansible/collection
 ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
 ```
 
-`lemano` and `lemano-ansible` must be installed on the controller, side by
+The collection needs ansible-core 2.20 or later. `lemano` and
+`lemano-ansible` must be installed on the controller, side by
 side, with a store (`lemano init`). Nothing else is needed: Lemano reaches
 each host with the settings of the run's own inventory, and a host with
 no Lemano target gets one.
