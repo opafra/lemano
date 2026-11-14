@@ -46,7 +46,10 @@ any warning and on a link to a docs page that does not exist.
   contrast in both. Yellow is a fill with dark text on it, or an
   underline; it is not a text colour on a light background.
 - The mark (`layouts/_partials/mark.html`, `static/images/lemano-mark.svg`,
-  also the favicon) is a placeholder.
+  also the favicon) is three generations linked into an L: the two older
+  ones outlined in the colour of the text, the newest filled in yellow, as
+  on the generation strip. The favicon draws it on an ink square, so that
+  it reads on light and dark tabs.
 
 ## Search
 

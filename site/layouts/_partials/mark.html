@@ -2,8 +2,8 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
-The temporary mark, inline: three generations, the newest on top in
-yellow, the older ones in the colour of the text, fainter. Argument: size
-in pixels.
+The mark, inline: three generations linked into an L, the two older ones
+outlined in the colour of the text and the newest filled in yellow, as
+on the generation strip. Argument: size in pixels.
 */ -}}
-<svg class="lm-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="{{ . }}" height="{{ . }}" fill="currentColor" aria-hidden="true"><rect class="lm-mark-new" x="4" y="4" width="24" height="6" rx="1"/><rect x="4" y="13" width="24" height="6" rx="1" fill-opacity=".72"/><rect x="4" y="22" width="24" height="6" rx="1" fill-opacity=".4"/></svg>
+<svg class="lm-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="{{ . }}" height="{{ . }}" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8.5 15v2M15 23.5h2" stroke-width="3"/><rect x="3" y="3" width="11" height="11" rx="1"/><rect x="3" y="18" width="11" height="11" rx="1"/><rect class="lm-mark-new" x="18" y="18" width="11" height="11" rx="1"/></svg>

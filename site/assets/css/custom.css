@@ -88,7 +88,7 @@ body { font-feature-settings: "kern"; }
 /* Mark and wordmark */
 .lm-brand { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--lm-ink); }
 .lm-mark { color: var(--lm-ink); flex: none; }
-.lm-mark .lm-mark-new { fill: var(--lm-yellow); stroke: currentColor; stroke-width: 1.25; }
+.lm-mark .lm-mark-new { fill: var(--lm-yellow); }
 .lm-wordmark { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.03em; }
 
 /* Documentation pages: the theme's structure, Lemano's ink and accent. */
