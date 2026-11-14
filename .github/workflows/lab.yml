@@ -133,6 +133,15 @@ jobs:
       - name: Download the Go modules
         run: make deps
 
+      # Ubuntu's AppArmor profile for unix_chkpwd also applies inside
+      # privileged containers and cannot read the mode 0000 /etc/shadow of
+      # the RHEL hosts, so every login to them fails.
+      - name: Unload the unix-chkpwd AppArmor profile
+        run: |
+          if sudo grep -q "^unix-chkpwd " /sys/kernel/security/apparmor/profiles 2>/dev/null; then
+            sudo apparmor_parser -R /etc/apparmor.d/unix-chkpwd
+          fi
+
       # Needs a Docker daemon on cgroup v2, which these runners have, so
       # every host starts, Ubuntu 26.04 included.
       - name: Start the lab
@@ -201,6 +210,13 @@ jobs:
 
       - name: Download the Go modules
         run: make deps
+
+      # See the integration job.
+      - name: Unload the unix-chkpwd AppArmor profile
+        run: |
+          if sudo grep -q "^unix-chkpwd " /sys/kernel/security/apparmor/profiles 2>/dev/null; then
+            sudo apparmor_parser -R /etc/apparmor.d/unix-chkpwd
+          fi
 
       # Only this shard's hosts are built and started.
       - name: Start the lab

@@ -95,6 +95,13 @@ for the lab only. Ubuntu 26.04 (systemd 259) does not start on a Docker
 daemon that uses cgroup v1; `lab/up.sh` skips it there and says so, and
 the tests skip it.
 
+On a machine with AppArmor's `unix-chkpwd` profile (Ubuntu 24.04 and
+later), that profile also applies inside privileged containers and cannot
+read the RHEL hosts' `/etc/shadow`, so logins to the Rocky hosts fail.
+Unload it while the lab runs with
+`sudo apparmor_parser -R /etc/apparmor.d/unix-chkpwd`; it is loaded again
+at the next boot.
+
 The hosts are reachable by their addresses on the lab network. On Linux the
 tests can run on the host as above. Where Docker runs in a virtual machine
 (Docker Desktop), run them in a container joined to the network `lemano-lab`
