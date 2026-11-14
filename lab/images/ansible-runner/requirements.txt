@@ -36,8 +36,9 @@ resolvelib==1.2.1 \
     --hash=sha256:fb06b66c8da04172d9e72a21d7d06186d8919e32ae5ab5cdf5b9d920be805ac2
 
 # ansible-lint and the packages it needs (test only).
-ansible-compat==26.10.0 \
-    --hash=sha256:700f0778fbb348daf6ee58941871e8ca77a987702993e8bf7895761d036d6450
+ansible-compat==26.11.0 \
+    --hash=sha256:35cbe829e0b5a9acb85d34b8d5da2eb45acaf767f6651f90e0ab2f3a96a060bb \
+    --hash=sha256:c06a486b39ced440f9f6fb9a99583c73d9239c94ece822a27ea2242173462dda
 ansible-lint==26.10.1 \
     --hash=sha256:cc26d405ee38c3390e80ec18c4137b5685c36d03ce7d4d8233b0470d9a0e21e9
 attrs==26.1.0 \
