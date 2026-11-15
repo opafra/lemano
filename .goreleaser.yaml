@@ -42,9 +42,17 @@ archives:
   - id: lemano
     formats: [tar.gz]
     name_template: "lemano_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Fixed owner and the commit's time on every file, so a rebuild of a
+    # tag gives the same archive.
+    builds_info: &file_info
+      owner: root
+      group: root
+      mtime: "{{ .CommitDate }}"
     files:
-      - LICENSE
-      - README.md
+      - src: LICENSE
+        info: *file_info
+      - src: README.md
+        info: *file_info
 
 checksum:
   name_template: checksums.txt
