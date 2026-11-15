@@ -64,8 +64,10 @@ jobs:
           # needs its own token, with contents: write on that repository.
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
-      # Verified with: gh attestation verify ARCHIVE --owner opafra
+      # Verified with: gh attestation verify ARCHIVE --owner opafra. GitHub
+      # stores attestations only for public repositories on this plan.
       - name: Attest the archives and the checksum file
+        if: github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
