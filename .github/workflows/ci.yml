@@ -3,7 +3,8 @@
 
 # The checks every change must pass. Each job is a required status check on
 # main, so this workflow has no path filters: a skipped workflow would leave
-# a required check pending forever.
+# a required check pending forever. A job skipped by its condition counts as
+# passed, so the jobs below run only for the files they check.
 name: CI
 
 on:
@@ -32,8 +33,71 @@ defaults:
     shell: bash
 
 jobs:
+  # Which parts of the repository the change touches: a pull request against
+  # its target branch, a push against the previous commit. Everything runs
+  # when that commit is unknown (a first push, a force-push) or when the
+  # change touches what every job depends on.
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.changes.outputs.go }}
+      release: ${{ steps.changes.outputs.release }}
+      shell: ${{ steps.changes.outputs.shell }}
+      collection: ${{ steps.changes.outputs.collection }}
+      site: ${{ steps.changes.outputs.site }}
+    steps:
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: List the changed files
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          files=
+          all=true
+          if [ "$EVENT_NAME" = pull_request ]; then
+            files=$(git diff --name-only "origin/$BASE_REF...HEAD")
+            all=false
+          elif git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE" HEAD)
+            all=false
+          fi
+          if printf '%s\n' "$files" | grep -qxE '\.github/workflows/ci\.yml|Makefile|go\.(mod|sum)'; then
+            all=true
+          fi
+          printf '%s\n' "$files"
+          # touched NAME REGEXP: whether a changed file matches REGEXP.
+          touched() {
+            if [ "$all" = true ] || printf '%s\n' "$files" | grep -qE "$2"; then
+              echo "$1=true" >>"$GITHUB_OUTPUT"
+            else
+              echo "$1=false" >>"$GITHUB_OUTPUT"
+            fi
+          }
+          # Go: any file but the documentation, the site, the skill and the
+          # files that other workflows check.
+          if [ "$all" = true ] || printf '%s\n' "$files" | grep -vE '^(docs|site|skills|lab|integrations/ansible)/|^[^/]+\.md$|^\.github/(ISSUE_TEMPLATE/|dependabot\.yml$|workflows/(lab|vm|collection|govulncheck)\.yml$)' | grep -q .; then
+            echo "go=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "go=false" >>"$GITHUB_OUTPUT"
+          fi
+          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^cmd/'
+          touched shell '\.sh$'
+          touched collection '^integrations/ansible/|^internal/integrations/ansible/scan\.py$|^lab/images/ansible-runner/'
+          touched site '^(site|docs)/'
+
   test:
     name: test
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
     # Measured in a container limited to 2 CPUs and 8 GB, as a standard
     # runner is, with a cold build cache: the build takes about 1.3 minutes
@@ -59,6 +123,8 @@ jobs:
 
   lint:
     name: lint
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
     # golangci-lint takes about 2.7 minutes on 2 CPUs with a cold cache
     # (measured); the limit leaves room for the action's download of the
@@ -126,6 +192,8 @@ jobs:
   # as POSIX sh, from a pinned ShellCheck image.
   shellcheck:
     name: shellcheck
+    needs: changes
+    if: needs.changes.outputs.shell == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -147,6 +215,8 @@ jobs:
   # no C toolchain because cgo is off.
   build:
     name: build (${{ matrix.goarch }})
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
@@ -177,11 +247,18 @@ jobs:
           go version -m "bin/lemano-linux-${GOARCH}" | tee build-info.txt
           grep -q 'build[[:space:]]CGO_ENABLED=0' build-info.txt
 
-  # The release configuration builds a snapshot, so a broken file fails
-  # here and not on a tag. Signing, SBOMs and publishing need the tag's
-  # workflow and are left out.
+      # The release also builds for macOS: code that compiles only on Linux
+      # fails here, not on a tag.
+      - name: Build darwin/${{ matrix.goarch }}
+        run: GOOS=darwin go build ./...
+
+  # When the release configuration, its workflow or a program changes, a
+  # snapshot is built, so a broken configuration fails here and not on a
+  # tag. Signing, SBOMs and publishing need the tag's workflow.
   release:
     name: release
+    needs: changes
+    if: needs.changes.outputs.release == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -210,6 +287,8 @@ jobs:
   # hash). The image is built here, with network access; the tests have none.
   collection:
     name: collection
+    needs: changes
+    if: needs.changes.outputs.collection == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -226,6 +305,8 @@ jobs:
   # is a Go module that Hugo downloads, so this job has network access.
   site:
     name: site
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -242,8 +242,12 @@ reboot.
 Every pull request runs the workflows in [.github/workflows](.github/workflows):
 
 - **CI**: build, unit tests with the race detector, golangci-lint, formatting,
-  `go.mod` and `go.sum` tidiness, `go mod verify`, licence headers, and static
-  builds for `linux/amd64` and `linux/arm64`.
+  `go.mod` and `go.sum` tidiness, `go mod verify`, licence headers, static
+  builds for `linux/amd64` and `linux/arm64`, and a build for macOS. Each
+  job runs only when the change touches the files it checks: a change to
+  the documentation alone runs the formatting, header and reference checks.
+  A change to `go.mod`, `go.sum`, the `Makefile` or the workflow runs them
+  all.
 - **govulncheck**: known vulnerabilities in the code and its dependencies. It
   also runs every night, so a new advisory can fail a build with no code change.
 - **Lab**: starts the test lab and runs the integration tests and the
@@ -251,8 +255,9 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
   every night and when started by hand. The job named `lab` stands for all of
   them.
 - **CI** also builds a snapshot release with GoReleaser (the job named
-  `release`), so a broken `.goreleaser.yaml` fails a pull request and not a
-  tag.
+  `release`) when `.goreleaser.yaml`, the release workflow or a program
+  under `cmd/` changes, so a broken configuration fails a pull request and
+  not a tag.
 - **Collection**: the Ansible collection's unit tests and `ansible-test
   sanity` on ansible-core 2.20, 2.21 and the development branch. The
   development branch may fail. It runs only when the collection changes,

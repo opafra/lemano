@@ -54,6 +54,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
+      integration: ${{ steps.plan.outputs.integration }}
       mode: ${{ steps.plan.outputs.mode }}
       base: ${{ steps.plan.outputs.base }}
     steps:
@@ -92,6 +93,13 @@ jobs:
               fi
               ;;
           esac
+          # The integration tests read the hosts with the engine's code: they
+          # run when that code, the lab or the tests change.
+          integration=true
+          if [ "$mode" = changed ] && ! git diff --name-only "$base...HEAD" |
+            grep -qE '^(api|client|cmd|internal|kinds|schemas|lab|test/integration)/|^go\.(mod|sum)$|^Makefile$|^\.github/workflows/lab\.yml$'; then
+            integration=false
+          fi
           if [ "$mode" = changed ]; then
             go run ./test/e2e/selection -base "$base"
             shards=$(go run ./test/e2e/selection -base "$base" -shards -changed -o json)
@@ -102,6 +110,7 @@ jobs:
             echo "mode=$mode"
             echo "base=$base"
             echo "shards=$shards"
+            echo "integration=$integration"
           } >>"$GITHUB_OUTPUT"
           echo "shards: $shards"
 
@@ -110,6 +119,7 @@ jobs:
   integration:
     name: integration
     needs: plan
+    if: needs.plan.outputs.integration == 'true'
     runs-on: ubuntu-24.04
     # About two minutes of tests on a 12-CPU machine; the rest is building
     # six images and starting the hosts, which a 2 vCPU runner does in about
