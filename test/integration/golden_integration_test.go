@@ -293,11 +293,15 @@ func normaliseDocument(d *discovery.Document, set *kinds.Set, labKey string) fix
 		}
 		return strings.Compare(a.ID, b.ID)
 	})
+	// hostKernel gaps depend on how the lab runs, not on the host's image.
+	errs := slices.DeleteFunc(slices.Clone(d.Errors), func(e discovery.Error) bool {
+		return e.Reason == discovery.ReasonHostKernel
+	})
 	return fixture{
 		fields: map[string]any{
 			"format": d.Format, "target": d.Target, "result": d.Result,
 			"script": d.Script, "privilege": d.Privilege, "facts": facts,
-			"errors": d.Errors, "coverage": d.Coverage,
+			"errors": errs, "coverage": d.Coverage,
 		},
 		objects: objects,
 	}

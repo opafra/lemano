@@ -35,7 +35,7 @@ func TestFirstDiscover(t *testing.T) {
 		if res.HostKey == nil || !res.HostKey.NewlyPinned || !strings.HasPrefix(res.HostKey.Fingerprint, "SHA256:") {
 			t.Fatalf("first discover: host key = %+v, want a SHA256 fingerprint, newly pinned", res.HostKey)
 		}
-		if h.hasSudo() && len(res.Errors) != 0 {
+		if h.hasSudo() && len(withoutHostKernel(res.Errors)) != 0 {
 			t.Errorf("first discover: errors = %+v, want none", res.Errors)
 		}
 		if !h.hasSudo() && !h.partialWithoutSudo() && !onlyExpected(res.Errors) {
@@ -206,12 +206,19 @@ func TestHostnameChange(t *testing.T) {
 // onlyExpected reports whether errs holds errors and every one of them is
 // an expected privilege gap.
 func onlyExpected(errs []passError) bool {
+	errs = withoutHostKernel(errs)
 	for _, pe := range errs {
 		if !pe.Expected {
 			return false
 		}
 	}
 	return len(errs) > 0
+}
+
+// withoutHostKernel drops the hostKernel gaps, which depend on how the lab
+// runs, not on the test.
+func withoutHostKernel(errs []passError) []passError {
+	return slices.DeleteFunc(slices.Clone(errs), func(pe passError) bool { return pe.Reason == "hostKernel" })
 }
 
 // hasRootLoginGap reports whether errs says sshd's settings could not be
