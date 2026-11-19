@@ -64,3 +64,35 @@ func TestSysctlHandChange(t *testing.T) {
 	}
 	e.expect(0, "verify", h.name)
 }
+
+// TestSysctlUserNamespace covers a lab host in a user namespace: its first
+// pass is complete and lists the host's kernel parameters as hostKernel.
+// Skipped on a lab without one.
+func TestSysctlUserNamespace(t *testing.T) {
+	t.Parallel()
+	h := pickHost(t, true, "debian-13")
+	lease(t, h.name)
+	r := newRemote(t, h)
+	if strings.Join(strings.Fields(r.must(t, "cat /proc/self/uid_map", false)), " ") == "0 0 4294967295" {
+		t.Skip("the lab's hosts are not in a user namespace")
+	}
+
+	b := firstPass(t, h)
+	if b.code != 0 || b.first.Result == "partial" {
+		t.Fatalf("first discover: exit %d, result %q, errors %+v; want a complete pass", b.code, b.first.Result, b.first.Errors)
+	}
+	var host []string
+	for _, e := range b.first.Errors {
+		if e.Kind != "Sysctl" {
+			continue
+		}
+		if e.Reason != "hostKernel" || !e.Accepted {
+			t.Errorf("Sysctl error %+v: want reason hostKernel, accepted", e)
+		}
+		host = append(host, e.Scope)
+	}
+	if len(host) == 0 {
+		t.Fatalf("first discover: no parameter listed as hostKernel; errors %+v", b.first.Errors)
+	}
+	t.Logf("parameters of the host's kernel: %s", strings.Join(host, ", "))
+}

@@ -108,6 +108,8 @@ type passError struct {
 	Scope    string `json:"scope"`
 	Message  string `json:"message"`
 	Expected bool   `json:"expected"`
+	Reason   string `json:"reason"`
+	Accepted bool   `json:"accepted"`
 }
 
 type apiError struct {

@@ -114,6 +114,7 @@ var Shards = []Shard{
 			"TestSSHConfigMatchAndInclude",
 			"TestSensitiveFieldsNeverStored",
 			"TestSysctlConditions",
+			"TestSysctlUserNamespace",
 			"TestUfwEnabled",
 			"TestVerify",
 		},

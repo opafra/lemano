@@ -154,6 +154,7 @@ var Table = []Test{
 	{"TestServiceRead", "service_e2e_test.go", 0, []string{"kinds/service/**"}},
 	{"TestServiceHandChange", "service_e2e_test.go", Exclusive | Disruptive, []string{"kinds/service/**", "internal/cli/diff.go"}},
 	{"TestSysctlHandChange", "sysctl_e2e_test.go", Exclusive | Disruptive, []string{"kinds/sysctl/**", "internal/cli/diff.go"}},
+	{"TestSysctlUserNamespace", "sysctl_e2e_test.go", 0, []string{"kinds/sysctl/**", "internal/discovery/reason.go"}},
 	{"TestFirewallRuleViews", "firewallrule_e2e_test.go", 0, []string{"kinds/firewallrule/**"}},
 	{"TestFirewallRuleHandChange", "firewallrule_e2e_test.go", Exclusive | Disruptive, []string{"kinds/firewallrule/**", "internal/cli/diff.go"}},
 	{"TestFirewallRuleNeedsRoot", "firewallrule_e2e_test.go", 0, []string{"kinds/firewallrule/**", "internal/discovery/reason.go"}},
