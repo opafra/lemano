@@ -384,6 +384,32 @@ func TestSummaryNotRead(t *testing.T) {
 	}
 }
 
+// Accepted gaps get a note each, except hostKernel gaps, which are only
+// counted.
+func TestSummaryAcceptedGapNotes(t *testing.T) {
+	h := newSumHarness(t)
+	web := sumTargetOf(t, h, "web", time.Hour)
+	web.gen(ago(30*time.Hour), map[string]string{"Sysctl/a": "1"}, genOpts{})
+	hostKernel := "not readable in a user namespace: owned by the host kernel"
+	p := store.Pass{ID: "pass-web-gaps", Target: "web", StartedAt: ago(10 * time.Minute), Result: store.PassUnchanged,
+		Errors: []store.PassError{
+			{Kind: "File", Scope: "/etc/gone", Message: "no longer exists", Reason: "vanished", Accepted: true},
+			{Kind: "Sysctl", Scope: "kernel.cad_pid", Message: hostKernel, Reason: "hostKernel", Accepted: true},
+			{Kind: "Sysctl", Scope: "vm.mmap_rnd_bits", Message: hostKernel, Reason: "hostKernel", Accepted: true},
+		}}
+	if err := h.store.RecordPass(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	ts := targetOf(t, h.summary(t, SummaryInput{}), "web")
+	if !cmp.Equal(ts.Notes, []string{"1 not read, accepted: vanished"}) {
+		t.Errorf("notes = %q, want the vanished file alone", ts.Notes)
+	}
+	want := []v1alpha1.NotReadGap{{Reason: "vanished", Accepted: true, Count: 1}, {Reason: "hostKernel", Accepted: true, Count: 2}}
+	if diff := cmp.Diff(want, ts.GapsNotRead); diff != "" {
+		t.Errorf("gapsNotRead (-want +got):\n%s", diff)
+	}
+}
+
 // An open condition puts a target first, with the command that answers
 // it.
 func TestSummaryConditions(t *testing.T) {

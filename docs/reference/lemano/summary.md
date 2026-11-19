@@ -106,7 +106,7 @@ Each target:
 | `gapsNotRead` | What the latest pass did not read, counted by `reason`, with `accepted` for the gaps the target file accepts (`spec.discovery.acceptNotRead`). Expected privilege gaps are not listed. Omitted when none. |
 | `lastFullPackageCheck` | When the package manager's full check last ran whole. Omitted when it never did. |
 | `firstPackageCheck` | What the first full package check found, when it ran in the period: `differ` and `missing`, paths. The starting point, not changes: not in `groups`, never attention, and a period whose only generation is that check's leaves the target `unchanged`. Omitted. |
-| `notes` | What is worth knowing without acting now, such as an old full package check. Omitted. |
+| `notes` | What is worth knowing without acting now, such as an old full package check or the gaps a pass accepted, apart from `hostKernel` gaps, which are only counted in `gapsNotRead`. Omitted. |
 | `actions` | The commands to look closer or act, each once. Omitted. |
 
 `notRead` reasons:
