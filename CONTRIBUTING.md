@@ -96,11 +96,14 @@ daemon that uses cgroup v1; `lab/up.sh` skips it there and says so, and
 the tests skip it.
 
 On a machine with AppArmor's `unix-chkpwd` profile (Ubuntu 24.04 and
-later), that profile also applies inside privileged containers and cannot
-read the RHEL hosts' `/etc/shadow`, so logins to the Rocky hosts fail.
-Unload it while the lab runs with
-`sudo apparmor_parser -R /etc/apparmor.d/unix-chkpwd`; it is loaded again
-at the next boot.
+later), that profile also applies inside the lab's containers and lacks
+the capability to read the RHEL hosts' `/etc/shadow`, so logins to the
+Rocky hosts fail. Add it through the profile's local file:
+
+```sh
+echo "capability dac_read_search," | sudo tee /etc/apparmor.d/local/unix-chkpwd
+sudo apparmor_parser -r /etc/apparmor.d/unix-chkpwd
+```
 
 The hosts are reachable by their addresses on the lab network. On Linux the
 tests can run on the host as above. Where Docker runs in a virtual machine
