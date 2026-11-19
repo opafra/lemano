@@ -1,0 +1,6 @@
+kernel.sysrq = 176
+sysctl: permission denied on key 'kernel.cad_pid'
+sysctl: permission denied on key 'kernel.example_root_only'
+sysctl: permission denied on key 'net.ipv4.conf.eth0/100.example'
+net.ipv4.ip_forward = 0
+sysctl: permission denied on key 'vm.mmap_rnd_bits'

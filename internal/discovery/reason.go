@@ -24,6 +24,9 @@ const (
 	// ReasonVanished: it was listed and no longer exists when read. A
 	// race between listing and reading, not a gap.
 	ReasonVanished = "vanished"
+	// ReasonHostKernel: a kernel parameter of the host, outside the user
+	// namespace the pass runs in. Not a gap.
+	ReasonHostKernel = "hostKernel"
 	// ReasonNotRegular: it is a symbolic link or a special file, which
 	// are not read.
 	ReasonNotRegular = "notRegular"
@@ -70,6 +73,8 @@ const (
 	messageAsOwner = "not read: the user who can change its folder cannot read it"
 	// messageNoFolder: the folder of the file does not exist when read.
 	messageNoFolder = "not read: the folder does not exist"
+	// messageHostKernel: a kernel parameter of the host.
+	messageHostKernel = "not readable in a user namespace: owned by the host kernel"
 )
 
 // unsafeFolderMessages are the messages of the host's folder rule (the
@@ -102,14 +107,15 @@ func FolderOf(message string) (text, folder string) {
 }
 
 // Classify sets the Reason of e from its kind, scope and message, and
-// marks it Accepted when it is a race (vanished) or when one of accept
-// covers it. An expected privilege gap is left as it is.
+// marks it Accepted when it is a race (vanished), a kernel parameter of
+// the host (hostKernel), or when one of accept covers it. An expected
+// privilege gap is left as it is.
 func Classify(e *Error, accept []Accept) {
 	e.Reason = ReasonOf(e.Kind, e.Scope, e.Message)
 	if e.Expected {
 		return
 	}
-	if e.Reason == ReasonVanished {
+	if e.Reason == ReasonVanished || e.Reason == ReasonHostKernel {
 		e.Accepted = true
 		return
 	}
@@ -139,6 +145,8 @@ func ReasonOf(kind, scope, message string) string {
 		return ReasonNotRegular
 	case message == messageVanished, message == messageNoFolder:
 		return ReasonVanished
+	case message == messageHostKernel:
+		return ReasonHostKernel
 	case message == messageInvalidPath:
 		return ReasonInvalidPath
 	case message == messageAsOwner:

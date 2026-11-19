@@ -272,12 +272,12 @@
           "const": true
         },
         "reason": {
-          "description": "Why it was not read: unsafeFolder, permissionDenied, vanished, notRegular, invalidPath, unreadable, contentChanged, stepFailed, stream, connection or other.",
+          "description": "Why it was not read: unsafeFolder, permissionDenied, vanished, hostKernel, notRegular, invalidPath, unreadable, contentChanged, stepFailed, stream, connection or other.",
           "type": "string",
           "minLength": 1
         },
         "accepted": {
-          "description": "True for a gap that does not make the pass partial: a file that vanished between listing and reading, or one the target file accepts. Absent otherwise.",
+          "description": "True for a gap that does not make the pass partial: a file that vanished between listing and reading, a kernel parameter of the host, or one the target file accepts. Absent otherwise.",
           "const": true
         }
       }

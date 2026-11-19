@@ -200,11 +200,12 @@ type PassError struct {
 	// partial.
 	Expected bool `json:"expected,omitempty"`
 	// Reason names why it was not read: unsafeFolder, permissionDenied,
-	// vanished, notRegular, invalidPath, unreadable, contentChanged,
-	// stepFailed, stream, connection or other.
+	// vanished, hostKernel, notRegular, invalidPath, unreadable,
+	// contentChanged, stepFailed, stream, connection or other.
 	Reason string `json:"reason,omitempty"`
 	// Accepted marks a gap that does not make the pass partial: a file
-	// that vanished between listing and reading, or one the target file
-	// accepts (spec.discovery.acceptNotRead). It is still listed.
+	// that vanished between listing and reading, a kernel parameter of
+	// the host, or one the target file accepts
+	// (spec.discovery.acceptNotRead). It is still listed.
 	Accepted bool `json:"accepted,omitempty"`
 }

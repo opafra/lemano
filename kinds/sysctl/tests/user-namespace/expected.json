@@ -1,0 +1,34 @@
+{
+  "objects": [
+    {
+      "id": "kernel.sysrq",
+      "status": {
+        "live": "176"
+      }
+    },
+    {
+      "id": "net.ipv4.ip_forward",
+      "status": {
+        "live": "0"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "kernel.cad_pid",
+      "message": "not readable in a user namespace: owned by the host kernel"
+    },
+    {
+      "scope": "net.ipv4.conf.eth0/100.example",
+      "message": "not readable in a user namespace: owned by the host kernel"
+    },
+    {
+      "scope": "vm.mmap_rnd_bits",
+      "message": "not readable in a user namespace: owned by the host kernel"
+    },
+    {
+      "scope": "sysctl -a",
+      "message": "1 parameter(s) could not be read: permission denied"
+    }
+  ]
+}

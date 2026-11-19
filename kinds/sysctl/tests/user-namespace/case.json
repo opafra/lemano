@@ -1,0 +1,15 @@
+{
+  "description": "In a user namespace: the parameters whose files show the overflow owner belong to the host's kernel and are named one by one; one owned by root is still a privilege gap",
+  "tools": {
+    "sysctl": { "stdout": "sysctl-a.txt", "exit": 0 },
+    "stat": {
+      "args": {
+        "-L -c %u */proc/sys/kernel/cad_pid": { "stdout": "uid-overflow.txt" },
+        "-L -c %u */proc/sys/kernel/example_root_only": { "stdout": "uid-root.txt" },
+        "-L -c %u */proc/sys/net/ipv4/conf/eth0.100/example": { "stdout": "uid-overflow.txt" },
+        "-L -c %u */proc/sys/vm/mmap_rnd_bits": { "stdout": "uid-overflow.txt" }
+      },
+      "exit": 1
+    }
+  }
+}

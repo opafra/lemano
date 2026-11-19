@@ -47,9 +47,10 @@ listed as skipped (needs root), and does not make the pass partial.
 Every reason a pass did not read something is named: unsafeFolder (the file
 is in a folder that users other than the reader can change), permissionDenied,
 notRegular (a link or a special file), vanished (listed, then gone when
-read), unreadable, contentChanged, and the failures of a step, the stream
-or the connection. Each makes the pass partial (exit code 7), except
-vanished, which is a race and is only listed. For a reason about one path,
+read), hostKernel (a kernel parameter of the host), unreadable,
+contentChanged, and the failures of a step, the stream or the connection.
+Each makes the pass partial (exit code 7), except vanished and hostKernel,
+which are only listed. For a reason about one path,
 spec.discovery.acceptNotRead in the target file accepts the paths you name:
 the pass is then complete, and the files stay listed with their reason in
 this command's output, in get, history and summary. When a pass is partial

@@ -130,6 +130,7 @@ with the error (`reason` in `-o json`) and shown by `discover`, `get`,
 | `permissionDenied` | The account the pass ran as may not read it. On a target with `privilege: user` this is a skipped gap, never partial. | yes |
 | `notRegular` | A symbolic link or a special file, which are not read. | yes |
 | `vanished` | Listed, then gone when read: a race, not a gap. | no, listed only |
+| `hostKernel` | A kernel parameter of the host, outside the user namespace the pass runs in: even its root cannot read it. | no, listed only |
 | `unreadable`, `contentChanged`, `invalidPath` | The read began and failed or timed out; the content changed between the two reads of a pass; the path is not a valid name. | yes |
 | `stepFailed`, `stream`, `connection` | A step failed or ran out of time; the record stream was cut or wrong; the connection failed. | yes, and never accepted |
 

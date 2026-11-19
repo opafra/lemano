@@ -54,6 +54,25 @@ sysctl_files=$(
 	fi
 )
 
+# A parameter whose file shows the overflow owner belongs to the host's
+# kernel, outside this user namespace: it is not a privilege gap.
+overflow_uid=$(cat "$root/proc/sys/kernel/overflowuid" 2>/dev/null) || overflow_uid=
+host_kernel=
+if [ -n "$overflow_uid" ]; then
+	host_kernel=$(
+		printf '%s\n' "$sysctl_live" |
+			sed -n "s/^sysctl: permission denied on key '\(.*\)'\$/\1/p" |
+			while IFS= read -r key; do
+				# The key's dots are the path's slashes, and its slashes dots.
+				path=$(printf '%s' "$key" | tr './' '/.')
+				owner=$(stat -L -c %u "$root/proc/sys/$path" 2>/dev/null) || continue
+				if [ "$owner" = "$overflow_uid" ]; then
+					printf '%s\n' "$key"
+				fi
+			done
+	)
+fi
+
 {
 	seen_paths=
 	printf '%s\n' "$sysctl_files" | while IFS= read -r f; do
@@ -106,6 +125,9 @@ $real"
 			}
 		' "$real"
 	done
+	if [ -n "$host_kernel" ]; then
+		printf '%s\n' "$host_kernel" | awk '{ print "H\t" $0 }'
+	fi
 	printf '%s\n' "$sysctl_live" | awk '{ print "L\t" $0 }'
 } | awk "$lemano_awk"'
 	# Parameters that are counters, identifiers or status rather than
@@ -139,11 +161,21 @@ $real"
 		srcval[key, n] = value
 		next
 	}
+	/^H\t/ {
+		hostkernel[rest($0, 1)] = 1
+		next
+	}
 	/^L\t/ {
 		line = rest($0, 1)
 		if (substr(line, 1, 8) == "sysctl: ") {
-			if (line ~ /permission denied/) denied++
-			else failed++
+			if (line ~ /permission denied/) {
+				key = line
+				if (sub(/^sysctl: permission denied on key \047/, "", key) && sub(/\047$/, "", key) && (key in hostkernel)) {
+					lemano_e("Sysctl", key, "not readable in a user namespace: owned by the host kernel")
+					next
+				}
+				denied++
+			} else failed++
 			next
 		}
 		eq = index(line, " = ")

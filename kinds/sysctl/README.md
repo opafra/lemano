@@ -45,6 +45,9 @@ and `net.ipv4.tcp_fastopen_key` (a key).
 - An ordinary user cannot read a few parameters (`kernel.cad_pid`,
   `kernel.usermodehelper.*`, ...): the others are read, and one error
   counts the ones that were not.
+- In a user namespace, a parameter whose file the host's root owns cannot
+  be read, even by the namespace's root. It gets its own error with the
+  reason `hostKernel`, and does not make the pass partial.
 - A configuration file that cannot be read gives an error naming it.
 
 ## Limits

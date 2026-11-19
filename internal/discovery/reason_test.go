@@ -31,6 +31,7 @@ func TestReasonOf(t *testing.T) {
 		{"File", "/etc/app/a", "not a regular file", ReasonNotRegular},
 		{"File", "/etc/app/a", "permission denied", ReasonPermissionDenied},
 		{"Sysctl", "sysctl -a", "2 parameter(s) could not be read: permission denied", ReasonPermissionDenied},
+		{"Sysctl", "kernel.cad_pid", "not readable in a user namespace: owned by the host kernel", ReasonHostKernel},
 		{"File", "/etc/a", "not read: the user who can change its folder cannot read it", ReasonPermissionDenied},
 		{"File", "/etc/a", "the content could not be read", ReasonUnreadable},
 		{"File", "x", "not a valid path", ReasonInvalidPath},
@@ -70,6 +71,8 @@ func TestClassify(t *testing.T) {
 		{"nothing accepted", unsafe("/etc/app/conf"), nil, false},
 		{"another reason on a covered path", Error{Kind: "File", Scope: "/etc/app/c", Message: "permission denied"}, accept, false},
 		{"a race is accepted by default", Error{Kind: "File", Scope: "/etc/gone", Message: "no longer exists"}, nil, true},
+		{"a parameter of the host's kernel is accepted by default",
+			Error{Kind: "Sysctl", Scope: "kernel.cad_pid", Message: "not readable in a user namespace: owned by the host kernel"}, nil, true},
 		{"a step failure is never accepted", Error{Kind: "File", Scope: "", Message: "the step failed with exit status 2"},
 			[]Accept{{Reason: ReasonStepFailed, Paths: []string{"/"}}}, false},
 		{"a stream error is never accepted", Error{Kind: "wire", Scope: "/etc/app", Message: "x"},
@@ -100,12 +103,13 @@ func TestAcceptedGapsLeaveThePassComplete(t *testing.T) {
 		_ = w.Error("Sysctl", "/etc/app/a", "not read: a folder every user can change")
 		_ = w.Error("Sysctl", "/etc/app/b", "not read: a folder every user can change")
 		_ = w.Error("Sysctl", "/etc/gone", "no longer exists")
+		_ = w.Error("Sysctl", "kernel.cad_pid", "not readable in a user namespace: owned by the host kernel")
 	})
 	in := objectInput(t)
 	in.Accept = []Accept{{Reason: ReasonUnsafeFolder, Paths: []string{"/etc/app"}}}
 	d := buildFrom(t, stream, in)
-	if d.Result != ResultComplete || len(d.Errors) != 3 {
-		t.Fatalf("result %s, errors %+v; want complete with the three gaps listed", d.Result, d.Errors)
+	if d.Result != ResultComplete || len(d.Errors) != 4 {
+		t.Fatalf("result %s, errors %+v; want complete with the four gaps listed", d.Result, d.Errors)
 	}
 	for _, e := range d.Errors {
 		if !e.Accepted || e.Reason == "" {
