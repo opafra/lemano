@@ -133,7 +133,7 @@ chmod 600 /root/.ssh/authorized_keys`, true)
 	if strings.Contains(e.allOutput(), marker) {
 		t.Errorf("the output of the binary holds the marker %q", marker)
 	}
-	if strings.Contains(readStore(t, e), marker) {
+	if strings.Contains(storeText(t, e), marker) {
 		t.Errorf("the store holds the marker %q", marker)
 	}
 }

@@ -6,7 +6,6 @@
 package e2e
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -61,16 +60,13 @@ func TestPackageAndFileKinds(t *testing.T) {
 
 		// The content is stored, encrypted: no line of a file read on the
 		// host appears in the store.
-		store, err := os.ReadFile(e.storePath())
-		if err != nil {
-			t.Fatal(err)
-		}
+		store := storeText(t, e)
 		r := newRemote(t, h)
 		for _, line := range []string{
 			strings.SplitN(r.read(t, "/etc/passwd"), "\n", 2)[0],
 			"PRETTY_NAME=",
 		} {
-			if line != "" && bytes.Contains(store, []byte(line)) {
+			if line != "" && strings.Contains(store, line) {
 				t.Errorf("the store holds %q in plain text", line)
 			}
 		}

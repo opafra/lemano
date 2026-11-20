@@ -6,7 +6,6 @@
 package e2e
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -112,17 +111,8 @@ func (r *revertCLI) noSecret(marker string) {
 	if strings.Contains(r.e.allOutput(), marker) {
 		r.t.Errorf("the output of a command holds the content marker %q", marker)
 	}
-	for _, suffix := range []string{"", "-wal", "-shm"} {
-		data, err := os.ReadFile(r.e.storePath() + suffix) //nolint:gosec // the store the test's own run wrote
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			r.t.Fatal(err)
-		}
-		if bytes.Contains(data, []byte(marker)) {
-			r.t.Errorf("the store file %s holds the content marker in clear", filepath.Base(r.e.storePath()+suffix))
-		}
+	if strings.Contains(storeText(r.t, r.e), marker) {
+		r.t.Errorf("the store holds the content marker in clear")
 	}
 }
 

@@ -132,7 +132,7 @@ chmod 644 `+cron, true)
 	}
 
 	// The content is stored encrypted, whoever may read it.
-	if store := readStore(t, e); strings.Contains(store, marker) || strings.Contains(store, "setting=two") {
+	if store := storeText(t, e); strings.Contains(store, marker) || strings.Contains(store, "setting=two") {
 		t.Errorf("the store holds file content in plain text")
 	}
 	e.expect(0, "verify", h.name)

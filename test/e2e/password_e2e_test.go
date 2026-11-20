@@ -6,6 +6,7 @@
 package e2e
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
@@ -65,22 +66,21 @@ func passwordLabOf(t *testing.T, host, folder string) passwordLab {
 }
 
 // noPassword fails the test if the password appears in what the binary
-// printed or wrote: the output, the store, known_hosts.
+// printed or wrote: the output, the store with every value in it,
+// known_hosts.
 func (e *env) noPassword(password string) {
 	e.t.Helper()
 	if strings.Contains(e.allOutput(), password) {
 		e.t.Error("the password appears in the output")
 	}
-	_ = filepath.WalkDir(filepath.Dir(e.home), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || strings.HasSuffix(path, "/password") {
-			return nil
-		}
-		b, rerr := os.ReadFile(path) //nolint:gosec // the test's own folder
-		if rerr == nil && strings.Contains(string(b), password) {
+	err := scanTree([]string{filepath.Dir(e.home)}, nil, func(path string, data []byte) {
+		if !strings.HasSuffix(path, "/password") && bytes.Contains(data, []byte(password)) {
 			e.t.Errorf("the password is in %s", path)
 		}
-		return nil
 	})
+	if err != nil {
+		e.t.Fatalf("scan for the password: %v", err)
+	}
 }
 
 // TestPasswordLoginAndSudo logs in with a password and runs the pass under

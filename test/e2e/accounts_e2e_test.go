@@ -94,7 +94,7 @@ func TestAccountKinds(t *testing.T) {
 		if m := cryptPrefix.FindString(e.allOutput()); m != "" {
 			t.Errorf("the output holds %q, the start of a password hash", m)
 		}
-		if m := cryptHash.FindString(readStore(t, e)); m != "" {
+		if m := cryptHash.FindString(storeText(t, e)); m != "" {
 			t.Errorf("the store holds %q, a password hash", m)
 		}
 	})
@@ -109,24 +109,6 @@ func hasGap(errs []passError, kind, scope string) bool {
 		}
 	}
 	return false
-}
-
-// readStore returns the bytes of the store and its write-ahead log, as
-// text.
-func readStore(t *testing.T, e *env) string {
-	t.Helper()
-	var b strings.Builder
-	for _, suffix := range []string{"", "-wal"} {
-		data, err := os.ReadFile(e.storePath() + suffix) //nolint:gosec // the store the test's own run wrote
-		if err != nil {
-			if suffix != "" && os.IsNotExist(err) {
-				continue
-			}
-			t.Fatalf("read the store: %v", err)
-		}
-		b.Write(data)
-	}
-	return b.String()
 }
 
 // labKeyFingerprint returns the SHA-256 fingerprint, in OpenSSH's form, of

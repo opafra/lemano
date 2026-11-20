@@ -521,14 +521,8 @@ func TestProxyFieldsFromTargetFile(t *testing.T) {
 	if c := ok.Connection; c == nil || !c.ProxyCommand {
 		t.Errorf("connection = %+v, want the proxy command used", ok.Connection)
 	}
-	for _, f := range []string{e.storePath(), e.storePath() + "-wal"} {
-		b, err := os.ReadFile(f) //nolint:gosec // the test's own store
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(b), marker) {
-			t.Errorf("%s holds the proxy command", filepath.Base(f))
-		}
+	if strings.Contains(storeText(t, e), marker) {
+		t.Errorf("the store holds the proxy command")
 	}
 }
 

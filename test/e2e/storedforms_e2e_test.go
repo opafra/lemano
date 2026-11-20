@@ -140,6 +140,16 @@ func queryStrings(ctx context.Context, db *sql.DB, query string) ([]string, erro
 	return out, rows.Err()
 }
 
+// storeText returns the test's store as storeTextOf does.
+func storeText(t *testing.T, e *env) string {
+	t.Helper()
+	text, err := storeTextOf(e.storePath())
+	if err != nil {
+		t.Fatalf("read the store: %v", err)
+	}
+	return text
+}
+
 // storeTextOf returns the raw bytes of the store's files, then every stored
 // value, as one text. A value is absent from the store when it is not in it.
 func storeTextOf(path string) (string, error) {
