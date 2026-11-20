@@ -202,7 +202,8 @@ lemano_folder_owner() {
 	lemano_fo_first=
 	lemano_fo_ff=
 	lemano_fo_cf=
-	[ "$(id -u)" = 0 ] || return 0
+	[ -n "${lemano_fo_myuid-}" ] || lemano_fo_myuid=$(id -u)
+	[ "$lemano_fo_myuid" = 0 ] || return 0
 	lemano_fo_path=$1
 	lemano_fo_dir=${1%/*}
 	[ -n "$lemano_fo_dir" ] || lemano_fo_dir=/
@@ -213,26 +214,52 @@ lemano_folder_owner() {
 	lemano_fo_users=
 	lemano_fo_groups_seen=
 	lemano_fo_sticky=
+	# One stat for every folder on the way; one per folder only to name
+	# the folder whose owner could not be read.
+	set --
 	lemano_fo_p=
 	lemano_fo_rest=${lemano_fo_real#/}
 	while :; do
 		lemano_fo_p=$lemano_fo_p/${lemano_fo_rest%%/*}
 		[ "$lemano_fo_p" != // ] || lemano_fo_p=/
-		if ! lemano_fo_st=$(stat -c '%u %g %a' -- "$lemano_fo_p" 2>/dev/null </dev/null); then
-			lemano_fo_reason="could not read the owner of a folder"
-			lemano_fo_folder=$lemano_fo_p
-			return 1
-		fi
-		# shellcheck disable=SC2086 # three plain numbers
-		set -- $lemano_fo_st
-		[ "$1" = 0 ] || lemano_fo_add "$1:$2" "$lemano_fo_p"
+		set -- "$@" "$lemano_fo_p"
+		case $lemano_fo_rest in
+		*/*) lemano_fo_rest=${lemano_fo_rest#*/} ;;
+		*) break ;;
+		esac
+		[ -n "$lemano_fo_rest" ] || break
+	done
+	if ! lemano_fo_sts=$(stat -c '%u %g %a' -- "$@" 2>/dev/null </dev/null); then
+		for lemano_fo_p; do
+			if ! stat -c '%u' -- "$lemano_fo_p" >/dev/null 2>&1 </dev/null; then
+				break
+			fi
+		done
+		lemano_fo_reason="could not read the owner of a folder"
+		lemano_fo_folder=$lemano_fo_p
+		return 1
+	fi
+	lemano_fo_sts="$lemano_fo_sts
+"
+	for lemano_fo_p; do
+		lemano_fo_st=${lemano_fo_sts%%"
+"*}
+		lemano_fo_sts=${lemano_fo_sts#*"
+"}
+		lemano_fo_su=${lemano_fo_st%% *}
+		lemano_fo_st=${lemano_fo_st#* }
+		lemano_fo_sg=${lemano_fo_st%% *}
+		lemano_fo_m=000${lemano_fo_st#* }
+		while [ ${#lemano_fo_m} -gt 4 ]; do lemano_fo_m=${lemano_fo_m#?}; done
+		[ "$lemano_fo_su" = 0 ] || lemano_fo_add "$lemano_fo_su:$lemano_fo_sg" "$lemano_fo_p"
 		lemano_fo_sticky=
-		lemano_fo_m=$(printf '%04d' "$3")
-		lemano_fo_g=$(printf '%s' "$lemano_fo_m" | cut -c3)
-		lemano_fo_o=$(printf '%s' "$lemano_fo_m" | cut -c4)
+		lemano_fo_s=${lemano_fo_m%???}
+		lemano_fo_g=${lemano_fo_m#??}
+		lemano_fo_g=${lemano_fo_g%?}
+		lemano_fo_o=${lemano_fo_m#???}
 		case $lemano_fo_o in
 		2 | 3 | 6 | 7)
-			case $(printf '%s' "$lemano_fo_m" | cut -c1) in
+			case $lemano_fo_s in
 			1 | 3 | 5 | 7) lemano_fo_sticky=1 ;;
 			*)
 				lemano_fo_reason="a folder every user can change"
@@ -244,7 +271,7 @@ lemano_folder_owner() {
 		esac
 		case $lemano_fo_g in
 		2 | 3 | 6 | 7)
-			case $(printf '%s' "$lemano_fo_m" | cut -c1) in
+			case $lemano_fo_s in
 			1 | 3 | 5 | 7) lemano_fo_sticky=1 ;;
 			esac
 			# Where every user may write (sticky, such as /tmp), the
@@ -252,7 +279,7 @@ lemano_folder_owner() {
 			case $lemano_fo_o in
 			2 | 3 | 6 | 7) ;;
 			*)
-				if ! lemano_fo_group_members "$2" "$1"; then
+				if ! lemano_fo_group_members "$lemano_fo_sg" "$lemano_fo_su"; then
 					lemano_fo_folder=$lemano_fo_p
 					return 1
 				fi
@@ -260,11 +287,6 @@ lemano_folder_owner() {
 			esac
 			;;
 		esac
-		case $lemano_fo_rest in
-		*/*) lemano_fo_rest=${lemano_fo_rest#*/} ;;
-		*) break ;;
-		esac
-		[ -n "$lemano_fo_rest" ] || break
 	done
 	# In a sticky folder that others may write to, the file's owner can
 	# rename or remove the file: it counts too.
