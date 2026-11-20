@@ -323,7 +323,7 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	// valid name), and a host that is not reached over SSH.
 	inventory := func(withVaultUser bool, extra string) string {
 		var lab strings.Builder
-		lab.WriteString(hostEntry("lab-debian-12", "ansible_host: "+debian.conn.Host))
+		lab.WriteString(hostEntry("lab-debian-12", "ansible_host: "+debian.conn.Host, "ansible_ssh_timeout: 42"))
 		lab.WriteString(hostEntry("Lab_Debian_12", "ansible_host: \"{{ lab_addr }}\"", "lab_addr: "+other.conn.Host,
 			"ansible_port: \"{{ 20 + 2 }}\""))
 		if withVaultUser {
@@ -382,6 +382,11 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 			t.Errorf("the file lacks %q:\n%s", want, generated)
 		}
 	}
+	// Ansible's connect limit is the target's, and only where it differs
+	// from the default: one host sets it, no other target has a timeout.
+	if n := strings.Count(generated, "timeouts:"); n != 1 || !strings.Contains(generated, "connect: 42s\n") {
+		t.Errorf("the file should carry the connect limit of lab-debian-12 and no other:\n%s", generated)
+	}
 	names := targetNames(t, out)
 	hashed := names["Lab_Debian_12"]
 	if hashed == "" || hashed == "lab-debian-12" || !strings.HasPrefix(hashed, "lab-debian-12-") || names["lab-debian-12"] != "lab-debian-12" {
@@ -396,6 +401,12 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 		if res := e.discover(0, name, "--accept-new-host-key"); res.Privilege != "root" {
 			t.Errorf("%s: privilege %q", name, res.Privilege)
 		}
+	}
+	if got := e.target("lab-debian-12").Spec.Connector.Timeouts.Connect; got != "42s" {
+		t.Errorf("lab-debian-12 connect timeout = %q, want 42s", got)
+	}
+	if got := e.target(hashed).Spec.Connector.Timeouts.Connect; got != "10s" {
+		t.Errorf("%s connect timeout = %q, want the default 10s", hashed, got)
 	}
 	if res := e.discover(0, hashed); res.Connection == nil || res.Connection.Port != 22 || res.Connection.Host != other.conn.Host {
 		t.Errorf("the templated host and port: %+v", res.Connection)

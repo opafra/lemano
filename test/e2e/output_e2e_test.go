@@ -136,6 +136,9 @@ type targetObject struct {
 	Spec struct {
 		Connector struct {
 			Privilege string `json:"privilege"`
+			Timeouts  struct {
+				Connect string `json:"connect"`
+			} `json:"timeouts"`
 		} `json:"connector"`
 	} `json:"spec"`
 	Status *targetStatus `json:"status"`

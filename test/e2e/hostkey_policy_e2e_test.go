@@ -38,7 +38,7 @@ func TestAnsibleDiscoverRefusesAnUnknownHostKey(t *testing.T) {
 	}
 	key := credentialPath(t, h.target.Credential)
 	inv := filepath.Join(filepath.Dir(e.home), "hosts.yml")
-	body := fmt.Sprintf("all:\n  vars:\n    ansible_user: lemano\n    ansible_ssh_private_key_file: %s\n  hosts:\n    rec:\n      ansible_host: %s\n", key, h.target.Host)
+	body := fmt.Sprintf("all:\n  vars:\n    ansible_user: lemano\n    ansible_ssh_private_key_file: %s\n  hosts:\n    rec:\n      ansible_host: %s\n      ansible_ssh_timeout: 42\n", key, h.target.Host)
 	if err := os.WriteFile(inv, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -56,5 +56,9 @@ func TestAnsibleDiscoverRefusesAnUnknownHostKey(t *testing.T) {
 	e.expect(0, "ansible", "discover", "--accept-new-host-key", "-i", inv, "rec")
 	if !e.knownHostsHas(h.target.Host + ":22") {
 		t.Errorf("the host key was not pinned with --accept-new-host-key; the file reads:\n%s", readFile(t, e.knownHostsPath()))
+	}
+	// The inventory's connect limit is the target's.
+	if got := e.target("rec").Spec.Connector.Timeouts.Connect; got != "42s" {
+		t.Errorf("connect timeout = %q, want 42s from ansible_ssh_timeout", got)
 	}
 }
