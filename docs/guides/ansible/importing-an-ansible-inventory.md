@@ -123,13 +123,15 @@ for a dozen hosts.
   used when the host's variables do not set them, so that Lemano connects as
   Ansible would: the remote user (`remote_user` in `ansible.cfg`, or
   `ANSIBLE_REMOTE_USER`), the private key file (`private_key_file`), the port
-  (`remote_port`) and `ssh_common_args` and `ssh_extra_args` from
+  (`remote_port`), the connection `timeout` and `ssh_common_args` and
+  `ssh_extra_args` from
   `[ssh_connection]` (which is where a jump host or a `ProxyCommand` is set for a
   whole fleet). Lemano asks Ansible for the effective value, whatever its
   source, and never reads `ansible.cfg` itself. An inventory variable wins over
   the configuration, setting by setting, as in Ansible. A jump host from the
   configuration's ssh arguments is noted in a comment on the target. Command
-  line options of your own `ansible` runs (`--user`, `--private-key`) are not
+  line options of your own `ansible` runs (`--user`, `--private-key`,
+  `--timeout`) are not
   part of the configuration and are not seen.
 
 A host whose variables Ansible cannot evaluate (an undefined variable, a
@@ -145,6 +147,7 @@ fix it, as Ansible itself would need you to.
 | `ansible_port` | `spec.connector.port` |
 | `ansible_user` | `spec.connector.user` |
 | `ansible_ssh_private_key_file` | `spec.connector.credential: file:<absolute path>` |
+| `ansible_ssh_timeout`, or Ansible's `timeout` setting, when it is not 10 seconds | `spec.connector.timeouts.connect`: the limit for opening the connection, for a slow link or a loaded host |
 | `-J` or `-o ProxyJump=` in `ansible_ssh_common_args` or `ansible_ssh_extra_args` | `spec.connector.proxyJump` |
 | `-o ProxyCommand=` in the same arguments | `spec.connector.proxyCommand` |
 | `ansible_password` (or `ansible_ssh_pass`, `ansible_ssh_password`) | `spec.connector.password: ansible://<host>?config=<file>&inventory=<source>`, a reference: see [Passwords from the inventory](#passwords-from-the-inventory) |

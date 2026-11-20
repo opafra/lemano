@@ -8,13 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"os/user"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/targets"
 )
 
@@ -60,6 +63,9 @@ type Host struct {
 	// KeyFile is the absolute path of the private key file; empty when the
 	// inventory names none.
 	KeyFile string `json:"keyFile,omitempty"`
+	// ConnectTimeout is the connection limit in seconds; 0 when it is
+	// Lemano's default, which the target then leaves unwritten.
+	ConnectTimeout int `json:"connectTimeout,omitempty"`
 	// ProxyJump and ProxyCommand come from the ssh arguments.
 	ProxyJump    string `json:"proxyJump,omitempty"`
 	ProxyCommand string `json:"-"` // may hold a secret: never in a report
@@ -171,6 +177,7 @@ var (
 	portVars       = []string{"ansible_port", "ansible_ssh_port"}
 	userVars       = []string{"ansible_user", "ansible_ssh_user"}
 	keyFileVars    = []string{"ansible_private_key_file", "ansible_ssh_private_key_file"}
+	timeoutVars    = []string{"ansible_ssh_timeout"}
 	connectionVars = []string{"ansible_connection"}
 	becomeVars     = []string{"ansible_become_method"}
 )
@@ -178,6 +185,9 @@ var (
 // sshConnections are the values of ansible_connection that reach the host
 // over SSH, with or without their collection prefix.
 var sshConnections = []string{"ssh", "smart", "paramiko", "paramiko_ssh"}
+
+// maxConnectSeconds is the largest connect limit that is a valid duration.
+const maxConnectSeconds = int(math.MaxInt64 / int64(time.Second))
 
 // Convert maps the hosts of inv to targets.
 //
@@ -432,6 +442,22 @@ func mapHost(inv *Inventory, name string, opts Options) (h Host, kind, reason st
 		h.KeyFile = path
 		if relative {
 			h.Notes = append(h.Notes, v.Name+" is relative: read against the directory the import ran in")
+		}
+	}
+
+	// Ansible's configuration always answers, with its own default when
+	// nothing is set, so only a value that differs from Lemano's is kept
+	// and noted.
+	if v := src.readOr(timeoutVars, "timeout", "timeout"); v.Reason != "" {
+		return fail(v.Reason)
+	} else if v.Set {
+		secs, err := strconv.Atoi(v.Text)
+		if err != nil || secs < 1 || secs > maxConnectSeconds {
+			return fail(v.Name + " is not a whole number of seconds, 1 or more")
+		}
+		if time.Duration(secs)*time.Second != connector.DefaultConnectTimeout {
+			h.ConnectTimeout = secs
+			configured(v)
 		}
 	}
 
@@ -744,6 +770,13 @@ func readsBack(h *Host, t targets.Target) bool {
 		return false
 	}
 	if h.User != "" && c.User != h.User {
+		return false
+	}
+	wantConnect := connector.DefaultConnectTimeout
+	if h.ConnectTimeout != 0 {
+		wantConnect = time.Duration(h.ConnectTimeout) * time.Second
+	}
+	if c.Timeouts.Connect != wantConnect {
 		return false
 	}
 	if (c.Privilege == targets.PrivilegeUser) != h.PrivilegeUser {

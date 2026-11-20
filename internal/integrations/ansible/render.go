@@ -6,6 +6,7 @@ package ansible
 import (
 	"bytes"
 	"fmt"
+	"time"
 
 	yaml "go.yaml.in/yaml/v3"
 
@@ -28,16 +29,20 @@ type (
 		Connector connectorSpec `yaml:"connector"`
 	}
 	connectorSpec struct {
-		Type         string `yaml:"type"`
-		Host         string `yaml:"host"`
-		Port         int    `yaml:"port,omitempty"`
-		User         string `yaml:"user,omitempty"`
-		Privilege    string `yaml:"privilege,omitempty"`
-		Credential   string `yaml:"credential,omitempty"`
-		Password     string `yaml:"password,omitempty"`
-		SudoPassword string `yaml:"sudoPassword,omitempty"`
-		ProxyJump    string `yaml:"proxyJump,omitempty"`
-		ProxyCommand string `yaml:"proxyCommand,omitempty"`
+		Type         string        `yaml:"type"`
+		Host         string        `yaml:"host"`
+		Port         int           `yaml:"port,omitempty"`
+		User         string        `yaml:"user,omitempty"`
+		Privilege    string        `yaml:"privilege,omitempty"`
+		Credential   string        `yaml:"credential,omitempty"`
+		Password     string        `yaml:"password,omitempty"`
+		SudoPassword string        `yaml:"sudoPassword,omitempty"`
+		ProxyJump    string        `yaml:"proxyJump,omitempty"`
+		ProxyCommand string        `yaml:"proxyCommand,omitempty"`
+		Timeouts     *timeoutsSpec `yaml:"timeouts,omitempty"`
+	}
+	timeoutsSpec struct {
+		Connect string `yaml:"connect"`
 	}
 )
 
@@ -59,6 +64,9 @@ func renderHost(h *Host) (string, error) {
 			ProxyJump:    h.ProxyJump,
 			ProxyCommand: h.ProxyCommand,
 		}},
+	}
+	if h.ConnectTimeout != 0 {
+		doc.Spec.Connector.Timeouts = &timeoutsSpec{Connect: connectDuration(h.ConnectTimeout)}
 	}
 	if h.PrivilegeUser {
 		doc.Spec.Connector.Privilege = targets.PrivilegeUser
@@ -89,4 +97,9 @@ func renderHost(h *Host) (string, error) {
 		return "", fmt.Errorf("write the target of host %s: %w", h.Name, err)
 	}
 	return buf.String(), nil
+}
+
+// connectDuration writes a number of seconds as a target file's duration.
+func connectDuration(seconds int) string {
+	return (time.Duration(seconds) * time.Second).String()
 }

@@ -28,8 +28,8 @@ By default, from the run's own inventory: `lemano-ansible` runs
 `ansible-inventory --list` with the run's sources (`inventories`, read
 against `cwd`), once per command, and maps each host exactly as
 [`lemano ansible import`](import.md) does: address, port, user,
-key file, jump hosts, proxy command, and `ansible://` references for the
-passwords the inventory sets, which Ansible answers at connection time.
+key file, connect limit, jump hosts, proxy command, and `ansible://`
+references for the passwords the inventory sets, which Ansible answers at connection time.
 Nothing of this is written to the store or to a file of yours: the
 settings live in a temporary target file for the length of the command.
 A host's discovery settings (included and excluded paths, content limit,

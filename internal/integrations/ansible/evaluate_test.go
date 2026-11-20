@@ -221,11 +221,14 @@ func TestEvalArgsAskForConnectionVariablesOnly(t *testing.T) {
 	}
 	// The settings Ansible applies from its configuration are asked of its
 	// own config lookup, for the ssh connection plugin; no file is read here.
-	for _, option := range []string{"remote_user", "private_key_file", "ssh_common_args", "ssh_extra_args", "port"} {
+	for _, option := range []string{"remote_user", "private_key_file", "ssh_common_args", "ssh_extra_args", "port", "timeout"} {
 		want := "'config_" + option + "': lookup('ansible.builtin.config', '" + option + "', plugin_type='connection', plugin_name='ssh'"
 		if !strings.Contains(module.Msg, want) {
 			t.Errorf("the expression lacks %s", want)
 		}
+	}
+	if !strings.Contains(module.Msg, "'ansible_ssh_timeout': ansible_ssh_timeout | default(none)") {
+		t.Errorf("the expression lacks the connect timeout variable: %s", module.Msg)
 	}
 	if bytes.Contains([]byte(module.Msg), []byte("password")) || strings.Contains(module.Msg, "pass") {
 		t.Errorf("the expression mentions a password variable: %s", module.Msg)

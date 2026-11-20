@@ -37,6 +37,7 @@ var evalVars = []string{
 	"ansible_user", "ansible_ssh_user",
 	"ansible_private_key_file", "ansible_ssh_private_key_file",
 	"ansible_ssh_common_args", "ansible_ssh_extra_args",
+	"ansible_ssh_timeout",
 	"ansible_become_method",
 }
 
@@ -45,7 +46,7 @@ var evalVars = []string{
 // configuration (ansible.cfg, ANSIBLE_REMOTE_USER and the like). They are
 // asked of Ansible's own config lookup, which returns the effective value
 // whatever its source, and never read from a file here.
-var evalConfig = []string{"remote_user", "private_key_file", "ssh_common_args", "ssh_extra_args", "port"}
+var evalConfig = []string{"remote_user", "private_key_file", "ssh_common_args", "ssh_extra_args", "port", "timeout"}
 
 // configKey is the name under which the evaluation reports an option.
 func configKey(option string) string { return "config_" + option }

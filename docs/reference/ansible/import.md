@@ -81,17 +81,27 @@ and the configuration file is never read by Lemano. The column names the
 | port | `ansible_port`, `ansible_ssh_port` | `port`: `[defaults] remote_port`, `ANSIBLE_REMOTE_PORT` |
 | user | `ansible_user`, `ansible_ssh_user` | `remote_user`: `[defaults] remote_user`, `ANSIBLE_REMOTE_USER` |
 | key file | `ansible_private_key_file`, `ansible_ssh_private_key_file` | `private_key_file`: `[defaults] private_key_file`, `ANSIBLE_PRIVATE_KEY_FILE` |
+| connect limit | `ansible_ssh_timeout` | `timeout`: `[defaults] timeout` or `[ssh_connection] timeout`, `ANSIBLE_TIMEOUT`, `ANSIBLE_SSH_TIMEOUT` |
 | ssh arguments | `ansible_ssh_common_args`, then `ansible_ssh_extra_args`, split as a shell splits words | `ssh_common_args` and `ssh_extra_args`: `[ssh_connection]` keys of the same names, `ANSIBLE_SSH_COMMON_ARGS`, `ANSIBLE_SSH_EXTRA_ARGS` |
 | privilege | `ansible_become` (a boolean as Ansible reads it), `ansible_become_method` | none: `become` is off by default whatever the plays do, so the configuration is no sign of intent |
 
 Ansible itself fills `ansible_user`, `ansible_port` and
 `ansible_private_key_file` from the configuration, so those come through the
-variables; the ssh arguments are not variables, and are the settings the
+variables; the ssh arguments and the connect limit are the settings the
 configuration lookup adds. A value taken from the lookup because no variable
-carries it, in practice the ssh arguments, is noted in a comment on the
-target.
+carries it is noted in a comment on the target (the connect limit only when it
+is not the default below).
+
+The connect limit is read in seconds, a whole number of 1 or more; any other
+value makes the host not imported, with the variable named. It becomes
+`spec.connector.timeouts.connect`, and is written only when it is not 10
+seconds, which is both Ansible's default and Lemano's, so that most imported
+files carry no `timeouts`. Ansible's `timeout` also bounds how long a read on
+an open connection may wait; Lemano takes it as the connect limit only and
+keeps its own `command` and `pass` limits.
+
 `ssh_args` (whose default is `-C -o ControlMaster=auto ...`) and command-line
-options of your own runs (`--user`, `--private-key`) are not read.
+options of your own runs (`--user`, `--private-key`, `--timeout`) are not read.
 
 In the ssh arguments: `-J` and `-o ProxyJump=` give `proxyJump`; `-o
 ProxyCommand=` gives `proxyCommand`; when several are given the first wins

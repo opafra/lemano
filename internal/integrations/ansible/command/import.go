@@ -40,12 +40,12 @@ they are (without -i, Ansible's own default applies; without a vault option,
 ANSIBLE_VAULT_PASSWORD_FILE and ansible.cfg). Evaluating runs the lookups and filters your inventory
 contains, on this machine, as any use of it does. Settings Ansible applies
 to every host from its configuration (remote user, private key file, port,
-ssh_common_args and ssh_extra_args) are used when a host does not set them;
-a variable of the inventory wins. Without Ansible on this machine, the best
-way is to run the import where it is installed and copy the target file it
-generates, which holds the final values and no password. A saved output
-can be read here, but templates and vault values in it cannot be resolved,
-and the hosts that have them are listed as not imported:
+timeout, ssh_common_args and ssh_extra_args) are used when a host does not
+set them; a variable of the inventory wins. Without Ansible on this machine,
+the best way is to run the import where it is installed and copy the target
+file it generates, which holds the final values and no password. A saved
+output can be read here, but templates and vault values in it cannot be
+resolved, and the hosts that have them are listed as not imported:
 
   ansible-inventory --list > inventory.json
   lemano ansible import --from-json inventory.json
@@ -59,6 +59,12 @@ What each host maps to:
   host           ansible_host, else the inventory name
   port, user     ansible_port, ansible_user
   credential     ansible_ssh_private_key_file, as a file: reference
+  timeouts       ansible_ssh_timeout or Ansible's timeout setting, as the
+                 connect limit when it is not 10 seconds, the default; the
+                 limit on an open connection is not imported
+  timeouts       ansible_ssh_timeout or Ansible's timeout setting, as the
+                 connect limit when it is not 10 seconds, the default; the
+                 limit on an open connection is not imported
   proxyJump      -J or -o ProxyJump in ansible_ssh_common_args or
                  ansible_ssh_extra_args
   proxyCommand   -o ProxyCommand in the same arguments; it runs on this

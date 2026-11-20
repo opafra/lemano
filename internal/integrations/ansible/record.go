@@ -60,6 +60,9 @@ func HostSettings(h *Host) map[string]any {
 	if h.ProxyCommand != "" {
 		c["proxyCommand"] = h.ProxyCommand
 	}
+	if h.ConnectTimeout != 0 {
+		c["timeouts"] = map[string]any{"connect": connectDuration(h.ConnectTimeout)}
+	}
 	if h.PrivilegeUser {
 		c["privilege"] = targets.PrivilegeUser
 	}
