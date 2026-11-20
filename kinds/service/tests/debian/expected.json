@@ -16,7 +16,10 @@
           "apt-daily.timer"
         ],
         "type": "oneshot",
-        "unitFileState": "static"
+        "unitFileState": "static",
+        "before": [
+          "cron.service"
+        ]
       }
     },
     {
@@ -48,7 +51,10 @@
         "restart": "always",
         "subState": "running",
         "type": "simple",
-        "unitFileState": "enabled"
+        "unitFileState": "enabled",
+        "after": [
+          "apt-daily.service"
+        ]
       }
     },
     {
@@ -82,7 +88,10 @@
         "needsDaemonReload": false,
         "restart": "no",
         "subState": "dead",
-        "unitFileState": "disabled"
+        "unitFileState": "disabled",
+        "before": [
+          "ssh.service"
+        ]
       }
     },
     {
@@ -100,7 +109,10 @@
           "ssh.socket"
         ],
         "type": "notify",
-        "unitFileState": "enabled"
+        "unitFileState": "enabled",
+        "after": [
+          "nftables.service"
+        ]
       }
     },
     {

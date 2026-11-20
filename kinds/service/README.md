@@ -18,6 +18,7 @@ with its trailing `@`: `getty@`.
 | `fragmentPath` | The unit file that defines the unit. |
 | `dropIns` | The drop-in files merged into it, in the order systemd applies them. |
 | `triggeredBy` | The socket, timer or path units that start the service on demand, sorted: systemd changes their order after a reload. |
+| `after`, `before` | The services systemd starts this one after and before, sorted. |
 | `needsDaemonReload` | A unit file changed on disk since systemd loaded it. |
 | `restart`, `type`, `user` | The effective `Restart=`, `Type=` and `User=`, after the drop-ins. |
 
@@ -25,6 +26,18 @@ with its trailing `@`: `getty@`.
 Ubuntu 26.04 `ssh.service` is `inactive` because `ssh.socket` starts it
 when someone connects. Socket and timer units are not read as objects of
 their own yet.
+
+`after` and `before` are the ordering relations `systemctl show`
+reports: a unit's own `After=` and `Before=` and those other units
+declare towards it. systemd shows the latter only while the other unit
+is loaded, so each relation read on either side of the pass is given to
+both services: the lists do not change with what happens to be loaded.
+Only relations between services that are objects of the same pass are
+kept. A unit the kind leaves out, a per-login instance among them, comes
+and goes with sessions. The relations systemd adds by default go to
+targets, slices and sockets, which would make every service list the
+same units, and units of other types are not objects. An export starts
+the services it writes in this order.
 
 Volatile, shown with each pass and never stored: `subState`, `nRestarts`
 and `execMainStartTimestamp`.

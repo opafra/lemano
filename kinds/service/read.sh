@@ -3,8 +3,8 @@
 #
 # The Service kind's read step. With LEMANO_OP=discover it prints one
 # object per systemd service unit: its state, the unit file and drop-ins
-# that define it, the units that start it on demand, and the settings
-# systemd merged from them.
+# that define it, the units that start it on demand, the services it is
+# ordered after and before, and the settings systemd merged from them.
 #
 # The units come from two lists, because each misses some: systemctl
 # list-units knows the units loaded in memory (instances such as
@@ -50,7 +50,7 @@ if ! files=$(lemano_with_timeout 30 systemctl list-unit-files --type=service --n
 	lemano_emit_error Service "systemctl list-unit-files" "systemctl could not list the unit files"
 fi
 
-props=Id,LoadState,ActiveState,SubState,UnitFileState,FragmentPath,DropInPaths,TriggeredBy,NeedDaemonReload,Restart,Type,User,Transient,NRestarts,ExecMainStartTimestamp
+props=Id,LoadState,ActiveState,SubState,UnitFileState,FragmentPath,DropInPaths,TriggeredBy,After,Before,NeedDaemonReload,Restart,Type,User,Transient,NRestarts,ExecMainStartTimestamp
 
 # The names to read, one per line: from list-units "L name load state",
 # from list-unit-files "F name state".
@@ -120,6 +120,29 @@ show_units() {
 		}
 		for (i = 1; i <= n; i++) lemano_o("Service", id, field "." (i - 1), parts[i])
 	}
+	# order(name, text, after): keeps the services among the words of text
+	# as "first, then" relations; other unit types are not objects.
+	function order(name, text, after,   n, parts, i) {
+		n = split(text, parts, " ")
+		for (i = 1; i <= n; i++) {
+			if (parts[i] !~ /\.service$/ || parts[i] == name) continue
+			if (after) rel[parts[i], name] = 1
+			else rel[name, parts[i]] = 1
+		}
+	}
+	# orders(): prints the after and before of each service, sorted. systemd
+	# shows a relation only while the unit declaring it is loaded, so each
+	# relation goes to both sides; only services this step prints count.
+	function orders(   k, u, a, b) {
+		for (k in rel) {
+			split(k, u, SUBSEP)
+			if (!(u[1] in named) || !(u[2] in named)) continue
+			a[u[2]] = a[u[2]] " " u[1]
+			b[u[1]] = b[u[1]] " " u[2]
+		}
+		for (k in a) list(named[k], "after", a[k], 1)
+		for (k in b) list(named[k], "before", b[k], 1)
+	}
 	function flush(   id, name) {
 		id = p["Id"]
 		if (id ~ /\.service$/ && !(id in seen) && p["LoadState"] != "not-found" && p["Transient"] != "yes") {
@@ -132,6 +155,9 @@ show_units() {
 			if (p["FragmentPath"] != "") lemano_o("Service", name, "fragmentPath", p["FragmentPath"])
 			if (p["DropInPaths"] != "") list(name, "dropIns", p["DropInPaths"], 0)
 			if (p["TriggeredBy"] != "") list(name, "triggeredBy", p["TriggeredBy"], 1)
+			named[id] = name
+			order(id, p["After"], 1)
+			order(id, p["Before"], 0)
 			if (p["NeedDaemonReload"] == "yes") lemano_o("Service", name, "needsDaemonReload", "true")
 			if (p["NeedDaemonReload"] == "no") lemano_o("Service", name, "needsDaemonReload", "false")
 			if (p["Restart"] != "") lemano_o("Service", name, "restart", p["Restart"])
@@ -148,7 +174,7 @@ show_units() {
 		eq = index($0, "=")
 		if (eq > 1) p[substr($0, 1, eq - 1)] = substr($0, eq + 1)
 	}
-	END { flush() }
+	END { flush(); orders() }
 '
 
 # Templates keep the state of their unit file.
