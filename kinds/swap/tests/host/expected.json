@@ -1,0 +1,110 @@
+{
+  "objects": [
+    {
+      "id": "/srv/hand",
+      "status": {
+        "active": true,
+        "file": {
+          "group": "*",
+          "mode": "0600",
+          "owner": "*",
+          "sizeBytes": 8
+        },
+        "inFstab": false,
+        "live": {
+          "device": "/srv/hand",
+          "priority": -3,
+          "sizeBytes": 1044480
+        },
+        "origin": "kernel",
+        "type": "file",
+        "usage": {
+          "usedBytes": 0
+        }
+      }
+    },
+    {
+      "id": "/srv/spare",
+      "status": {
+        "active": false,
+        "file": {
+          "group": "*",
+          "mode": "0644",
+          "owner": "*",
+          "sizeBytes": 11
+        },
+        "fstab": {
+          "device": "/srv/spare",
+          "options": "defaults"
+        },
+        "inFstab": true,
+        "origin": "fstab",
+        "type": "file",
+        "unit": {
+          "file": "/run/systemd/generator/srv-spare.swap",
+          "name": "srv-spare.swap",
+          "source": "/etc/fstab"
+        }
+      }
+    },
+    {
+      "id": "/swapfile",
+      "status": {
+        "active": true,
+        "file": {
+          "group": "*",
+          "mode": "0600",
+          "owner": "*",
+          "sizeBytes": 10
+        },
+        "fstab": {
+          "device": "/swapfile",
+          "options": "sw"
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/swapfile",
+          "priority": -2,
+          "sizeBytes": 4294963200
+        },
+        "origin": "fstab",
+        "type": "file",
+        "unit": {
+          "file": "/run/systemd/generator/swapfile.swap",
+          "name": "swapfile.swap",
+          "source": "/etc/fstab"
+        },
+        "usage": {
+          "usedBytes": 1048576
+        }
+      }
+    },
+    {
+      "id": "UUID=1111-aaaa",
+      "status": {
+        "active": true,
+        "fstab": {
+          "device": "UUID=1111-aaaa",
+          "options": "sw,pri=10"
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/dev/sda2",
+          "priority": 10,
+          "sizeBytes": 2147479552
+        },
+        "origin": "fstab",
+        "type": "partition",
+        "unit": {
+          "file": "/run/systemd/generator/dev-disk-by\\x2duuid-1111\\x2daaaa.swap",
+          "name": "dev-disk-by\\x2duuid-1111\\x2daaaa.swap",
+          "source": "/etc/fstab"
+        },
+        "usage": {
+          "usedBytes": 0
+        }
+      }
+    }
+  ],
+  "errors": []
+}

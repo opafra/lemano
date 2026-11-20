@@ -47,7 +47,7 @@ type stepCase struct {
 	Executable []string `json:"executable"`
 	// Normalize lists status fields whose values depend on the machine
 	// that runs the test (a file's owner, its times); they are compared
-	// as "*".
+	// as "*". A dotted name names a nested field.
 	Normalize []string `json:"normalize"`
 	// Modes maps a path under root/ to the permission bits it gets, in
 	// octal; other files get 0644 and directories 0755.
@@ -147,8 +147,18 @@ func runStepCase(t *testing.T, set *Set, k *Kind, dir string) {
 	got := parseStepOutput(t, k, stdout)
 	for _, o := range got.Objects {
 		for _, f := range c.Normalize {
-			if _, ok := o.Status[f]; ok {
-				o.Status[f] = "*"
+			// A dotted name reaches into nested fields.
+			m, name := o.Status, f
+			for {
+				i := strings.Index(name, ".")
+				if i < 0 {
+					break
+				}
+				m, _ = m[name[:i]].(map[string]any)
+				name = name[i+1:]
+			}
+			if _, ok := m[name]; ok {
+				m[name] = "*"
 			}
 		}
 	}

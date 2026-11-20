@@ -1,0 +1,3 @@
+swapfile.swap loaded active active /swapfile
+dev-disk-by\x2duuid-1111\x2daaaa.swap loaded active active /dev/disk/by-uuid/1111-aaaa
+srv-spare.swap loaded inactive dead /srv/spare

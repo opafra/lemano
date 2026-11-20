@@ -1,6 +1,6 @@
 # Kinds
 
-A pass reads a server as objects of thirteen kinds. This page says, for each
+A pass reads a server as objects of fourteen kinds. This page says, for each
 kind, what it reads and how, how an object is named, what is kept out of
 the record, what needs root, and what is volatile. Each kind's own page
 (linked from its heading) holds the details: every field, the limits and
@@ -120,6 +120,7 @@ the tests.
 | [Service](#service) | unit name | nothing | `subState`, `nRestarts`, `execMainStartTimestamp` |
 | [Cron](#cron) | scope and a keyed hash of the entry | the users' crontabs | none |
 | [Mount](#mount) | mount point | an unreadable `/etc/fstab` | `usage` |
+| [Swap](#swap) | the fstab device, else the swap's path | an unreadable `/etc/fstab` or `/proc/swaps` | `usage` |
 | [User](#user) | login name | the state of the password | `lastLogin` |
 | [Group](#group) | group name | nothing | none |
 | [SshAuthorizedKey](#sshauthorizedkey) | account and key fingerprint | the whole kind | none |
@@ -316,6 +317,27 @@ listed in `/etc/fstab`, or both.
   per-login `tmpfs` are left out. Options are compared as the kernel
   prints them.
 
+## Swap
+
+[Details](../../../kinds/swap/README.md). A swap area, a file or a device,
+that the kernel uses, that `/etc/fstab` lists, or that a systemd swap unit
+turns on.
+
+- **Reads:** `/proc/swaps` for what the kernel uses, `/etc/fstab` as a file
+  for its swap lines, and `systemctl` for the swap units; names are
+  resolved (`UUID=` through `/dev/disk/by-uuid`) before they are joined.
+- **Identity:** the device of the fstab line as written, else the path the
+  kernel or systemd gives it.
+- **Origin:** what turns the swap on at boot: fstab, a unit, a generator
+  (a compressed swap in memory, made from its own configuration file), or
+  nothing (turned on by hand).
+- **Root:** an unreadable `/etc/fstab` or `/proc/swaps` is reported as
+  permission denied.
+- **Volatile:** `usage` (the bytes in use).
+- **Limits:** a swap whose path exists nowhere in the system read, and that
+  nothing in it names, belongs to another mount namespace (the host, seen
+  from a container) and is left out. `vm.swappiness` is a Sysctl.
+
 ## ContainerMount
 
 [Details](../../../kinds/containermount/README.md). A bind mount of a
@@ -472,6 +494,9 @@ The expressions are written in each kind's `kind.yaml`; see the
 | Sysctl | `LiveDiffersFromPersisted` | the live value differs from the one the files set, so a reboot would change it |
 | Sysctl | `SetElsewhere` | several files set the parameter to different values; the last applied wins, and the note names it |
 | Mount | `NotMounted` | `/etc/fstab` has a line for the mount point and nothing is mounted there |
+| Swap | `NotActive` | `/etc/fstab` has a line for the swap and the kernel does not use it |
+| Swap | `NotPersisted` | the kernel uses the swap and nothing turns it on again at boot |
+| Swap | `FileOpenToOthers` | users other than the swap file's owner can access it, and with it what memory held |
 
 Cron and Group declare none. A service's restart counter and a mount's
-usage are volatile, so no expression sees them.
+or a swap's usage are volatile, so no expression sees them.

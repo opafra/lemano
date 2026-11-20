@@ -1,0 +1,12 @@
+{
+  "description": "A compressed swap in memory that a systemd generator turns on at boot: recorded with its generated unit, no fstab line",
+  "tools": {
+    "systemctl": {
+      "args": {
+        "list-units *": { "stdout": "list-units.txt" },
+        "show *": { "stdout": "show.txt" }
+      },
+      "exit": 1
+    }
+  }
+}

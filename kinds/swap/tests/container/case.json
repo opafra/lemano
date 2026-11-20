@@ -1,0 +1,4 @@
+{
+  "description": "A container: the kernel lists the host's swaps, whose paths exist nowhere in the container and which nothing in it names, so they are left out",
+  "tools": {}
+}

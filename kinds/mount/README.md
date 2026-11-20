@@ -67,8 +67,8 @@ and they come and go without anyone's decision:
 - bind mounts of single files, such as a container's `/etc/hosts`.
 
 A `tmpfs` on `/tmp`, an NFS share or a local disk is recorded. `swap`
-lines of fstab are not mounts and are skipped. If the same mount point has
-two fstab lines, the first is read.
+lines of fstab are not mounts: the [Swap](../swap/README.md) kind reads
+them. If the same mount point has two fstab lines, the first is read.
 
 ## Errors and privilege
 

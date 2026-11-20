@@ -1,0 +1,14 @@
+Id=swapfile.swap
+What=/swapfile
+FragmentPath=/run/systemd/generator/swapfile.swap
+SourcePath=/etc/fstab
+
+Id=dev-disk-by\x2duuid-1111\x2daaaa.swap
+What=/dev/disk/by-uuid/1111-aaaa
+FragmentPath=/run/systemd/generator/dev-disk-by\x2duuid-1111\x2daaaa.swap
+SourcePath=/etc/fstab
+
+Id=srv-spare.swap
+What=/srv/spare
+FragmentPath=/run/systemd/generator/srv-spare.swap
+SourcePath=/etc/fstab

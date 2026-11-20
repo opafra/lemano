@@ -24,7 +24,7 @@
 #     /var/lib/containers/storage, /var/lib/containerd, /var/lib/kubelet,
 #     /var/lib/lxcfs);
 #   - bind mounts of single files (a container's /etc/hosts).
-# swap lines of fstab are not mounts and are skipped.
+# swap lines of fstab are not mounts: the Swap kind reads them.
 #
 # An fstab line of a CIFS share can hold its password (password= or pass=,
 # and password2= or pass2= for the next one during a rotation). The value

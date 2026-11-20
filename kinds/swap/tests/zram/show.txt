@@ -1,0 +1,4 @@
+Id=dev-zram0.swap
+What=/dev/zram0
+FragmentPath=/run/systemd/generator/dev-zram0.swap
+SourcePath=

@@ -1,0 +1,6 @@
+# /etc/fstab
+UUID=0a1b / ext4 errors=remount-ro 0 1
+/swapfile none swap sw 0 0
+UUID=1111-aaaa none swap sw,pri=10 0 0
+/srv/spare none swap defaults
+/swapfile none swap sw 0 0

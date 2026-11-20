@@ -1,0 +1,26 @@
+{
+  "objects": [
+    {
+      "id": "/dev/zram0",
+      "status": {
+        "active": true,
+        "inFstab": false,
+        "live": {
+          "device": "/dev/zram0",
+          "priority": 100,
+          "sizeBytes": 4294963200
+        },
+        "origin": "generator",
+        "type": "partition",
+        "unit": {
+          "file": "/run/systemd/generator/dev-zram0.swap",
+          "name": "dev-zram0.swap"
+        },
+        "usage": {
+          "usedBytes": 524288
+        }
+      }
+    }
+  ],
+  "errors": []
+}

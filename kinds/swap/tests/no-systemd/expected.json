@@ -1,0 +1,97 @@
+{
+  "objects": [
+    {
+      "id": "/dev/sda2",
+      "status": {
+        "active": true,
+        "inFstab": false,
+        "live": {
+          "device": "/dev/sda2",
+          "priority": 10,
+          "sizeBytes": 2147479552
+        },
+        "origin": "kernel",
+        "type": "partition",
+        "usage": {
+          "usedBytes": 0
+        }
+      }
+    },
+    {
+      "id": "/srv/hand",
+      "status": {
+        "active": true,
+        "file": {
+          "group": "*",
+          "mode": "0600",
+          "owner": "*",
+          "sizeBytes": 8
+        },
+        "inFstab": false,
+        "live": {
+          "device": "/srv/hand",
+          "priority": -3,
+          "sizeBytes": 1044480
+        },
+        "origin": "kernel",
+        "type": "file",
+        "usage": {
+          "usedBytes": 0
+        }
+      }
+    },
+    {
+      "id": "/srv/spare",
+      "status": {
+        "active": false,
+        "fstab": {
+          "device": "/srv/spare",
+          "options": "defaults"
+        },
+        "inFstab": true,
+        "origin": "fstab"
+      }
+    },
+    {
+      "id": "/swapfile",
+      "status": {
+        "active": true,
+        "file": {
+          "group": "*",
+          "mode": "0600",
+          "owner": "*",
+          "sizeBytes": 10
+        },
+        "fstab": {
+          "device": "/swapfile",
+          "options": "sw"
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/swapfile",
+          "priority": -2,
+          "sizeBytes": 4294963200
+        },
+        "origin": "fstab",
+        "type": "file",
+        "usage": {
+          "usedBytes": 1048576
+        }
+      }
+    },
+    {
+      "id": "UUID=1111-aaaa",
+      "status": {
+        "active": false,
+        "fstab": {
+          "device": "UUID=1111-aaaa",
+          "options": "sw,pri=10"
+        },
+        "inFstab": true,
+        "origin": "fstab",
+        "type": "partition"
+      }
+    }
+  ],
+  "errors": []
+}

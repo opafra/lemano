@@ -27,7 +27,7 @@ file formats and the store layout can still change.
 What works today: Lemano connects to a server, pins its host key and reads
 its packages, configuration files (their content stored encrypted),
 services, users, groups, SSH authorized keys, sudo rules, cron jobs,
-firewall rules, kernel parameters and mounts, with facts such as the
+firewall rules, kernel parameters, mounts and swap, with facts such as the
 operating system, kernel, pending updates and the effective SSH settings.
 It records a generation when something changes, logs every pass, and
 verifies the history. It shows changes field by field, compares a server
@@ -404,7 +404,7 @@ is not supported there, which does not make the pass partial.
 
 ## Documentation
 
-- [Kinds](docs/reference/lemano/kinds.md): the thirteen kinds a pass
+- [Kinds](docs/reference/lemano/kinds.md): the fourteen kinds a pass
   reads, what each reads, what it hides, and what needs root
 - [Reading the history](docs/guides/servers/reading-the-history.md):
   generations, passes, objects, and how to list and compare them

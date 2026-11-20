@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # Reads on the lab's virtual machine the kinds that containers cannot
-# test faithfully (FirewallRule, Mount and Sysctl, marked needsVM in their
-# kind.yaml), and checks that a password hidden in a CIFS mount never
+# test faithfully (FirewallRule, Mount, Swap and Sysctl, marked needsVM in
+# their kind.yaml), and checks that a password hidden in a CIFS mount never
 # reaches the store or anything the binary prints. The virtual machine is
 # the one lab/vm/seed.sh prepares, booted from a Debian 12 cloud image.
 #
@@ -25,9 +25,11 @@
 #   2. on the VM, a persisted kernel parameter, an nftables table with
 #      commented rules, and a CIFS share mounted from a Samba server on the
 #      VM itself, with its password in /etc/fstab (password=MARKER) and
-#      given to mount, are added;
+#      given to mount, and a swap file turned on and listed in fstab, are
+#      added;
 #   3. a second pass lists exactly these as changes: the parameter as
-#      changed, the rules and the mount as added;
+#      changed, the rules, the mount and the swap as added, the swap in
+#      use;
 #   4. neither the kernel's options of the mount (/proc/mounts) nor the
 #      store, nor any output of the binary, holds MARKER.
 #
@@ -168,6 +170,13 @@ if [ "$mounted" = yes ]; then
 	fi
 fi
 grep -c -F -- "password=$marker" /etc/fstab | sed 's/^/fstab-lines=/'
+
+# A swap file, turned on and listed in fstab.
+dd if=/dev/zero of=/var/lemano-vm-swap bs=1M count=16 2>/dev/null
+chmod 0600 /var/lemano-vm-swap
+mkswap /var/lemano-vm-swap >/dev/null
+swapon /var/lemano-vm-swap
+printf '/var/lemano-vm-swap none swap sw 0 0\n' >>/etc/fstab
 EOF
 } | vm sudo sh -s >"$work/vm.txt" || fail "changing the VM failed"
 
@@ -196,7 +205,11 @@ expect changed Sysctl/vm.swappiness
 expect added FirewallRule/lemano-vm-allow
 expect added FirewallRule/lemano-vm-ssh
 expect added Mount//mnt/lemano-cifs
-echo "second pass: the parameter changed; the rules and the mount added"
+expect added Swap//var/lemano-vm-swap
+lemano get objects lab-vm --kind Swap -o json >"$work/swap.json"
+json "$work/swap.json" '[.. | objects | select(.id? == "/var/lemano-vm-swap") | .status | select(.active == true and .origin == "fstab" and .type == "file")] | length == 1' ||
+	fail "the swap file is not read as in use from fstab: $(jq -c . "$work/swap.json")"
+echo "second pass: the parameter changed; the rules, the mount and the swap added; the swap in use"
 
 # 4. The password is nowhere: not in what the binary prints, not in the
 # store (nor its write-ahead log), not in the diff, the history or the

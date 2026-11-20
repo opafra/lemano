@@ -1,0 +1,9 @@
+{
+  "description": "A host without systemctl: the swaps come from the kernel and fstab alone, with no unit, and no error; the UUID= line cannot be resolved, so the partition shows apart from the device the kernel names",
+  "tools": {},
+  "modes": {
+    "swapfile": "0600",
+    "srv/hand": "0600"
+  },
+  "normalize": ["file.owner", "file.group"]
+}

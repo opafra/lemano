@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lemano.dev/kinds/swap/schema.json",
+  "title": "Swap",
+  "description": "A swap area, a file or a device, as the kernel uses it, as /etc/fstab lists it, and as systemd knows it.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "spec": {
+      "description": "The declared state of the swap.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "active: in fstab and in use; present: in fstab only; absent: not in fstab.",
+          "enum": ["active", "present", "absent"],
+          "default": "active"
+        },
+        "sizeBytes": {
+          "description": "The size of a swap file, made when the file does not exist.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "options": { "type": "string", "default": "sw" }
+      }
+    },
+    "status": {
+      "description": "The swap as read on the host.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["active", "inFstab", "origin"],
+      "properties": {
+        "active": {
+          "description": "Whether the kernel uses the swap now.",
+          "type": "boolean"
+        },
+        "inFstab": {
+          "description": "Whether /etc/fstab has a swap line for it.",
+          "type": "boolean"
+        },
+        "origin": {
+          "description": "What turns it on at boot: fstab (a line of /etc/fstab), unit (a swap unit of systemd), generator (a unit a systemd generator makes at boot from its own configuration), kernel (nothing: turned on by hand, gone after a reboot).",
+          "enum": ["fstab", "unit", "generator", "kernel"]
+        },
+        "type": {
+          "description": "file or partition, as the kernel names them (any block device is a partition); absent when the swap is not in use and its path names neither.",
+          "type": "string",
+          "minLength": 1
+        },
+        "live": {
+          "description": "The swap as the kernel lists it; absent when it is not in use.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["device", "sizeBytes", "priority"],
+          "properties": {
+            "device": { "description": "The path the kernel gives it.", "type": "string" },
+            "sizeBytes": { "description": "The swap space the kernel uses.", "type": "integer", "minimum": 0 },
+            "priority": { "description": "Higher is used first; a negative one was chosen by the kernel.", "type": "integer" }
+          }
+        },
+        "fstab": {
+          "description": "The swap line of /etc/fstab; absent when there is none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["device", "options"],
+          "properties": {
+            "device": { "description": "The device as written: a path, UUID=..., LABEL=...", "type": "string" },
+            "options": { "description": "The options as written.", "type": "string" }
+          }
+        },
+        "file": {
+          "description": "The swap file; absent for a device.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sizeBytes", "owner", "group", "mode"],
+          "properties": {
+            "sizeBytes": { "type": "integer", "minimum": 0 },
+            "owner": { "description": "The owning user's name, or its number when it has no name.", "type": "string", "minLength": 1 },
+            "group": { "description": "The owning group's name, or its number when it has no name.", "type": "string", "minLength": 1 },
+            "mode": { "description": "The permission bits, in octal (0600).", "type": "string", "pattern": "^[0-7]{4}$" }
+          }
+        },
+        "unit": {
+          "description": "The swap unit systemd has loaded for it; absent without one, or without systemd.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string" },
+            "file": { "description": "The unit's file.", "type": "string" },
+            "source": { "description": "The file the unit was made from, when a generator made it.", "type": "string" }
+          }
+        },
+        "usage": {
+          "description": "Swap space in use. Volatile; absent when the swap is not in use.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["usedBytes"],
+          "properties": {
+            "usedBytes": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

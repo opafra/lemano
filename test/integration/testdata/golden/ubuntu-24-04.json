@@ -12,7 +12,8 @@
       "Cron",
       "FirewallRule",
       "Sysctl",
-      "Mount"
+      "Mount",
+      "Swap"
     ],
     "kindsFailed": [],
     "kindsUnsupported": [

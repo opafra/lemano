@@ -19,7 +19,7 @@ What a pass reads is defined by **kinds** (`Package`, `File`, `Sysctl`,
 against `schemas/kind.json`), a JSON Schema of its fields (`schema.json`)
 and a read step in POSIX `sh` (`read.sh`). The kinds are embedded in the
 binary and checked when the engine starts. [Kinds](../reference/lemano/kinds.md)
-lists the thirteen that exist and what each reads.
+lists the fourteen that exist and what each reads.
 
 A pass runs three scripts on the same connection, and two more when it
 needs them:

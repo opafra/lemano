@@ -32,7 +32,7 @@ const HelpersFile = "helpers.sh"
 // must be named here.
 var Order = []string{
 	"Package", "File", "Checkout", "ContainerMount", "Service", "User", "Group", "SshAuthorizedKey",
-	"SudoRule", "Cron", "FirewallRule", "Sysctl", "Mount",
+	"SudoRule", "Cron", "FirewallRule", "Sysctl", "Mount", "Swap",
 }
 
 // maxFileSize bounds each file of a kind; the built-in ones are a few KiB.

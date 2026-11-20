@@ -1,0 +1,21 @@
+{
+  "description": "A host with systemd: a swap file in fstab and in use, a partition named by UUID= in fstab and in use as the device the UUID leads to, a file in fstab not in use, a file turned on by hand (not in fstab), a duplicate fstab line and a file system line (both left out)",
+  "tools": {
+    "systemctl": {
+      "args": {
+        "list-units *": { "stdout": "list-units.txt" },
+        "show *": { "stdout": "show.txt" }
+      },
+      "exit": 1
+    }
+  },
+  "links": {
+    "dev/disk/by-uuid/1111-aaaa": "../../sda2"
+  },
+  "modes": {
+    "swapfile": "0600",
+    "srv/spare": "0644",
+    "srv/hand": "0600"
+  },
+  "normalize": ["file.owner", "file.group"]
+}

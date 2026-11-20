@@ -1,0 +1,43 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: Apache-2.0
+
+format: 1
+kind: Swap
+version: 1.0.0
+family: linux
+description: A swap area, a file or a device, in use by the kernel or listed in /etc/fstab, or both
+
+# The swap's path: the device of its fstab line as written, else the path
+# the kernel or systemd gives it.
+identity: [path]
+
+fields:
+  # The space in use moves with the memory pressure.
+  volatile: [usage]
+
+adapters:
+  any:
+    needs: []
+    # fstab has no drop-in directory: a later apply step edits the line of
+    # the swap.
+    persistFile: /etc/fstab
+
+safety:
+  heal: true
+  delete: false
+  # Turning a swap on needs a kernel of its own: a container in a user
+  # namespace is refused.
+  needsVM: true
+
+# Conditions and notes are CEL expressions on the object's status, computed
+# when an object is shown. usage is volatile, so no expression sees it.
+conditions:
+  # /etc/fstab has a line for the swap and the kernel does not use it.
+  - name: NotActive
+    when: 'status.inFstab && !status.active'
+  # The kernel uses the swap and nothing turns it on again at boot.
+  - name: NotPersisted
+    when: 'status.active && status.origin == "kernel"'
+  # Other users can read the swap file, and with it what memory held.
+  - name: FileOpenToOthers
+    when: 'has(status.file) && !status.file.mode.endsWith("00")'

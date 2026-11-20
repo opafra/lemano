@@ -414,6 +414,8 @@ func kindNoun(kind string) string {
 		return "kernel parameters"
 	case "Mount":
 		return "mounts"
+	case "Swap":
+		return "swap areas"
 	}
 	return kind + " objects"
 }
