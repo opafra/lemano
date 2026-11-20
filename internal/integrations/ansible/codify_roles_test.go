@@ -152,6 +152,33 @@ func TestCodifyExportWritesTheSelectedAlone(t *testing.T) {
 	}
 }
 
+// A forgotten service's state goes into its role, after the task that
+// enables it: the project's own play decides when the role runs.
+func TestCodifyServiceKeepsItsState(t *testing.T) {
+	root := writeProject(t, map[string]string{
+		"site.yml":                 "---\n- hosts: all\n  roles:\n    - app\n",
+		"roles/app/tasks/main.yml": "---\n- name: Hello\n  ansible.builtin.debug:\n    msg: hi\n",
+	})
+	h := forgottenPackageHost(root)
+	h.Objects.Items = []v1alpha1.ObjectItem{obj("Service", "worker", map[string]any{"fragmentPath": "/lib/systemd/system/worker.service",
+		"unitFileState": "enabled", "activeState": "active"})}
+	h.Check.Objects = []CheckedObject{{ID: "Service/worker", State: StateForgotten}}
+	plan, err := Codify([]CodifyHost{h}, CodifyOptions{Root: root, Playbooks: []string{filepath.Join(root, "site.yml")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tasks string
+	for p, f := range plan.Files {
+		if strings.HasSuffix(p, filepath.Join("worker", "tasks", "main.yml")) {
+			tasks = string(f.New)
+		}
+	}
+	enable, state := strings.Index(tasks, "Set whether worker starts at boot"), strings.Index(tasks, "Set the state of worker")
+	if enable < 0 || state < enable {
+		t.Errorf("the role's tasks (%q):\n%s", plan.Edited(), tasks)
+	}
+}
+
 // ufw is enabled only when every rule and every default policy is in the
 // roles or written by this run.
 func TestUfwCoveredNeedsThePolicies(t *testing.T) {

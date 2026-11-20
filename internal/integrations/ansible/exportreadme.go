@@ -5,6 +5,7 @@ package ansible
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -75,7 +76,7 @@ func sshSection(w func(string, ...any), plans []*hostExport) {
 	w("## The SSH port\n\nThe SSH server of the exported hosts listens on:\n\n%s\n", strings.Join(lines, ""))
 	w("On a new machine that listens elsewhere, connect the first run to the port\n")
 	w("it has now. The play tests the configuration, moves the server to the port\n")
-	w("above, checks that it listens there, and enables the firewall last. It keeps\n")
+	w("above, checks that it listens there, and then enables the firewall. It keeps\n")
 	w("working over the connection it already has. Afterwards the old port is\n")
 	w("closed: set `ansible_port` in your inventory to the new one, and accept the\n")
 	w("host key for that port (OpenSSH records a host key per port). If the\n")
@@ -151,6 +152,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	w("Files that describe one machine (host name, hosts, fstab) always stay per\n")
 	w("host. The network configuration is not exported: it names the hardware and\n")
 	w("addresses of one machine and could cut another off the network.\n\n")
+	orderSection(w, sum)
 
 	w("## Secrets\n\n")
 	if len(sum.Secrets) == 0 {
@@ -328,4 +330,31 @@ func dataSection(w func(string, ...any), plans []*hostExport) {
 	w("volumes, uploads) is not moved: each needs its own backup and restore.\n")
 	w("The ports these applications listen on will not answer on a new machine\n")
 	w("until you have restored them.\n\n")
+}
+
+// orderSection says in which order the services start, and which could
+// not be ordered.
+func orderSection(w func(string, ...any), sum ExportSummary) {
+	if !slices.ContainsFunc(sum.Roles, func(r string) bool { return !configRole(r) }) {
+		return
+	}
+	w("A service's role installs its package, writes its files and sets whether\n")
+	w("it starts at boot. Starting or stopping it waits for the end of the play\n")
+	w("(`tasks/start.yml`, run from `post_tasks` in `site.yml`), once every role\n")
+	w("has run, the firewall's included: as at boot, a service starts once what\n")
+	w("it reads is in place. The services start in the order of their units\n")
+	w("(`After=`, or the other units' `Before=`) on the hosts. Until then, a\n")
+	w("changed file restarts a service only if it is running.\n\n")
+	if len(sum.OrderedByName) == 0 {
+		return
+	}
+	w("These services start in the order of their names instead, because\n")
+	w("Lemano's records of a host hold no order between its services (they\n")
+	w("were read by an older version: read the host again and export again),\n")
+	w("or because their units are ordered in a cycle. Check that each one\n")
+	w("comes after what it needs:\n\n")
+	for _, r := range sum.OrderedByName {
+		w("- %s\n", r)
+	}
+	w("\n")
 }

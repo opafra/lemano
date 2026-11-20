@@ -6,6 +6,7 @@ package ansible
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -109,41 +110,39 @@ func yamlDoc(comment string, v any) []byte {
 	return b.Bytes()
 }
 
+// configRanks places the configuration roles, which set no service's state.
+var configRanks = map[string]int{rolePackageSources: 0, rolePackages: 1, roleUsers: 2, roleCheckouts: 3,
+	roleFiles: 4, roleSystem: 6, roleSSHServer: 7, roleFirewall: 8}
+
+// configRole reports whether a role is not a service's own role.
+func configRole(name string) bool {
+	_, ok := configRanks[name]
+	return ok
+}
+
+// startFile is the tasks file that sets a service's state, run after every role.
+const startFile = "start.yml"
+
 // roleOrder sorts roles by what each needs from those before it: package
 // sources before the packages; the packages before the accounts, since a
 // package makes its own groups; checkouts before the files, which may be
 // added inside them; the files before the services that read them; and
 // last what can cut the play's connection, the SSH server and then the
-// firewall.
-func roleOrder(names []string) []string {
-	rank := func(n string) int {
-		switch n {
-		case rolePackageSources:
-			return 0
-		case rolePackages:
-			return 1
-		case roleUsers:
-			return 2
-		case roleCheckouts:
-			return 3
-		case roleFiles:
-			return 4
-		case roleSystem:
-			return 6
-		case roleSSHServer:
-			return 7
-		case roleFirewall:
-			return 8
+// firewall. Service roles follow systemd's start order; it also returns
+// those placed by name.
+func roleOrder(names []string, plans []*hostExport) ([]string, []string) {
+	var out, services []string
+	for _, n := range names {
+		if configRole(n) {
+			out = append(out, n)
+		} else {
+			services = append(services, n)
 		}
-		return 5
 	}
-	sort.Slice(names, func(i, j int) bool {
-		if rank(names[i]) != rank(names[j]) {
-			return rank(names[i]) < rank(names[j])
-		}
-		return names[i] < names[j]
-	})
-	return names
+	sort.Slice(out, func(i, j int) bool { return configRanks[out[i]] < configRanks[out[j]] })
+	ordered, byName := serviceRoleOrder(services, plans)
+	i := sort.Search(len(out), func(i int) bool { return configRanks[out[i]] > configRanks[roleFiles] })
+	return slices.Concat(out[:i], ordered, out[i:]), byName
 }
 
 // exportVars collects each host's variables.
@@ -174,13 +173,14 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	for name := range roleHosts {
 		roles = append(roles, name)
 	}
-	roles = roleOrder(roles)
+	roles, sum.OrderedByName = roleOrder(roles, plans)
 	sum.Roles = roles
 	for _, h := range plans {
 		sum.Containers += containerCount(h)
 	}
 	hv := exportVars{}
 	secrets := map[string]*SecretVar{}
+	var startRoles []string
 	needPosix, needGeneral := false, false
 
 	for _, role := range roles {
@@ -381,6 +381,9 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			notify = notifySSHServer
 		}
 		sysctlNotify := false
+		// A service role sets its state at the end of the play.
+		deferred := !configRole(role)
+		var startTasks []any
 
 		// Tasks.
 		// The list in one task: the package manager runs once.
@@ -570,6 +573,7 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 				}
 			}
 			args := omap{{"name", unit}}
+			start := omap{{"name", unit}}
 			if enabledSet > 0 {
 				ref := "{{ " + role + "_enabled }}"
 				if enabledSet < len(hs) {
@@ -605,12 +609,25 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					}
 				}
 				// An empty value means no state: the unit is only enabled.
-				args = append(args, kv{"state", "{{ " + role + "_state | default(omit, true) }}"})
+				stateArg := kv{"state", "{{ " + role + "_state | default(omit, true) }}"}
+				if deferred {
+					start = append(start, stateArg)
+				} else {
+					args = append(args, stateArg)
+				}
 			}
 			if reload {
 				args = append(args, kv{"daemon_reload", true})
 			}
-			setState := omap{{"name", "Set the state of " + unit}, {"ansible.builtin.systemd_service", args}}
+			var setState omap
+			if !deferred || len(args) > 1 || len(start) == 1 {
+				name := "Set the state of " + unit
+				if deferred {
+					name = "Set whether " + unit + " starts at boot"
+				}
+				setState = omap{{"name", name}, {"ansible.builtin.systemd_service", args}}
+			}
+			startTask := omap{{"name", "Set the state of " + unit}, {"ansible.builtin.systemd_service", start}}
 			// A masked unit cannot be started or enabled: on the hosts that
 			// masked it, the one thing to do is mask it.
 			anyMasked, allMasked := false, true
@@ -632,22 +649,38 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 						sum.HostValues++
 					}
 				}
-				tasks = append(tasks, append(mask, kv{"when", role + "_masked"}), append(setState, kv{"when", "not " + role + "_masked"}))
+				tasks = append(tasks, append(mask, kv{"when", role + "_masked"}))
+				if setState != nil {
+					tasks = append(tasks, append(setState, kv{"when", "not " + role + "_masked"}))
+				}
+				if len(start) > 1 {
+					startTasks = append(startTasks, append(startTask, kv{"when", "not " + role + "_masked"}))
+				}
 			default:
-				tasks = append(tasks, setState)
+				if setState != nil {
+					tasks = append(tasks, setState)
+				}
+				if len(start) > 1 {
+					startTasks = append(startTasks, startTask)
+				}
 			}
 			switch {
 			case role == roleSSHServer || notify == "":
 			case hasState:
-				// Only what the export records as running: restarting a
-				// stopped service would start it.
-				handlers = append(handlers, omap{{"name", notify},
-					{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}},
-					{"when", "(" + role + "_state | default('')) == 'started'"}})
+				// Restart only a service that runs: a handler must not start a
+				// stopped one.
+				live := role + "_live"
+				handlers = append(handlers,
+					omap{{"name", "Read whether " + unit + " runs"},
+						{"ansible.builtin.systemd_service", omap{{"name", unit}}},
+						{"register", live}, {"failed_when", false}, {"listen", notify}},
+					omap{{"name", notify},
+						{"ansible.builtin.systemd_service", omap{{"name", unit}, {"state", "restarted"}, {"daemon_reload", reload}}},
+						{"when", []any{"(" + role + "_state | default('')) == 'started'",
+							"(" + live + ".status.ActiveState | default('')) == 'active'"}}})
 			default:
-				// A unit that is only enabled is never restarted, but the
-				// tasks that write its files still notify: systemd must read
-				// the new unit before its next start.
+				// A unit that is only enabled is not restarted, but systemd
+				// must read its new files.
 				handlers = append(handlers, omap{{"name", notify},
 					{"ansible.builtin.systemd_service", omap{{"daemon_reload", true}}}})
 			}
@@ -675,6 +708,10 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 		dir := "roles/" + role + "/"
 		comment := roleComment(role)
 		p.Files[dir+"tasks/main.yml"] = yamlDoc(comment, tasks)
+		if len(startTasks) > 0 {
+			p.Files[dir+"tasks/"+startFile] = yamlDoc("Starts or stops the service. The play runs this after every role,\nthe firewall's included.", startTasks)
+			startRoles = append(startRoles, role)
+		}
 		if len(handlers) > 0 {
 			p.Files[dir+"handlers/main.yml"] = yamlDoc("", handlers)
 		}
@@ -705,6 +742,18 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 			e = append(e, kv{"ignore_errors", "{{ ansible_check_mode }}"})
 		}
 		play = append(play, e)
+	}
+	// Services start after every role has run, as at boot. A static import
+	// keeps each task in its role, for its tag and for a check.
+	var post []any
+	for _, role := range startRoles {
+		e := omap{{"name", "Set the state of the " + role + " service"},
+			{"ansible.builtin.import_role", omap{{"name", role}, {"tasks_from", startFile}}}, {"tags", "role_" + role}}
+		if len(roleHosts[role]) < len(plans) {
+			e = append(e, kv{"when", "'" + role + "' in host_roles"})
+		}
+		e = append(e, kv{"ignore_errors", "{{ ansible_check_mode }}"})
+		post = append(post, e)
 	}
 	if partial {
 		for _, h := range plans {
@@ -746,6 +795,9 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	// gathering itself runs without pipelining where sudo needs a terminal.
 	site := omap{{"name", "Apply the exported configuration"}, {"hosts", "all"}, {"become", true}, {"gather_facts", false},
 		{"pre_tasks", pre}, {"roles", play}}
+	if len(post) > 0 {
+		site = append(site, kv{"post_tasks", post})
+	}
 	p.Files["ansible.cfg"] = []byte(ansibleCfg)
 	p.Files["site.yml"] = yamlDoc("Applies the configuration exported from the hosts of inventory.yml.", []any{site})
 	inv := omap{}
@@ -919,7 +971,7 @@ func roleDescription(role string) string {
 	case roleSSHServer:
 		return "The SSH server's configuration, tested before it takes effect"
 	case roleFirewall:
-		return "Firewall rules and settings, applied last"
+		return "Firewall rules and settings, set after the SSH server"
 	case roleFiles:
 		return "Configuration files changed or added on the hosts"
 	case roleCheckouts:

@@ -178,7 +178,7 @@ func TestExportLayout(t *testing.T) {
 		"roles/files/defaults/main.yml", "roles/files/files/etc/app/app.conf", "roles/files/tasks/main.yml",
 		"roles/nginx/files/etc/nginx/nginx.conf", "roles/nginx/files/etc/systemd/system/nginx.service.d/override.conf",
 		"roles/firewall/defaults/main.yml", "roles/firewall/tasks/main.yml",
-		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/tasks/main.yml",
+		"roles/nginx/defaults/main.yml", "roles/nginx/handlers/main.yml", "roles/nginx/tasks/main.yml", "roles/nginx/tasks/start.yml",
 		"roles/packages/defaults/main.yml", "roles/packages/tasks/main.yml",
 		"roles/system/defaults/main.yml", "roles/system/files/etc/sysctl.d/90-app.conf", "roles/system/handlers/main.yml",
 		"roles/system/tasks/main.yml",

@@ -212,6 +212,14 @@ func (c *codifier) mergeExportRole(p *Project, role, target string, ufwCovered b
 	if err != nil || troot.Kind != yaml.SequenceNode {
 		return nil, nil, fmt.Errorf("the export's tasks could not be read")
 	}
+	// A service's state goes after its other tasks.
+	if b := p.Files[dir+"tasks/"+startFile]; b != nil {
+		sroot, err := parseYAML(b)
+		if err != nil || sroot.Kind != yaml.SequenceNode {
+			return nil, nil, fmt.Errorf("the export's tasks could not be read")
+		}
+		troot.Content = append(troot.Content, sroot.Content...)
+	}
 	// The ufw task that enables it, only when every rule is in the roles.
 	var kept []*yaml.Node
 	for _, t := range troot.Content {

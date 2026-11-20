@@ -89,6 +89,8 @@ type ExportSummary struct {
 	Containers int `json:"containers,omitempty"`
 	// Vaulted is set when the secrets are written as Vault values.
 	Vaulted bool `json:"vaulted,omitempty"`
+	// OrderedByName lists the service roles with no usable systemd order.
+	OrderedByName []string `json:"orderedByName,omitempty"`
 }
 
 // The reasons an object is not exported.
@@ -257,6 +259,8 @@ type hostExport struct {
 	forgotten map[string]bool
 	// execPaths are the unowned programs the written units start.
 	execPaths []string
+	// order is the start order between the host's services.
+	order unitOrder
 }
 
 func (h *hostExport) role(name string) *roleHost {
@@ -338,6 +342,7 @@ func (h *hostExport) chooseForgotten(notExported func(id, why string, copyByHand
 func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport {
 	h := &hostExport{host: eh, roles: map[string]*roleHost{}, byID: map[string]*v1alpha1.ObjectItem{}}
 	items := eh.Objects.Items
+	h.order = readUnitOrder(items)
 	for i := range items {
 		h.byID[items[i].Kind+"/"+items[i].ID] = &items[i]
 	}

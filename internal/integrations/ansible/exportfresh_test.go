@@ -368,7 +368,7 @@ func TestExportWhatAServiceRuns(t *testing.T) {
 	if !strings.Contains(tasks, "dest: /usr/local/sbin/app") || !strings.Contains(tasks, `mode: "0750"`) {
 		t.Errorf("the program is not written with its mode:\n%s", tasks)
 	}
-	if strings.Index(tasks, "/usr/local/sbin/app") > strings.Index(tasks, "Set the state of app") {
+	if !strings.Contains(tasks, "/usr/local/sbin/app") || !strings.Contains(string(p.Files["roles/app/tasks/start.yml"]), "Set the state of app") {
 		t.Errorf("the service starts before its program is there:\n%s", tasks)
 	}
 	if !strings.Contains(string(p.Files["roles/app/defaults/main.yml"]), "app_content_usr_local_sbin_app") {

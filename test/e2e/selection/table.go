@@ -108,7 +108,7 @@ var (
 	ansibleCheck  = []string{"internal/integrations/ansible/{check,checktext,compare,evaluate,explain,scan}.go", "internal/integrations/ansible/{scan.py,explain/**}", "test/e2e/testdata/check/**"}
 	ansibleRecord = []string{"internal/integrations/ansible/record.go", "integrations/ansible/collection/{plugins,meta}/**", "internal/engine/{outside,firstcheck}.go", "internal/store/migrations/0005_*.sql", "internal/store/migrations/0009_*.sql", "internal/store/baselines.go", "internal/cli/baseline.go"}
 	ansibleCodify = []string{"internal/integrations/ansible/{codify,codifyexport,codifylines,codifypin,codifytext,yamlblock,yamledit}.go", "internal/linediff/**", "test/e2e/testdata/codify*/**"}
-	ansibleExport = []string{"internal/integrations/ansible/{export,exportplaces,exportreadme,exportrender,exportsources,exportswap}.go", "internal/integrations/ansible/explain/**"}
+	ansibleExport = []string{"internal/integrations/ansible/{export,exportorder,exportplaces,exportreadme,exportrender,exportsources,exportswap}.go", "internal/integrations/ansible/explain/**"}
 	// The kinds an export carries.
 	exportKinds = []string{"kinds/{package,file,user,group,sudorule,sshauthorizedkey,cron,sysctl,service,firewallrule}/**", "kinds/helpers.sh"}
 	// Vault options and the passwords an inventory vaults.
