@@ -252,6 +252,7 @@ var Table = []Test{
 	{"TestAnsibleCheck", "check_e2e_test.go", Exclusive | Slow, cat(ansibleCore, ansibleCheck, ansibleRecord)},
 	{"TestAnsibleCheckScanSeesHiddenRealTasks", "check_scan_e2e_test.go", 0, cat(ansibleCheck, []string{"internal/integrations/ansible/command/check.go"})},
 	{"TestAnsibleCheckVaultedTasks", "check_vault_e2e_test.go", Exclusive, cat(ansibleCheck, vaults)},
+	{"TestUserFiles", "userfiles_e2e_test.go", Exclusive | Slow, cat(ansibleCheck, ansibleExport, []string{"internal/engine/added.go", "internal/files/**", "internal/targets/**", "kinds/file/**", "kinds/helpers.sh"})},
 	{"TestForgottenFolderAndEmptyPlay", "forgotten_folder_e2e_test.go", Exclusive | Slow, cat(ansibleCheck, []string{"internal/integrations/ansible/folders.go", "kinds/file/**", "internal/files/**"})},
 
 	// Ansible: record.
