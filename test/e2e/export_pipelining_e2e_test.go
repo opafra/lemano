@@ -58,7 +58,7 @@ func TestAnsibleExportPipelining(t *testing.T) {
 		t.Helper()
 		cmd := exec.CommandContext(t.Context(), "ansible", append([]string{"all", "-i", hostsFile}, args...)...) //nolint:gosec // the test's own Ansible program and arguments
 		cmd.Dir = dir
-		cmd.Env = append(os.Environ(), "HOME="+dir, "ANSIBLE_CONFIG="+cfg, "ANSIBLE_HOST_KEY_CHECKING=False", "ANSIBLE_NOCOLOR=1")
+		cmd.Env = append(os.Environ(), "HOME="+dir, "ANSIBLE_CONFIG="+cfg, "ANSIBLE_HOST_KEY_CHECKING=False", "ANSIBLE_NOCOLOR=1", ansibleKnownHosts)
 		b, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("ansible %s: %v\n%s", strings.Join(args, " "), err, tail(string(b), 60))
@@ -146,7 +146,7 @@ func TestAnsibleExportRequiretty(t *testing.T) {
 	t.Cleanup(func() {
 		cmd := exec.Command("ansible", "all", "-i", inv, "--become", "-m", "ansible.builtin.file", "-a", "path="+sudoers+" state=absent") //nolint:gosec // the test's own Ansible program and arguments
 		cmd.Dir = w.dir
-		cmd.Env = append(os.Environ(), "HOME="+e.home, "ANSIBLE_CONFIG="+filepath.Join(w.dir, "plain.cfg"), "ANSIBLE_NOCOLOR=1")
+		cmd.Env = append(os.Environ(), "HOME="+e.home, "ANSIBLE_CONFIG="+filepath.Join(w.dir, "plain.cfg"), "ANSIBLE_NOCOLOR=1", ansibleKnownHosts)
 		if b, err := cmd.CombinedOutput(); err != nil {
 			t.Errorf("clean up %s: %v\n%s", h.name, err, b)
 		}

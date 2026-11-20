@@ -172,7 +172,7 @@ func (w *ansibleWorld) try(env []string, stdin, name string, args ...string) (st
 	w.t.Helper()
 	cmd := exec.CommandContext(w.t.Context(), name, args...) //nolint:gosec // the test's own Ansible programs and arguments
 	cmd.Dir = w.dir
-	cmd.Env = append([]string{"HOME=" + w.e.home, "PATH=" + os.Getenv("PATH"), "LC_ALL=C.UTF-8", "ANSIBLE_CONFIG=" + w.cfg}, env...)
+	cmd.Env = append([]string{"HOME=" + w.e.home, "PATH=" + os.Getenv("PATH"), "LC_ALL=C.UTF-8", "ANSIBLE_CONFIG=" + w.cfg, ansibleKnownHosts}, env...)
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

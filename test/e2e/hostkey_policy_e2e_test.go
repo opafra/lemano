@@ -6,8 +6,10 @@
 package e2e
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -23,6 +25,7 @@ func TestAnsibleDiscoverRefusesAnUnknownHostKey(t *testing.T) {
 	lab := newRevertLab(t)
 	leaseExclusive(t, hostRevertDebian)
 	h := lab.host(t, hostRevertDebian, nil)
+	requireNoAccountKnownHost(t, h.target.Host)
 	e := newEnv(t)
 	e.initStore()
 	// The user's ssh must not know the host: an empty known_hosts file
@@ -60,5 +63,24 @@ func TestAnsibleDiscoverRefusesAnUnknownHostKey(t *testing.T) {
 	// The inventory's connect limit is the target's.
 	if got := e.target("rec").Spec.Connector.Timeouts.Connect; got != "42s" {
 		t.Errorf("connect timeout = %q, want 42s from ansible_ssh_timeout", got)
+	}
+}
+
+// requireNoAccountKnownHost fails the test when the account's own
+// known_hosts, which ssh reads whatever $HOME says, already holds host:
+// the test needs a host nobody has pinned, and whatever wrote the key
+// there (a run that let ssh remember it) must be fixed.
+func requireNoAccountKnownHost(t *testing.T, host string) {
+	t.Helper()
+	err := exec.CommandContext(t.Context(), "ssh-keygen", "-F", host).Run() //nolint:gosec // the lab host's address, as one argument
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		t.Fatalf("the account's known_hosts already holds %s: a test or a run wrote it there, "+
+			"and this test needs a host that is not known; run Ansible with UserKnownHostsFile=/dev/null (ansibleKnownHosts)", host)
+	case errors.As(err, &exit):
+		// Not found, or no file: nothing is known.
+	default:
+		t.Logf("cannot check the account's known_hosts: %v", err)
 	}
 }

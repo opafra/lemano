@@ -100,6 +100,13 @@ func (e *env) sshDir() string { return filepath.Join(e.home, ".ssh") }
 
 func (e *env) sshConfigPath() string { return filepath.Join(e.sshDir(), "config") }
 
+// ansibleKnownHosts is the setting every Ansible program the tests start
+// gets: its ssh keeps no host keys. ssh finds the account's known_hosts
+// from the password database, not from $HOME, so a run with host key
+// checking off would otherwise write the lab hosts' keys into the real
+// account's file, where other tests would find them.
+const ansibleKnownHosts = "ANSIBLE_SSH_COMMON_ARGS=-o UserKnownHostsFile=/dev/null"
+
 // setenv adds an environment entry to every later run.
 func (e *env) setenv(name, value string) {
 	e.vars = append(e.vars, name+"="+value)
@@ -115,6 +122,7 @@ func (e *env) command(ctx context.Context, args []string) *exec.Cmd {
 		"XDG_DATA_HOME=" + e.dataHome,
 		"PATH=" + os.Getenv("PATH"),
 		"LANG=C",
+		ansibleKnownHosts,
 	}, e.vars...)
 	// A killed command may leave a child holding its output pipes; do not
 	// wait for them for ever.

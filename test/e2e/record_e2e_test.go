@@ -142,7 +142,7 @@ func (w *recordWorld) run(env []string, code int, name string, args ...string) s
 	cmd.Env = append([]string{
 		"HOME=" + w.e.home, "XDG_CONFIG_HOME=" + w.e.configHome, "XDG_DATA_HOME=" + w.e.dataHome,
 		"PATH=" + filepath.Dir(binaryPath) + ":" + os.Getenv("PATH"), "LC_ALL=C.UTF-8", "ANSIBLE_CONFIG=" + filepath.Join(w.dir, "ansible.cfg"),
-		"ANSIBLE_NOCOLOR=1",
+		"ANSIBLE_NOCOLOR=1", ansibleKnownHosts,
 	}, w.e.vars...)
 	cmd.Env = append(cmd.Env, env...)
 	var out bytes.Buffer
