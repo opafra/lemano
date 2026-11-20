@@ -22,6 +22,8 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/opafra/lemano/internal/files"
 )
 
 var update = flag.Bool("update", false, "rewrite the expected output of the kinds' step tests")
@@ -325,6 +327,9 @@ func execStepCase(t *testing.T, set *Set, k *Kind, dir string) (stepCase, []byte
 	cmd.Env = []string{
 		"PATH=" + bin, "LC_ALL=C", "LEMANO_KIND=" + k.Name, "LEMANO_OP=discover",
 		"LEMANO_ROOT=" + root, "LEMANO_COMMAND_TIMEOUT=60", "LEMANO_CASE=" + caseDir,
+		// The files never read, as the engine passes them.
+		"LEMANO_REFUSED_NAMES=" + strings.Join(files.RefusedPatterns(), "\n"),
+		"LEMANO_REFUSED_RE=" + files.RefusedRegexp(),
 	}
 	for _, name := range slices.Sorted(maps.Keys(c.Env)) {
 		cmd.Env = append(cmd.Env, name+"="+c.Env[name])

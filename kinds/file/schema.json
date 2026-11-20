@@ -121,6 +121,10 @@
           "description": "Set by the engine: true when the file is larger than the target's content limit; its content is not stored.",
           "type": "boolean"
         },
+        "credentials": {
+          "description": "Set by the engine: true when the file holds credentials by its name (a private key, a login file, a command history) or its content (a private key, a registry login); neither its content nor a hash of it is read or kept.",
+          "type": "boolean"
+        },
         "contentExcluded": {
           "description": "Set by the engine: true when the target's contentExcludePaths name the file; its content is not stored.",
           "type": "boolean"

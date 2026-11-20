@@ -257,6 +257,9 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detai
 	var failed, partial []v1alpha1.DiscoverResult
 	for _, r := range resp.Results {
 		written = written || r.Generation != nil
+		if !json {
+			printUsersHint(cmd.ErrOrStderr(), r)
+		}
 		if r.Result == v1alpha1.PassPartial && r.Error == nil {
 			partial = append(partial, r)
 			if !json {

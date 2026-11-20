@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/opafra/lemano/internal/files"
 )
 
 // sourceSection says which system, release and architecture each host's
@@ -137,6 +139,7 @@ func readme(plans []*hostExport, roleHosts map[string][]*hostExport, sum ExportS
 	sourceSection(w, plans)
 	sshSection(w, plans)
 	dataSection(w, plans)
+	homesSection(w, plans)
 	checkoutsSection(w, plans)
 
 	w("## Roles\n\n| Role | What it holds | Hosts |\n|---|---|---|\n")
@@ -357,4 +360,53 @@ func orderSection(w func(string, ...any), sum ExportSummary) {
 		w("- %s\n", r)
 	}
 	w("\n")
+}
+
+// homesSection says which users' own files (in their homes) were not
+// read, and so are not moved, and how to read them.
+func homesSection(w func(string, ...any), plans []*hostExport) {
+	var lines []string
+	for _, h := range plans {
+		items := h.host.Objects.Items
+		read := map[string]bool{}
+		for i := range items {
+			if items[i].Kind == "File" && statusString(&items[i], "type") == "file" &&
+				!files.HoldsSecrets(items[i].ID) && files.RefusedName(items[i].ID) == "" {
+				read[items[i].ID] = true
+			}
+		}
+		var users []string
+		for i := range items {
+			it := &items[i]
+			if system, ok := statusBool(it, "system"); it.Kind != "User" || !ok || system {
+				continue
+			}
+			home := statusString(it, "home")
+			if !strings.HasPrefix(home, "/") || home == "/" {
+				continue
+			}
+			found := false
+			for p := range read {
+				if strings.HasPrefix(p, home+"/") {
+					found = true
+					break
+				}
+			}
+			if !found {
+				users = append(users, it.ID)
+			}
+		}
+		if len(users) > 0 {
+			slices.Sort(users)
+			lines = append(lines, fmt.Sprintf("- %s: %s\n", h.host.Host, strings.Join(users, ", ")))
+		}
+	}
+	if len(lines) == 0 {
+		return
+	}
+	w("## Users' own files\n\nThe files in these users' homes (shell settings, `~/.ssh/config` and\nthe like) were not read, so they are not moved:\n\n%s\n", strings.Join(lines, ""))
+	w("To move them, add their paths to `spec.discovery.includePaths` in the\n")
+	w("target file, read the host again and export again. Private keys, command\n")
+	w("histories and other files that hold credentials are never read: move or\n")
+	w("replace them by hand.\n\n")
 }

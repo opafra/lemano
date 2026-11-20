@@ -19,6 +19,16 @@ const (
 	DefaultContentLimit int64 = 1 << 20
 	// MaxContentLimit is the largest limit a target may set: 50 MB.
 	MaxContentLimit int64 = 50_000_000
+	// DefaultAddedFileLimit is the largest file a target adds whose
+	// content is stored: 256 KiB, more than any hand-written
+	// configuration file, so that data read by mistake is not kept.
+	DefaultAddedFileLimit int64 = 256 << 10
+	// DefaultAddedFileCount is the number of files a target may add to a
+	// pass: well below what a generation holds, so that a folder added
+	// by mistake does not fill it.
+	DefaultAddedFileCount = 1000
+	// MaxAddedFileCount is the largest number a target may set.
+	MaxAddedFileCount = 20000
 )
 
 // Status fields the engine adds to, or removes from, a File object.
@@ -45,13 +55,16 @@ const (
 	ContentExcludedField = "contentExcluded"
 	// BinaryField is true for stored content that is not text.
 	BinaryField = "binary"
+	// CredentialsField is true for a file that holds credentials by its
+	// name or its content: neither its content nor a hash of it is kept.
+	CredentialsField = "credentials"
 )
 
 // EngineFields are the File status fields the engine sets. A host never
 // reports them; any it sends are dropped before the engine fills them.
 var EngineFields = []string{
 	SHA256MacField, ContentHashField, ContentField, OversizeField,
-	ContentExcludedField, BinaryField, ParkedCopiesField,
+	ContentExcludedField, BinaryField, ParkedCopiesField, CredentialsField,
 }
 
 // Binary reports whether content is not text: it holds a NUL byte or is

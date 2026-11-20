@@ -60,6 +60,8 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 		ContentExcludePaths: slices.Clone(d.ContentExcludePaths),
 		AcceptNotRead:       acceptAPI(d.AcceptNotRead),
 		ContentLimit:        d.ContentLimit,
+		AddedFileLimit:      d.AddedFileLimit,
+		AddedFileCount:      d.AddedFileCount,
 	}
 	return out
 }

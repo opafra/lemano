@@ -224,6 +224,11 @@ in the configuration locations, with its content stored encrypted.
   folders and the generated files of a shipped list are left out, and so
   are the files that hold the machine ID or the boot ID (`/etc/machine-id`
   and its copies): a host's identity is tracked only as a keyed fact.
+  Files that hold credentials (private keys, including the SSH server's
+  host keys, login files, cloud and container clients' logins, command
+  histories, and any file whose content holds a private key or a registry
+  login) keep their metadata only: neither their content nor a hash of it
+  is read or kept ([Files never read](targets.md#files-never-read)).
 - **Root:** a file or directory only root may read keeps its metadata (no
   content) and is reported as permission denied; so is a package file the
   package manager could not check.

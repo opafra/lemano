@@ -5,6 +5,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -82,7 +83,8 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 		volatile: map[string]map[string]any{},
 		coverage: doc.Coverage,
 	}
-	objs := p.prepareFiles(doc.Objects)
+	p.addedList = p.addedPaths()
+	objs := p.limitAdded(p.prepareFiles(doc.Objects))
 
 	fetch, err := p.planContent(ctx, objs, latest)
 	if err != nil {
@@ -171,6 +173,13 @@ func (p *pass) prepareFiles(in []discovery.Object) []discovery.Object {
 			for _, f := range files.EngineFields {
 				delete(o.Status, f)
 			}
+			// A file that holds credentials by its name is never read:
+			// the host reports no hash for it, and none is kept if it
+			// did.
+			if o.Status[files.TypeField] == "file" && files.RefusedName(o.ID) != "" {
+				delete(o.Status, files.SHA256Field)
+				o.Status[files.CredentialsField] = true
+			}
 		}
 		kept = append(kept, o)
 	}
@@ -242,8 +251,14 @@ func (p *pass) planContent(ctx context.Context, objs []discovery.Object, latest 
 			o.Status[files.ContentExcludedField] = true
 			continue
 		}
-		if size, _ := o.Status[files.SizeField].(int64); size > limit {
+		size, _ := o.Status[files.SizeField].(int64)
+		if size > limit {
 			o.Status[files.OversizeField] = true
+			continue
+		}
+		if addedLimit := cmp.Or(p.target.Discovery.AddedFileLimit, files.DefaultAddedFileLimit); size > addedLimit && p.added(o.ID) && !defaultPlace(o.ID) {
+			o.Status[files.OversizeField] = true
+			p.addError(o.Kind, o.ID, fmt.Sprintf("%s of %d bytes for an added file", discovery.MessageOverLimit, addedLimit))
 			continue
 		}
 		if known == nil {
@@ -378,6 +393,16 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 			o.Status[files.SHA256MacField] = p.e.store.BlobHash(sum[:]).String()
 			o.Status[files.SizeField] = int64(len(content))
 			p.sums[path] = hex.EncodeToString(sum[:])
+		}
+		if r := files.RefusedContent(content); r != "" {
+			// Credentials are never kept, nor a hash of them: the file
+			// keeps its metadata alone.
+			clear(content)
+			delete(o.Status, files.SHA256MacField)
+			delete(p.sums, path)
+			o.Status[files.CredentialsField] = true
+			p.addError(o.Kind, path, discovery.MessageCredentialContent)
+			continue
 		}
 		if files.Binary(content) {
 			o.Status[files.BinaryField] = true

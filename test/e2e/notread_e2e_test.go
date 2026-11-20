@@ -93,7 +93,7 @@ func TestNotReadUnsafeFolder(t *testing.T) {
 			t.Errorf("an accepted file is not listed (%s):\n%s", f, out)
 		}
 	}
-	if !strings.Contains(r.e.expect(0, "get", "target", r.name).output(), "accepted: 6 unsafeFolder") {
+	if note := r.e.expect(0, "get", "target", r.name).output(); !strings.Contains(note, "accepted: ") || !strings.Contains(note, "6 unsafeFolder") {
 		t.Errorf("get does not count the accepted gaps")
 	}
 	hist := r.e.expect(0, "history", r.name, "--passes").output()

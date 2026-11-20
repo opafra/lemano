@@ -20,7 +20,29 @@
       "ContainerMount"
     ]
   },
-  "errors": [],
+  "errors": [
+    {
+      "kind": "File",
+      "scope": "/etc/ssh/ssh_host_ed25519_key",
+      "message": "not read: a file that holds credentials",
+      "reason": "credentials",
+      "accepted": true
+    },
+    {
+      "kind": "File",
+      "scope": "/etc/ssh/ssh_host_ecdsa_key",
+      "message": "not read: a file that holds credentials",
+      "reason": "credentials",
+      "accepted": true
+    },
+    {
+      "kind": "File",
+      "scope": "/etc/ssh/ssh_host_rsa_key",
+      "message": "not read: a file that holds credentials",
+      "reason": "credentials",
+      "accepted": true
+    }
+  ],
   "facts": {
     "arch": "x86_64",
     "cpus": "<varies>",
@@ -323,7 +345,7 @@
   "result": "complete",
   "script": {
     "wire": 1,
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "target": "debian-12",
   "objects": [
@@ -557,11 +579,11 @@
     {"kind":"File","id":"/etc/ssh/moduli","status":{"group":"root","mode":"0644","owner":"root","ownership":"package","packageModified":false,"packageOwner":"openssh-server","sha256":"<sha256>","size":573928,"type":"file"}},
     {"kind":"File","id":"/etc/ssh/ssh_config","status":{"group":"root","mode":"0644","owner":"root","ownership":"package","packageModified":false,"packageOwner":"openssh-client","sha256":"<sha256>","size":1650,"type":"file"}},
     {"kind":"File","id":"/etc/ssh/ssh_config.d","status":{"group":"root","mode":"0755","owner":"root","type":"dir"}},
-    {"kind":"File","id":"/etc/ssh/ssh_host_ecdsa_key","status":{"group":"root","mode":"0600","owner":"root","ownership":"none","sha256":"<sha256>","type":"file"}},
+    {"kind":"File","id":"/etc/ssh/ssh_host_ecdsa_key","status":{"group":"root","mode":"0600","owner":"root","ownership":"none","type":"file"}},
     {"kind":"File","id":"/etc/ssh/ssh_host_ecdsa_key.pub","status":{"group":"root","mode":"0644","owner":"root","ownership":"none","sha256":"<sha256>","size":176,"type":"file"}},
-    {"kind":"File","id":"/etc/ssh/ssh_host_ed25519_key","status":{"group":"root","mode":"0600","owner":"root","ownership":"none","sha256":"<sha256>","type":"file"}},
+    {"kind":"File","id":"/etc/ssh/ssh_host_ed25519_key","status":{"group":"root","mode":"0600","owner":"root","ownership":"none","type":"file"}},
     {"kind":"File","id":"/etc/ssh/ssh_host_ed25519_key.pub","status":{"group":"root","mode":"0644","owner":"root","ownership":"none","sha256":"<sha256>","size":96,"type":"file"}},
-    {"kind":"File","id":"/etc/ssh/ssh_host_rsa_key","status":{"group":"root","mode":"0600","owner":"root","ownership":"none","sha256":"<sha256>","type":"file"}},
+    {"kind":"File","id":"/etc/ssh/ssh_host_rsa_key","status":{"group":"root","mode":"0600","owner":"root","ownership":"none","type":"file"}},
     {"kind":"File","id":"/etc/ssh/ssh_host_rsa_key.pub","status":{"group":"root","mode":"0644","owner":"root","ownership":"none","sha256":"<sha256>","size":568,"type":"file"}},
     {"kind":"File","id":"/etc/ssh/sshd_config","status":{"group":"root","mode":"0644","owner":"root","ownership":"none","sha256":"<sha256>","size":3223,"type":"file"}},
     {"kind":"File","id":"/etc/ssh/sshd_config.d","status":{"group":"root","mode":"0755","owner":"root","type":"dir"}},

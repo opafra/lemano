@@ -196,6 +196,9 @@ type pass struct {
 	rec    store.Pass
 	start  time.Time
 	result v1alpha1.DiscoverResult
+	// addedList are the paths and patterns of the files the target adds
+	// (addedPaths), set when the pass observes its objects.
+	addedList []string
 	// gapsExpected is set once the script ran as the login user on a
 	// target whose privilege is user: privilege gaps are then not read by
 	// design.
@@ -583,6 +586,9 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	if obs.content.Files > 0 {
 		c := obs.content
 		p.result.Content = &c
+	}
+	if latest == nil {
+		p.result.UsersNotRead = p.usersNotRead(doc)
 	}
 	p.result.Coverage = apiCoverage(doc.Coverage, obs.objects)
 	if p.result.Coverage != nil {

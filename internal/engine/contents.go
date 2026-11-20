@@ -70,6 +70,9 @@ func (e *Engine) fileContent(ctx context.Context, mode v1alpha1.ContentMode, pat
 	if st[files.TypeField] != "file" {
 		return notShown(v1alpha1.ContentNotAFile)
 	}
+	if st[files.CredentialsField] == true {
+		return notShown(v1alpha1.ContentNotShownCredentials)
+	}
 	if st[files.ContentExcludedField] == true || files.MatchPaths(excludes, path) {
 		return notShown(v1alpha1.ContentNotShownExcluded)
 	}

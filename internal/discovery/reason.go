@@ -44,6 +44,13 @@ const (
 	ReasonStream = "stream"
 	// ReasonConnection: a problem with the connection.
 	ReasonConnection = "connection"
+	// ReasonCredentials: the file holds credentials by its name or its
+	// content, which are never read or kept. Not a gap.
+	ReasonCredentials = "credentials"
+	// ReasonOverLimit: a file the target adds is larger than its limit,
+	// or past the number of files the target may add. Not a gap: the
+	// target sets the limits.
+	ReasonOverLimit = "overLimit"
 	// ReasonOther: none of the above.
 	ReasonOther = "other"
 )
@@ -73,6 +80,14 @@ const (
 	messageAsOwner = "not read: the user who can change its folder cannot read it"
 	// messageNoFolder: the folder of the file does not exist when read.
 	messageNoFolder = "not read: the folder does not exist"
+	// messageCredentialName: the host did not read a file that holds
+	// credentials by its name.
+	messageCredentialName = "not read: a file that holds credentials" //nolint:gosec // G101: a message, not a credential
+	// MessageCredentialContent: the engine kept nothing of a content that
+	// holds credentials.
+	MessageCredentialContent = "not kept: the content holds credentials" //nolint:gosec // G101: as above
+	// MessageOverLimit starts the messages of the limits on added files.
+	MessageOverLimit = "not kept: over the limit"
 	// messageHostKernel: a kernel parameter of the host.
 	messageHostKernel = "not readable in a user namespace: owned by the host kernel"
 )
@@ -108,14 +123,15 @@ func FolderOf(message string) (text, folder string) {
 
 // Classify sets the Reason of e from its kind, scope and message, and
 // marks it Accepted when it is a race (vanished), a kernel parameter of
-// the host (hostKernel), or when one of accept covers it. An expected
+// the host (hostKernel), a file that holds credentials (credentials), a
+// limit the target sets (overLimit), or when one of accept covers it. An expected
 // privilege gap is left as it is.
 func Classify(e *Error, accept []Accept) {
 	e.Reason = ReasonOf(e.Kind, e.Scope, e.Message)
 	if e.Expected {
 		return
 	}
-	if e.Reason == ReasonVanished || e.Reason == ReasonHostKernel {
+	if e.Reason == ReasonVanished || e.Reason == ReasonHostKernel || e.Reason == ReasonCredentials || e.Reason == ReasonOverLimit {
 		e.Accepted = true
 		return
 	}
@@ -147,6 +163,10 @@ func ReasonOf(kind, scope, message string) string {
 		return ReasonVanished
 	case message == messageHostKernel:
 		return ReasonHostKernel
+	case message == messageCredentialName, message == MessageCredentialContent:
+		return ReasonCredentials
+	case strings.HasPrefix(message, MessageOverLimit):
+		return ReasonOverLimit
 	case message == messageInvalidPath:
 		return ReasonInvalidPath
 	case message == messageAsOwner:

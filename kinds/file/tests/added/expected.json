@@ -1,0 +1,188 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/hostname",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
+        "size": 2,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.bash_history",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "size": 25,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.bashrc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "1cee391fa717fa7fad46f348be0cf4f8174610374072a2b3efaa97e8cb20d58a",
+        "size": 17,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.docker",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/alice/.docker/config.json",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "size": 48,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0700",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "c20d8c16411f89e14da04e1978981779678fc81efdb64a13152e67ec0f39f80f",
+        "size": 23,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/deploy",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "cbe8e47ccab0563a25faeab0f345e8dd6571b539bad1aa02925eb8e484fec125",
+        "size": 46,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/id_ed25519",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "size": 46,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/known_hosts",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "743ee4b4f3afba07bc783e804e62646c1e304149941a14fb9bdad0936530e290",
+        "size": 49,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/bob/.bashrc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "0f53d2dfec3e0cb00aaaffb4cb453729dab1843672f52a540555b44f79b8ba45",
+        "size": 6,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/bob/.tmux.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "dcfed912737ee63406f98565ad6b635f385d4c2f9a0aa110b76b9bbf11d06e27",
+        "size": 16,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/home/alice/.ssh/id_ed25519",
+      "message": "not read: a file that holds credentials"
+    },
+    {
+      "scope": "/home/alice/.bash_history",
+      "message": "not read: a file that holds credentials"
+    },
+    {
+      "scope": "/home/alice/.docker/config.json",
+      "message": "not read: a file that holds credentials"
+    }
+  ]
+}

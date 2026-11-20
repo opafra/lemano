@@ -405,6 +405,23 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 			t.Discovery.ContentLimit = n
 		}
 	}
+	t.Discovery.AddedFileLimit = files.DefaultAddedFileLimit
+	if s, ok := disc["addedFileLimit"].(string); ok {
+		n, err := files.ParseContentLimit(s)
+		if err != nil {
+			issues = append(issues, issue{pos: c.pos["/spec/discovery/addedFileLimit"], msg: err.Error()})
+		} else {
+			t.Discovery.AddedFileLimit = n
+		}
+	}
+	t.Discovery.AddedFileCount = files.DefaultAddedFileCount
+	if n, ok := disc["addedFileCount"].(int64); ok {
+		if n < 1 || n > files.MaxAddedFileCount {
+			issues = append(issues, issue{pos: c.pos["/spec/discovery/addedFileCount"], msg: fmt.Sprintf("must be from 1 to %d", files.MaxAddedFileCount)})
+		} else {
+			t.Discovery.AddedFileCount = int(n)
+		}
+	}
 
 	// The connector checks host and user as a pair of a whole target. Check
 	// each on its own with a known-good partner, to say which one is wrong.

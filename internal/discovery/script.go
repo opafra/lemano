@@ -14,13 +14,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opafra/lemano/internal/files"
 	"github.com/opafra/lemano/internal/kinds"
 	"github.com/opafra/lemano/internal/wire"
 )
 
 // ScriptVersion is the version of the discovery scripts, sent in the
 // header of their streams. It changes whenever their output changes.
-const ScriptVersion = "0.4.0"
+const ScriptVersion = "0.5.0"
 
 // DefaultStepTimeout is the time limit of one step when none is given.
 const DefaultStepTimeout = 60 * time.Second
@@ -110,6 +111,10 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 		}
 		b.WriteString(v.name + "=" + shellQuote(strings.Join(v.paths, "\n")) + "\nexport " + v.name + "\n")
 	}
+	// The files never read (files.RefusedPatterns), as find's patterns
+	// and as one regular expression on a lowercase path.
+	b.WriteString("LEMANO_REFUSED_NAMES=" + shellQuote(strings.Join(files.RefusedPatterns(), "\n")) + "\nexport LEMANO_REFUSED_NAMES\n")
+	b.WriteString("LEMANO_REFUSED_RE=" + shellQuote(files.RefusedRegexp()) + "\nexport LEMANO_REFUSED_RE\n")
 	switch o.PackageCheck {
 	case "", "full", "fast", "off":
 	default:

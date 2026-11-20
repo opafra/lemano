@@ -492,8 +492,9 @@ func (e *Engine) summaryPasses(ctx context.Context, ts *v1alpha1.TargetSummary, 
 	}
 	ts.GapsNotRead = gapsNotRead(last.Errors)
 	for _, g := range ts.GapsNotRead {
-		// hostKernel gaps never change: counted, not noted.
-		if g.Accepted && g.Reason != discovery.ReasonHostKernel {
+		// hostKernel gaps never change, and files that hold credentials
+		// are never read by design: counted, not noted.
+		if g.Accepted && g.Reason != discovery.ReasonHostKernel && g.Reason != discovery.ReasonCredentials {
 			ts.Notes = append(ts.Notes, fmt.Sprintf("%d not read, accepted: %s", g.Count, g.Reason))
 		}
 	}

@@ -384,8 +384,8 @@ func TestSummaryNotRead(t *testing.T) {
 	}
 }
 
-// Accepted gaps get a note each, except hostKernel gaps, which are only
-// counted.
+// Accepted gaps get a note each, except hostKernel gaps and files that
+// hold credentials, which are only counted.
 func TestSummaryAcceptedGapNotes(t *testing.T) {
 	h := newSumHarness(t)
 	web := sumTargetOf(t, h, "web", time.Hour)
@@ -396,6 +396,7 @@ func TestSummaryAcceptedGapNotes(t *testing.T) {
 			{Kind: "File", Scope: "/etc/gone", Message: "no longer exists", Reason: "vanished", Accepted: true},
 			{Kind: "Sysctl", Scope: "kernel.cad_pid", Message: hostKernel, Reason: "hostKernel", Accepted: true},
 			{Kind: "Sysctl", Scope: "vm.mmap_rnd_bits", Message: hostKernel, Reason: "hostKernel", Accepted: true},
+			{Kind: "File", Scope: "/etc/ssh/ssh_host_ed25519_key", Message: "not read: a file that holds credentials", Reason: "credentials", Accepted: true},
 		}}
 	if err := h.store.RecordPass(t.Context(), p); err != nil {
 		t.Fatal(err)
@@ -404,7 +405,8 @@ func TestSummaryAcceptedGapNotes(t *testing.T) {
 	if !cmp.Equal(ts.Notes, []string{"1 not read, accepted: vanished"}) {
 		t.Errorf("notes = %q, want the vanished file alone", ts.Notes)
 	}
-	want := []v1alpha1.NotReadGap{{Reason: "vanished", Accepted: true, Count: 1}, {Reason: "hostKernel", Accepted: true, Count: 2}}
+	want := []v1alpha1.NotReadGap{{Reason: "vanished", Accepted: true, Count: 1}, {Reason: "hostKernel", Accepted: true, Count: 2},
+		{Reason: "credentials", Accepted: true, Count: 1}}
 	if diff := cmp.Diff(want, ts.GapsNotRead); diff != "" {
 		t.Errorf("gapsNotRead (-want +got):\n%s", diff)
 	}

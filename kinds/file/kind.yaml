@@ -3,7 +3,7 @@
 
 format: 1
 kind: File
-version: 1.1.0
+version: 1.2.0
 family: linux
 description: A file, directory or symbolic link in the configuration locations
 

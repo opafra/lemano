@@ -111,11 +111,13 @@ and the global switch `--ssh-config`, are in
 | Field | Default | Meaning |
 |---|---|---|
 | `interval` | `1h` | How often a pass is expected, from `1m` to `8760h`; see [Scheduling](../../guides/servers/scheduling.md). |
-| `includePaths` | | Files or directories to read beyond the defaults (all of `/etc`, `/usr/local/etc`, the cron spool and each user's `authorized_keys`). |
+| `includePaths` | | Files or directories to read beyond the defaults (all of `/etc`, `/usr/local/etc`, the cron spool and each user's `authorized_keys`); `*`, `?` and `[...]` match within one path element, as in `excludePaths` (`/home/*/.tmux.conf`), and a name that starts with a dot is matched only by a pattern that starts with one. Files that hold credentials are never read, even when named: see [Files never read](#files-never-read). |
 | `excludePaths` | | Files or directories not to read; `*`, `?` and `[...]` match within one path element. |
 | `contentExcludePaths` | | Files or directories read without storing their content: a change still shows, by a keyed hash. |
 | `acceptNotRead` | | Gaps this target accepts, as a list of `reason` and `paths`; see [What a pass does not read](#what-a-pass-does-not-read). |
 | `contentLimit` | `1Mi` | The largest file whose content is stored, at most `50M`. |
+| `addedFileLimit` | `256Ki` | The largest file added by `includePaths` whose content is stored, at most `50M`. A larger one keeps its metadata and a keyed hash, and is counted with the reason `overLimit`. |
+| `addedFileCount` | `1000` | The number of files `includePaths` may add to a pass, from 1 to 20000. Past it, files are left out in path order and counted with the reason `overLimit`. Files of the default places are not counted. |
 | `packageCheckInterval` | `24h` | How often the package manager's full check of every package file runs, from `1h` to `8760h`; the other passes check only the package files whose metadata changed. See the File kind's [package files](../../../kinds/file/README.md#package-files). |
 
 ### What a pass does not read
@@ -131,6 +133,8 @@ with the error (`reason` in `-o json`) and shown by `discover`, `get`,
 | `notRegular` | A symbolic link or a special file, which are not read. | yes |
 | `vanished` | Listed, then gone when read: a race, not a gap. | no, listed only |
 | `hostKernel` | A kernel parameter of the host, outside the user namespace the pass runs in: even its root cannot read it. | no, listed only |
+| `credentials` | The file holds credentials, by its name or its content: see [Files never read](#files-never-read). | no, listed only |
+| `overLimit` | A file the target adds is larger than `addedFileLimit`, or past `addedFileCount`. | no, listed only |
 | `unreadable`, `contentChanged`, `invalidPath` | The read began and failed or timed out; the content changed between the two reads of a pass; the path is not a valid name. | yes |
 | `stepFailed`, `stream`, `connection` | A step failed or ran out of time; the record stream was cut or wrong; the connection failed. | yes, and never accepted |
 
@@ -155,6 +159,31 @@ not see changes to a file it does not read. The same reason on a path the
 entry does not cover still makes the pass partial. When a pass is partial
 only for reasons that can be accepted, `lemano discover` ends with the
 lines to add, grouped by reason and folder.
+
+### Files never read
+
+Some files hold credentials by their nature, and Lemano never reads them,
+wherever they are and whatever the target names: their content is not
+fetched, not stored and not hashed. Each keeps its path, owner, group, mode
+and size, so a pass still sees it appear, disappear or change mode; its
+record carries `credentials: true`, and the pass lists it with the reason
+`credentials`. An export lists it to move or replace by hand.
+
+- By name or place: SSH private keys (`id_rsa`, `id_ed25519` and the other
+  names `ssh-keygen` gives, `ssh_host_*_key`), PuTTY keys (`*.ppk`), GnuPG
+  private keys (`.gnupg/private-keys-v1.d/`, `.gnupg/secring.gpg`) and
+  keyrings (`.local/share/keyrings/`), login files (`.netrc`, `_netrc`,
+  `.pgpass`, `.git-credentials`, `.Xauthority`, `.ICEauthority`), cloud,
+  container and forge clients' logins (`.aws/credentials`, `.s3cfg`,
+  `.docker/config.json`, `.kube/config`, `.config/gh/hosts.yml`), and
+  command histories (`*_history`, `.history`, `.zhistory`, `.lesshst`,
+  `.viminfo`). Case is ignored.
+- By content, for any other file: a private key (PEM, OpenSSH or OpenPGP
+  armour, or a client key given inline in a Kubernetes client
+  configuration), an npm registry login (`_authToken`, `_auth`,
+  `_password`), or a container registry login (`"auth"`,
+  `"identitytoken"`). Such content is read once to be checked, and
+  nothing of it is kept.
 
 ## Limits
 

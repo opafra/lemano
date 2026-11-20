@@ -162,6 +162,7 @@ func TestNotReadMessagesAreClassified(t *testing.T) {
 		{"a folder another user can change, and setpriv, which acts as that user, is not installed", ReasonUnsafeFolder},
 		{"could not read the owner of a folder", ReasonOther},
 		{"the user who can change its folder cannot read it", ReasonPermissionDenied},
+		{"a file that holds credentials", ReasonCredentials},
 	}
 	want := map[string]string{}
 	for _, c := range list {

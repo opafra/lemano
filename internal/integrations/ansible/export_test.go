@@ -614,3 +614,36 @@ func TestVaultEncrypt(t *testing.T) {
 		t.Error("an empty password is accepted")
 	}
 }
+
+// The README names the users whose own files were not read, and a file
+// that holds credentials is listed to move by hand, never exported.
+func TestExportUsersFilesAndCredentials(t *testing.T) {
+	h := fixtureHost("web1")
+	h.Objects.Items = append(h.Objects.Items, file("/etc/app/id_ed25519", "0600", "none", false))
+	h.Contents["/etc/app/id_ed25519"] = v1alpha1.FileContent{Reason: v1alpha1.ContentNotShownCredentials}
+	for _, vault := range []bool{false, true} {
+		opts := ExportOptions{}
+		if vault {
+			opts.Vault = func([]byte) (string, error) { return "$ANSIBLE_VAULT;1.1;AES256\n00", nil }
+		}
+		p := mustExport(t, opts, h)
+		readme := string(p.Files["README.md"])
+		for _, want := range []string{"## Users' own files", "- web1: deploy\n", "spec.discovery.includePaths",
+			"File//etc/app/id_ed25519: content not kept: it holds credentials"} {
+			if !strings.Contains(readme, want) {
+				t.Errorf("vault %v: README lacks %q:\n%s", vault, want, readme)
+			}
+		}
+		for n, b := range p.Files {
+			if n != "README.md" && strings.Contains(n+string(b), "id_ed25519") {
+				t.Errorf("vault %v: the key is exported in %s", vault, n)
+			}
+		}
+	}
+
+	h.Objects.Items = append(h.Objects.Items, file("/home/deploy/.bashrc", "0644", "none", false))
+	h.Contents["/home/deploy/.bashrc"] = v1alpha1.FileContent{Data: []byte("alias ll='ls -l'\n")}
+	if readme := string(mustExport(t, ExportOptions{}, h).Files["README.md"]); strings.Contains(readme, "## Users' own files") {
+		t.Errorf("a user whose files were read is named:\n%s", readme)
+	}
+}

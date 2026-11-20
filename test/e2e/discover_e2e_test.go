@@ -216,9 +216,10 @@ func onlyExpected(errs []passError) bool {
 }
 
 // withoutHostKernel drops the hostKernel gaps, which depend on how the lab
-// runs, not on the test.
+// runs, not on the test, and the files never read because they hold
+// credentials (the SSH server's host keys), which every host has.
 func withoutHostKernel(errs []passError) []passError {
-	return slices.DeleteFunc(slices.Clone(errs), func(pe passError) bool { return pe.Reason == "hostKernel" })
+	return slices.DeleteFunc(slices.Clone(errs), func(pe passError) bool { return pe.Reason == "hostKernel" || pe.Reason == "credentials" })
 }
 
 // hasRootLoginGap reports whether errs says sshd's settings could not be

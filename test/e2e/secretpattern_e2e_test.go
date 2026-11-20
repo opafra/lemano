@@ -60,13 +60,16 @@ chmod 0644 %[1]s/.env %[1]s/site.pem %[1]s/app.ini %[1]s/plain.conf`, patternDir
 	noMarker("diff", text)
 	for _, want := range []string{
 		"File/" + patternDir + "/.env\n      ~ content changed (not shown: it looks like it holds secrets: environment file)\n",
-		"File/" + patternDir + "/site.pem\n      ~ content changed (not shown: it looks like it holds secrets: private key)\n",
 		"File/" + patternDir + "/app.ini\n      ~ content changed (not shown: it looks like it holds secrets: credential assignment)\n",
 		"+listen = two\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("diff lacks %q", want)
 		}
+	}
+	// A private key is never read, nor a hash of it: no change shows.
+	if strings.Contains(text, "File/"+patternDir+"/site.pem") {
+		t.Errorf("diff shows a change to a file that holds a private key")
 	}
 	for _, args := range [][]string{{"diff", "rec", "0", "1", "-o", "json"}, {"diff", "rec", "0", "1", "-o", "yaml"}, {"history", "rec", "-o", "json"}} {
 		out := e.expect(0, args...)
@@ -84,9 +87,10 @@ chmod 0644 %[1]s/.env %[1]s/site.pem %[1]s/app.ini %[1]s/plain.conf`, patternDir
 		noMarker(f, readFile(t, filepath.Join(plain, f)))
 	}
 	readme := readFile(t, filepath.Join(plain, "README.md"))
-	for _, v := range []string{"_content_etc_lemano_pattern_env`", "_content_etc_lemano_pattern_site_pem`", "_content_etc_lemano_pattern_app_ini`"} {
+	for _, v := range []string{"_content_etc_lemano_pattern_env`", "_content_etc_lemano_pattern_app_ini`",
+		"File/" + patternDir + "/site.pem: content not kept: it holds credentials"} {
 		if !strings.Contains(readme, v) {
-			t.Errorf("README lacks the variable %s", v)
+			t.Errorf("README lacks %s", v)
 		}
 	}
 

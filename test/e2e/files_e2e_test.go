@@ -36,7 +36,7 @@ func TestPackageAndFileKinds(t *testing.T) {
 		if res.Content == nil || res.Content.Files == 0 {
 			t.Errorf("first discover fetched no content: %+v", res.Content)
 		}
-		for _, pe := range res.Errors {
+		for _, pe := range withoutHostKernel(res.Errors) {
 			switch {
 			case pe.Kind == "Package":
 				t.Errorf("Package error %+v: the package database is readable by everyone", pe)

@@ -53,6 +53,9 @@ var credentialFileNames = map[string]bool{
 // SecretName returns the name of the rule by which the file at p looks,
 // from its name alone, like it holds secrets, or "" when none does.
 func SecretName(p string) string {
+	if r := RefusedName(p); r != "" {
+		return r
+	}
 	base := path.Base(path.Clean(p))
 	lower := strings.ToLower(base)
 	switch {
@@ -133,8 +136,8 @@ func SecretContent(data []byte) string {
 	if len(data) == 0 || Binary(data) {
 		return ""
 	}
-	if privateKeyRe.Match(data) {
-		return RulePrivateKey
+	if r := RefusedContent(data); r != "" {
+		return r
 	}
 	for _, r := range tokenRules {
 		if r.re.Match(data) {

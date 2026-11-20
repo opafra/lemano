@@ -76,3 +76,13 @@ func printAcceptHint(w io.Writer, r v1alpha1.DiscoverResult) {
 		"pass partial again.\n")
 	_, _ = io.WriteString(w, b.String())
 }
+
+// printUsersHint says, after a target's first generation, that the files
+// in its users' homes were not read, and how to read them.
+func printUsersHint(w io.Writer, r v1alpha1.DiscoverResult) {
+	if len(r.UsersNotRead) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(w, "hint: %s: the files in the homes of %s are not read; to keep their own settings, add them to spec.discovery.includePaths\n",
+		r.Target, escapeControl(strings.Join(r.UsersNotRead, ", ")))
+}

@@ -1,0 +1,7 @@
+{
+  "description": "Paths the target adds, as plain paths and patterns: the files that hold credentials by their name (a private key, a command history, a container client's login) keep their metadata and are reported, never hashed; a key under another name is hashed here and refused by the engine from its content",
+  "tools": {},
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"],
+  "modes": {"home/alice/.ssh": "0700", "home/alice/.ssh/id_ed25519": "0600", "home/alice/.ssh/deploy": "0600", "home/alice/.ssh/config": "0600", "home/alice/.bash_history": "0600"},
+  "env": {"LEMANO_INCLUDE_PATHS": "/home/*/.bashrc\n/home/*/.tmux.conf\n/home/alice/.ssh\n/home/alice/.bash_history\n/home/alice/.docker\n/home/nobody/.profile"}
+}

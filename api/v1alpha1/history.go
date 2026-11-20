@@ -287,6 +287,10 @@ const (
 	// not in the store, because the file was larger than the content limit
 	// or could not be read.
 	ContentNotShownNotStored = "notStored"
+	// ContentNotShownCredentials: the file holds credentials by its name
+	// or its content, and Lemano never keeps them: it is moved or
+	// replaced by hand.
+	ContentNotShownCredentials = "credentials"
 )
 
 // ContentReasonText says in words why a content is not shown, as the
@@ -305,6 +309,8 @@ func ContentReasonText(reason string) string {
 		return "binary content"
 	case ContentNotShownNotStored:
 		return "content not stored (oversize or not read)"
+	case ContentNotShownCredentials:
+		return "it holds credentials, which Lemano never reads or keeps: move or replace it by hand"
 	}
 	return reason
 }

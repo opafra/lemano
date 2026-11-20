@@ -170,6 +170,13 @@ type Discovery struct {
 	// ContentLimit is the largest file whose content is stored, in bytes;
 	// [files.DefaultContentLimit] when the file does not say.
 	ContentLimit int64
+	// AddedFileLimit is the largest file the target adds (IncludePaths,
+	// UserFiles) whose content is stored, in bytes;
+	// [files.DefaultAddedFileLimit] when the file does not say.
+	AddedFileLimit int64
+	// AddedFileCount is the largest number of files the target adds to a
+	// pass; [files.DefaultAddedFileCount] when the file does not say.
+	AddedFileCount int
 }
 
 // ToConnector returns what the connector package needs to reach the

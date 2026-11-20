@@ -72,3 +72,15 @@ func TestAcceptHintNamesTheFailedFolder(t *testing.T) {
 		t.Errorf("hint names a subfolder of the failed folder:\n%s", out.String())
 	}
 }
+
+func TestUsersHint(t *testing.T) {
+	var out bytes.Buffer
+	printUsersHint(&out, v1alpha1.DiscoverResult{Target: "web"})
+	if out.Len() != 0 {
+		t.Errorf("hint without users: %q", out.String())
+	}
+	printUsersHint(&out, v1alpha1.DiscoverResult{Target: "web", UsersNotRead: []string{"alice", "bob"}})
+	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "web: the files in the homes of alice, bob are not read") {
+		t.Errorf("hint = %q, want one line naming the users", got)
+	}
+}

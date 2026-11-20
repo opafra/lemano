@@ -71,6 +71,14 @@ type DiscoverySpec struct {
 	AcceptNotRead []AcceptNotRead `json:"acceptNotRead,omitempty"`
 	// ContentLimit is the largest file whose content is stored, in bytes.
 	ContentLimit int64 `json:"contentLimit"`
+	// AddedFileLimit is the largest file added by IncludePaths or
+	// UserFiles whose content is stored, in bytes. Zero in the copies of
+	// targets stored before it existed.
+	AddedFileLimit int64 `json:"addedFileLimit,omitempty"`
+	// AddedFileCount is the largest number of files IncludePaths and
+	// UserFiles add to a pass. Zero in the copies of targets stored
+	// before it existed.
+	AddedFileCount int `json:"addedFileCount,omitempty"`
 }
 
 // AcceptNotRead is an entry of a target's acceptNotRead: errors of the

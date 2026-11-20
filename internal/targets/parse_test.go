@@ -63,6 +63,12 @@ func withDefaultDiscovery(ts []Target) []Target {
 		if t.Discovery.ContentLimit == 0 {
 			t.Discovery.ContentLimit = files.DefaultContentLimit
 		}
+		if t.Discovery.AddedFileLimit == 0 {
+			t.Discovery.AddedFileLimit = files.DefaultAddedFileLimit
+		}
+		if t.Discovery.AddedFileCount == 0 {
+			t.Discovery.AddedFileCount = files.DefaultAddedFileCount
+		}
 		if t.Connector.Privilege == "" {
 			t.Connector.Privilege = PrivilegeRoot
 		}
@@ -104,6 +110,8 @@ func TestParseDiscovery(t *testing.T) {
 		Interval:             30 * time.Minute,
 		PackageCheckInterval: 168 * time.Hour,
 		ContentLimit:         512 << 10,
+		AddedFileLimit:       files.DefaultAddedFileLimit,
+		AddedFileCount:       files.DefaultAddedFileCount,
 	}
 	if diff := cmp.Diff(want, got[0].Discovery); diff != "" {
 		t.Errorf("discovery (-want +got):\n%s", diff)

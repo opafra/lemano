@@ -511,11 +511,12 @@ for entry in $users; do
 	done
 	IFS=$nl
 done
-for p in ${LEMANO_INCLUDE_PATHS:-}; do
-	places="$places$nl$p"
-done
 IFS=$saved_ifs
 set +f
+# The paths the target adds may be patterns: "*", "?" and "[...]" match
+# within one element of the path.
+lemano_include_places
+places="$places$lemano_include_out"
 
 # The signing keys the package sources name directly in /usr/share/keyrings
 # that no package owns: part of the configuration like any other file. A
@@ -623,6 +624,15 @@ walk() {
 		*) set -- "$@" -o -path "$root$x" ;;
 		esac
 	done
+	# The files that hold credentials are never opened: no hash.
+	if [ "$w_mode" != stat ]; then
+		for x in ${LEMANO_REFUSED_NAMES:-}; do
+			case $x in
+			*/*) set -- "$@" -o -type f -ipath "*/$x" ;;
+			*) set -- "$@" -o -type f -iname "$x" ;;
+			esac
+		done
+	fi
 	IFS=$saved_ifs
 	set +f
 	if [ "$w_mode" = stat ]; then
@@ -660,7 +670,7 @@ walk() {
 			if [ -d "$w_start" ] && [ ! -h "$w_start" ]; then
 				[ "$w_depth" = 0 ] || hash_open "$w_start" "$w_depth" "$@"
 			else
-				hash_folder "$w_start" "$w_start" 0
+				hash_folder "$w_start" "$w_start" 0 "$@"
 			fi
 			return 0
 		fi
@@ -1012,7 +1022,8 @@ fi
 		if (type == "file") {
 			lemano_o("File", p, "size", $7)
 			why = (p in hash) ? "" : walked_by(p)
-			if (p in hash) lemano_o("File", p, "sha256", hash[p])
+			if (ENVIRON["LEMANO_REFUSED_RE"] != "" && tolower(p) ~ ENVIRON["LEMANO_REFUSED_RE"]) lemano_e("File", p, "not read: a file that holds credentials")
+			else if (p in hash) lemano_o("File", p, "sha256", hash[p])
 			else if (why != "" && why != "A") lemano_e("File", p, "not read: " why)
 			else if ($2 == "u") lemano_e("File", p, "permission denied")
 			else if (why == "A") lemano_e("File", p, "not read: the user who can change its folder cannot read it")

@@ -87,13 +87,11 @@ done'
 root=${LEMANO_ROOT:-}
 nl='
 '
-places="/etc$nl/usr/local/etc"
+lemano_include_places
+places="/etc$nl/usr/local/etc$lemano_include_out"
 saved_ifs=$IFS
 set -f
 IFS=$nl
-for p in ${LEMANO_INCLUDE_PATHS:-}; do
-	places="$places$nl$p"
-done
 # shellcheck disable=SC2086 # one place per line
 set -- $places
 IFS=$saved_ifs

@@ -19,7 +19,8 @@ The absolute path.
 - the signing keys that a package source names (`Signed-By`, `signed-by=`) directly in
   `/usr/share/keyrings/` when no package owns them: only those files, never the folder.
   A key a package owns, and any other path a source names, is not read;
-- the paths the target adds in `spec.discovery.includePaths`;
+- the paths the target adds in `spec.discovery.includePaths`, where `*`,
+  `?` and `[...]` match within one path element;
 - any file a package installed that differs from the package's copy,
   wherever it is, for example a vendor unit edited in
   `/usr/lib/systemd/system` (see [Package files](#package-files)).
@@ -45,8 +46,9 @@ cron spool and `authorized_keys`), or `/opt` and `/srv`.
 The engine then adds what describes the stored content: `sha256Mac` (a
 keyed hash of the SHA-256), `contentHash` and `content` (the encrypted
 copy), `binary`, `oversize` (larger than the target's `contentLimit`),
-`contentExcluded` (named by the target's `contentExcludePaths`) and
-`parkedCopies`. A host never reports these; any it sends are dropped.
+`contentExcluded` (named by the target's `contentExcludePaths`),
+`credentials` (a file that holds credentials: neither its content nor a
+hash of it is kept) and `parkedCopies`. A host never reports these; any it sends are dropped.
 
 A file's record changes, and a generation is written, when its content,
 a link's target, its owner, group or mode changes; its times never count.
@@ -76,6 +78,16 @@ true: it says whether the content differs from the package's.
   deciding) are not reported as missing.
 - Sockets, pipes and device files are not configuration and are not
   recorded.
+- Files that hold credentials by their name or place (private keys, login
+  files, cloud and container clients' logins, command histories) are
+  never opened: they keep their metadata, without `sha256`, and are
+  reported as `not read: a file that holds credentials`. The list is
+  `internal/files/refuse.go`; the engine passes it to the step as
+  `LEMANO_REFUSED_NAMES` (find patterns) and `LEMANO_REFUSED_RE` (one
+  regular expression). A file whose content holds a private key or a
+  registry login is refused by the engine once fetched, and nothing of it
+  is kept. See the target reference's
+  [Files never read](../../docs/reference/lemano/targets.md#files-never-read).
 
 ## Errors and privilege
 

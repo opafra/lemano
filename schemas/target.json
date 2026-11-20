@@ -55,7 +55,7 @@
           "additionalProperties": false,
           "properties": {
             "includePaths": {
-              "description": "Files or directories to read in addition to the default locations (all of /etc, /usr/local/etc, the cron spool and each user's authorized_keys).",
+              "description": "Files or directories to read in addition to the default locations (all of /etc, /usr/local/etc, the cron spool and each user's authorized_keys), as absolute paths; '*', '?' and '[...]' match within one path element, and a name starting with a dot is matched only by a pattern starting with a dot. Files that hold credentials (private keys, login files, command histories) are never read, even when named.",
               "type": "array",
               "uniqueItems": true,
               "maxItems": 256,
@@ -111,6 +111,19 @@
               "type": "string",
               "pattern": "^[0-9]+(Ki|Mi|k|M)?$",
               "default": "1Mi"
+            },
+            "addedFileLimit": {
+              "description": "The largest file added by includePaths or userFiles whose content is stored: a number of bytes, optionally followed by k, M, Ki or Mi, at most 50M. Larger files keep their metadata and a keyed hash only, and each is counted with the reason overLimit. Default 256Ki.",
+              "type": "string",
+              "pattern": "^[0-9]+(Ki|Mi|k|M)?$",
+              "default": "256Ki"
+            },
+            "addedFileCount": {
+              "description": "The largest number of files includePaths and userFiles add to a pass, from 1 to 20000. Past it, the files are left out in path order and counted with the reason overLimit. Default 1000.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20000,
+              "default": 1000
             }
           }
         },

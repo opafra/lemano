@@ -69,6 +69,11 @@
 #                          a test tree in the kind's own tests
 #   LEMANO_INCLUDE_PATHS   extra paths the target asks to read, one per line
 #   LEMANO_EXCLUDE_PATHS   paths the target asks not to read, one per line
+#   LEMANO_REFUSED_NAMES   files never read, as they hold credentials:
+#                          find patterns, a name or the end of a path,
+#                          one per line, case ignored
+#   LEMANO_REFUSED_RE      the same, one extended regular expression on
+#                          a lowercase path
 #   LEMANO_COMMAND_TIMEOUT the time limit of the step, in seconds
 
 # lemano_b64 TEXT: TEXT in base64, on one line.
@@ -542,6 +547,37 @@ lemano_fb_consider() {
 		lemano_fb=$1
 		lemano_fb_from=$2
 	fi
+}
+
+# lemano_include_places: sets lemano_include_out to the paths the target
+# adds (LEMANO_INCLUDE_PATHS), each after a line break. A path with "*",
+# "?" or "[" is a pattern matching within one element, and stands for
+# the paths under LEMANO_ROOT it matches; a plain path stands for itself.
+lemano_include_places() {
+	lemano_include_out=
+	lemano_ip_nl='
+'
+	lemano_ip_ifs=$IFS
+	set -f
+	IFS=$lemano_ip_nl
+	for lemano_ip_p in ${LEMANO_INCLUDE_PATHS:-}; do
+		case $lemano_ip_p in
+		*[*?[]*)
+			IFS=$lemano_ip_ifs
+			set +f
+			for lemano_ip_f in ${LEMANO_ROOT:-}$lemano_ip_p; do
+				if [ -e "$lemano_ip_f" ] || [ -h "$lemano_ip_f" ]; then
+					lemano_include_out=$lemano_include_out$lemano_ip_nl${lemano_ip_f#"${LEMANO_ROOT:-}"}
+				fi
+			done
+			set -f
+			IFS=$lemano_ip_nl
+			;;
+		*) lemano_include_out=$lemano_include_out$lemano_ip_nl$lemano_ip_p ;;
+		esac
+	done
+	IFS=$lemano_ip_ifs
+	set +f
 }
 
 # lemano_checkouts PLACE...: prints one line per version-control checkout

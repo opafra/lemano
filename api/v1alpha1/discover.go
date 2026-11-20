@@ -102,6 +102,10 @@ type DiscoverResult struct {
 	// Content counts the file content fetched by the pass: only content
 	// the store does not hold yet is fetched.
 	Content *ContentStats `json:"content,omitempty"`
+	// UsersNotRead names, on a target's first generation, the ordinary
+	// users with a home whose own files the target adds none of: the
+	// files in their homes are not read.
+	UsersNotRead []string `json:"usersNotRead,omitempty"`
 	// Volatile holds what the pass saw that is never stored: the volatile
 	// facts and the volatile fields of objects.
 	Volatile *Volatile `json:"volatile,omitempty"`
