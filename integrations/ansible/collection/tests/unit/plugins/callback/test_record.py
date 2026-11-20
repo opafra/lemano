@@ -396,6 +396,11 @@ class CheckModeTest(unittest.TestCase):
         # Outside check mode, nothing more than before.
         self.assertEqual(record.kept_args({"user": "deploy", "state": "present"}), {})
 
+    def test_check_keeps_what_names_a_swap(self):
+        got = record.kept_args({"path": "none", "src": "/swapfile", "fstype": "swap", "opts": "sw",
+                                "state": "present"}, check=True)
+        self.assertEqual(got, {"path": "none", "src": "/swapfile", "fstype": "swap", "state": "present"})
+
     def test_fingerprint_matches_ssh_keygen(self):
         import base64
         import hashlib

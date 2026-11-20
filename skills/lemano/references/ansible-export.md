@@ -47,7 +47,7 @@ the cache), `packages` (installed by hand), `users` (accounts, groups,
 authorized keys, sudo rules), `checkouts` (a git checkout is one `git` task,
 never its files), `files` (other configuration files), one role per service
 whose unit or drop-in was written on the host, `system` (kernel settings,
-cron files, network mounts), `ssh_server` (the SSH server's configuration),
+cron files, network mounts, swap files), `ssh_server` (the SSH server's configuration),
 `firewall` (rules, policies, enabled last). Files are plain `copy` tasks,
 never templates.
 `requirements.yml` lists `community.general` and `ansible.posix` when
@@ -71,7 +71,7 @@ Not exported, and listed in the project's README: packages installed from
 a local file; files whose content Lemano does not keep (too large, binary,
 excluded); firewall rules other than ufw's plain rules and firewalld's
 services, ports and rich rules; mounts whose options hold a password; mounts
-of a local disk; a program a written unit starts that cannot be read, with
+of a local disk; swap partitions, and swaps that fstab does not turn on; a program a written unit starts that cannot be read, with
 the service named; symbolic links; a folder of 10 or more files no package
 owns (copy by hand). ufw's own state files are never exported: their rules
 are tasks.

@@ -210,6 +210,14 @@ func Claims(t TaskResult) (claims []Claim, notTracked string) {
 		if p := a["dest"]; strings.HasPrefix(p, "/") {
 			claims = []Claim{{Kind: "Checkout", ID: path.Clean(p), Absent: absent}}
 		}
+	case short == "mount" && a["fstype"] == "swap":
+		// A swap line has no mount point: it is named by what it holds.
+		if s := a["src"]; s != "" {
+			if strings.HasPrefix(s, "/") {
+				s = path.Clean(s)
+			}
+			claims = []Claim{{Kind: "Swap", ID: s, Absent: absent}}
+		}
 	case short == "mount":
 		if p := firstOf(a, "path", "name"); strings.HasPrefix(p, "/") {
 			claims = []Claim{{Kind: "Mount", ID: path.Clean(p), Absent: absent}}

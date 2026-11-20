@@ -124,7 +124,7 @@ Modules of `ansible.builtin`, `ansible.legacy`, `ansible.posix` and
 | `cron` | the Cron entries of `/etc/cron.d/<cron_file>`, else of the user's crontab, managed in part |
 | `ufw`, `firewalld`, `iptables` | the FirewallRule whose comment is the task's `comment`; without one, for `ufw` the rules with the task's rule, direction, protocol, port, source and destination (both address families), for `firewalld` the entry of the task's zone (default `public`) for its service, port or rich rule; an `iptables` task without a comment names no object |
 | `sysctl` | Sysctl `name`, and its `sysctl_file`, managed in part |
-| `mount` | Mount `path` |
+| `mount` | Mount `path`; with `fstype: swap`, the Swap its `src` names |
 
 `state: absent` means the task wants the object gone: in sync when it is,
 drifted when it is still there.
@@ -148,6 +148,7 @@ the `not listed` line.
 | FirewallRule | a ufw rule, or a rule of a firewalld zone changed on the host (its file in `/etc/firewalld/zones`); the kernel's live rules are counted, and the configuration files that load them are compared as files |
 | Sysctl | set in `/etc/sysctl.conf` or `/etc/sysctl.d` |
 | Mount | in `/etc/fstab`, and not a file system the machine boots from (`/`, `/boot`, `/boot/efi`, `/efi`); with the host read first, not in an `/etc/fstab` last changed before the first boot |
+| Swap | in `/etc/fstab`, turned on by a systemd unit, or turned on by hand; not one a generator makes at boot (its configuration is a file); with the host read first, not in an `/etc/fstab` last changed before the first boot |
 | Checkout | always; an `ansible.builtin.git` task with the same `dest` manages it. The files its index tracks belong to it and are not listed; its untracked and ignored files are files like any other |
 
 **Part of the system image.** When the host's first boot is known (the

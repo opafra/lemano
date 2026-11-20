@@ -42,7 +42,7 @@ DIR/
     checkouts/         version-control checkouts
     files/             other configuration files changed or added
     NAME/              a service whose unit or drop-in was written on the host
-    system/            kernel settings files, cron files, network mounts
+    system/            kernel settings files, cron files, network mounts, swap files
     ssh_server/        the SSH server's configuration
     firewall/          firewall rules, policies and configuration files
 ```
@@ -90,7 +90,7 @@ Each role has `tasks/main.yml`, and `defaults/main.yml`, `files/` and
 (`ansible.builtin.copy`), never as templates. The project uses
 `ansible.builtin` modules, and `community.general.ufw`,
 `ansible.posix.firewalld` and `ansible.posix.mount` when it has ufw rules,
-firewalld rules or fstab mounts: `requirements.yml` then lists their
+firewalld rules, fstab mounts or swap files: `requirements.yml` then lists their
 collections.
 
 | Object | Task |
@@ -107,6 +107,7 @@ collections.
 | Cron | the cron file |
 | Sysctl | the file of `/etc/sysctl.d`, loaded with `sysctl -p` when it changes |
 | Mount | `ansible.posix.mount` for an fstab entry that names no local disk (a network file system, tmpfs, a bind mount), always per host |
+| Swap | a swap file of `/etc/fstab`, per host: made with `dd` of the size Lemano read when it does not exist (`creates:`), mode 0600 for root, formatted with `mkswap` and turned on with `swapon` only when the task made it (and only if it was in use on the host), and its fstab line written with `ansible.posix.mount` (`path: none`, `fstype: swap`) |
 | Checkout | one `ansible.builtin.git` task with the remote, the folder and the commit the host is at, per host, in the `checkouts` role; never its files. A checkout with no remote, or not a git one, is listed to copy by hand |
 
 ## What is exported
@@ -141,6 +142,9 @@ Not exported, and listed in the project's README:
 - mounts whose options hold a password;
 - mounts of a local disk (by `UUID=`, `LABEL=` or a `/dev/` path): they name
   a disk of that machine;
+- swap partitions and devices, for the same reason; a swap turned on by
+  hand (nothing turns it on at boot); a swap a systemd unit or generator
+  turns on (the unit or its configuration is a file);
 - a program a written unit starts, when Lemano does not read its place or does
   not keep its content, with the service named. A program under `/usr/bin`,
   `/usr/lib` and the like is taken for a package's;

@@ -83,7 +83,7 @@ N. forgotten User/lemcod on rec: changed since the baseline, by an unknown hand
 +++ b/roles/system/tasks/main.yml
 @@ -0,0 +1,24 @@
 +---
-+# Kernel settings, cron files and mounts, kept from the servers.
++# Kernel settings, cron files, mounts and swap files, kept from the servers.
 +- name: Create the folders of the files
 +  ansible.builtin.file:
 +    path: '{{ item.path }}'

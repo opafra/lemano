@@ -223,6 +223,84 @@ func TestExportMounts(t *testing.T) {
 	}
 }
 
+// A swap file of fstab is made on the new machine, of its size; a
+// partition and a swap turned on by hand are listed with their reason; a
+// generator's swap is not even forgotten.
+func TestExportSwaps(t *testing.T) {
+	file := freshObj("Swap", "/var/swap", map[string]any{"active": true, "inFstab": true, "origin": "fstab", "type": "file",
+		"fstab": map[string]any{"device": "/var/swap", "options": "sw,pri=5"},
+		"file":  map[string]any{"sizeBytes": float64(3<<20 + 1), "mode": "0600", "owner": "root", "group": "root"}})
+	inactive := freshObj("Swap", "/spare", map[string]any{"active": false, "inFstab": true, "origin": "fstab", "type": "file",
+		"fstab": map[string]any{"device": "/spare", "options": "sw"},
+		"live":  map[string]any{"device": "/spare", "sizeBytes": float64(1<<20 - swapHeader), "priority": float64(-2)}})
+	part := freshObj("Swap", "UUID=1111-aaaa", map[string]any{"active": true, "inFstab": true, "origin": "fstab", "type": "partition",
+		"fstab": map[string]any{"device": "UUID=1111-aaaa", "options": "sw"}})
+	hand := freshObj("Swap", "/srv/hand", map[string]any{"active": true, "inFstab": false, "origin": "kernel", "type": "file"})
+	zram := freshObj("Swap", "/dev/zram0", map[string]any{"active": true, "inFstab": false, "origin": "generator", "type": "partition"})
+	p := freshExport(t, nil, nil, file, inactive, part, hand, zram)
+	hv := string(p.Files["host_vars/web1.yml"])
+	for _, s := range []string{"path: /var/swap", "size_mib: 4", "opts: sw,pri=5", "active: true", "path: /spare", "size_mib: 1"} {
+		if !strings.Contains(hv, s) {
+			t.Errorf("host_vars lacks %q:\n%s", s, hv)
+		}
+	}
+	for _, s := range []string{"UUID=1111-aaaa", "/srv/hand", "zram"} {
+		if strings.Contains(hv, s) {
+			t.Errorf("%s is exported:\n%s", s, hv)
+		}
+	}
+	tasks := string(p.Files["roles/system/tasks/main.yml"])
+	for _, s := range []string{"creates: '{{ item.path }}'", "- mkswap", "- swapon", "fstype: swap", `mode: "0600"`, "item.item.active | default(false)"} {
+		if !strings.Contains(tasks, s) {
+			t.Errorf("tasks lack %q:\n%s", s, tasks)
+		}
+	}
+	readme := string(p.Files["README.md"])
+	for _, s := range []string{"Swap/UUID=1111-aaaa: " + NotExportedSwapDisk, "Swap//srv/hand: " + NotExportedSwapByHand} {
+		if !strings.Contains(readme, s) {
+			t.Errorf("README lacks %q:\n%s", s, readme)
+		}
+	}
+	if strings.Contains(readme, "zram") {
+		t.Errorf("README lists a generator's swap:\n%s", readme)
+	}
+	// The check sees the fstab task as managing the swap files: in sync.
+	objs := &v1alpha1.ObjectList{Items: []v1alpha1.ObjectItem{file, inactive}}
+	hc := Compare("web1", objs, p.Tasks["web1"], nil, "")
+	if hc.Counts.InSync != 2 || hc.Counts.Forgotten != 0 {
+		t.Errorf("check of the export: %+v", hc.Counts)
+	}
+	// Removed from the host: the task would change it, so it is missing.
+	var tasksChanged []TaskResult
+	for _, tr := range p.Tasks["web1"] {
+		tr.Changed = true
+		tasksChanged = append(tasksChanged, tr)
+	}
+	hc = Compare("web1", &v1alpha1.ObjectList{}, tasksChanged, nil, "")
+	if hc.Counts.Missing != 2 {
+		t.Errorf("check after removal: %+v", hc.Counts)
+	}
+}
+
+// A swap of fstab is forgotten unless fstab came with the image.
+func TestSwapOfTheImage(t *testing.T) {
+	items := []v1alpha1.ObjectItem{
+		freshObj("Swap", "/swapfile", map[string]any{"inFstab": true, "active": true, "origin": "fstab"}),
+		freshObj("Swap", "/hand", map[string]any{"inFstab": false, "active": true, "origin": "kernel"}),
+		freshObj("Swap", "/dev/zram0", map[string]any{"inFstab": false, "active": true, "origin": "generator"}),
+	}
+	objs := &v1alpha1.ObjectList{Items: items}
+	state := func(ex Explain) int {
+		return CompareExplained("h", objs, nil, nil, "", ex).Counts.Forgotten
+	}
+	if n := state(Explain{}); n != 2 {
+		t.Errorf("without a fresh pass: %d forgotten, want 2", n)
+	}
+	if n := state(Explain{Image: true, TimesRead: true, FirstBoot: 100, ImageFiles: map[string]bool{"/etc/fstab": true}}); n != 1 {
+		t.Errorf("fstab of the image: %d forgotten, want 1 (the swap turned on by hand)", n)
+	}
+}
+
 func TestMountOfTheImage(t *testing.T) {
 	items := []v1alpha1.ObjectItem{freshObj("Mount", "/data", map[string]any{"inFstab": true})}
 	objs := &v1alpha1.ObjectList{Items: items}

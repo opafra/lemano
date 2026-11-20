@@ -58,6 +58,7 @@ var EveryHost = []string{
 	"TestServiceRead",
 	"TestSshAuthorizedKeyHandChange",
 	"TestSudoRuleHandChange",
+	"TestSwapRead",
 	"TestUserAndGroupHandChange",
 	"TestWithoutSSHConfig",
 }
@@ -245,6 +246,7 @@ var Shards = []Shard{
 			"TestAnsibleRecordFatalError",
 			"TestForgottenFolderAndEmptyPlay",
 			"TestSecretsByPattern",
+			"TestSwapFile",
 		},
 	},
 }

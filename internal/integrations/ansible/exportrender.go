@@ -153,10 +153,10 @@ func (h exportVars) set(host, k string, v any) { h[host] = append(h[host], kv{k,
 
 // listVars are the list variables of each role, in their order in the
 // tasks.
-var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "checkouts", "sysctl_files", "ufw_rules", "ufw_policies", "ufw_enabled", "firewalld_rules"}
+var listVars = []string{"names", "packages", "groups", "accounts", "dirs", "mounts", "swaps", "checkouts", "sysctl_files", "ufw_rules", "ufw_policies", "ufw_enabled", "firewalld_rules"}
 
 // hostOnlyLists are the lists whose items always stay per host.
-var hostOnlyLists = map[string]bool{"mounts": true, "checkouts": true}
+var hostOnlyLists = map[string]bool{"mounts": true, "swaps": true, "checkouts": true}
 
 func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 	p := &Project{Files: map[string][]byte{}, Tasks: map[string][]TaskResult{}, Exported: map[string][]string{}}
@@ -542,6 +542,10 @@ func render(plans []*hostExport, sum ExportSummary) (*Project, error) {
 					{"passno", "{{ item.passno | default(omit) }}"}, {"state", "{{ item.state }}"}}},
 				{"loop", ref}, {"loop_control", omap{{"label", "{{ item.path }}"}}}})
 		}
+		if ref, ok := listRef["swaps"]; ok {
+			needPosix = true
+			tasks = append(tasks, swapTasks(ref)...)
+		}
 		if svc != nil {
 			unit := strings.TrimSuffix(svc.Unit, ".service")
 			enabledSet, enabledAll, stateAll := 0, true, true
@@ -911,7 +915,7 @@ func roleDescription(role string) string {
 	case rolePackageSources:
 		return "What the package manager reads: sources, keys and settings"
 	case roleSystem:
-		return "Kernel settings, cron files and mounts"
+		return "Kernel settings, cron files, mounts and swap files"
 	case roleSSHServer:
 		return "The SSH server's configuration, tested before it takes effect"
 	case roleFirewall:
@@ -993,6 +997,9 @@ func hostTasks(role string, h *hostExport, shared []fileItem, hostFiles, hostSec
 	}
 	for _, m := range lists["mounts"] {
 		add("ansible.posix.mount", map[string]string{"path": fmt.Sprint(m.(map[string]any)["path"])})
+	}
+	for _, m := range lists["swaps"] {
+		add("ansible.posix.mount", map[string]string{"path": "none", "src": fmt.Sprint(m.(map[string]any)["path"]), "fstype": "swap"})
 	}
 	if s := h.roles[role].service; s != nil {
 		add("ansible.builtin.systemd_service", map[string]string{"name": strings.TrimSuffix(s.Unit, ".service")})

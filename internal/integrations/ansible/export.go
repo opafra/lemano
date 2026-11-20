@@ -103,6 +103,10 @@ const (
 		"the project leaves ufw off; add the rule, then enable ufw by hand"
 	NotExportedMountSecret = "the mount's options hold a password" //nolint:gosec // G101: a reason, not a credential
 	NotExportedMountDisk   = "a local disk's mount: it names a disk of this machine, which another machine does not have"
+	NotExportedSwapDisk    = "a swap partition or device: it names a disk of this machine, which another machine does not have"
+	NotExportedSwapByHand  = "a swap turned on by hand: nothing turns it on again at boot"
+	NotExportedSwapUnit    = "a swap turned on by a systemd unit or generator: the unit or its configuration is exported as a file when changed; make the swap area by hand"
+	NotExportedSwapSize    = "a swap file whose size Lemano does not know: make it by hand"
 	NotExportedNoFile      = "the file that holds it is not in Lemano's records"
 	NotExportedCheckout    = "a checkout with no git remote or commit to clone from"
 	NotExportedLink        = "a symbolic link: the project does not make links, make it by hand"
@@ -737,6 +741,15 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			r := h.role(roleSystem)
 			r.lists["mounts"] = append(r.lists["mounts"], m)
+			h.exported = append(h.exported, id)
+		case "Swap":
+			if !h.selected(it, opts) {
+				continue
+			}
+			if why := swapItem(it, h.role(roleSystem)); why != "" {
+				notExported(id, why, false)
+				continue
+			}
 			h.exported = append(h.exported, id)
 		case "FirewallRule":
 			isUfw := statusString(it, "backend") == "ufw"

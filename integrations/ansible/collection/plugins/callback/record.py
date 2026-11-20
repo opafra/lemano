@@ -137,7 +137,9 @@ CHECK_ARGS = ("state", "user", "cron_file", "comment",
               # comes from on the controller, and its owner and mode.
               "src", "owner", "group", "mode",
               # What a service or account task sets.
-              "enabled", "masked", "shell", "home", "groups")
+              "enabled", "masked", "shell", "home", "groups",
+              # A swap line of fstab, named by its src instead of a path.
+              "fstype")
 
 # The arguments of a lineinfile or blockinfile task that say which lines it
 # manages: kept for the files whose content Lemano shows only.

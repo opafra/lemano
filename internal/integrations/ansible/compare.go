@@ -549,6 +549,8 @@ func meaningfulAt(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectItem,
 		// The fstab line came with the system image: fstab was not changed
 		// since.
 		return false, reasonImageMount
+	case it.Kind == "Swap" && !notRead && firstBoot > 0 && ex.ImageFiles["/etc/fstab"] && statusString(it, "origin") == "fstab":
+		return false, reasonImageMount
 	}
 	return m, why
 }
@@ -667,6 +669,16 @@ func meaningfulKind(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectIte
 			return true, "a mount in /etc/fstab"
 		}
 		return false, "mounts not in /etc/fstab"
+	case "Swap":
+		switch statusString(it, "origin") {
+		case "generator":
+			return false, "swaps a generator makes at boot from its configuration file"
+		case "unit":
+			return true, "a swap turned on by a systemd unit"
+		case "kernel":
+			return true, "a swap turned on by hand, gone after a reboot"
+		}
+		return true, "a swap in /etc/fstab"
 	}
 	return false, fmt.Sprintf("%s objects are not compared", it.Kind)
 }

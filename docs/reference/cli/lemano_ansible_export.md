@@ -15,7 +15,8 @@ The roles are grouped by function, in the order they run: package_sources
 (sources, keys), packages (installed by hand), users (accounts, groups,
 authorized keys, sudo rules), checkouts, files (other configuration files
 changed or added), one role per service whose unit or drop-in was written
-on the host, system (kernel settings, cron files, network mounts),
+on the host, system (kernel settings, cron files, network mounts, swap
+files),
 ssh_server and firewall, last since they can cut the play's connection.
 By default only what matters on a host is exported, as lemano
 ansible check lists it as forgotten; --all exports every object. Files
