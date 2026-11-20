@@ -706,9 +706,15 @@ func meaningfulRule(it *v1alpha1.ObjectItem, byID map[string]*v1alpha1.ObjectIte
 
 func meaningfulFile(it *v1alpha1.ObjectItem) (bool, string) {
 	p := it.ID
+	added, _ := statusBool(it, "added")
 	switch t := statusString(it, "type"); {
 	case t == "dir":
 		return false, "folders"
+	case it.Status["credentials"] == true:
+		return false, "files that hold credentials, never read"
+	case added:
+		// The target names it: it counts wherever it is.
+		return true, ""
 	case !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p) && !strings.HasPrefix(p, "/usr/share/keyrings/"):
 		return false, "files outside /etc as their package ships them"
 	}

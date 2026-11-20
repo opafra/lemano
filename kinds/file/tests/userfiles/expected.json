@@ -1,0 +1,168 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/passwd",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "e5f3dad4b72d6143099a32bdabb3d99d7a22cae771be18cf8e6855287c3732b1",
+        "size": 110,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.bash_history",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "size": 3,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.bashrc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "1cee391fa717fa7fad46f348be0cf4f8174610374072a2b3efaa97e8cb20d58a",
+        "size": 17,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/alice/.config/git",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/alice/.config/git/config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "b29371b55708fcd20b16f96ab6b78e480f3ac17154765b990a6d0626e637ed12",
+        "size": 21,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0700",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/config",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "c20d8c16411f89e14da04e1978981779678fc81efdb64a13152e67ec0f39f80f",
+        "size": 23,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/id_ed25519",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0600",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "size": 46,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.ssh/known_hosts",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "743ee4b4f3afba07bc783e804e62646c1e304149941a14fb9bdad0936530e290",
+        "size": 49,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/alice/.tmux.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "dcfed912737ee63406f98565ad6b635f385d4c2f9a0aa110b76b9bbf11d06e27",
+        "size": 16,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "scope": "/home/alice/.ssh/id_ed25519",
+      "message": "not read: a file that holds credentials"
+    },
+    {
+      "scope": "/home/alice/.bash_history",
+      "message": "not read: a file that holds credentials"
+    }
+  ]
+}

@@ -628,7 +628,7 @@ func TestExportUsersFilesAndCredentials(t *testing.T) {
 		}
 		p := mustExport(t, opts, h)
 		readme := string(p.Files["README.md"])
-		for _, want := range []string{"## Users' own files", "- web1: deploy\n", "spec.discovery.includePaths",
+		for _, want := range []string{"## Users' own files", "- web1: deploy\n", "spec.discovery.userFiles",
 			"File//etc/app/id_ed25519: content not kept: it holds credentials"} {
 			if !strings.Contains(readme, want) {
 				t.Errorf("vault %v: README lacks %q:\n%s", vault, want, readme)
@@ -645,5 +645,77 @@ func TestExportUsersFilesAndCredentials(t *testing.T) {
 	h.Contents["/home/deploy/.bashrc"] = v1alpha1.FileContent{Data: []byte("alias ll='ls -l'\n")}
 	if readme := string(mustExport(t, ExportOptions{}, h).Files["README.md"]); strings.Contains(readme, "## Users' own files") {
 		t.Errorf("a user whose files were read is named:\n%s", readme)
+	}
+}
+
+// A user's own files the target adds are exported with their owner,
+// group and mode, after the users role, with the folders on their way
+// made outer first; one only its owner may read is a secret.
+func TestExportUserFiles(t *testing.T) {
+	h := fixtureHost("web1")
+	added := func(id string, st map[string]any) v1alpha1.ObjectItem {
+		st["added"] = true
+		st["owner"], st["group"] = "deploy", "deploy"
+		return obj("File", id, st)
+	}
+	h.Objects.Items = append(h.Objects.Items,
+		added("/home/deploy/.config", map[string]any{"type": "dir", "mode": "0755"}),
+		added("/home/deploy/.config/git", map[string]any{"type": "dir", "mode": "0700"}),
+		added("/home/deploy/.config/git/config", map[string]any{"type": "file", "mode": "0644", "ownership": "none"}),
+		added("/home/deploy/.ssh/config", map[string]any{"type": "file", "mode": "0600", "ownership": "none"}),
+		added("/home/deploy/.ssh/id_ed25519", map[string]any{"type": "file", "mode": "0600", "ownership": "none", "credentials": true}),
+	)
+	h.Contents["/home/deploy/.config/git/config"] = v1alpha1.FileContent{Data: []byte("[user]\n\tname = Deploy\n")}
+	h.Contents["/home/deploy/.ssh/config"] = v1alpha1.FileContent{Reason: v1alpha1.ContentNotShownRestricted}
+	p := mustExport(t, ExportOptions{}, h)
+	var all strings.Builder
+	for n, b := range p.Files {
+		all.WriteString(n + "\n" + string(b) + "\n")
+	}
+	out := all.String()
+	if !strings.Contains(out, "name = Deploy") {
+		t.Errorf("the git settings are not exported:\n%s", out)
+	}
+	if strings.Contains(out, "User deploy") {
+		t.Errorf("a file only its owner may read is exported in plain text")
+	}
+	vars := string(p.Files["roles/files/defaults/main.yml"]) + string(p.Files["host_vars/web1.yml"])
+	outer, inner := strings.Index(vars, "path: /home/deploy/.config\n"), strings.Index(vars, "path: /home/deploy/.config/git\n")
+	if outer < 0 || inner < outer {
+		t.Errorf("folders not made outer first:\n%s", vars)
+	}
+	tasks := string(p.Files["roles/files/tasks/main.yml"])
+	if i := strings.Index(tasks, "dest: /home/deploy/.ssh/config"); i < 0 || !strings.Contains(tasks[i:], "owner: deploy") || !strings.Contains(tasks[i:], `mode: "0600"`) {
+		t.Errorf("owner or mode lost:\n%s", tasks)
+	}
+	site := string(p.Files["site.yml"])
+	if u, f := strings.Index(site, "role: users"), strings.Index(site, "role: files"); u < 0 || f < u {
+		t.Errorf("files do not come after users:\n%s", site)
+	}
+	readme := string(p.Files["README.md"])
+	if !strings.Contains(readme, "/home/deploy/.ssh/config") {
+		t.Errorf("README does not list the secret file")
+	}
+	if !strings.Contains(readme, "File//home/deploy/.ssh/id_ed25519: "+NotExportedCredentials) || strings.Contains(tasks, "id_ed25519") {
+		t.Errorf("the key is not listed to move by hand, or is exported:\n%s", readme)
+	}
+}
+
+// Only the users' files the target adds are in a check's scope, and
+// never one that holds credentials.
+func TestMeaningfulUserFiles(t *testing.T) {
+	for _, tc := range []struct {
+		st   map[string]any
+		want bool
+	}{
+		{map[string]any{"type": "file", "added": true}, true},
+		{map[string]any{"type": "file"}, false},
+		{map[string]any{"type": "file", "added": true, "credentials": true}, false},
+		{map[string]any{"type": "dir", "added": true}, false},
+	} {
+		it := obj("File", "/home/a/.bashrc", tc.st)
+		if got, _ := meaningfulFile(&it); got != tc.want {
+			t.Errorf("%v: meaningful = %v, want %v", tc.st, got, tc.want)
+		}
 	}
 }

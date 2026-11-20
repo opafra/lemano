@@ -69,6 +69,10 @@
 #                          a test tree in the kind's own tests
 #   LEMANO_INCLUDE_PATHS   extra paths the target asks to read, one per line
 #   LEMANO_EXCLUDE_PATHS   paths the target asks not to read, one per line
+#   LEMANO_USER_NAMES      users whose own files are read, one per line
+#   LEMANO_USER_PATHS      their files, relative to each home, one per
+#                          line; "*", "?" and "[...]" match within one
+#                          element
 #   LEMANO_REFUSED_NAMES   files never read, as they hold credentials:
 #                          find patterns, a name or the end of a path,
 #                          one per line, case ignored

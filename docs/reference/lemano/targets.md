@@ -116,8 +116,9 @@ and the global switch `--ssh-config`, are in
 | `contentExcludePaths` | | Files or directories read without storing their content: a change still shows, by a keyed hash. |
 | `acceptNotRead` | | Gaps this target accepts, as a list of `reason` and `paths`; see [What a pass does not read](#what-a-pass-does-not-read). |
 | `contentLimit` | `1Mi` | The largest file whose content is stored, at most `50M`. |
-| `addedFileLimit` | `256Ki` | The largest file added by `includePaths` whose content is stored, at most `50M`. A larger one keeps its metadata and a keyed hash, and is counted with the reason `overLimit`. |
-| `addedFileCount` | `1000` | The number of files `includePaths` may add to a pass, from 1 to 20000. Past it, files are left out in path order and counted with the reason `overLimit`. Files of the default places are not counted. |
+| `userFiles` | | The users' own files to read; see [Users' own files](#users-own-files). |
+| `addedFileLimit` | `256Ki` | The largest file added by `includePaths` or `userFiles` whose content is stored, at most `50M`. A larger one keeps its metadata and a keyed hash, and is counted with the reason `overLimit`. |
+| `addedFileCount` | `1000` | The number of files `includePaths` and `userFiles` may add to a pass, from 1 to 20000. Past it, files are left out in path order and counted with the reason `overLimit`. Files of the default places are not counted. |
 | `packageCheckInterval` | `24h` | How often the package manager's full check of every package file runs, from `1h` to `8760h`; the other passes check only the package files whose metadata changed. See the File kind's [package files](../../../kinds/file/README.md#package-files). |
 
 ### What a pass does not read
@@ -159,6 +160,34 @@ not see changes to a file it does not read. The same reason on a path the
 entry does not cover still makes the pass partial. When a pass is partial
 only for reasons that can be accepted, `lemano discover` ends with the
 lines to add, grouped by reason and folder.
+
+### Users' own files
+
+A pass reads no file in users' homes but their `authorized_keys`. A
+target's first pass names the ordinary users with a home whose files it
+does not read. `userFiles` reads the files of the users it names:
+
+```yaml
+spec:
+  discovery:
+    userFiles:
+      users: [alice, deploy]
+      preset: true
+      paths: [.config/nvim/init.lua, ".config/tmux/*"]
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `users` | | The users, by name; required. There is no setting for every user: each is named. |
+| `preset` | `true` | Read the preset's files: `.profile`, `.bashrc`, `.bash_profile`, `.bash_login`, `.bash_logout`, `.bash_aliases`, `.zshrc`, `.zprofile`, `.zshenv`, `.zlogin`, `.zlogout`, `.inputrc`, `.tmux.conf`, `.screenrc`, `.vimrc`, `.nanorc`, `.gitconfig`, `.config/git/config`, `.config/git/ignore`, `.ssh/config` and `.ssh/known_hosts`. |
+| `paths` | | More files, folders or patterns, relative to each user's home; `*`, `?` and `[...]` match within one path element. |
+
+Each file is read as the user who can change its folder, under the same
+folder rule as every file. Files that hold credentials are never read
+(next section), and `addedFileLimit` and `addedFileCount` bound the rest.
+The folders between the home and each file are recorded too, so that an
+export makes them as they were. Only these files are in the scope of a
+check: nothing else in a home is listed as forgotten.
 
 ### Files never read
 

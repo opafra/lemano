@@ -11,6 +11,8 @@
 #   - the signing keys that a package source names directly in
 #     /usr/share/keyrings when no package owns them, only those files;
 #   - the paths the target adds (LEMANO_INCLUDE_PATHS);
+#   - the users' own files the target names (LEMANO_USER_NAMES,
+#     LEMANO_USER_PATHS), and the folders between each home and them;
 #   - any file the package manager reports as changed or missing,
 #     wherever it is.
 #
@@ -518,6 +520,73 @@ set +f
 lemano_include_places
 places="$places$lemano_include_out"
 
+# The users' own files the target names: for each user of
+# LEMANO_USER_NAMES, the paths of LEMANO_USER_PATHS that exist in the
+# home, and the folders between the home and each (user_folders), whose
+# own metadata is read so that they can be made again as they were.
+user_folders=
+if [ -n "${LEMANO_USER_NAMES:-}" ] && [ -n "${LEMANO_USER_PATHS:-}" ]; then
+	set -f
+	IFS=$nl
+	for entry in $users; do
+		IFS=$saved_ifs
+		user=${entry%%:*}
+		case "$nl$LEMANO_USER_NAMES$nl" in
+		*"$nl$user$nl"*) ;;
+		*)
+			IFS=$nl
+			continue
+			;;
+		esac
+		case $entry in
+		*:*:*:*:*:*)
+			home=${entry#*:*:*:*:*:}
+			home=${home%%:*}
+			;;
+		*) home= ;;
+		esac
+		case $home in
+		/?*) ;;
+		*)
+			IFS=$nl
+			continue
+			;;
+		esac
+		if [ ! -d "$root$home" ]; then
+			IFS=$nl
+			continue
+		fi
+		if [ ! -x "$root$home" ]; then
+			lemano_emit_denied File "$home"
+			IFS=$nl
+			continue
+		fi
+		IFS=$nl
+		for rel in $LEMANO_USER_PATHS; do
+			IFS=$saved_ifs
+			set +f
+			for f in $root$home/$rel; do
+				if [ -e "$f" ] || [ -h "$f" ]; then
+					p=${f#"$root"}
+					places="$places$nl$p"
+					d=${p%/*}
+					while [ "$d" != "$home" ] && [ -n "$d" ]; do
+						case "$nl$user_folders$nl" in
+						*"$nl$d$nl"*) ;;
+						*) user_folders="$user_folders$nl$d" ;;
+						esac
+						d=${d%/*}
+					done
+				fi
+			done
+			set -f
+			IFS=$nl
+		done
+	done
+	IFS=$saved_ifs
+	set +f
+fi
+
 # The signing keys the package sources name directly in /usr/share/keyrings
 # that no package owns: part of the configuration like any other file. A
 # key a package owns, and any other path a source names, is not read. One
@@ -844,7 +913,7 @@ scan() {
 		fi
 		IFS=$nl
 	done
-	for p in $extra; do
+	for p in $extra $user_folders; do
 		IFS=$saved_ifs
 		if [ -e "$root$p" ] || [ -h "$root$p" ]; then
 			walk "$root$p" 0 "$1" 0

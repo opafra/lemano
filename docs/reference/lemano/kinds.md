@@ -209,7 +209,8 @@ in the configuration locations, with its content stored encrypted.
   `/usr/local/sbin`, the cron spool, each user's `authorized_keys` files,
   the signing keys a package source names directly in
   `/usr/share/keyrings/` that no package owns, the paths the target adds
-  in `spec.discovery.includePaths`, and any file the package manager
+  in `spec.discovery.includePaths`, the users' own files named in
+  `spec.discovery.userFiles`, and any file the package manager
   reports as changed (a full check, `dpkg --verify` or `rpm -Va`, daily; a
   check of the files whose metadata changed on the other passes; see
   [package files](../../../kinds/file/README.md#package-files)). Ownership by

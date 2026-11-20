@@ -112,6 +112,34 @@
               "pattern": "^[0-9]+(Ki|Mi|k|M)?$",
               "default": "1Mi"
             },
+            "userFiles": {
+              "description": "The users' own files to read: for each user named, the files of a preset (shell, readline, tmux, screen, vim, nano and git settings, ~/.ssh/config and ~/.ssh/known_hosts) unless preset is false, and the paths given, relative to the user's home. Files that hold credentials are never read; addedFileLimit and addedFileCount bound the rest.",
+              "type": "object",
+              "required": ["users"],
+              "additionalProperties": false,
+              "properties": {
+                "users": {
+                  "description": "The users, by name.",
+                  "type": "array",
+                  "uniqueItems": true,
+                  "minItems": 1,
+                  "maxItems": 256,
+                  "items": { "type": "string", "pattern": "^[A-Za-z0-9._][A-Za-z0-9._-]{0,255}$" }
+                },
+                "preset": {
+                  "description": "Whether the preset's files are read. Default true.",
+                  "type": "boolean",
+                  "default": true
+                },
+                "paths": {
+                  "description": "Files, folders or patterns relative to each user's home; '*', '?' and '[...]' match within one path element, and a name that starts with a dot is matched only by a pattern that starts with one.",
+                  "type": "array",
+                  "uniqueItems": true,
+                  "maxItems": 256,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 4096, "pattern": "^[^/\\x00-\\x1f\\x7f][^\\x00-\\x1f\\x7f]*$" }
+                }
+              }
+            },
             "addedFileLimit": {
               "description": "The largest file added by includePaths or userFiles whose content is stored: a number of bytes, optionally followed by k, M, Ki or Mi, at most 50M. Larger files keep their metadata and a keyed hash only, and each is counted with the reason overLimit. Default 256Ki.",
               "type": "string",

@@ -21,12 +21,16 @@ The absolute path.
   A key a package owns, and any other path a source names, is not read;
 - the paths the target adds in `spec.discovery.includePaths`, where `*`,
   `?` and `[...]` match within one path element;
+- the users' own files the target names in `spec.discovery.userFiles`:
+  for each named user, the paths it gives relative to the home, and the
+  folders between the home and each file (their own metadata only);
 - any file a package installed that differs from the package's copy,
   wherever it is, for example a vendor unit edited in
   `/usr/lib/systemd/system` (see [Package files](#package-files)).
 
 It does not read `/run`, data under `/var` and `/home` (other than the
-cron spool and `authorized_keys`), or `/opt` and `/srv`.
+cron spool, `authorized_keys` and the users' files a target names), or
+`/opt` and `/srv`.
 
 ## What is read
 
@@ -48,7 +52,9 @@ keyed hash of the SHA-256), `contentHash` and `content` (the encrypted
 copy), `binary`, `oversize` (larger than the target's `contentLimit`),
 `contentExcluded` (named by the target's `contentExcludePaths`),
 `credentials` (a file that holds credentials: neither its content nor a
-hash of it is kept) and `parkedCopies`. A host never reports these; any it sends are dropped.
+hash of it is kept), `added` (a file or folder the target adds outside
+the default places: a check and an export take it wherever it is) and
+`parkedCopies`. A host never reports these; any it sends are dropped.
 
 A file's record changes, and a generation is written, when its content,
 a link's target, its owner, group or mode changes; its times never count.

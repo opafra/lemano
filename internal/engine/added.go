@@ -15,9 +15,39 @@ import (
 )
 
 // addedPaths are the paths, or patterns, of the files the target adds to
-// the default places.
-func (p *pass) addedPaths() []string {
-	return slices.Clone(p.target.Discovery.IncludePaths)
+// the default places: its includePaths, and the users' files it names in
+// each named user's home, as the pass found it.
+func (p *pass) addedPaths(doc *discovery.Document) []string {
+	out := slices.Clone(p.target.Discovery.IncludePaths)
+	uf := p.target.Discovery.UserFiles
+	rel := uf.RelativePaths()
+	for _, o := range doc.Objects {
+		if o.Kind != "User" || !slices.Contains(uf.Users, o.ID) {
+			continue
+		}
+		home, _ := o.Status["home"].(string)
+		if !strings.HasPrefix(home, "/") || home == "/" {
+			continue
+		}
+		for _, r := range rel {
+			out = append(out, path.Join(home, r))
+		}
+	}
+	return out
+}
+
+// markAdded marks the files the target adds, and the folders on their
+// way, outside the default places.
+func (p *pass) markAdded(objs []discovery.Object) {
+	for i := range objs {
+		o := &objs[i]
+		if o.Kind != discovery.ContentKind || defaultPlace(o.ID) {
+			continue
+		}
+		if p.added(o.ID) || o.Status[files.TypeField] == "dir" && p.addsUnder(o.ID) {
+			o.Status[files.AddedField] = true
+		}
+	}
 }
 
 // added reports whether the file at path is one the target adds.

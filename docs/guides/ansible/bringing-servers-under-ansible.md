@@ -39,6 +39,27 @@ added, services whose unit was written on the host, accounts of people,
 their keys and sudo rules, cron files, kernel settings files and fstab
 mounts. `--all` exports everything else too.
 
+### Users' own files
+
+Lemano does not read the files in users' homes unless a target names the
+users, so a server move leaves their shell settings, `~/.ssh/config` and
+the like behind; the README lists the users whose files were not read. To
+move them, name the users in the target file and read the hosts again
+before you export:
+
+```yaml
+spec:
+  discovery:
+    userFiles:
+      users: [alice, deploy]
+      paths: [.config/nvim/init.lua]
+```
+
+Their files then go in the files role, after the accounts, with their
+owner and mode. Private keys, command histories and other files that hold
+credentials are never read: copy the keys you need by hand, or make new
+ones on the new machine.
+
 ## Read the README
 
 `README.md` in the project lists:

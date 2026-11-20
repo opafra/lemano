@@ -414,6 +414,26 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 			t.Discovery.AddedFileLimit = n
 		}
 	}
+	if uf := mapField(disc, "userFiles"); uf != nil {
+		t.Discovery.UserFiles.Users = stringList(uf, "users")
+		for i, u := range t.Discovery.UserFiles.Users {
+			if !validUserName(u) {
+				issues = append(issues, issue{pos: c.keyOrValue("/spec/discovery/userFiles/users/" + strconv.Itoa(i)), msg: "must be a user name: letters, digits, '.', '_' or '-', not starting with '-'"})
+			}
+		}
+		if len(t.Discovery.UserFiles.Users) == 0 {
+			issues = append(issues, issue{pos: c.keyOrValue("/spec/discovery/userFiles"), msg: "must name the users, in users"})
+		}
+		if b, ok := uf["preset"].(bool); ok {
+			t.Discovery.UserFiles.NoPreset = !b
+		}
+		t.Discovery.UserFiles.Paths = stringList(uf, "paths")
+		for i, p := range t.Discovery.UserFiles.Paths {
+			if !files.ValidUserPath(p) {
+				issues = append(issues, issue{pos: c.keyOrValue("/spec/discovery/userFiles/paths/" + strconv.Itoa(i)), msg: "must be a path relative to the home, without '.' or '..'"})
+			}
+		}
+	}
 	t.Discovery.AddedFileCount = files.DefaultAddedFileCount
 	if n, ok := disc["addedFileCount"].(int64); ok {
 		if n < 1 || n > files.MaxAddedFileCount {
@@ -465,4 +485,15 @@ func stringList(m map[string]any, name string) []string {
 func stringField(m map[string]any, name string) string {
 	v, _ := m[name].(string)
 	return v
+}
+
+// validUserName reports whether s is a user name the users' files may
+// name: the portable characters of a login name.
+func validUserName(s string) bool {
+	if s == "" || len(s) > 256 || s[0] == '-' {
+		return false
+	}
+	return !strings.ContainsFunc(s, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '.' && r != '_' && r != '-'
+	})
 }

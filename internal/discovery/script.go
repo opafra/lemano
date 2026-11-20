@@ -75,6 +75,11 @@ type InventoryOptions struct {
 	// LEMANO_EXCLUDE_PATHS, one absolute path per line.
 	IncludePaths []string
 	ExcludePaths []string
+	// UserNames are the users whose own files the File kind reads, at
+	// UserPaths, relative to each one's home. They are passed as
+	// LEMANO_USER_NAMES and LEMANO_USER_PATHS, one per line.
+	UserNames []string
+	UserPaths []string
 	// PackageCheck is how the File kind checks the package files: full,
 	// fast or off, passed as LEMANO_PACKAGE_CHECK; empty means full.
 	// PackageCheckPaths are the files the fast check checks, sent to the
@@ -111,6 +116,18 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 		}
 		b.WriteString(v.name + "=" + shellQuote(strings.Join(v.paths, "\n")) + "\nexport " + v.name + "\n")
 	}
+	for _, u := range o.UserNames {
+		if u == "" || strings.ContainsAny(u, "/\n") || strings.ContainsFunc(u, func(r rune) bool { return r < ' ' || r == 0x7f }) {
+			return nil, fmt.Errorf("user name %q is not valid", u)
+		}
+	}
+	for _, p := range o.UserPaths {
+		if !files.ValidUserPath(p) {
+			return nil, fmt.Errorf("user path %q is not a path relative to a home", p)
+		}
+	}
+	b.WriteString("LEMANO_USER_NAMES=" + shellQuote(strings.Join(o.UserNames, "\n")) + "\nexport LEMANO_USER_NAMES\n")
+	b.WriteString("LEMANO_USER_PATHS=" + shellQuote(strings.Join(o.UserPaths, "\n")) + "\nexport LEMANO_USER_PATHS\n")
 	// The files never read (files.RefusedPatterns), as find's patterns
 	// and as one regular expression on a lowercase path.
 	b.WriteString("LEMANO_REFUSED_NAMES=" + shellQuote(strings.Join(files.RefusedPatterns(), "\n")) + "\nexport LEMANO_REFUSED_NAMES\n")

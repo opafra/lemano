@@ -79,6 +79,16 @@ type DiscoverySpec struct {
 	// UserFiles add to a pass. Zero in the copies of targets stored
 	// before it existed.
 	AddedFileCount int `json:"addedFileCount,omitempty"`
+	// UserFiles are the users' own files read.
+	UserFiles *UserFiles `json:"userFiles,omitempty"`
+}
+
+// UserFiles names users whose own files are read: the preset's unless
+// Preset is false, and Paths, relative to each user's home.
+type UserFiles struct {
+	Users  []string `json:"users"`
+	Preset bool     `json:"preset"`
+	Paths  []string `json:"paths,omitempty"`
 }
 
 // AcceptNotRead is an entry of a target's acceptNotRead: errors of the

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -94,7 +95,13 @@ func TestParseDiscovery(t *testing.T) {
 		"        paths: [/etc/private]",
 		"    interval: 30m",
 		"    packageCheckInterval: 168h",
-		"    contentLimit: 512Ki")
+		"    contentLimit: 512Ki",
+		"    addedFileLimit: 64Ki",
+		"    addedFileCount: 50",
+		"    userFiles:",
+		"      users: [alice, deploy]",
+		"      preset: false",
+		"      paths: [.config/nvim/init.lua, '.config/tmux/*']")
 	got, err := Parse(file, []byte(doc))
 	if err != nil {
 		t.Fatal(err)
@@ -110,8 +117,10 @@ func TestParseDiscovery(t *testing.T) {
 		Interval:             30 * time.Minute,
 		PackageCheckInterval: 168 * time.Hour,
 		ContentLimit:         512 << 10,
-		AddedFileLimit:       files.DefaultAddedFileLimit,
-		AddedFileCount:       files.DefaultAddedFileCount,
+		AddedFileLimit:       64 << 10,
+		AddedFileCount:       50,
+		UserFiles: UserFiles{Users: []string{"alice", "deploy"}, NoPreset: true,
+			Paths: []string{".config/nvim/init.lua", ".config/tmux/*"}},
 	}
 	if diff := cmp.Diff(want, got[0].Discovery); diff != "" {
 		t.Errorf("discovery (-want +got):\n%s", diff)
@@ -137,6 +146,15 @@ func TestParseDiscovery(t *testing.T) {
 		{"accept a race", "    acceptNotRead: [{reason: vanished, paths: [/etc]}]", "spec.discovery.acceptNotRead"},
 		{"accept without paths", "    acceptNotRead: [{reason: unsafeFolder}]", "spec.discovery.acceptNotRead"},
 		{"accept a relative path", "    acceptNotRead: [{reason: unsafeFolder, paths: [etc/app]}]", "spec.discovery.acceptNotRead"},
+		{"added count zero", "    addedFileCount: 0", "spec.discovery.addedFileCount"},
+		{"added count too large", "    addedFileCount: 20001", "spec.discovery.addedFileCount"},
+		{"added limit unit", "    addedFileLimit: 1GB", "spec.discovery.addedFileLimit"},
+		{"user files without users", "    userFiles: {paths: [.vimrc]}", "spec.discovery.userFiles"},
+		{"user files no user", "    userFiles: {users: []}", "spec.discovery.userFiles"},
+		{"user files every user", "    userFiles: {users: ['*']}", "spec.discovery.userFiles.users"},
+		{"user path absolute", "    userFiles: {users: [alice], paths: [/etc/passwd]}", "spec.discovery.userFiles.paths"},
+		{"user path up", "    userFiles: {users: [alice], paths: [../bob/.bashrc]}", "spec.discovery.userFiles.paths"},
+		{"user path inner up", "    userFiles: {users: [alice], paths: [.config/../../bob]}", "spec.discovery.userFiles.paths"},
 	} {
 		in := lines(apiLine, kindLine, "metadata:", "  name: t", "spec:",
 			"  connector:", "    type: ssh", "    host: h", "  discovery:", tc.line)
@@ -861,4 +879,17 @@ func aliasBomb(indent string, depth, width int) []string {
 		out = append(out, fmt.Sprintf("%s  l%d: &a%d [%s]", indent, i, i, strings.Join(refs, ", ")))
 	}
 	return out
+}
+
+func TestUserFilesRelativePaths(t *testing.T) {
+	if got := (UserFiles{Paths: []string{".vimrc"}}).RelativePaths(); got != nil {
+		t.Errorf("without users: %v, want none", got)
+	}
+	if got := (UserFiles{Users: []string{"a"}, NoPreset: true, Paths: []string{".x"}}).RelativePaths(); !slices.Equal(got, []string{".x"}) {
+		t.Errorf("preset off: %v, want .x alone", got)
+	}
+	got := (UserFiles{Users: []string{"a"}, Paths: []string{".bashrc", ".x"}}).RelativePaths()
+	if want := append(slices.Clone(files.UserFilesPreset), ".x"); !slices.Equal(got, want) {
+		t.Errorf("preset on: %v, want %v", got, want)
+	}
 }

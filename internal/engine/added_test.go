@@ -11,6 +11,7 @@ import (
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/targets"
 	"github.com/opafra/lemano/internal/testutil"
 )
 
@@ -128,5 +129,40 @@ func TestUsersNotRead(t *testing.T) {
 	p := &pass{addedList: []string{"/srv/*/.profile"}}
 	if got, want := p.usersNotRead(doc), []string{"alice", "bob"}; !slices.Equal(got, want) {
 		t.Errorf("usersNotRead = %v, want %v", got, want)
+	}
+}
+
+// The users' files a target names are found in each named user's home,
+// as the pass read it, and marked added with the folders on their way;
+// another user's files and the default places are not.
+func TestUserFilesAreAdded(t *testing.T) {
+	tg := target("web-07", nil)
+	tg.Discovery.UserFiles = targets.UserFiles{Users: []string{"alice"}, NoPreset: true, Paths: []string{".ssh/config", ".config/*/config"}}
+	p := &pass{target: tg}
+	doc := &discovery.Document{Objects: []discovery.Object{
+		{Kind: "User", ID: "alice", Status: map[string]any{"home": "/srv/alice", "system": false}},
+		{Kind: "User", ID: "bob", Status: map[string]any{"home": "/home/bob", "system": false}},
+	}}
+	p.addedList = p.addedPaths(doc)
+	if want := []string{"/srv/alice/.ssh/config", "/srv/alice/.config/*/config"}; !slices.Equal(p.addedList, want) {
+		t.Fatalf("addedPaths = %v, want %v", p.addedList, want)
+	}
+	file := func(id, typ string) discovery.Object {
+		return discovery.Object{Kind: discovery.ContentKind, ID: id, Status: map[string]any{"type": typ}}
+	}
+	objs := []discovery.Object{
+		file("/srv/alice/.ssh", "dir"), file("/srv/alice/.ssh/config", "file"), file("/srv/alice/.ssh/other", "file"),
+		file("/srv/alice/.config", "dir"), file("/srv/alice/.config/git", "dir"), file("/srv/alice/.config/git/config", "file"),
+		file("/home/bob/.ssh/config", "file"), file("/etc/hosts", "file"),
+	}
+	p.markAdded(objs)
+	for _, o := range objs {
+		want := strings.HasPrefix(o.ID, "/srv/alice/") && o.ID != "/srv/alice/.ssh/other"
+		if got := o.Status["added"] == true; got != want {
+			t.Errorf("%s: added = %v, want %v", o.ID, got, want)
+		}
+	}
+	if got := p.usersNotRead(doc); !slices.Equal(got, []string{"bob"}) {
+		t.Errorf("usersNotRead = %v, want bob alone", got)
 	}
 }

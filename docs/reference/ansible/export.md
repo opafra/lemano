@@ -144,6 +144,14 @@ Not exported, and listed in the project's README:
   repository can install them;
 - files whose content Lemano does not keep (larger than the content limit,
   binary, or excluded by the target): copy them by hand;
+- files that hold credentials (private keys, login files, command
+  histories), which Lemano never reads: move or replace them by hand;
+- the users' own files in their homes, unless the target names the users
+  in `spec.discovery.userFiles`: the README lists the users whose files
+  were not read. The files a target names this way, or adds with
+  `includePaths`, are exported wherever they are, in the files role after
+  the users role, with their owner, group and mode and the folders on
+  their way; one that only its owner may read is a secret like any other;
 - firewall rules other than ufw's rules and default policies and
   firewalld's services, ports and rich rules; a ufw rule tied to a network
   interface or to a source application profile is not exported either.

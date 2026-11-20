@@ -58,13 +58,17 @@ const (
 	// CredentialsField is true for a file that holds credentials by its
 	// name or its content: neither its content nor a hash of it is kept.
 	CredentialsField = "credentials"
+	// AddedField is true for a file or folder the target adds to the
+	// default places (includePaths, userFiles): a check and an export
+	// take it whatever its place.
+	AddedField = "added"
 )
 
 // EngineFields are the File status fields the engine sets. A host never
 // reports them; any it sends are dropped before the engine fills them.
 var EngineFields = []string{
 	SHA256MacField, ContentHashField, ContentField, OversizeField,
-	ContentExcludedField, BinaryField, ParkedCopiesField, CredentialsField,
+	ContentExcludedField, BinaryField, ParkedCopiesField, CredentialsField, AddedField,
 }
 
 // Binary reports whether content is not text: it holds a NUL byte or is

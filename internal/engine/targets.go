@@ -63,6 +63,9 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 		AddedFileLimit:      d.AddedFileLimit,
 		AddedFileCount:      d.AddedFileCount,
 	}
+	if u := d.UserFiles; len(u.Users) > 0 {
+		out.Spec.Discovery.UserFiles = &v1alpha1.UserFiles{Users: slices.Clone(u.Users), Preset: !u.NoPreset, Paths: slices.Clone(u.Paths)}
+	}
 	return out
 }
 

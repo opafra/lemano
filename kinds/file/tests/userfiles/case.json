@@ -1,0 +1,7 @@
+{
+  "description": "The users' own files the target names: for the user named, the paths given that exist in the home, and the folders between the home and each; a file that holds credentials keeps its metadata and is reported; a user not named and a file not listed are not read",
+  "tools": {},
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"],
+  "modes": {"home/alice": "0750", "home/alice/.ssh": "0700", "home/alice/.ssh/config": "0600", "home/alice/.ssh/id_ed25519": "0600", "home/alice/.bash_history": "0600"},
+  "env": {"LEMANO_USER_NAMES": "alice\nnobody", "LEMANO_USER_PATHS": ".bashrc\n.profile\n.tmux.conf\n.config/git/config\n.ssh/config\n.ssh/known_hosts\n.ssh/id_*\n.bash_history"}
+}

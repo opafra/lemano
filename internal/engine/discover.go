@@ -482,6 +482,8 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 		StepTimeout:         timeouts.Command,
 		IncludePaths:        p.target.Discovery.IncludePaths,
 		ExcludePaths:        p.target.Discovery.ExcludePaths,
+		UserNames:           p.target.Discovery.UserFiles.Users,
+		UserPaths:           p.target.Discovery.UserFiles.RelativePaths(),
 		PackageCheck:        checkMode,
 		PackageCheckPaths:   checkPaths,
 		PackageCheckTimeout: fullCheckBudget(timeouts),

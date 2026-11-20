@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/files"
 )
 
 // The document identity of a target file.
@@ -177,6 +178,39 @@ type Discovery struct {
 	// AddedFileCount is the largest number of files the target adds to a
 	// pass; [files.DefaultAddedFileCount] when the file does not say.
 	AddedFileCount int
+	// UserFiles are the users' own files the target reads.
+	UserFiles UserFiles
+}
+
+// UserFiles names users whose own files are read: those of the preset
+// unless it is turned off, and the paths given, relative to each user's
+// home.
+type UserFiles struct {
+	// Users are the users, by name.
+	Users []string
+	// NoPreset leaves out [files.UserFilesPreset].
+	NoPreset bool
+	// Paths are files, folders or patterns relative to each user's home.
+	Paths []string
+}
+
+// RelativePaths returns the paths read in each named user's home: the
+// preset unless it is off, then the target's own paths. Without users,
+// none.
+func (u UserFiles) RelativePaths() []string {
+	if len(u.Users) == 0 {
+		return nil
+	}
+	var out []string
+	if !u.NoPreset {
+		out = append(out, files.UserFilesPreset...)
+	}
+	for _, p := range u.Paths {
+		if !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // ToConnector returns what the connector package needs to reach the

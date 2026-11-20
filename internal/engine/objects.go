@@ -83,8 +83,9 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 		volatile: map[string]map[string]any{},
 		coverage: doc.Coverage,
 	}
-	p.addedList = p.addedPaths()
+	p.addedList = p.addedPaths(doc)
 	objs := p.limitAdded(p.prepareFiles(doc.Objects))
+	p.markAdded(objs)
 
 	fetch, err := p.planContent(ctx, objs, latest)
 	if err != nil {

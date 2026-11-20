@@ -103,3 +103,44 @@ func TestRefusedContent(t *testing.T) {
 		}
 	}
 }
+
+// The preset is the users' own settings, never what holds credentials.
+func TestUserFilesPreset(t *testing.T) {
+	for _, p := range UserFilesPreset {
+		if !ValidUserPath(p) {
+			t.Errorf("%q is not a valid user path", p)
+		}
+		if r := RefusedName("/home/a/" + p); r != "" {
+			t.Errorf("%q is refused (%s)", p, r)
+		}
+		if strings.Contains(p, "history") || strings.Contains(p, "cache") {
+			t.Errorf("%q holds a history or a cache", p)
+		}
+	}
+	for _, want := range []string{".bashrc", ".profile", ".ssh/config", ".ssh/known_hosts", ".gitconfig", ".tmux.conf"} {
+		if !slicesContains(UserFilesPreset, want) {
+			t.Errorf("the preset lacks %s", want)
+		}
+	}
+}
+
+func slicesContains(list []string, s string) bool {
+	for _, e := range list {
+		if e == s {
+			return true
+		}
+	}
+	return false
+}
+
+func TestValidUserPath(t *testing.T) {
+	for p, want := range map[string]bool{
+		".bashrc": true, ".config/nvim/init.lua": true, ".config/*/config": true, "a b/c": true,
+		"": false, "/etc/passwd": false, "../bob": false, "a/../b": false, "./a": false, "a//b": false,
+		"a/": false, "a\tb": false, "[": false,
+	} {
+		if got := ValidUserPath(p); got != want {
+			t.Errorf("ValidUserPath(%q) = %v, want %v", p, got, want)
+		}
+	}
+}

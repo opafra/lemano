@@ -112,6 +112,9 @@ const (
 	NotExportedNoFile      = "the file that holds it is not in Lemano's records"
 	NotExportedCheckout    = "a checkout with no git remote or commit to clone from"
 	NotExportedLink        = "a symbolic link: the project does not make links, make it by hand"
+	// NotExportedCredentials: a file the target adds that holds
+	// credentials, which Lemano never reads.
+	NotExportedCredentials = "it holds credentials, which Lemano never reads or keeps: move or replace it by hand" //nolint:gosec // G101: a reason, not a credential
 	NotExportedNetwork     = "the network configuration of this machine: it names its hardware and addresses, which another machine does not have; write the new machine's own"
 )
 
@@ -411,18 +414,25 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		return f, true
 	}
 	dirOf := func(r *roleHost, p string) {
-		d := path.Dir(p)
-		if d == "/etc" || d == "/" || d == "." {
-			return
-		}
 		// Only a folder Lemano read is made, as it was: one it did not
-		// read is left to the system (the package that owns it).
-		it := h.byID["File/"+d]
-		if it == nil || statusString(it, "type") != "dir" {
-			return
+		// read is left to the system (the package that owns it). The
+		// folders on the way to a file the target adds are made too, the
+		// outer first, as their owner has them.
+		var chain []dirItem
+		for d := path.Dir(p); d != "/etc" && d != "/" && d != "."; d = path.Dir(d) {
+			it := h.byID["File/"+d]
+			if it == nil || statusString(it, "type") != "dir" {
+				break
+			}
+			h.exported = append(h.exported, "File/"+d)
+			chain = append(chain, dirItem{Path: d, Owner: statusString(it, "owner"), Group: statusString(it, "group"), Mode: statusString(it, "mode")})
+			if added, _ := statusBool(it, "added"); !added {
+				break
+			}
 		}
-		h.exported = append(h.exported, "File/"+d)
-		r.addDir(dirItem{Path: d, Owner: statusString(it, "owner"), Group: statusString(it, "group"), Mode: statusString(it, "mode")})
+		for i := len(chain) - 1; i >= 0; i-- {
+			r.addDir(chain[i])
+		}
 	}
 	addFile := func(role, p, validate, notify string) bool {
 		f, ok := fileOf(p)
@@ -560,6 +570,10 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 			}
 			h.exported = append(h.exported, id)
 		case "File":
+			if added, _ := statusBool(it, "added"); added && it.Status["credentials"] == true {
+				notExported(id, NotExportedCredentials, true)
+				continue
+			}
 			if h.selected(it, opts) && statusString(it, "type") == "link" {
 				if ok, _ := meaningfulFile(it); ok {
 					notExported(id, NotExportedLink, false)
@@ -1005,6 +1019,9 @@ func firewallItem(it *v1alpha1.ObjectItem) (list string, item map[string]any, wh
 // rules leave out: never the files the system writes for itself.
 func exportableFile(it *v1alpha1.ObjectItem) bool {
 	p := it.ID
+	if added, _ := statusBool(it, "added"); added {
+		return true
+	}
 	if !strings.HasPrefix(p, "/etc/") && !isLocalProgram(p) && !strings.HasPrefix(p, "/usr/share/keyrings/") || slices.Contains(systemFiles, p) {
 		return false
 	}
