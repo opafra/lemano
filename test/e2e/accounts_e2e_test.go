@@ -55,14 +55,18 @@ func TestAccountKinds(t *testing.T) {
 					t.Errorf("coverage = %+v, want %s read with objects", cov, k)
 				}
 			}
-			// The lab's own account, its group, its key and its sudo rule.
-			// Identities are recorded in the store as object keys.
-			store := readStore(t, e)
+			// The lab's own account, its group, its key and its sudo rule,
+			// among the objects the store gives back.
+			list := decode[objectsOutput](t, e.expect(0, "get", "objects", h.name, "-o", "json"))
+			stored := map[string]bool{}
+			for _, it := range list.Items {
+				stored[it.Kind+"/"+it.ID] = true
+			}
 			for _, id := range []string{
-				`"User/lemano"`, `"User/root"`, `"Group/lemano"`, `"Group/root"`,
-				`"SshAuthorizedKey/lemano/` + fingerprint + `"`, `"SudoRule//etc/sudoers.d/lemano"`,
+				"User/lemano", "User/root", "Group/lemano", "Group/root",
+				"SshAuthorizedKey/lemano/" + fingerprint, "SudoRule//etc/sudoers.d/lemano",
 			} {
-				if !strings.Contains(store, id) {
+				if !stored[id] {
 					t.Errorf("the store has no object %s", id)
 				}
 			}
