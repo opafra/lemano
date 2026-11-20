@@ -80,8 +80,8 @@ lemano_content() {
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "no longer exists")"
 	elif [ -h "$lemano_c_path" ] || [ ! -f "$lemano_c_path" ]; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a regular file")"
-	elif ! lemano_folder_owner "$lemano_c_path"; then
-		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not read: ${lemano_fo_reason}${lemano_fo_folder:+: $lemano_fo_folder}")"
+	elif ! lemano_content_owner "$lemano_c_path"; then
+		printf 'E\tFile\t%s\t%s\n' "$1" "$lemano_cc_refused"
 	elif ! $lemano_fo_as test -r "$lemano_c_path"; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "permission denied")"
 	else
@@ -96,6 +96,49 @@ lemano_content() {
 			echo $? >&3; } | awk -v id="$1" '{ printf "C\t%s\t%d\t%s\n", id, NR - 1, $0 }' >&4 3>&-; } 3>&1); } 4>&1
 		lemano_read_status File "$1" "$lemano_c_rc"
 	fi
+}
+
+# lemano_content_owner PATH: lemano_folder_owner for the content read,
+# with its decision for each folder kept for the next files of the same
+# folder when it cannot change during the script: root reads the file
+# itself (only root can change every folder on the way), or the file is
+# refused, which stays the stricter answer. A decision to act as another
+# user is taken again for each file. On a refusal, lemano_cc_refused
+# holds the message in base64.
+lemano_cc_cache=
+lemano_cc_nl='
+'
+lemano_cc_tab=$(printf '\t')
+lemano_content_owner() {
+	lemano_cc_dir=${1%/*}
+	case $lemano_cc_dir in
+	*"$lemano_cc_nl"* | *"$lemano_cc_tab"*) lemano_cc_key= ;;
+	*) lemano_cc_key=$lemano_cc_nl$lemano_cc_dir$lemano_cc_tab ;;
+	esac
+	if [ -n "$lemano_cc_key" ]; then
+		case $lemano_cc_cache in
+		*"$lemano_cc_key"*)
+			lemano_cc_v=${lemano_cc_cache#*"$lemano_cc_key"}
+			lemano_cc_v=${lemano_cc_v%%"$lemano_cc_nl"*}
+			lemano_fo_as=
+			lemano_fo_uid=
+			[ "$lemano_cc_v" != - ] || return 0
+			lemano_cc_refused=$lemano_cc_v
+			return 1
+			;;
+		esac
+	fi
+	if lemano_folder_owner "$1"; then
+		if [ -n "$lemano_cc_key" ] && [ -z "$lemano_fo_uid" ] && [ -z "${lemano_fo_sticky-}" ]; then
+			lemano_cc_cache=$lemano_cc_cache$lemano_cc_key-$lemano_cc_nl
+		fi
+		return 0
+	fi
+	lemano_cc_refused=$(lemano_b64 "not read: ${lemano_fo_reason}${lemano_fo_folder:+: $lemano_fo_folder}")
+	if [ -n "$lemano_cc_key" ] && [ -z "${lemano_fo_sticky-}" ]; then
+		lemano_cc_cache=$lemano_cc_cache$lemano_cc_key$lemano_cc_refused$lemano_cc_nl
+	fi
+	return 1
 }
 
 # lemano_read_status KIND ID STATUS: prints an E record of KIND for ID
