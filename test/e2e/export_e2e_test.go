@@ -53,6 +53,28 @@ firewall-cmd -q --reload`, exportDir, exportDropIn, exportSudoers, exportCron, e
 // exportPort is the port of the firewalld rule the hand changes add.
 const exportPort = "8443/tcp"
 
+// exportCheckUnit is a one-shot service ordered after the firewall that
+// fails unless the firewall already holds exportPort's rule: a project
+// that starts it before the firewall role stops at its start.
+const exportCheckUnit = "lemano-export-fwcheck"
+
+// exportCheckUndo removes exportCheckUnit from a host.
+var exportCheckUndo = fmt.Sprintf(`systemctl disable --now %[1]s.service 2>/dev/null || true
+rm -f /etc/systemd/system/%[1]s.service
+systemctl daemon-reload
+systemctl reset-failed %[1]s.service 2>/dev/null || true`, exportCheckUnit)
+
+// exportCheck writes exportCheckUnit on h, enables and starts it, and
+// removes it when the test ends.
+func exportCheck(h *revertHost) {
+	h.t.Helper()
+	h.cleanup(exportCheckUndo)
+	h.root(fmt.Sprintf(`printf '%%s\n' '[Unit]' 'Description=Needs the firewall rule' 'After=firewalld.service' 'Wants=firewalld.service' \
+'[Service]' 'Type=oneshot' 'RemainAfterExit=yes' 'ExecStart=/usr/bin/firewall-cmd -q --zone=public --query-port=%[2]s' \
+'[Install]' 'WantedBy=multi-user.target' >/etc/systemd/system/%[1]s.service
+systemctl daemon-reload && systemctl enable --now -q %[1]s.service`, exportCheckUnit, exportPort))
+}
+
 // handChanges makes one hand change of each kind on h and undoes them all
 // when the test ends.
 func handChanges(t *testing.T, h *revertHost) {
@@ -119,7 +141,8 @@ func noPlainSecret(t *testing.T, dir string) {
 // TestAnsibleExportRoundTrip makes one hand change of each kind on a host,
 // exports it, applies the project to a clean host of the same image and
 // checks that host against the project: everything exported is in sync,
-// nothing drifted or missing. The project passes ansible-lint, and holds
+// nothing drifted or missing. A service that needs the exported firewall
+// rule starts in the same run. The project passes ansible-lint, and holds
 // no secret in plain text, with or without --with-secrets.
 func TestAnsibleExportRoundTrip(t *testing.T) {
 	requirePlaybook(t)
@@ -131,8 +154,10 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 	src := lab.host(t, hostRevertRocky, nil)
 	fresh := lab.host(t, hostRevertFresh, nil)
 	handChanges(t, src)
+	exportCheck(src)
 	// What the apply adds to the clean host is undone when the test ends.
 	fresh.cleanup(exportUndo)
+	fresh.cleanup(exportCheckUndo)
 	fresh.root("groupadd -g 977 lemexptaken") // the ID the source gave its system group
 	reposAside(fresh)
 
@@ -243,9 +268,21 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 		t.Errorf("the pinned package is %q on its own host, want inSync", st)
 	}
 
-	// The apply to the clean host, named rec in its own inventory.
+	// The service that needs the firewall's rule starts after the firewall
+	// role.
+	checkRole := strings.ReplaceAll(exportCheckUnit, "-", "_")
+	site := readFile(t, filepath.Join(out, "site.yml"))
+	if fw, start := strings.Index(site, "role: firewall"), strings.Index(site, "name: "+checkRole+"\n"); fw < 0 || start < fw {
+		t.Errorf("the service %s does not start after the firewall role:\n%s", checkRole, site)
+	}
+
+	// The apply to the clean host, named rec in its own inventory, in one
+	// run.
 	applied := w.run(apply, 0, "ansible-playbook", "-i", "fresh.yml", filepath.Join(out, "site.yml"), "--vault-password-file", pw)
 	t.Logf("ansible-playbook site.yml on the clean host:\n%s", applied)
+	if got := strings.TrimSpace(fresh.root("systemctl is-active " + exportCheckUnit + ".service || true")); got != "active" {
+		t.Errorf("%s on the clean host: %q, want active", exportCheckUnit, got)
+	}
 
 	// The check of the clean host, from a store of its own (the first
 	// store's target rec is the source host).
@@ -272,6 +309,7 @@ func TestAnsibleExportRoundTrip(t *testing.T) {
 		"Service/crond", "User/" + exportUser, "File//home/" + exportUser + "/.ssh/authorized_keys",
 		"SudoRule/" + exportSudoers, "File/" + exportCron, "File/" + exportSysctl, "Sysctl/net.ipv4.tcp_keepalive_time",
 		"File//etc/yum.repos.d/lemano-export.repo", "Group/lemexpsys",
+		"Service/" + exportCheckUnit, "File//etc/systemd/system/" + exportCheckUnit + ".service",
 	}
 	if g := strings.TrimSpace(fresh.root("getent group lemexpsys | cut -d: -f3")); g == "977" || g == "" {
 		t.Errorf("the system group's ID on the clean host: %q", g)
