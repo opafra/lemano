@@ -180,6 +180,7 @@ var Table = []Test{
 	{"TestStoredSecrets", "secret_e2e_test.go", Exclusive, logins},
 	{"TestDebugLogsKeepSecrets", "logging_e2e_test.go", 0, []string{"internal/cli/{root,init}.go", "internal/crypto/**", "internal/connector/ssh/**"}},
 	{"TestScannersFindWhatIsThere", "scan_e2e_test.go", 0, []string{"internal/files/secret*.go"}},
+	{"TestStoredFormsSeeWhatBytesMiss", "storedforms_e2e_test.go", 0, []string{"internal/store/**"}},
 	{"TestNoSudoHost", "discover_e2e_test.go", 0, []string{"internal/connector/ssh/**", "internal/discovery/{reason,frame.sh,facts}.go", "internal/engine/{discover,connection}.go", "internal/targets/**"}},
 	{"TestNoSudoHostUndeclared", "discover_e2e_test.go", 0, []string{"internal/connector/ssh/**", "internal/discovery/{reason,frame.sh,facts}.go", "internal/engine/{discover,connection}.go", "internal/targets/**"}},
 	{"TestNoSudoHostHardenedPermissions", "scenarios_e2e_test.go", Exclusive | Disruptive, []string{"kinds/{cron,file}/**", "internal/discovery/reason.go", "internal/files/**"}},

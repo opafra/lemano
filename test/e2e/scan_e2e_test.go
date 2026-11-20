@@ -7,6 +7,7 @@ package e2e
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -41,10 +42,9 @@ func (e *env) findInOutput(s secrets) []string {
 	return found
 }
 
-// scanFiles fails the test for each secret that a file under the given
-// folders holds: the store and its write-ahead log, the known_hosts file,
-// every file lemano wrote. The files in skip are not looked at: the key
-// file holds the store's key on purpose.
+// scanFiles fails the test for each secret that a file under dirs holds,
+// stored values of a database included. The files in skip are not looked
+// at: the key file holds the store's key on purpose.
 func (e *env) scanFiles(s secrets, skip []string, dirs ...string) {
 	e.t.Helper()
 	found, err := findInFiles(s, skip, dirs...)
@@ -70,8 +70,8 @@ func findInFiles(s secrets, skip []string, dirs ...string) ([]string, error) {
 	return found, err
 }
 
-// scanTree calls fn with the contents of every regular file under dirs,
-// except those named in skip.
+// scanTree calls fn with every regular file under dirs except those in skip,
+// and with each stored value of a SQLite database, named by table and column.
 func scanTree(dirs, skip []string, fn func(path string, data []byte)) error {
 	for _, dir := range dirs {
 		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -91,6 +91,16 @@ func scanTree(dirs, skip []string, fn func(path string, data []byte)) error {
 				return err
 			}
 			fn(path, data)
+			// A value split across pages is in no run of the file's bytes.
+			if isSQLite(data) {
+				values, err := storedValues(path)
+				if err != nil {
+					return fmt.Errorf("read the values of %s: %w", path, err)
+				}
+				for _, v := range values {
+					fn(path+" ("+v.where+")", v.data)
+				}
+			}
 			return nil
 		})
 		if err != nil {

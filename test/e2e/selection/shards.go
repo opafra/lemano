@@ -137,6 +137,7 @@ var Shards = []Shard{
 			"TestSiblingIsNeverTakenFromPath",
 			"TestSiblingRunsFromTheInstallFolder",
 			"TestStaleLockTakenOver",
+			"TestStoredFormsSeeWhatBytesMiss",
 			"TestUnknownTarget",
 			"TestUnlockForce",
 			"TestUnreachableTarget",
