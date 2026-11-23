@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/targets"
 )
@@ -72,6 +73,9 @@ type Host struct {
 	// PrivilegeUser is set when escalation is not sudo, or is off, so that
 	// the pass is declared to run as the login user.
 	PrivilegeUser bool `json:"privilegeUser,omitempty"`
+	// UserFiles are the users whose own files the target reads, from the
+	// variable lemano_user_files; nil when the host sets none.
+	UserFiles *v1alpha1.UserFiles `json:"userFiles,omitempty"`
 	// Password and SudoPassword are ansible:// references (see
 	// an ansible:// reference) to the login and sudo passwords of the
 	// host, which Ansible gives at each use; PasswordVars names the
@@ -461,6 +465,12 @@ func mapHost(inv *Inventory, name string, opts Options) (h Host, kind, reason st
 		}
 	}
 
+	if uf, why := src.userFiles(); why != "" {
+		return fail(why)
+	} else if uf != nil {
+		h.UserFiles = uf
+	}
+
 	var args []string
 	var argsFromConfig []string
 	for _, a := range []struct{ variable, option string }{
@@ -743,6 +753,16 @@ func checkHost(h *Host) (reason string, err error) {
 // can repeat the value, which a report must not do for a variable that
 // could hold a secret, so the words are fixed per field.
 func refusal(e *targets.Error) string {
+	if strings.HasPrefix(e.Path, "spec.discovery.userFiles") {
+		// The loader's message can quote the value.
+		switch {
+		case strings.Contains(e.Path, ".users"):
+			return UserFilesVar + " is not valid: a user is named with letters, digits, '.', '_' and '-', up to 256, not starting with '-', once"
+		case strings.Contains(e.Path, ".paths"):
+			return UserFilesVar + " is not valid: a path is relative to the home, without '.' or '..', not empty, once"
+		}
+		return UserFilesVar + " is not valid"
+	}
 	switch e.Path {
 	case "spec.connector.host":
 		return "ansible_host is not a valid host name or address (letters, digits, '-', '_' and '.', or an IP address)"
@@ -796,6 +816,9 @@ func readsBack(h *Host, t targets.Target) bool {
 			return false
 		}
 	}
+	if !userFilesRead(h.UserFiles, t.Discovery.UserFiles) {
+		return false
+	}
 	wantLabels := len(h.Groups)
 	if h.HostLabel {
 		wantLabels++
@@ -812,4 +835,12 @@ func readsBack(h *Host, t targets.Target) bool {
 		}
 	}
 	return true
+}
+
+// userFilesRead reports whether a target's user files are the host's.
+func userFilesRead(want *v1alpha1.UserFiles, got targets.UserFiles) bool {
+	if want == nil {
+		return len(got.Users) == 0
+	}
+	return slices.Equal(want.Users, got.Users) && want.Preset == !got.NoPreset && slices.Equal(want.Paths, got.Paths)
 }

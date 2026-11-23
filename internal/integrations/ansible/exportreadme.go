@@ -406,7 +406,8 @@ func homesSection(w func(string, ...any), plans []*hostExport) {
 	}
 	w("## Users' own files\n\nThe files in these users' homes (shell settings, `~/.ssh/config` and\nthe like) were not read, so they are not moved:\n\n%s\n", strings.Join(lines, ""))
 	w("To move them, name the users in `spec.discovery.userFiles` in the target\n")
-	w("file (or add paths to `spec.discovery.includePaths`), read the host again\n")
+	w("file, or in the inventory variable `lemano_user_files` (or add paths to\n")
+	w("`spec.discovery.includePaths`), read the host again\n")
 	w("and export again. Private keys, command\n")
 	w("histories and other files that hold credentials are never read: move or\n")
 	w("replace them by hand.\n\n")

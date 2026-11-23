@@ -39,6 +39,7 @@ var evalVars = []string{
 	"ansible_ssh_common_args", "ansible_ssh_extra_args",
 	"ansible_ssh_timeout",
 	"ansible_become_method",
+	UserFilesVar,
 }
 
 // evalConfig are the options of the ssh connection plugin that Ansible

@@ -84,6 +84,17 @@ and the configuration file is never read by Lemano. The column names the
 | connect limit | `ansible_ssh_timeout` | `timeout`: `[defaults] timeout` or `[ssh_connection] timeout`, `ANSIBLE_TIMEOUT`, `ANSIBLE_SSH_TIMEOUT` |
 | ssh arguments | `ansible_ssh_common_args`, then `ansible_ssh_extra_args`, split as a shell splits words | `ssh_common_args` and `ssh_extra_args`: `[ssh_connection]` keys of the same names, `ANSIBLE_SSH_COMMON_ARGS`, `ANSIBLE_SSH_EXTRA_ARGS` |
 | privilege | `ansible_become` (a boolean as Ansible reads it), `ansible_become_method` | none: `become` is off by default whatever the plays do, so the configuration is no sign of intent |
+| users' own files | `lemano_user_files`, a mapping with the keys of `spec.discovery.userFiles` (`users`, `preset`, `paths`) | none |
+
+`lemano_user_files` is a host or group variable like the others, so
+`group_vars` can give one list of users to a whole group. It is evaluated by
+Ansible with the rest, and a value that is not a mapping of those keys, or
+names a user or a path the target file would refuse, leaves the host out
+with the variable named and no value shown. Every command that builds
+targets from an inventory (`discover`, `check`, `export`, `codify`, `record`
+and `import`) reads it; the import writes it as `spec.discovery.userFiles`.
+When a host's target already has user files in the store, the variable
+replaces them; a host that sets none keeps them.
 
 Ansible itself fills `ansible_user`, `ansible_port` and
 `ansible_private_key_file` from the configuration, so those come through the

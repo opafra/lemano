@@ -228,7 +228,7 @@ func TestStoredTargetNeedsItsPasswords(t *testing.T) {
 func TestInventoryHostKeepsItsPasswordReferences(t *testing.T) {
 	h := &ansible.Host{Name: "web", Inventory: "web", Address: "10.0.0.1", Password: "ansible://web?inventory=/i", //nolint:gosec // G101: references, not passwords
 		SudoPassword: "ansible://web?inventory=/i", ProxyCommand: "nc %h %p"}
-	doc := targetDoc("web", nil, ansible.HostSettings(h), nil)
+	doc := targetDoc("web", nil, ansible.HostSettings(h), nil, nil)
 	conn := doc["spec"].(map[string]any)["connector"].(map[string]any)
 	for _, k := range []string{"password", "sudoPassword", "proxyCommand"} {
 		if s, _ := conn[k].(string); s == "" || strings.Contains(s, "secret") {

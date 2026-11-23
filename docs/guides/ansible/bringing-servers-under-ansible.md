@@ -55,6 +55,16 @@ spec:
       paths: [.config/nvim/init.lua]
 ```
 
+When the hosts come from an Ansible inventory, give the same mapping in the
+variable `lemano_user_files`, for a host or a group:
+
+```yaml
+all:
+  vars:
+    lemano_user_files:
+      users: [alice, deploy]
+```
+
 Their files then go in the files role, after the accounts, with their
 owner and mode. Private keys, command histories and other files that hold
 credentials are never read: copy the keys you need by hand, or make new

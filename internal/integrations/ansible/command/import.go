@@ -71,7 +71,9 @@ What each host maps to:
                  machine when the target is reached
   privilege      user when ansible_become is false or ansible_become_method
                  is not sudo
-  labels         ansible.lemano.GROUP=true for each group the host is in,
+  discovery      lemano_user_files (users, preset, paths) as
+                 spec.discovery.userFiles
+  labels        ansible.lemano.GROUP=true for each group the host is in,
                  directly or through a child group (not all or ungrouped),
                  so that lemano discover -l ansible.lemano.web=true selects
                  by group

@@ -732,7 +732,12 @@ func (a *app) planFromInventory(ctx context.Context, src RecordSource, hosts []s
 		if st != nil {
 			p.target, labels, disc = st.Metadata.Name, st.Metadata.Labels, st.Spec.Discovery
 		}
-		p.doc = targetDoc(p.target, labels, ansible.HostSettings(h), disc)
+		// The inventory's user files win over those of the store's copy.
+		uf := ansible.UserFilesSettings(h.UserFiles)
+		if uf == nil && disc != nil {
+			uf = ansible.UserFilesSettings(disc.UserFiles)
+		}
+		p.doc = targetDoc(p.target, labels, ansible.HostSettings(h), disc, uf)
 		plan = append(plan, p)
 	}
 	return plan, skipped, nil
@@ -776,14 +781,24 @@ func storedTargetDoc(t v1alpha1.Target) (map[string]any, error) {
 	if c.ProxyJump != "" {
 		conn["proxyJump"] = c.ProxyJump
 	}
-	return targetDoc(t.Metadata.Name, t.Metadata.Labels, conn, t.Spec.Discovery), nil
+	var uf map[string]any
+	if t.Spec.Discovery != nil {
+		uf = ansible.UserFilesSettings(t.Spec.Discovery.UserFiles)
+	}
+	return targetDoc(t.Metadata.Name, t.Metadata.Labels, conn, t.Spec.Discovery, uf), nil
 }
 
 // targetDoc builds a target file's document.
-func targetDoc(name string, labels map[string]string, conn map[string]any, d *v1alpha1.DiscoverySpec) map[string]any {
+func targetDoc(name string, labels map[string]string, conn map[string]any, d *v1alpha1.DiscoverySpec, userFiles map[string]any) map[string]any {
 	spec := map[string]any{"connector": conn}
-	if d != nil {
+	if d != nil || userFiles != nil {
 		disc := map[string]any{}
+		if userFiles != nil {
+			disc["userFiles"] = userFiles
+		}
+		if d == nil {
+			d = &v1alpha1.DiscoverySpec{}
+		}
 		if d.Interval != "" {
 			disc["interval"] = d.Interval
 		}

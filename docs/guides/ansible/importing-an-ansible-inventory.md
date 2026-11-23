@@ -153,6 +153,7 @@ fix it, as Ansible itself would need you to.
 | `ansible_password` (or `ansible_ssh_pass`, `ansible_ssh_password`) | `spec.connector.password: ansible://<host>?config=<file>&inventory=<source>`, a reference: see [Passwords from the inventory](#passwords-from-the-inventory) |
 | `ansible_become_password` (or `ansible_become_pass`, `ansible_sudo_pass`) | `spec.connector.sudoPassword`, the same kind of reference |
 | `ansible_become: false`, or `ansible_become_method` other than `sudo` | `spec.connector.privilege: user`, with a comment |
+| `lemano_user_files` (`users`, `preset`, `paths`) | `spec.discovery.userFiles`: the users whose own files are read |
 | each group the host is in | the label `ansible.lemano.<group>: "true"` |
 
 The older names `ansible_ssh_host`, `ansible_ssh_port`, `ansible_ssh_user` and

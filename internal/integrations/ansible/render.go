@@ -26,7 +26,11 @@ type (
 		Labels map[string]string `yaml:"labels,omitempty"`
 	}
 	spec struct {
-		Connector connectorSpec `yaml:"connector"`
+		Connector connectorSpec  `yaml:"connector"`
+		Discovery *discoverySpec `yaml:"discovery,omitempty"`
+	}
+	discoverySpec struct {
+		UserFiles map[string]any `yaml:"userFiles"`
 	}
 	connectorSpec struct {
 		Type         string        `yaml:"type"`
@@ -70,6 +74,9 @@ func renderHost(h *Host) (string, error) {
 	}
 	if h.PrivilegeUser {
 		doc.Spec.Connector.Privilege = targets.PrivilegeUser
+	}
+	if uf := UserFilesSettings(h.UserFiles); uf != nil {
+		doc.Spec.Discovery = &discoverySpec{UserFiles: uf}
 	}
 	if h.KeyFile != "" {
 		doc.Spec.Connector.Credential = "file:" + h.KeyFile
