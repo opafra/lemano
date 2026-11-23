@@ -7,12 +7,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/opafra/lemano/internal/connector"
@@ -25,6 +28,14 @@ const maxProxyStderr = 4 << 10
 // command to exit, to report the command's own status rather than a
 // broken connection.
 const proxyExitGrace = 2 * time.Second
+
+// connectionLost reports whether a failed handshake ended because the
+// connection did, which is when the proxy command's own status explains
+// it. Any other failure is the peer's and is reported as it is.
+func connectionLost(err error) bool {
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, syscall.EPIPE) || errors.Is(err, os.ErrClosed)
+}
 
 // expandProxyCommand replaces the tokens ssh_config(5) defines for
 // ProxyCommand: %h (the host name), %n (the host as given), %p (the
@@ -95,6 +106,28 @@ type proxyConn struct {
 	waitErr error
 
 	closeOnce sync.Once
+	// stopped is set when Close ended a command that was still running.
+	stopped atomic.Bool
+}
+
+// handshakeConn is what a handshake gets in place of a proxy command's
+// connection: the SSH library closes its connection when the handshake
+// fails, which would kill a command that is only closing its output
+// before it exits, and make its own status unreadable. Close does
+// nothing until settle; the caller closes the command itself.
+type handshakeConn struct {
+	*proxyConn
+	settled atomic.Bool
+}
+
+// settle lets Close act, once the handshake has succeeded.
+func (h *handshakeConn) settle() { h.settled.Store(true) }
+
+func (h *handshakeConn) Close() error {
+	if !h.settled.Load() {
+		return nil
+	}
+	return h.proxyConn.Close()
 }
 
 var _ net.Conn = (*proxyConn)(nil)
@@ -161,6 +194,11 @@ func (p *proxyConn) Write(b []byte) (int, error) { return p.w.Write(b) }
 func (p *proxyConn) Close() error {
 	p.closeOnce.Do(func() {
 		_ = p.w.Close()
+		select {
+		case <-p.done:
+		default:
+			p.stopped.Store(true)
+		}
 		_ = connector.KillCommand(p.cmd)
 		_ = p.r.Close()
 		<-p.done
@@ -170,11 +208,19 @@ func (p *proxyConn) Close() error {
 
 // exitError waits up to grace for the command to exit, and returns what
 // it says about the failure: its exit status and the start of its
-// standard error. Nil means it is still running.
+// standard error. Nil means it is still running, or that Close ended it:
+// its status then says nothing about the command.
 func (p *proxyConn) exitError(grace time.Duration) error {
 	select {
 	case <-p.done:
-	case <-time.After(grace):
+	default:
+		select {
+		case <-p.done:
+		case <-time.After(grace):
+			return nil
+		}
+	}
+	if p.stopped.Load() {
 		return nil
 	}
 	e := &connector.ProxyCommandError{Address: p.address, ExitStatus: -1, Stderr: connector.EscapeDiagnostic(p.stderr.Bytes())}

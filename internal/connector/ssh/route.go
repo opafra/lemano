@@ -201,10 +201,16 @@ func (c *Connector) connectOne(ctx context.Context, r *route, eps []endpoint, i 
 	// The handshake has no context of its own: closing the connection
 	// interrupts it when ctx ends.
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	sshConn, chans, reqs, err := gossh.NewClientConn(conn, address, cfg)
+	hsConn := conn
+	var hs *handshakeConn
+	if p, ok := conn.(*proxyConn); ok {
+		hs = &handshakeConn{proxyConn: p}
+		hsConn = hs
+	}
+	sshConn, chans, reqs, err := gossh.NewClientConn(hsConn, address, cfg)
 	interrupted := !stop()
 	if err != nil || interrupted {
-		if p, ok := conn.(*proxyConn); ok && check.err == nil && ctx.Err() == nil {
+		if p, ok := conn.(*proxyConn); ok && connectionLost(err) && check.err == nil && ctx.Err() == nil {
 			if perr := p.exitError(proxyExitGrace); perr != nil {
 				_ = conn.Close()
 				return nil, nil, perr
@@ -215,6 +221,9 @@ func (c *Connector) connectOne(ctx context.Context, r *route, eps []endpoint, i 
 			_ = sshConn.Close()
 		}
 		return nil, nil, classifyHandshakeError(ctx, err, check, address, plan)
+	}
+	if hs != nil {
+		hs.settle()
 	}
 	return gossh.NewClient(sshConn, chans, reqs), check, nil
 }

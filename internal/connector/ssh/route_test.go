@@ -374,6 +374,9 @@ func TestProxyCommandFailure(t *testing.T) {
 	}{
 		{"exits", "sh -c 'printf \"boom\\033[31m\\n\" >&2; exit 3' " + marker, 3, `boom\x1b[31m`, "exited with status 3"},
 		{"exits at once without output", "true " + marker, 0, "", "exited with status 0"},
+		// The output closes well before the exit: the command's own
+		// status is still the one reported, never our kill.
+		{"closes its output, then exits", "sh -c 'exec >&-; sleep 0.3; exit 4' " + marker, 4, "", "exited with status 4"},
 		// The wording depends on the user's shell; every shell names the program.
 		{"not found", "/nonexistent/proxy " + marker, 127, "/nonexistent/proxy", "exited with status 127"},
 		{"unknown token", "nc %x " + marker, -1, "", "%x"},
@@ -403,6 +406,41 @@ func TestProxyCommandFailure(t *testing.T) {
 				t.Errorf("message %q shows the command or raw control characters", msg)
 			}
 		})
+	}
+}
+
+// A handshake that fails for another reason than a lost connection is
+// reported as that failure, at once, though the proxy command still runs.
+func TestProxyCommandAuthFailure(t *testing.T) {
+	srv := startServer(t, serverOptions{})
+	proxyCommand(t) // sets the helper's environment
+	tgt := srv.target("file:" + writeKeyFile(t, keys().strangerPEM, 0o600))
+	tgt.ProxyCommand = `sh -c "'` + os.Args[0] + `' -test.run=^TestHelperProxy$ -- %h %p; sleep 300"`
+	tgt.Timeouts = connector.Timeouts{Connect: 10 * time.Second}
+	c := newTestConnector(t, Config{AcceptNewHostKey: true})
+	start := time.Now()
+	_, err := c.Open(t.Context(), tgt)
+	var pe *connector.ProxyCommandError
+	if errors.As(err, &pe) || !errors.Is(err, connector.ErrAuth) {
+		t.Fatalf("Open error = %v, want an authentication failure", err)
+	}
+	if d := time.Since(start); d >= proxyExitGrace {
+		t.Errorf("Open took %v, want less than the %v grace", d, proxyExitGrace)
+	}
+}
+
+// A command that Close ended has no status of its own to report.
+func TestProxyCommandStoppedByClose(t *testing.T) {
+	ep := endpoint{hop: connector.Hop{Host: "127.0.0.1", Port: 22, User: "ops", ProxyCommand: "sleep 30"}, original: "h"}
+	p, err := startProxy(t.Context(), ep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.exitError(time.Second); err != nil {
+		t.Errorf("exitError after Close = %v, want nil", err)
 	}
 }
 

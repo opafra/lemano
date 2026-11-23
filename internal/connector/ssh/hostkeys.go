@@ -343,14 +343,18 @@ func (c *Connector) fetchHostKey(ctx context.Context, r *route, eps []endpoint, 
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	defer stop()
-	_, _, _, err = gossh.NewClientConn(conn, address, cfg)
+	hsConn := conn
+	if p, ok := conn.(*proxyConn); ok {
+		hsConn = &handshakeConn{proxyConn: p}
+	}
+	_, _, _, err = gossh.NewClientConn(hsConn, address, cfg)
 	if key != nil {
 		return key, nil
 	}
 	if ctx.Err() != nil {
 		return nil, context.Cause(ctx)
 	}
-	if p, ok := conn.(*proxyConn); ok {
+	if p, ok := conn.(*proxyConn); ok && connectionLost(err) {
 		if perr := p.exitError(proxyExitGrace); perr != nil {
 			return nil, perr
 		}
