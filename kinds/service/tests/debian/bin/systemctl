@@ -1,10 +1,17 @@
 #!/bin/sh
-# A fake systemctl for the Service step's test: it answers list-units and
-# list-unit-files from the case's files, and show from show.txt, a block
-# per unit as systemctl prints it. Like the real one, a show that names a
+# A fake systemctl for the Service step's test: it answers list-units (the
+# services, or the units of every type) and list-unit-files from the
+# case's files, and show from show.txt, a block per unit as systemctl
+# prints it. Like the real one, a show that names a
 # unit it cannot read fails after printing the units before it.
 case $1 in
-list-units) cat "$LEMANO_CASE/list-units.txt" ;;
+list-units)
+	# With --type=service the services; without, the units of every type.
+	case " $* " in
+	*" --type=service "*) cat "$LEMANO_CASE/list-units.txt" ;;
+	*) cat "$LEMANO_CASE/list-units-all.txt" ;;
+	esac
+	;;
 list-unit-files) cat "$LEMANO_CASE/list-unit-files.txt" ;;
 show)
 	shift

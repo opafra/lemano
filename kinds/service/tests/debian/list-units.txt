@@ -8,3 +8,9 @@ ssh.service                          loaded    active   running OpenBSD Secure S
 sshd@3-10.0.0.1:22-10.0.0.2:50000.service loaded active running OpenSSH per-connection server daemon (10.0.0.2:50000)
 user-runtime-dir@1000.service        loaded    active   exited  User Runtime Directory /run/user/1000
 user@1000.service                    loaded    active   running User Manager for UID 1000
+app-first.service                    loaded    active   exited  First of a chain through targets
+app-mid.service                      loaded    active   exited  Middle of the chain
+app-last.service                     loaded    active   exited  Last of the chain
+cyc-x.service                        loaded    active   exited  One of two ordered both ways
+cyc-y.service                        loaded    active   exited  The other
+halt-like.service                   loaded    inactive dead    Started only when the machine stops

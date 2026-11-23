@@ -1,9 +1,45 @@
 {
   "objects": [
     {
+      "id": "app-first",
+      "status": {
+        "activeState": "active",
+        "loadState": "loaded",
+        "subState": "exited",
+        "type": "oneshot"
+      }
+    },
+    {
+      "id": "app-last",
+      "status": {
+        "activeState": "active",
+        "after": [
+          "app-mid.service"
+        ],
+        "loadState": "loaded",
+        "subState": "exited",
+        "type": "oneshot"
+      }
+    },
+    {
+      "id": "app-mid",
+      "status": {
+        "activeState": "active",
+        "after": [
+          "app-first.service"
+        ],
+        "loadState": "loaded",
+        "subState": "exited",
+        "type": "oneshot"
+      }
+    },
+    {
       "id": "apt-daily",
       "status": {
         "activeState": "inactive",
+        "before": [
+          "cron.service"
+        ],
         "execMainStartTimestamp": "Sun 2026-10-25 06:00:12 UTC",
         "fragmentPath": "/lib/systemd/system/apt-daily.service",
         "loadState": "loaded",
@@ -16,10 +52,7 @@
           "apt-daily.timer"
         ],
         "type": "oneshot",
-        "unitFileState": "static",
-        "before": [
-          "cron.service"
-        ]
+        "unitFileState": "static"
       }
     },
     {
@@ -39,6 +72,10 @@
       "id": "cron",
       "status": {
         "activeState": "active",
+        "after": [
+          "apt-daily.service",
+          "nftables.service"
+        ],
         "dropIns": [
           "/etc/systemd/system/cron.service.d/10-restart.conf",
           "/etc/systemd/system/cron.service.d/20-nice.conf"
@@ -51,10 +88,31 @@
         "restart": "always",
         "subState": "running",
         "type": "simple",
-        "unitFileState": "enabled",
+        "unitFileState": "enabled"
+      }
+    },
+    {
+      "id": "cyc-x",
+      "status": {
+        "activeState": "active",
         "after": [
-          "apt-daily.service"
-        ]
+          "cyc-y.service"
+        ],
+        "loadState": "loaded",
+        "subState": "exited",
+        "type": "oneshot"
+      }
+    },
+    {
+      "id": "cyc-y",
+      "status": {
+        "activeState": "active",
+        "after": [
+          "cyc-x.service"
+        ],
+        "loadState": "loaded",
+        "subState": "exited",
+        "type": "oneshot"
       }
     },
     {
@@ -79,25 +137,37 @@
       }
     },
     {
+      "id": "halt-like",
+      "status": {
+        "activeState": "inactive",
+        "loadState": "loaded",
+        "subState": "dead",
+        "type": "oneshot"
+      }
+    },
+    {
       "id": "nftables",
       "status": {
         "activeState": "inactive",
+        "before": [
+          "ssh.service"
+        ],
         "fragmentPath": "/lib/systemd/system/nftables.service",
         "loadState": "loaded",
         "nRestarts": 0,
         "needsDaemonReload": false,
         "restart": "no",
         "subState": "dead",
-        "unitFileState": "disabled",
-        "before": [
-          "ssh.service"
-        ]
+        "unitFileState": "disabled"
       }
     },
     {
       "id": "ssh",
       "status": {
         "activeState": "active",
+        "after": [
+          "nftables.service"
+        ],
         "execMainStartTimestamp": "Sun 2026-10-25 10:41:09 UTC",
         "fragmentPath": "/lib/systemd/system/ssh.service",
         "loadState": "loaded",
@@ -109,10 +179,7 @@
           "ssh.socket"
         ],
         "type": "notify",
-        "unitFileState": "enabled",
-        "after": [
-          "nftables.service"
-        ]
+        "unitFileState": "enabled"
       }
     },
     {

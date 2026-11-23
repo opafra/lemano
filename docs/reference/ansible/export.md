@@ -67,11 +67,12 @@ The order is what makes the project work on a machine that has nothing yet:
   installs it, writes its files and sets whether it starts at boot; the
   step that starts or stops it waits until every role has run. The
   services start in the order of their units (`After=`, or the other
-  units' `Before=`) on any host, even through services that are not
-  exported. Records read by an older version hold no such order, and units
-  ordered in a cycle have none to follow: those services start in the
-  order of their names, and the project's README lists them. Until then, a
-  changed file restarts a service only if it is already running.
+  units' `Before=`, also through a target or another unit that one is
+  before and the other after) on any host, even through services that are
+  not exported. Records read by an older version hold less of this order,
+  and units ordered in a cycle have none to follow: those services start
+  in the order of their names, and the project's README lists them. Until
+  then, a changed file restarts a service only if it is already running.
 
 On a machine that listens on another port, connect the first run to the port
 it has now: the play goes on over the connection it already has. Afterwards,

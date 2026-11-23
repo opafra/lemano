@@ -1,0 +1,16 @@
+sys-devices-virtual-net-lo.device    loaded    active   plugged /sys/devices/virtual/net/lo
+session-1.scope                      loaded    active   running Session 1 of User root
+cron.service                         loaded    active   running Regular background program processing daemon
+ssh.service                          loaded    active   running OpenBSD Secure Shell server
+sysinit.target                       loaded    active   active  System Initialization
+basic.target                         loaded    active   active  Basic System
+network-pre.target                   loaded    active   active  Preparation for Network
+network.target                       loaded    active   active  Network
+app-one.target                       loaded    active   active  First stop of the chain
+app-two.target                       loaded    active   active  Second stop of the chain
+cyc-one.target                       loaded    active   active  A stop of the loop
+cyc-two.target                       loaded    active   active  The other stop of the loop
+gone.mount                           loaded    active   mounted Unmounted since it was listed
+sleep.target                         not-found inactive dead    sleep.target
+-.slice                              loaded    active   active  Root Slice
+shutdown.target                      loaded    inactive dead    Shutdown

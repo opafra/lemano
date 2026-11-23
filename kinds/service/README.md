@@ -27,17 +27,26 @@ Ubuntu 26.04 `ssh.service` is `inactive` because `ssh.socket` starts it
 when someone connects. Socket and timer units are not read as objects of
 their own yet.
 
-`after` and `before` are the ordering relations `systemctl show`
-reports: a unit's own `After=` and `Before=` and those other units
-declare towards it. systemd shows the latter only while the other unit
+`after` and `before` are the order in which systemd starts two services
+when it starts both, among the services that are objects of the same pass,
+sorted. Two services that name each other (`After=` or `Before=`) are in
+both records. systemd shows what another unit declares only while that unit
 is loaded, so each relation read on either side of the pass is given to
 both services: the lists do not change with what happens to be loaded.
-Only relations between services that are objects of the same pass are
-kept. A unit the kind leaves out, a per-login instance among them, comes
-and goes with sessions. The relations systemd adds by default go to
-targets, slices and sockets, which would make every service list the
-same units, and units of other types are not objects. An export starts
-the services it writes in this order.
+
+A service that is `Before=` a target and another that is `After=` it are
+ordered too, so the order is followed through units of other types
+(targets, sockets, mounts, slices) that are started: a unit that is not
+started, such as shutdown.target while the host runs, carries no order from
+one side to the other. That inferred order is in the record of the later
+service only (`after`), so a new service changes no other record. Of the
+services that start after one, those that another of them precedes are left
+out, since the chain gives them: the relations systemd adds by default go to
+targets, which would make every service list all the services of the
+targets before it. Two services that precede each other are both listed.
+Devices and scopes are not read, and a unit the kind leaves out, a per-login
+instance among them, comes and goes with sessions. An export starts the
+services it writes in this order.
 
 Volatile, shown with each pass and never stored: `subState`, `nRestarts`
 and `execMainStartTimestamp`.

@@ -271,7 +271,9 @@ file.
   units, then `systemctl show` for each: load, active and unit-file state,
   the unit file and drop-ins, the sockets and timers that trigger it,
   whether a daemon reload is pending, and the effective `Restart=`,
-  `Type=` and `User=`.
+  `Type=` and `User=`. The ordering of the other loaded units is read too,
+  so that a service lists the services that start before it through the
+  targets of the boot as well (on the later service only).
 - **Identity:** the unit name without `.service` (`ssh`, `getty@tty1`).
 - **Hidden:** `Environment=` and `ExecStart=` are not recorded, since they
   sometimes hold credentials; the unit file's content is a `File`, stored
