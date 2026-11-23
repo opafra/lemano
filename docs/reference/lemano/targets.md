@@ -138,6 +138,7 @@ with the error (`reason` in `-o json`) and shown by `discover`, `get`,
 | `overLimit` | A file the target adds is larger than `addedFileLimit`, or past `addedFileCount`. | no, listed only |
 | `noSuchUser` | A user `userFiles` names is not on the host: nothing of theirs is read. | no, listed only |
 | `unreadable`, `contentChanged`, `invalidPath` | The read began and failed or timed out; the content changed between the two reads of a pass; the path is not a valid name. | yes |
+| `passTimeLimit` | The pass ran out of its time limit (`spec.timeouts.pass`) before it read the kind or the file's content. What was read is kept in a partial generation, and the next pass reads the rest. | yes, and never accepted |
 | `stepFailed`, `stream`, `connection` | A step failed or ran out of time; the record stream was cut or wrong; the connection failed. | yes, and never accepted |
 
 `acceptNotRead` accepts the reasons `unsafeFolder`, `permissionDenied` and

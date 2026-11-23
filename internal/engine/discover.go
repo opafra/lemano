@@ -233,6 +233,10 @@ type pass struct {
 	// firstCheck is what the target's first full package check found in
 	// this pass (firstcheck.go).
 	firstCheck *store.FirstPackageCheck
+	// cutKinds are the kinds and contentNotRead the files whose content
+	// the pass time limit left unread (inventory.go, objects.go).
+	cutKinds       []string
+	contentNotRead int
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -591,6 +595,19 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	}
 	if latest == nil {
 		p.result.UsersNotRead = p.usersNotRead(doc)
+	}
+	if len(p.cutKinds) > 0 || p.contentNotRead > 0 {
+		p.result.TimeLimit = &v1alpha1.PassTimeLimit{
+			Limit:        timeouts.Pass.String(),
+			Setting:      "spec.timeouts.pass",
+			KindsNotRead: slices.Sorted(slices.Values(p.cutKinds)),
+			KindsRead:    len(e.kinds.Names()) - len(p.cutKinds),
+			FilesRead:    obs.content.Files,
+			FilesNotRead: p.contentNotRead,
+			CPUs:         doc.Facts.CPUs,
+		}
+		log.Warn("the pass time limit ran out: what was read is kept", "limit", timeouts.Pass,
+			"kinds_not_read", len(p.cutKinds), "files_not_read", p.contentNotRead)
 	}
 	p.result.Coverage = apiCoverage(doc.Coverage, obs.objects)
 	if p.result.Coverage != nil {

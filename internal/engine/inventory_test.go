@@ -26,6 +26,7 @@ type splitSession struct {
 	n       int
 	answers map[string]string // by kind; "fact" for the facts script
 	fail    string            // the kind whose script does not finish
+	failErr error             // its error; a plain one when nil
 	running atomic.Int32
 	most    atomic.Int32
 	mu      sync.Mutex
@@ -58,6 +59,9 @@ func (s *splitSession) Run(_ context.Context, req connector.Request) (connector.
 	}
 	time.Sleep(20 * time.Millisecond)
 	if kind == s.fail {
+		if s.failErr != nil {
+			return connector.Result{}, s.failErr
+		}
 		return connector.Result{}, errors.New("cut")
 	}
 	_, _ = io.WriteString(req.Stdout, "H\t1\t0.4.0\tpass-1\t2026-10-31T10:00:00Z\n"+s.answers[kind]+"Z\t"+counts(s.answers[kind])+"\t2026-10-31T10:00:01Z\n")

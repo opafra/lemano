@@ -272,7 +272,7 @@
           "const": true
         },
         "reason": {
-          "description": "Why it was not read: unsafeFolder, permissionDenied, vanished, hostKernel, notRegular, invalidPath, unreadable, contentChanged, stepFailed, stream, connection or other.",
+          "description": "Why it was not read: unsafeFolder, permissionDenied, vanished, hostKernel, notRegular, invalidPath, unreadable, contentChanged, passTimeLimit, stepFailed, stream, connection or other.",
           "type": "string",
           "minLength": 1
         },

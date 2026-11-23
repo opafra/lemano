@@ -37,6 +37,9 @@ const (
 	// ReasonChanged: the content changed between the two scripts of a
 	// pass, or never arrived.
 	ReasonChanged = "contentChanged"
+	// ReasonPassTimeLimit: the pass ran out of its time limit before it
+	// was read.
+	ReasonPassTimeLimit = "passTimeLimit"
 	// ReasonStepFailed: a step stopped, failed or ran out of time, or a
 	// tool it needs failed or is missing.
 	ReasonStepFailed = "stepFailed"
@@ -71,6 +74,10 @@ type Accept struct {
 	// within one path element, a folder covers everything below it.
 	Paths []string
 }
+
+// MessagePassTimeLimit is what the engine records for a kind or a file
+// the pass did not read before its time limit ran out.
+const MessagePassTimeLimit = "not read: the pass time limit ran out"
 
 // The fixed messages of the host script that name a reason.
 const (
@@ -181,6 +188,8 @@ func ReasonOf(kind, scope, message string) string {
 		return ReasonPermissionDenied
 	case slices.Contains(unsafeFolderMessages, message):
 		return ReasonUnsafeFolder
+	case message == MessagePassTimeLimit:
+		return ReasonPassTimeLimit
 	case strings.HasPrefix(message, messageNotReadFmt):
 		return ReasonOther
 	case message == "the content could not be read":

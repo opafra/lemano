@@ -106,6 +106,9 @@ type DiscoverResult struct {
 	// users with a home whose own files the target adds none of: the
 	// files in their homes are not read.
 	UsersNotRead []string `json:"usersNotRead,omitempty"`
+	// TimeLimit is set when the pass ran out of its time limit and kept
+	// what it had read: it counts what was read and what was not.
+	TimeLimit *PassTimeLimit `json:"timeLimit,omitempty"`
 	// Volatile holds what the pass saw that is never stored: the volatile
 	// facts and the volatile fields of objects.
 	Volatile *Volatile `json:"volatile,omitempty"`
@@ -124,6 +127,30 @@ type DiscoverResult struct {
 type ContentStats struct {
 	Files int   `json:"files"`
 	Bytes int64 `json:"bytes"`
+}
+
+// ReasonPassTimeLimit is the reason of what a pass did not read because
+// its time limit ran out.
+const ReasonPassTimeLimit = "passTimeLimit"
+
+// PassTimeLimit describes a pass the time limit stopped before it read
+// everything. The kinds and files not read keep their reason
+// (passTimeLimit) in the pass's errors.
+type PassTimeLimit struct {
+	// Limit is the pass's time limit, and Setting where the target file
+	// sets it.
+	Limit   string `json:"limit"`
+	Setting string `json:"setting"`
+	// KindsNotRead are the kinds whose read did not finish; KindsRead
+	// counts the others.
+	KindsNotRead []string `json:"kindsNotRead,omitempty"`
+	KindsRead    int      `json:"kindsRead"`
+	// FilesRead counts the files whose content the pass fetched, and
+	// FilesNotRead those it had still to fetch.
+	FilesRead    int `json:"filesRead"`
+	FilesNotRead int `json:"filesNotRead"`
+	// CPUs is the host's processor count, when the facts gave it.
+	CPUs *int64 `json:"cpus,omitempty"`
 }
 
 // Volatile holds the values a pass shows but never stores.
@@ -205,7 +232,8 @@ type PassError struct {
 	Expected bool `json:"expected,omitempty"`
 	// Reason names why it was not read: unsafeFolder, permissionDenied,
 	// vanished, hostKernel, notRegular, invalidPath, unreadable,
-	// contentChanged, stepFailed, stream, connection or other.
+	// contentChanged, passTimeLimit, stepFailed, stream, connection or
+	// other.
 	Reason string `json:"reason,omitempty"`
 	// Accepted marks a gap that does not make the pass partial: a file
 	// that vanished between listing and reading, a kernel parameter of

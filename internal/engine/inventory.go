@@ -6,9 +6,11 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +31,9 @@ type inventoryRun struct {
 	res    connector.Result
 	err    error
 	took   time.Duration
+	// cut is a kind's script the pass time limit stopped: its stream is
+	// replaced by one that says so (keepRead).
+	cut bool
 }
 
 // runInventory runs the pass's inventory and returns its record stream.
@@ -51,11 +56,15 @@ func (p *pass) runInventory(ctx context.Context, sess connector.Session, o disco
 		return nil, connector.Result{}, nil, err
 	}
 	runScripts(ctx, sess, runs, n, p.sudo(), timeout)
+	keepRead(runs)
 
 	streams := make([][]byte, len(runs))
 	var errs []error
 	for i, r := range runs {
 		streams[i] = r.out.Bytes()
+		if r.cut {
+			p.cutKinds = append(p.cutKinds, r.kind)
+		}
 		if r.kind != "" {
 			if p.rec.StepTimes == nil {
 				p.rec.StepTimes = map[string]time.Duration{}
@@ -130,7 +139,9 @@ func runScripts(ctx context.Context, sess connector.Session, runs []*inventoryRu
 				start := time.Now()
 				r.res, r.err = sess.Run(ctx, connector.Request{Script: r.script, Sudo: sudo, Stdout: &r.out, Timeout: timeout})
 				r.took = time.Since(start)
-				if r.err != nil {
+				// The pass time limit stops every script on its own: the
+				// others keep what they read until then.
+				if r.err != nil && !passTimedOut(r.err) {
 					cancel()
 				}
 			}
@@ -150,4 +161,64 @@ func rank(kind string) int {
 		return i
 	}
 	return len(slowFirst)
+}
+
+// passTimedOut reports whether err is the pass's own time limit.
+func passTimedOut(err error) bool {
+	var te *connector.TimeoutError
+	return errors.As(err, &te) && te.Phase == connector.PhasePass
+}
+
+// keepRead keeps what the inventory read when the pass time limit
+// stopped some kinds' scripts after the facts were read: each stopped
+// script's stream is replaced by one holding a single error for its whole
+// kind, so the kind counts as not read and keeps its objects of the
+// latest generation, while the kinds that finished are recorded. Any
+// other failure, or the facts not read, leaves the runs as they are.
+func keepRead(runs []*inventoryRun) {
+	if len(runs) < 2 || runs[0].kind != discovery.FactsKind || runs[0].err != nil {
+		return
+	}
+	header, ended, ok := streamEnds(runs[0].out.Bytes())
+	if !ok {
+		return
+	}
+	cut := false
+	for _, r := range runs[1:] {
+		if r.err == nil {
+			continue
+		}
+		if !passTimedOut(r.err) {
+			return
+		}
+		cut = true
+	}
+	if !cut {
+		return
+	}
+	for _, r := range runs[1:] {
+		if r.err == nil {
+			continue
+		}
+		r.out.Reset()
+		r.out.WriteString(header + "\n")
+		r.out.WriteString("E\t" + r.kind + "\t\t" + base64.StdEncoding.EncodeToString([]byte(discovery.MessagePassTimeLimit)) + "\n")
+		r.out.WriteString("Z\tH=1,E=1\t" + ended + "\n")
+		r.err, r.cut = nil, true
+		r.res = connector.Result{}
+	}
+}
+
+// streamEnds returns the header line of a whole record stream and the end
+// time its footer gives.
+func streamEnds(s []byte) (header, ended string, ok bool) {
+	lines := strings.Split(strings.TrimSuffix(string(s), "\n"), "\n")
+	if len(lines) < 2 || !strings.HasPrefix(lines[0], "H\t") {
+		return "", "", false
+	}
+	f := strings.Split(lines[len(lines)-1], "\t")
+	if len(f) != 3 || f[0] != "Z" {
+		return "", "", false
+	}
+	return lines[0], f[2], true
 }

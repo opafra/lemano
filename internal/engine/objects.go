@@ -342,7 +342,11 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 		Script: script, Sudo: p.sudo(), Stdout: &out,
 		Timeout: p.target.Connector.Timeouts.WithDefaults().Pass,
 	})
-	if runErr != nil {
+	// When the pass time limit stops the script, the files received
+	// whole until then are kept and the others are not read: the next
+	// pass fetches only those.
+	cut := runErr != nil && passTimedOut(runErr)
+	if runErr != nil && !cut {
 		p.addError("connector", "content", runErr.Error())
 		return false, nil
 	}
@@ -350,15 +354,20 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 	for _, path := range paths {
 		want[path] = limit
 	}
-	got, err := discovery.ReadContent(ctx, &out, p.rec.ID, want, wire.Limits{})
-	if err != nil {
-		p.addError("wire", "content", err.Error())
-		return false, nil
+	got := &discovery.Content{Files: map[string][]byte{}}
+	if out.Len() > 0 || !cut {
+		if got, err = discovery.ReadContent(ctx, &out, p.rec.ID, want, wire.Limits{}); err != nil {
+			p.addError("wire", "content", err.Error())
+			return false, nil
+		}
 	}
 	for _, e := range got.Errors {
+		if cut && (e.Kind == "wire" || e.Kind == "script") {
+			continue
+		}
 		p.addError(e.Kind, e.Scope, e.Message)
 	}
-	if !got.Whole || res.ExitStatus != 0 {
+	if !cut && (!got.Whole || res.ExitStatus != 0) {
 		p.addError("wire", "content", "the content script did not finish")
 		return false, nil
 	}
@@ -366,6 +375,15 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 	for _, e := range got.Errors {
 		if e.Kind == discovery.ContentKind {
 			failed[e.Scope] = true
+		}
+	}
+	if cut {
+		for _, path := range paths {
+			if _, ok := got.Files[path]; !ok && !failed[path] {
+				failed[path] = true
+				p.addError(discovery.ContentKind, path, discovery.MessagePassTimeLimit)
+				p.contentNotRead++
+			}
 		}
 	}
 	for _, path := range paths {
