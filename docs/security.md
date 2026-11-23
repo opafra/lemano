@@ -209,7 +209,13 @@ target files to name as `secret://<name>`:
 
 ## Secrets by pattern
 
-File content is stored encrypted, and leaves the store only through a
+Files that hold credentials by their nature (private keys, login files,
+cloud and container clients' logins, command histories) are never read:
+their content is not fetched, stored or hashed, only their metadata is
+kept, and an export lists them to move or replace by hand. See [files
+never read](reference/lemano/targets.md#files-never-read).
+
+Other file content is stored encrypted, and leaves the store only through a
 diff, a history, a revert preview, `lemano ansible check`, `codify` and
 `export`. In all of them a file's content is kept out, unless you ask for
 it with `--show-secrets` or `--with-secrets`, when the file is not
@@ -228,13 +234,15 @@ The rules by name:
 | key or keystore file | `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore` |
 | SSH private key file | `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` and their security-key forms, `ssh_host_*_key` |
 | credentials file | `.netrc`, `.pgpass`, `.htpasswd`, `.git-credentials`, any name holding `credentials` or `secret` |
+| history file | `*_history`, `.history`, `.zhistory`, `.lesshst`, `.viminfo` |
 
 The rules by content, run in memory on the decrypted content of text
 files:
 
 | Rule | Finds |
 |---|---|
-| private key | a PEM, OpenSSH or OpenPGP private key header (a `.pem` file holding only certificates is shown) |
+| private key | a PEM, OpenSSH or OpenPGP private key header, or a client key given inline in a Kubernetes client configuration (a `.pem` file holding only certificates is shown) |
+| registry login | an npm registry login (`_authToken`, `_auth`, `_password`) or a container registry login (`"auth"`, `"identitytoken"`) |
 | credential assignment | a key naming a password, passphrase, secret, token, API key, access key or private key, assigned a value with `=` or `:` (`DB_PASSWORD=...`, `password: ...`, `export API_TOKEN="..."`), also in a comment |
 | credentials in a URL | `scheme://user:password@host` |
 | authorization header | `Authorization:` (or `Proxy-Authorization:`) with a scheme and a value |
