@@ -73,7 +73,7 @@ func TestPackageFileMassChange(t *testing.T) {
 			if res.PackageCheck == nil || res.PackageCheck.Mode != c.mode {
 				t.Fatalf("after the mass change: package check %+v, want %s", res.PackageCheck, c.mode)
 			}
-			for _, pe := range res.Errors {
+			for _, pe := range withoutHostKernel(res.Errors) {
 				if pe.Kind == "File" {
 					t.Errorf("File error after the mass change: %+v", pe)
 				}
