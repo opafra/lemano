@@ -86,3 +86,22 @@ func printUsersHint(w io.Writer, r v1alpha1.DiscoverResult) {
 	_, _ = fmt.Fprintf(w, "hint: %s: the files in the homes of %s are not read; to keep their own settings, name them in spec.discovery.userFiles\n",
 		r.Target, escapeControl(strings.Join(r.UsersNotRead, ", ")))
 }
+
+// reasonCredentials is the reason of a file that holds credentials,
+// which Lemano never reads by design.
+const reasonCredentials = "credentials"
+
+// printCredentialsCount prints one line counting the files a pass did
+// not read because they hold credentials: they are the same on every
+// pass, so text output counts them, and -o json and history name each.
+func printCredentialsCount(w io.Writer, prefix string, errs []v1alpha1.PassError) {
+	n := 0
+	for _, e := range errs {
+		if e.Accepted && e.Reason == reasonCredentials {
+			n++
+		}
+	}
+	if n > 0 {
+		_, _ = fmt.Fprintf(w, "not read, accepted (%s): %s%d file(s) that hold credentials, never read (-o json names them)\n", reasonCredentials, prefix, n)
+	}
+}

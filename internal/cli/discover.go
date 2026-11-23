@@ -132,10 +132,11 @@ func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 			switch {
 			case e.Expected:
 				_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s: %s\n", r.Target, errorSubject(e), e.Message)
-			case e.Accepted:
+			case e.Accepted && e.Reason != reasonCredentials:
 				_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s: %s\n", e.Reason, r.Target, errorSubject(e), e.Message)
 			}
 		}
+		printCredentialsCount(out, r.Target+": ", r.Errors)
 	}
 	return nil
 }

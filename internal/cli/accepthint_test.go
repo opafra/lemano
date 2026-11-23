@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/spf13/cobra"
+
 	"github.com/opafra/lemano/api/v1alpha1"
 )
 
@@ -82,5 +84,32 @@ func TestUsersHint(t *testing.T) {
 	printUsersHint(&out, v1alpha1.DiscoverResult{Target: "web", UsersNotRead: []string{"alice", "bob"}})
 	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "web: the files in the homes of alice, bob are not read") {
 		t.Errorf("hint = %q, want one line naming the users", got)
+	}
+}
+
+// Files that hold credentials are counted in one line of text output,
+// never listed one by one; other accepted gaps stay listed.
+func TestCredentialsCounted(t *testing.T) {
+	cred := func(p string) v1alpha1.PassError {
+		return v1alpha1.PassError{Kind: "File", Scope: p, Message: "not read: a file that holds credentials", Reason: "credentials", Accepted: true}
+	}
+	errs := []v1alpha1.PassError{cred("/etc/ssh/ssh_host_rsa_key"), cred("/etc/ssh/ssh_host_ed25519_key"),
+		{Kind: "File", Scope: "/etc/gone", Message: "no longer exists", Reason: "vanished", Accepted: true}}
+
+	var out bytes.Buffer
+	cmd := &cobra.Command{}
+	cmd.SetOut(&out)
+	printLastPassErrors(cmd, v1alpha1.Target{Status: &v1alpha1.TargetStatus{LastPass: &v1alpha1.PassSummary{Errors: errs}}})
+	got := out.String()
+	if strings.Contains(got, "ssh_host") || strings.Count(got, "(credentials)") != 1 || !strings.Contains(got, "2 file(s) that hold credentials") {
+		t.Errorf("get: credentials not counted in one line:\n%s", got)
+	}
+	if !strings.Contains(got, "not read, accepted (vanished): File /etc/gone") {
+		t.Errorf("get: another accepted gap is not listed:\n%s", got)
+	}
+	out.Reset()
+	printCredentialsCount(&out, "web: ", errs[2:])
+	if out.Len() != 0 {
+		t.Errorf("a count without credentials: %q", out.String())
 	}
 }
