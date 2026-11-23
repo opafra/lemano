@@ -109,3 +109,45 @@ func TestContentCutByThePassLimit(t *testing.T) {
 		t.Errorf("the second content script asks for %v, want b and c only", got)
 	}
 }
+
+// On a split inventory the File step reads without the full package
+// check; the check runs after, in the time left, and its records replace
+// the first read's. Without time left, the first read stays with an error
+// that keeps the earlier package flags and leaves the check due.
+func TestFullPackageCheckAfterTheContent(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		left time.Duration
+		want string
+	}{
+		{"time left", time.Hour, "O\tFile\tL2V0Yy9h\tcGFja2FnZU1vZGlmaWVk\tdHJ1ZQ==\n"},
+		{"no time left", 0, "E\tFile\t" + base64.StdEncoding.EncodeToString([]byte("verify")) + "\t" + base64.StdEncoding.EncodeToString([]byte(discovery.MessagePassTimeLimit)) + "\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := &splitSession{n: 4, answers: map[string]string{"fact": "F\thostname\taG9zdA==\n", "Sysctl": "", "Package": "",
+				"File": "O\tFile\tL2V0Yy9h\tbW9kZQ==\tMDY0NA==\n", "Cron": ""}}
+			o := inventoryOptions()
+			o.PackageCheck = "full"
+			p := &pass{start: time.Now()}
+			if _, _, runErr, err := p.runInventory(context.Background(), s, o, tc.left, slog.New(slog.DiscardHandler)); err != nil || runErr != nil {
+				t.Fatalf("runInventory: %v, %v", err, runErr)
+			}
+			for _, sc := range s.scripts {
+				if strings.Contains(sc, "\nlemano_run File '") && !strings.Contains(sc, "LEMANO_PACKAGE_CHECK=off\n") {
+					t.Error("the inventory's File step runs the package check")
+				}
+			}
+			if p.deferred == nil {
+				t.Fatal("no check left for after the content")
+			}
+			s.answers["File"] = "O\tFile\tL2V0Yy9h\tcGFja2FnZU1vZGlmaWVk\tdHJ1ZQ==\n"
+			out := p.runDeferredCheck(context.Background(), s, o, connector.Timeouts{Command: time.Second, Pass: time.Hour}, slog.New(slog.DiscardHandler))
+			if !strings.Contains(string(out), tc.want) || !strings.Contains(string(out), "\nZ\t") {
+				t.Errorf("stream:\n%s\nwant %q and a footer", out, tc.want)
+			}
+			if tc.left > 0 && !strings.Contains(s.scripts[len(s.scripts)-1], "LEMANO_PACKAGE_CHECK=full\n") {
+				t.Error("the check after the content is not the full one")
+			}
+		})
+	}
+}

@@ -98,6 +98,8 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 			return nil, false, err
 		}
 	}
+	obs.content.Files += p.prefetchStats.Files
+	obs.content.Bytes += p.prefetchStats.Bytes
 	contentKept, err := p.keepContent(ctx, doc, objs, latest)
 	if err != nil {
 		return nil, false, err
@@ -273,6 +275,10 @@ func (p *pass) planContent(ctx context.Context, objs []discovery.Object, latest 
 			maps.Copy(o.Status, c)
 			continue
 		}
+		if c, ok := p.fetched[mac]; ok {
+			maps.Copy(o.Status, c)
+			continue
+		}
 		fetch[o.ID] = wantContent{index: i, digest: digest}
 	}
 	return fetch, nil
@@ -434,6 +440,17 @@ func (p *pass) fetchContent(ctx context.Context, sess connector.Session, objs []
 		}
 		o.Status[files.ContentHashField] = id.String()
 		o.Status[files.ContentField] = map[string]any{"ref": "blob:" + id.String()}
+		macText, _ := o.Status[files.SHA256MacField].(string)
+		if mac, err := crypto.ParseKeyedHash(macText); err == nil {
+			if p.fetched == nil {
+				p.fetched = map[crypto.KeyedHash]map[string]any{}
+			}
+			c := map[string]any{files.ContentHashField: id.String(), files.ContentField: map[string]any{"ref": "blob:" + id.String()}}
+			if o.Status[files.BinaryField] == true {
+				c[files.BinaryField] = true
+			}
+			p.fetched[mac] = c
+		}
 		stats.Files++
 		stats.Bytes += int64(len(content))
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/canonical"
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/crypto"
 	"github.com/opafra/lemano/internal/discovery"
 	"github.com/opafra/lemano/internal/dnfhistory"
 	"github.com/opafra/lemano/internal/store"
@@ -237,6 +238,12 @@ type pass struct {
 	// the pass time limit left unread (inventory.go, objects.go).
 	cutKinds       []string
 	contentNotRead int
+	// deferred is the inventory's File step when its full package check
+	// runs after the content is fetched (deferred.go); fetched holds the
+	// content fetched before it, by keyed hash.
+	deferred      *deferredCheck
+	fetched       map[crypto.KeyedHash]map[string]any
+	prefetchStats v1alpha1.ContentStats
 }
 
 // addError records something the pass could not read or do. A privilege
@@ -505,6 +512,12 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	if err != nil {
 		return err
 	}
+	if runErr == nil && p.deferred != nil {
+		// What the inventory read is in; its content is fetched before
+		// the full package check, which then has the time that is left.
+		p.prefetch(ctx, sess, p.buildDoc(ctx, stream, res, hk.Fingerprint))
+		stream = p.runDeferredCheck(ctx, sess, inv, timeouts, log)
+	}
 	out := bytes.NewBuffer(stream)
 	if runErr != nil {
 		// Timed out, interrupted or cut: what was read is not a whole
@@ -520,19 +533,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 	p.gapsExpected = p.target.Connector.Privilege == targets.PrivilegeUser && res.Privilege == connector.PrivilegeUser
 	log.Debug("script finished", "exit", res.ExitStatus, "stdout_bytes", out.Len(), "stderr_bytes", len(res.Stderr))
 
-	doc, err := discovery.Build(ctx, out, discovery.Input{
-		Target:        name,
-		PassID:        p.rec.ID,
-		Privilege:     discovery.Privilege(res.Privilege),
-		HostKeySHA256: hk.Fingerprint,
-		EndedAt:       e.now(),
-		Kinds:         e.kinds,
-		Ran:           e.kinds.Names(),
-		GapsExpected:  p.gapsExpected,
-		Accept:        p.accept(),
-		Seal:          e.seal,
-		KeepData:      []string{checkoutFilesData},
-	})
+	doc, err := discovery.Build(ctx, out, p.buildInput(res, hk.Fingerprint))
 	if err != nil {
 		p.rec.Result = store.PassPartial
 		p.addError("wire", "stream", err.Error())

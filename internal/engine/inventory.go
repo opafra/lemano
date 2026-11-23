@@ -51,6 +51,13 @@ func (p *pass) runInventory(ctx context.Context, sess connector.Session, o disco
 			return nil, connector.Result{}, runErr, nil
 		}
 	}
+	deferCheck := n > 1 && (o.PackageCheck == "" || o.PackageCheck == "full") &&
+		slices.ContainsFunc(o.Steps, func(s discovery.Step) bool { return s.Kind == discovery.ContentKind })
+	if deferCheck {
+		// The full package check runs after the content phase
+		// (runDeferredCheck): the File step reads without it.
+		o.PackageCheck = "off"
+	}
 	runs, err := inventoryRuns(o, n > 1)
 	if err != nil {
 		return nil, connector.Result{}, nil, err
@@ -88,6 +95,13 @@ func (p *pass) runInventory(ctx context.Context, sess connector.Session, o disco
 	}
 	if len(runs) == 1 {
 		return streams[0], res, nil, nil
+	}
+	if deferCheck {
+		for i, r := range runs {
+			if r.kind == discovery.ContentKind && !r.cut {
+				p.deferred = &deferredCheck{index: i, streams: streams, deadline: p.start.Add(timeout)}
+			}
+		}
 	}
 	return discovery.MergeStreams(streams), res, nil, nil
 }
