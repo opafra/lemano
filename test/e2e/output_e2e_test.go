@@ -140,6 +140,13 @@ type targetObject struct {
 				Connect string `json:"connect"`
 			} `json:"timeouts"`
 		} `json:"connector"`
+		Discovery struct {
+			UserFiles *struct {
+				Users  []string `json:"users"`
+				Preset bool     `json:"preset"`
+				Paths  []string `json:"paths"`
+			} `json:"userFiles"`
+		} `json:"discovery"`
 	} `json:"spec"`
 	Status *targetStatus `json:"status"`
 }

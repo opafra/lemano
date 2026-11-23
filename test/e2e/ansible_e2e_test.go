@@ -323,7 +323,8 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	// valid name), and a host that is not reached over SSH.
 	inventory := func(withVaultUser bool, extra string) string {
 		var lab strings.Builder
-		lab.WriteString(hostEntry("lab-debian-12", "ansible_host: "+debian.conn.Host, "ansible_ssh_timeout: 42"))
+		lab.WriteString(hostEntry("lab-debian-12", "ansible_host: "+debian.conn.Host, "ansible_ssh_timeout: 42",
+			"lab_user: lemano\nlemano_user_files:\n  users: [\"{{ lab_user }}\"]\n  preset: false\n  paths: [.lemano-e2e]"))
 		lab.WriteString(hostEntry("Lab_Debian_12", "ansible_host: \"{{ lab_addr }}\"", "lab_addr: "+other.conn.Host,
 			"ansible_port: \"{{ 20 + 2 }}\""))
 		if withVaultUser {
@@ -387,6 +388,12 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	if n := strings.Count(generated, "timeouts:"); n != 1 || !strings.Contains(generated, "connect: 42s\n") {
 		t.Errorf("the file should carry the connect limit of lab-debian-12 and no other:\n%s", generated)
 	}
+	// The users' own files an inventory variable names, a template Ansible
+	// evaluated, are the target's, and no other target has them.
+	if n := strings.Count(generated, "userFiles:"); n != 1 || !strings.Contains(generated, "- lemano\n") || !strings.Contains(generated, "preset: false\n") ||
+		!strings.Contains(generated, "- .lemano-e2e\n") {
+		t.Errorf("the file should carry the user files of lab-debian-12 and no other:\n%s", generated)
+	}
 	names := targetNames(t, out)
 	hashed := names["Lab_Debian_12"]
 	if hashed == "" || hashed == "lab-debian-12" || !strings.HasPrefix(hashed, "lab-debian-12-") || names["lab-debian-12"] != "lab-debian-12" {
@@ -404,6 +411,12 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	}
 	if got := e.target("lab-debian-12").Spec.Connector.Timeouts.Connect; got != "42s" {
 		t.Errorf("lab-debian-12 connect timeout = %q, want 42s", got)
+	}
+	if uf := e.target("lab-debian-12").Spec.Discovery.UserFiles; uf == nil || !slices.Equal(uf.Users, []string{"lemano"}) || uf.Preset || !slices.Equal(uf.Paths, []string{".lemano-e2e"}) {
+		t.Errorf("lab-debian-12 user files = %+v, want lemano, no preset, .lemano-e2e", uf)
+	}
+	if e.target(hashed).Spec.Discovery.UserFiles != nil {
+		t.Errorf("%s has user files the inventory does not give it", hashed)
 	}
 	if got := e.target(hashed).Spec.Connector.Timeouts.Connect; got != "10s" {
 		t.Errorf("%s connect timeout = %q, want the default 10s", hashed, got)
