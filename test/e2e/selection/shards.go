@@ -182,6 +182,7 @@ var Shards = []Shard{
 		Tests: []string{
 			"TestCheckoutKeptBlobIds",
 			"TestNotReadUnsafeFolder",
+			"TestPassTimeLimitKeepsWhatWasRead",
 			"TestRevertCLIUserFolder",
 			"TestRevertDebian",
 			"TestRevertTerminal",
