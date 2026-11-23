@@ -72,7 +72,33 @@ $2" "lemano-$1" || lemano_rc=$?
 # file has no record. Symbolic links are not followed.
 lemano_content() {
 	lemano_c_path=$(printf '%s' "$1" | base64 -d && printf x) || lemano_c_path=x
-	lemano_c_path=${lemano_c_path%x}
+	lemano_content_read "$1" "${lemano_c_path%x}"
+}
+
+# lemano_content_batch PATHS_BASE64 PATH_BASE64...: lemano_content for
+# each PATH_BASE64, with the paths decoded at once from PATHS_BASE64,
+# the same paths in the same order, each followed by a line break. No
+# path in a batch holds a line break.
+lemano_content_batch() {
+	lemano_cb_paths=$(printf '%s' "$1" | base64 -d && printf x) || lemano_cb_paths=
+	lemano_cb_paths=${lemano_cb_paths%x}
+	shift
+	for lemano_cb_id; do
+		case $lemano_cb_paths in
+		*"$lemano_cc_nl"*)
+			lemano_c_path=${lemano_cb_paths%%"$lemano_cc_nl"*}
+			lemano_cb_paths=${lemano_cb_paths#*"$lemano_cc_nl"}
+			;;
+		*) lemano_c_path= ;;
+		esac
+		lemano_content_read "$lemano_cb_id" "$lemano_c_path"
+	done
+}
+
+# lemano_content_read PATH_BASE64 PATH: the read of lemano_content, for
+# PATH already decoded.
+lemano_content_read() {
+	lemano_c_path=$2
 	if [ -z "$lemano_c_path" ]; then
 		printf 'E\tFile\t%s\t%s\n' "$1" "$(lemano_b64 "not a valid path")"
 	elif [ ! -e "$lemano_c_path" ] && [ ! -h "$lemano_c_path" ]; then

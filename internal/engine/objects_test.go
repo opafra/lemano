@@ -338,7 +338,7 @@ func TestContentTwoPhases(t *testing.T) {
 		t.Fatalf("first pass = %+v (content %+v), want generation 0 and 3 files fetched", first, first.Content)
 	}
 	calls := h.fake.Calls()
-	if len(calls) != 2 || !bytes.Contains(calls[1].Script, []byte("lemano_content ")) {
+	if len(calls) != 2 || len(contentAsked(calls[1].Script)) == 0 {
 		t.Fatalf("calls = %d, want the inventory and the content script", len(calls))
 	}
 	rec := h.record(t, 0, "File//etc/hosts")
@@ -373,8 +373,8 @@ func TestContentTwoPhases(t *testing.T) {
 	if third.Generation == nil || third.Content == nil || third.Content.Files != 1 {
 		t.Fatalf("third pass = %+v, want generation 1 and one file fetched", third)
 	}
-	if last := h.fake.Calls()[4].Script; bytes.Count(last, []byte("\nlemano_content ")) != 1 {
-		t.Errorf("the content script asks for %d files, want 1", bytes.Count(last, []byte("\nlemano_content ")))
+	if last := h.fake.Calls()[4].Script; len(contentAsked(last)) != 1 {
+		t.Errorf("the content script asks for %d files, want 1", len(contentAsked(last)))
 	}
 	if third.Objects == nil || !slices.Equal(third.Objects.Changed, []string{"File//etc/hosts"}) {
 		t.Errorf("objects = %+v, want /etc/hosts changed", third.Objects)

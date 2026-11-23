@@ -4,7 +4,6 @@
 package engine
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"log/slog"
@@ -106,7 +105,7 @@ func TestContentCutByThePassLimit(t *testing.T) {
 		t.Fatalf("second pass = %+v, want a generation and no time limit", second)
 	}
 	last := h.fake.Calls()[3].Script
-	if n := bytes.Count(last, []byte("\nlemano_content ")); n != 2 || bytes.Contains(last, []byte(b64("/etc/a"))) {
-		t.Errorf("the second content script asks for %d files, want b and c only", n)
+	if got := contentAsked(last); !slices.Equal(got, []string{"/etc/b", "/etc/c"}) {
+		t.Errorf("the second content script asks for %v, want b and c only", got)
 	}
 }

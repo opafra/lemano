@@ -364,7 +364,7 @@ func (s *simSession) Run(_ context.Context, req connector.Request) (connector.Re
 		h.scripts = append(h.scripts, simCall{kind: "content"})
 		var cs []testutil.Content
 		for _, p := range slices.Sorted(maps.Keys(h.files)) {
-			if bytes.Contains(script, []byte("lemano_content "+base64.StdEncoding.EncodeToString([]byte(p))+"\n")) {
+			if slices.Contains(contentAsked(script), p) {
 				cs = append(cs, testutil.Content{Path: p, Data: h.files[p].content})
 			}
 		}

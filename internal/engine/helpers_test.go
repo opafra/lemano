@@ -6,10 +6,12 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -207,4 +209,30 @@ func (h *harness) storeBytes(t *testing.T) []byte {
 		all = append(all, b...)
 	}
 	return all
+}
+
+// contentAsked returns the paths a content script asks for, in order.
+func contentAsked(script []byte) []string {
+	var out []string
+	for line := range strings.SplitSeq(string(script), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		ids := f[1:]
+		switch f[0] {
+		case "lemano_content":
+		case "lemano_content_batch":
+			ids = ids[1:]
+		default:
+			continue
+		}
+		for _, id := range ids {
+			p, err := base64.StdEncoding.DecodeString(id)
+			if err == nil {
+				out = append(out, string(p))
+			}
+		}
+	}
+	return out
 }

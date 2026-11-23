@@ -202,6 +202,9 @@ func InventoryScript(o InventoryOptions) ([]byte, error) {
 	return []byte(b.String()), nil
 }
 
+// contentBatch is how many paths the content script decodes at once.
+const contentBatch = 256
+
 // ContentScript returns the second script of a pass: it prints the
 // content of each listed file as C records, in 48 KiB chunks, and an E
 // record for a file it cannot read. Paths travel base64-encoded, so any
@@ -216,12 +219,33 @@ func ContentScript(passID, helpers string, stepTimeout time.Duration, paths []st
 	}
 	b.WriteString(frame)
 	b.WriteString("\nlemano_header\n{\n")
+	// Paths without a line break are decoded in batches, one process
+	// each, not one per file; the others one by one.
+	var batch []string
+	flush := func() {
+		if len(batch) == 0 {
+			return
+		}
+		b.WriteString("lemano_content_batch " + base64.StdEncoding.EncodeToString([]byte(strings.Join(batch, "\n")+"\n")))
+		for _, p := range batch {
+			b.WriteString(" " + base64.StdEncoding.EncodeToString([]byte(p)))
+		}
+		b.WriteString("\n")
+		batch = batch[:0]
+	}
 	for _, p := range paths {
 		if p == "" || strings.ContainsRune(p, 0) {
 			return nil, errors.New("a content path is empty or holds a NUL byte")
 		}
-		b.WriteString("lemano_content " + base64.StdEncoding.EncodeToString([]byte(p)) + "\n")
+		if strings.Contains(p, "\n") {
+			b.WriteString("lemano_content " + base64.StdEncoding.EncodeToString([]byte(p)) + "\n")
+			continue
+		}
+		if batch = append(batch, p); len(batch) == contentBatch {
+			flush()
+		}
 	}
+	flush()
 	b.WriteString("} </dev/null | lemano_footer\n")
 	return []byte(b.String()), nil
 }
