@@ -78,8 +78,8 @@ func TestServiceHandChange(t *testing.T) {
 			leaseExclusive(t, h.name)
 			r := newRemote(t, h)
 			const unit = "lemano-e2e"
-			r.restore(t, "systemctl stop "+unit+".service 2>/dev/null || true\n"+
-				"rm -f /etc/systemd/system/"+unit+".service\nsystemctl daemon-reload")
+			r.restore(t, "systemctl stop "+unit+".service "+unit+"-order.target 2>/dev/null || true\n"+
+				"rm -f /etc/systemd/system/"+unit+"*\nsystemctl daemon-reload")
 
 			e := firstPass(t, h).env(t)
 
@@ -92,7 +92,7 @@ func TestServiceHandChange(t *testing.T) {
 			}
 			if got := ofKind(res.Objects.Added, "Service"); !slices.Equal(got, []string{key}) ||
 				len(ofKind(res.Objects.Removed, "Service"))+len(ofKind(res.Objects.Changed, "Service")) != 0 {
-				t.Errorf("after adding the unit: objects = %+v, want only %s added", res.Objects, key)
+				t.Errorf("after adding the unit: objects = %+v, want only %s added: the order through the boot's targets is on the new service alone", res.Objects, key)
 			}
 			step := runReadStep(t, h, "Service", true)
 			if st := step.objects[unit]; st["unitFileState"] != "static" || st["activeState"] != "inactive" || st["fragmentPath"] != "/etc/systemd/system/"+unit+".service" {
@@ -124,6 +124,52 @@ func TestServiceHandChange(t *testing.T) {
 				t.Errorf("after a restart: result = %q, objects = %+v; want unchanged: restart counters and times are volatile", again.Result, again.Objects)
 			}
 			e.expect(0, "verify", h.name)
+
+			// Two services that no unit orders against each other, only
+			// through a target one is before and the other after, are
+			// ordered, in the record of the later one alone; a third that
+			// names the second is in both their records, and after the
+			// first by the chain alone, which names only the second. Only
+			// a started target orders, so it is started. The units skip
+			// the default dependencies, which order every service after
+			// those that start early.
+			const target = unit + "-order.target"
+			const body = "[Service]\\nType=oneshot\\nExecStart=/bin/true\\n"
+			r.must(t, "cd /etc/systemd/system\n"+
+				"printf '[Unit]\\nDefaultDependencies=no\\n' > "+target+"\n"+
+				"printf '[Unit]\\nDefaultDependencies=no\\nBefore="+target+"\\n"+body+"' > "+unit+"-a.service\n"+
+				"printf '[Unit]\\nDefaultDependencies=no\\nAfter="+target+"\\n"+body+"' > "+unit+"-b.service\n"+
+				"printf '[Unit]\\nDefaultDependencies=no\\nAfter="+target+" "+unit+"-b.service\\n"+body+"' > "+unit+"-c.service\n"+
+				"systemctl daemon-reload\nsystemctl start "+target, true)
+			order := runReadStep(t, h, "Service", true).objects
+			if order[unit+"-a"] == nil || order[unit+"-b"] == nil || order[unit+"-c"] == nil {
+				t.Fatalf("the three units are not all Service objects (%d objects)", len(order))
+			}
+			for _, want := range []struct {
+				name, field, other string
+				named              bool
+			}{
+				{"a", "before", "b", false}, {"a", "before", "c", false},
+				{"b", "after", "a", true}, {"b", "before", "c", true},
+				{"c", "after", "b", true}, {"c", "after", "a", false},
+			} {
+				st := order[unit+"-"+want.name]
+				if got := slices.Contains(listOf(st[want.field]), unit+"-"+want.other+".service"); got != want.named {
+					t.Errorf("Service %s-%s %s = %v: %s-%s.service named = %v, want %v", unit, want.name, want.field, st[want.field], unit, want.other, got, want.named)
+				}
+			}
 		})
 	}
+}
+
+// listOf reads a list status field as texts.
+func listOf(v any) []string {
+	var out []string
+	list, _ := v.([]any)
+	for _, x := range list {
+		if s, ok := x.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
