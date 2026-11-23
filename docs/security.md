@@ -462,14 +462,3 @@ proxy command is not checked this way.
 The window is 5 minutes by default and can be 1 to 60. Confirming and
 the timer cannot both win: whichever takes the folder's marker first
 decides, and a confirmation that arrives after the undo began is told so.
-
-> [!WARNING]
-> A transient timer lives in memory, in `/run`, and does not
-> survive a reboot. If the host reboots during the window, nothing undoes
-> the change; the new files stay, and the folder is left in
-> `/var/lib/lemano/trial`. The next discovery reports it on the target as
-> the condition `UnfinishedTrial`, with the command that finishes it:
-> `lemano target end-trial NAME --undo` puts the old versions back,
-> `--keep` keeps the new files; either removes the folder. It is never left
-> silent, and a revert is refused while it is there. A trial therefore does
-> not cover a change that needs a reboot.
