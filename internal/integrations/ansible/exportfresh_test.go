@@ -111,7 +111,7 @@ func TestExportSSHBeforeFirewall(t *testing.T) {
 	items := sshObjects()
 	items[0].Status["packageModified"] = true
 	p := freshExport(t, sshFacts("2222"), nil, items...)
-	if got := p.Summary.Roles; !slices.Equal(got, []string{roleSSHServer, roleFirewall}) {
+	if got := p.Summary.Roles; !slices.Equal(got, []string{rolePackages, roleSSHServer, roleFirewall}) {
 		t.Fatalf("roles = %q", got)
 	}
 	tasks := string(p.Files["roles/ssh_server/tasks/main.yml"])

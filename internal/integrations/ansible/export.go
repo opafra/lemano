@@ -829,6 +829,32 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 	case ufwOn:
 		notExported("FirewallRule/ufw", NotExportedUfwSSH, false)
 	}
+	// The modules that write the rules need the backend's own package on the
+	// target, whether or not the system image of the source came with it.
+	if fw := h.roles[roleFirewall]; fw != nil {
+		for _, b := range []struct {
+			pkg   string
+			lists []string
+		}{
+			{"ufw", []string{"ufw_rules", "ufw_policies", "ufw_enabled"}},
+			{"firewalld", []string{"firewalld_rules"}},
+		} {
+			if !slices.ContainsFunc(b.lists, func(l string) bool { return len(fw.lists[l]) > 0 }) || slices.Contains(h.exported, "Package/"+b.pkg) {
+				continue
+			}
+			name := b.pkg
+			p := h.byID["Package/"+b.pkg]
+			if p != nil {
+				if localOrigin(p) {
+					continue
+				}
+				name = pinned(p)
+				h.exported = append(h.exported, "Package/"+b.pkg)
+			}
+			r := h.role(rolePackages)
+			r.lists["names"] = appendUnique(r.lists["names"], name)
+		}
+	}
 	for i := range items {
 		it := &items[i]
 		if it.Kind != "Group" || !groupsWanted[it.ID] {

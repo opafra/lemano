@@ -109,8 +109,8 @@ collections.
 | Object | Task |
 |---|---|
 | Package | one `ansible.builtin.package` task with the list of names, `state: present`; with `--pin-versions`, `name=VERSION` (apt) or `name-VERSION` (dnf) |
-| FirewallRule (ufw) | `community.general.ufw` with the rule, direction, protocol, port, source, destination and comment |
-| FirewallRule (firewalld) | `ansible.posix.firewalld` with the zone and the service, port or rich rule, `permanent` and `immediate` |
+| FirewallRule (ufw) | `community.general.ufw` with the rule, direction, protocol, port, source, destination and comment; the `ufw` package is installed first, even when the source's image came with it, since the module needs it |
+| FirewallRule (firewalld) | `ansible.posix.firewalld` with the zone and the service, port or rich rule, `permanent` and `immediate`; the `firewalld` package is installed first, as for ufw |
 | nftables rule set | `/etc/nftables.conf` (or `/etc/sysconfig/nftables.conf`), as a whole file in the firewall role, when it changed |
 | File | `ansible.builtin.copy` with the owner, group and mode Lemano read; the folders Lemano read first, with `ansible.builtin.file` |
 | Service | `ansible.builtin.systemd_service` with its enabled and running state, or masked; its package, its unit or drop-ins, the programs its written units start that no package owns, with their mode; and a handler that restarts it, only when the host ran it |
