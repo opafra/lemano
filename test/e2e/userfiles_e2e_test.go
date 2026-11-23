@@ -76,8 +76,15 @@ chown -R %[1]s: %[2]s`, u, home, key, marker))
 		t.Fatal(err)
 	}
 	out := e.expect(0, "discover", "rec", "-f", e.targetsDir, "--accept-new-host-key").output()
-	if !strings.Contains(out, "hint: rec: the files in the homes of ") || !strings.Contains(out, u) {
-		t.Errorf("the first pass does not name the user whose files are not read:\n%s", out)
+	hint := ""
+	for _, l := range strings.Split(out, "\n") {
+		if strings.HasPrefix(l, "hint: rec: the files in the homes of ") {
+			hint = l
+		}
+	}
+	// The account the target logs in as is not named.
+	if !strings.Contains(hint, u) || strings.Contains(hint, h.target.User) {
+		t.Errorf("the first pass does not name the user whose files are not read, alone:\n%s", out)
 	}
 	if again := e.expect(0, "discover", "rec", "-f", e.targetsDir).output(); strings.Contains(again, "hint: rec: the files in the homes") {
 		t.Errorf("a later pass repeats the hint:\n%s", again)
@@ -85,15 +92,24 @@ chown -R %[1]s: %[2]s`, u, home, key, marker))
 
 	// userFiles names the user, with the files that hold credentials
 	// named explicitly: they are refused all the same.
-	doc := string(base) + "  discovery:\n    userFiles:\n      users: [" + u + "]\n      paths: [.docker/config.json, .ssh/id_ed25519, .bash_history]\n"
+	// A user the host does not have is reported.
+	doc := string(base) + "  discovery:\n    userFiles:\n      users: [" + u + ", " + u + "ghost]\n      paths: [.docker/config.json, .ssh/id_ed25519, .bash_history]\n"
 	if err := root.WriteFile("rec.yaml", []byte(doc), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	res := e.expect(0, "discover", "rec", "-f", e.targetsDir)
 	out = res.output()
+	if !strings.Contains(out, "not read, accepted (noSuchUser): rec: File userFiles/"+u+"ghost") {
+		t.Errorf("the missing user is not reported:\n%s", out)
+	}
+	// Text counts the refused files in one line; JSON names each.
+	if strings.Count(out, "(credentials)") != 1 || strings.Contains(out, home+"/.ssh/id_ed25519") {
+		t.Errorf("the refused files are not counted in one line:\n%s", out)
+	}
+	named := e.expect(0, "discover", "rec", "-f", e.targetsDir, "-o", "json").output()
 	for _, f := range []string{".ssh/id_ed25519", ".bash_history", ".docker/config.json"} {
-		if !strings.Contains(out, "(credentials)") || !strings.Contains(out, home+"/"+f) {
-			t.Errorf("%s is not listed as refused:\n%s", f, out)
+		if !strings.Contains(named, home+"/"+f) {
+			t.Errorf("%s is not named as refused in -o json", f)
 		}
 	}
 	list := decode[objectsOutput](t, e.expect(0, "get", "objects", "rec", "-o", "json"))

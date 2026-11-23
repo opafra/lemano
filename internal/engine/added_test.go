@@ -166,3 +166,43 @@ func TestUserFilesAreAdded(t *testing.T) {
 		t.Errorf("usersNotRead = %v, want bob alone", got)
 	}
 }
+
+// The hint leaves out the account the target logs in as, whatever its
+// name.
+func TestUsersNotReadLeavesOutTheLogin(t *testing.T) {
+	doc := &discovery.Document{Objects: []discovery.Object{
+		{Kind: "User", ID: "ops", Status: map[string]any{"home": "/home/ops", "system": false}},
+		{Kind: "User", ID: "alice", Status: map[string]any{"home": "/home/alice", "system": false}},
+	}}
+	p := &pass{}
+	p.ct.User = "ops"
+	if got := p.usersNotRead(doc); !slices.Equal(got, []string{"alice"}) {
+		t.Errorf("usersNotRead = %v, want alice alone", got)
+	}
+}
+
+// A user userFiles names that the host does not have is reported, with
+// a stable reason, and does not make the pass partial; nothing is said
+// when the User kind was not read.
+func TestMissingUserFilesUser(t *testing.T) {
+	tg := target("web-07", nil)
+	tg.Discovery.UserFiles = targets.UserFiles{Users: []string{"alice", "ghost"}}
+	doc := &discovery.Document{
+		Coverage: &discovery.Coverage{KindsRead: []string{"User"}},
+		Objects:  []discovery.Object{{Kind: "User", ID: "alice", Status: map[string]any{"home": "/home/alice"}}},
+	}
+	p := &pass{target: tg}
+	p.noteMissingUsers(doc)
+	if len(p.rec.Errors) != 1 {
+		t.Fatalf("errors = %+v, want one for ghost", p.rec.Errors)
+	}
+	if e := p.rec.Errors[0]; e.Scope != "userFiles/ghost" || e.Reason != discovery.ReasonNoSuchUser || !e.Accepted {
+		t.Errorf("error = %+v, want ghost named with reason %s, accepted", e, discovery.ReasonNoSuchUser)
+	}
+	q := &pass{target: tg}
+	doc.Coverage.KindsRead = nil
+	q.noteMissingUsers(doc)
+	if len(q.rec.Errors) != 0 {
+		t.Errorf("errors = %+v without the User kind read, want none", q.rec.Errors)
+	}
+}

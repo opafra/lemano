@@ -84,6 +84,7 @@ func (p *pass) observe(ctx context.Context, sess connector.Session, doc *discove
 		coverage: doc.Coverage,
 	}
 	p.addedList = p.addedPaths(doc)
+	p.noteMissingUsers(doc)
 	objs := p.limitAdded(p.prepareFiles(doc.Objects))
 	p.markAdded(objs)
 

@@ -136,6 +136,7 @@ with the error (`reason` in `-o json`) and shown by `discover`, `get`,
 | `hostKernel` | A kernel parameter of the host, outside the user namespace the pass runs in: even its root cannot read it. | no, listed only |
 | `credentials` | The file holds credentials, by its name or its content: see [Files never read](#files-never-read). The text output of `discover` and `get` counts them in one line; `-o json` and `history` name each. | no, counted |
 | `overLimit` | A file the target adds is larger than `addedFileLimit`, or past `addedFileCount`. | no, listed only |
+| `noSuchUser` | A user `userFiles` names is not on the host: nothing of theirs is read. | no, listed only |
 | `unreadable`, `contentChanged`, `invalidPath` | The read began and failed or timed out; the content changed between the two reads of a pass; the path is not a valid name. | yes |
 | `stepFailed`, `stream`, `connection` | A step failed or ran out of time; the record stream was cut or wrong; the connection failed. | yes, and never accepted |
 
@@ -165,7 +166,9 @@ lines to add, grouped by reason and folder.
 
 A pass reads no file in users' homes but their `authorized_keys`. A
 target's first pass names the ordinary users with a home whose files it
-does not read,. `userFiles` reads the files of the users it names:
+does not read, apart from the account the target logs in as. A user
+`userFiles` names that the host does not have is reported on each pass
+with the reason `noSuchUser`. `userFiles` reads the files of the users it names:
 
 ```yaml
 spec:

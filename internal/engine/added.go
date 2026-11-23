@@ -89,12 +89,12 @@ var defaultPlaces = []string{"/etc", "/usr/local/etc", "/usr/local/bin", "/usr/l
 func defaultPlace(path string) bool { return files.MatchPaths(defaultPlaces, path) }
 
 // usersNotRead names the ordinary users with a home under which the
-// target adds no path: their own files are not read. Root and system
-// accounts are left out.
+// target adds no path: their own files are not read. Root, system
+// accounts and the account the target logs in as are left out.
 func (p *pass) usersNotRead(doc *discovery.Document) []string {
 	var out []string
 	for _, o := range doc.Objects {
-		if o.Kind != "User" || o.Status["system"] != false {
+		if o.Kind != "User" || o.Status["system"] != false || o.ID == p.ct.User {
 			continue
 		}
 		home, _ := o.Status["home"].(string)
@@ -126,4 +126,24 @@ func (p *pass) addsUnder(home string) bool {
 		}
 	}
 	return false
+}
+
+// noteMissingUsers reports each user userFiles names that the host does
+// not have, once the User kind was read: nothing of theirs is read.
+func (p *pass) noteMissingUsers(doc *discovery.Document) {
+	users := p.target.Discovery.UserFiles.Users
+	if len(users) == 0 || doc.Coverage == nil || !slices.Contains(doc.Coverage.KindsRead, "User") {
+		return
+	}
+	have := map[string]bool{}
+	for _, o := range doc.Objects {
+		if o.Kind == "User" {
+			have[o.ID] = true
+		}
+	}
+	for _, u := range users {
+		if !have[u] {
+			p.addError(discovery.ContentKind, "userFiles/"+u, discovery.MessageNoSuchUser)
+		}
+	}
 }
