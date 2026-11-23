@@ -151,3 +151,26 @@ func TestFullPackageCheckAfterTheContent(t *testing.T) {
 		})
 	}
 }
+
+// One script read the whole inventory and the pass time limit stopped
+// it: the steps before the one that printed last are kept, that one and
+// those after it are not read.
+func TestInventoryOneScriptPassLimit(t *testing.T) {
+	limit := &connector.TimeoutError{Phase: connector.PhasePass, Limit: time.Minute}
+	r := &inventoryRun{err: limit}
+	r.out.WriteString("H\t1\t0.4.0\tpass-1\t2026-10-31T10:00:00Z\nF\thostname\taG9zdA==\nO\tSysctl\ta2V5\tdmFsdWU=\tMQ==\nO\tPackage\tcA==\tdg==\tMQ==\n")
+	keepReadOne(r, inventoryOptions(), connector.PrivilegeRoot)
+	if r.err != nil || !slices.Equal(r.cutKinds, []string{"Package", "File", "Cron"}) {
+		t.Fatalf("err %v, cut %v; want Package, File and Cron not read", r.err, r.cutKinds)
+	}
+	out := r.out.String()
+	if !strings.Contains(out, "O\tSysctl\t") || strings.Contains(out, "O\tPackage\t") || !strings.Contains(out, "\nZ\tH=1,E=3,F=1,O=1\t") {
+		t.Errorf("stream:\n%s", out)
+	}
+	// Facts not finished: nothing kept.
+	r = &inventoryRun{err: limit}
+	r.out.WriteString("H\t1\t0.4.0\tpass-1\t2026-10-31T10:00:00Z\nF\thostname\taG9zdA==\n")
+	if keepReadOne(r, inventoryOptions(), connector.PrivilegeRoot); r.err == nil {
+		t.Error("a cut in the facts kept the read")
+	}
+}

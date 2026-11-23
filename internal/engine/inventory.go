@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +35,8 @@ type inventoryRun struct {
 	// cut is a kind's script the pass time limit stopped: its stream is
 	// replaced by one that says so (keepRead).
 	cut bool
+	// cutKinds are the kinds a single script did not finish.
+	cutKinds []string
 }
 
 // runInventory runs the pass's inventory and returns its record stream.
@@ -64,14 +67,20 @@ func (p *pass) runInventory(ctx context.Context, sess connector.Session, o disco
 	}
 	runScripts(ctx, sess, runs, n, p.sudo(), timeout)
 	keepRead(runs)
+	if len(runs) == 1 && n == 1 && p.sudo() != connector.SudoNever {
+		// One script at a time is the sudo password's way: it runs as
+		// root.
+		keepReadOne(runs[0], o, connector.PrivilegeRoot)
+	}
 
 	streams := make([][]byte, len(runs))
 	var errs []error
 	for i, r := range runs {
 		streams[i] = r.out.Bytes()
-		if r.cut {
+		if r.cut && r.kind != "" {
 			p.cutKinds = append(p.cutKinds, r.kind)
 		}
+		p.cutKinds = append(p.cutKinds, r.cutKinds...)
 		if r.kind != "" {
 			if p.rec.StepTimes == nil {
 				p.rec.StepTimes = map[string]time.Duration{}
@@ -235,4 +244,74 @@ func streamEnds(s []byte) (header, ended string, ok bool) {
 		return "", "", false
 	}
 	return lines[0], f[2], true
+}
+
+// keepReadOne is keepRead for an inventory read by one script, whose
+// steps print their records one after the other in the script's order:
+// every step before the one that printed last finished, and that one and
+// those after it are not read. The facts must have finished.
+func keepReadOne(r *inventoryRun, o discovery.InventoryOptions, priv connector.Privilege) {
+	if r.err == nil || !passTimedOut(r.err) {
+		return
+	}
+	steps := []string{discovery.FactsKind}
+	for _, s := range o.Steps {
+		steps = append(steps, s.Kind)
+	}
+	lines := strings.Split(strings.TrimSuffix(r.out.String(), "\n"), "\n")
+	if len(lines) < 1 || !strings.HasPrefix(lines[0], "H\t") {
+		return
+	}
+	// stepOf is the step a record belongs to, or -1 for a record that
+	// names no kind.
+	stepOf := func(l string) int {
+		f := strings.SplitN(l, "\t", 3)
+		switch {
+		case f[0] == "F":
+			return 0
+		case (f[0] == "O" || f[0] == "E") && len(f) > 1:
+			if i := slices.Index(steps, f[1]); i > 0 {
+				return i
+			}
+			if f[1] == discovery.FactsKind {
+				return 0
+			}
+		}
+		return -1
+	}
+	last, first := 0, len(lines)
+	for i, l := range lines[1:] {
+		if s := stepOf(l); s > last {
+			last, first = s, i+1
+		}
+	}
+	if last == 0 {
+		return
+	}
+	var b strings.Builder
+	counts := map[byte]int{}
+	for _, l := range lines[:first] {
+		if l == "" || strings.HasPrefix(l, "Z\t") {
+			continue
+		}
+		b.WriteString(l + "\n")
+		counts[l[0]]++
+	}
+	msg := base64.StdEncoding.EncodeToString([]byte(discovery.MessagePassTimeLimit))
+	cut := steps[last:]
+	for _, k := range cut {
+		b.WriteString("E\t" + k + "\t\t" + msg + "\n")
+		counts['E']++
+	}
+	footer := "Z\tH=1"
+	for _, t := range []byte("CEFO") {
+		if counts[t] > 0 {
+			footer += "," + string(t) + "=" + strconv.Itoa(counts[t])
+		}
+	}
+	b.WriteString(footer + "\t" + time.Now().UTC().Format("2006-01-02T15:04:05Z") + "\n")
+	r.out.Reset()
+	r.out.WriteString(b.String())
+	r.err, r.res = nil, connector.Result{Privilege: priv}
+	r.cut, r.cutKinds = true, cut
 }
