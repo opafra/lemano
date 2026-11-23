@@ -110,6 +110,10 @@ type Facts struct {
 	// LoadAverage is the load average over 1, 5 and 15 minutes.
 	// Volatile.
 	LoadAverage []float64 `json:"loadAverage,omitempty"`
+	// CPULimit is the processors a cgroup's CPU quota allows, rounded up;
+	// nil when no quota is lower than the processors the host has.
+	// Volatile.
+	CPULimit *int64 `json:"cpuLimit,omitempty"`
 	// RebootRequired is nil when it cannot be known on the host.
 	RebootRequired *bool    `json:"rebootRequired,omitempty"`
 	Updates        *Updates `json:"updates,omitempty"`
@@ -199,6 +203,7 @@ type VolatileState struct {
 	BootAppID      string    `json:"bootAppId,omitempty"`
 	UptimeSeconds  *int64    `json:"uptimeSeconds,omitempty"`
 	LoadAverage    []float64 `json:"loadAverage,omitempty"`
+	CPULimit       *int64    `json:"cpuLimit,omitempty"`
 	RebootRequired *bool     `json:"rebootRequired,omitempty"`
 	Updates        *Updates  `json:"updates,omitempty"`
 }

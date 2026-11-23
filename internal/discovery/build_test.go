@@ -601,3 +601,24 @@ func TestBuildLoadAverage(t *testing.T) {
 		t.Errorf("a malformed load average = %v, errors %v", bad.Facts.LoadAverage, bad.Errors)
 	}
 }
+
+// The processors a CPU quota allows are a whole number of one or more,
+// shown with the pass and never compared.
+func TestBuildCPULimit(t *testing.T) {
+	add := func(v string) func([]fact) []fact {
+		return func(f []fact) []fact { return append(f, fact{FactCPULimit, v}) }
+	}
+	d := buildFrom(t, debianStream(t, add("2")), testInput())
+	if d.Facts.CPULimit == nil || *d.Facts.CPULimit != 2 {
+		t.Errorf("cpu limit = %v", d.Facts.CPULimit)
+	}
+	if !IsVolatile(FactCPULimit) || d.Facts.Counted().CPULimit != nil || d.Facts.Volatile().CPULimit == nil {
+		t.Error("the cpu limit is not volatile")
+	}
+	for _, v := range []string{"0", "-1", "two", "1.5"} {
+		bad := buildFrom(t, debianStream(t, add(v)), testInput())
+		if bad.Facts.CPULimit != nil || len(bad.Errors) == 0 {
+			t.Errorf("cpu limit %q = %v, errors %v", v, bad.Facts.CPULimit, bad.Errors)
+		}
+	}
+}

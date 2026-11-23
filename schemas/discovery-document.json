@@ -243,6 +243,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "cpuLimit": {
+          "description": "The processors a cgroup's CPU quota allows, rounded up, when that is fewer than the host has. Volatile. Absent when no quota is lower.",
+          "type": "integer",
+          "minimum": 1
+        },
         "loadAverage": {
           "description": "The load average over 1, 5 and 15 minutes. Volatile.",
           "type": "array",

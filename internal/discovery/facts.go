@@ -27,7 +27,10 @@ const (
 	FactUptimeSeconds     = "uptimeSeconds"
 	// FactLoadAverage is sent only when the kernel gives it: the load
 	// average over 1, 5 and 15 minutes.
-	FactLoadAverage        = "loadAverage"
+	FactLoadAverage = "loadAverage"
+	// FactCPULimit is sent only when a cgroup caps the processors below
+	// those the host has: the most whole processors its quota allows.
+	FactCPULimit           = "cpuLimit"
 	FactRebootRequired     = "rebootRequired"
 	FactUpdatesPending     = "updates.pending"
 	FactUpdatesSecurity    = "updates.security"
@@ -137,7 +140,7 @@ func CountedFacts() []string {
 // with each pass, never a reason for a generation; a changed boot
 // ID tells the engine the host rebooted.
 func VolatileFacts() []string {
-	return []string{FactBootAppID, FactUptimeSeconds, FactLoadAverage, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
+	return []string{FactBootAppID, FactUptimeSeconds, FactLoadAverage, FactCPULimit, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
 		FactFirstBoot, FactFirstBootSource, FactContainers}
 }
 
@@ -153,6 +156,7 @@ func (f Facts) Counted() Facts {
 	c.BootAppID = ""
 	c.UptimeSeconds = nil
 	c.LoadAverage = nil
+	c.CPULimit = nil
 	c.RebootRequired = nil
 	c.Updates = nil
 	c.UnfinishedTrials = nil
@@ -179,7 +183,7 @@ func (f Facts) Counted() Facts {
 // Volatile returns only the volatile facts of f.
 func (f Facts) Volatile() VolatileState {
 	return VolatileState{
-		BootAppID: f.BootAppID, UptimeSeconds: f.UptimeSeconds, LoadAverage: f.LoadAverage,
+		BootAppID: f.BootAppID, UptimeSeconds: f.UptimeSeconds, LoadAverage: f.LoadAverage, CPULimit: f.CPULimit,
 		RebootRequired: f.RebootRequired, Updates: f.Updates,
 	}
 }

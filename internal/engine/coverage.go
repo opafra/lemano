@@ -172,6 +172,9 @@ func apiVolatile(f discovery.Facts, objects map[string]map[string]any) *v1alpha1
 	if f.LoadAverage != nil {
 		v.Facts[discovery.FactLoadAverage] = f.LoadAverage
 	}
+	if f.CPULimit != nil {
+		v.Facts[discovery.FactCPULimit] = *f.CPULimit
+	}
 	if f.RebootRequired != nil {
 		v.Facts[discovery.FactRebootRequired] = *f.RebootRequired
 	}

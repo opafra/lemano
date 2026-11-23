@@ -338,8 +338,13 @@ func timeLimitText(t v1alpha1.PassTimeLimit) string {
 	if len(t.KindsNotRead) > 0 {
 		fmt.Fprintf(&b, "; not read: %s", strings.Join(t.KindsNotRead, ", "))
 	}
-	if t.CPUs != nil {
+	switch {
+	case t.CPUs != nil && t.CPULimit != nil && *t.CPULimit < *t.CPUs:
+		fmt.Fprintf(&b, "; the host allows %d of its %d processors", *t.CPULimit, *t.CPUs)
+	case t.CPUs != nil:
 		fmt.Fprintf(&b, "; the host has %d processors", *t.CPUs)
+	case t.CPULimit != nil:
+		fmt.Fprintf(&b, "; the host allows %d processors", *t.CPULimit)
 	}
 	if len(t.LoadAverage) == 3 {
 		fmt.Fprintf(&b, ", load average %.2f, %.2f, %.2f", t.LoadAverage[0], t.LoadAverage[1], t.LoadAverage[2])

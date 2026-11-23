@@ -374,7 +374,7 @@ func (b *builder) fact(name string, value []byte) {
 			return
 		}
 		f.LoadAverage = la
-	case FactUptimeSeconds, FactCPUs, FactMemoryBytes:
+	case FactUptimeSeconds, FactCPUs, FactCPULimit, FactMemoryBytes:
 		n, err := strconv.ParseInt(string(value), 10, 64)
 		if err != nil || n < 0 {
 			b.addError("fact", name, "not a whole number")
@@ -385,6 +385,12 @@ func (b *builder) fact(name string, value []byte) {
 			f.UptimeSeconds = &n
 		case FactCPUs:
 			f.CPUs = &n
+		case FactCPULimit:
+			if n < 1 {
+				b.addError("fact", name, "not a whole number of processors")
+				return
+			}
+			f.CPULimit = &n
 		default:
 			f.MemoryBytes = &n
 		}

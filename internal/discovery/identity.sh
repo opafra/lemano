@@ -48,6 +48,45 @@ app_specific() {
 	fail "$1" "cannot read $4"
 }
 
+# cpu_limit: the whole processors the lowest CPU quota allows the shell's
+# cgroup, rounded up; nothing when no quota is set. The quota of the
+# cgroup the shell is in and of each cgroup above it counts: control
+# groups v2 keep it in cpu.max ("quota period", or "max"), v1 in
+# cpu.cfs_quota_us and cpu.cfs_period_us (-1 for none).
+cpu_limit() {
+	root=${LEMANO_ROOT:-}
+	[ -r "$root/proc/self/cgroup" ] || return 0
+	while IFS=: read -r _ ctl dir; do
+		while :; do
+			if [ -z "$ctl" ]; then
+				if [ -r "$root/sys/fs/cgroup$dir/cpu.max" ]; then
+					cat "$root/sys/fs/cgroup$dir/cpu.max" 2>/dev/null || :
+				fi
+			else
+				case ",$ctl," in
+				*,cpu,*)
+					for base in "$root/sys/fs/cgroup/cpu,cpuacct" "$root/sys/fs/cgroup/cpu"; do
+						if [ -r "$base$dir/cpu.cfs_quota_us" ] && [ -r "$base$dir/cpu.cfs_period_us" ]; then
+							printf '%s %s\n' "$(cat "$base$dir/cpu.cfs_quota_us" 2>/dev/null)" "$(cat "$base$dir/cpu.cfs_period_us" 2>/dev/null)"
+							break
+						fi
+					done
+					;;
+				esac
+			fi
+			[ -n "$dir" ] || break
+			dir=${dir%/*}
+		done
+	done <"$root/proc/self/cgroup" | awk '
+		$1 ~ /^[0-9]+$/ && $2 ~ /^[0-9]+$/ && $2 > 0 {
+			n = int(($1 + $2 - 1) / $2)
+			if (n < 1) n = 1
+			if (best == "" || n < best) best = n
+		}
+		END { if (best != "") print best }
+	'
+}
+
 # os_value KEY FILE: the value of KEY in an os-release file, unquoted as a
 # shell would, without sourcing the file. The last assignment wins.
 os_value() {
@@ -366,6 +405,17 @@ fi
 
 if v=$(nproc 2>/dev/null) && [ -n "$v" ]; then
 	fact cpus "$v"
+	# nproc ignores a CPU quota, which cuts the processors a busy pass gets
+	# without hiding any: it is a separate fact, and only when lower.
+	l=$(cpu_limit) || l=
+	case $l in
+	'' | *[!0-9]*) ;;
+	*)
+		if [ "$l" -lt "$v" ]; then
+			fact cpuLimit "$l"
+		fi
+		;;
+	esac
 else
 	fail cpus "nproc failed"
 fi
