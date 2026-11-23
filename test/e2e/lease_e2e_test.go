@@ -65,6 +65,7 @@ const (
 	hostRevertLockout  = "revert-lockout"
 	hostRevertFresh    = "revert-fresh"
 	hostRevertAt       = "revert-at"
+	hostRevertImage    = "revert-image"
 	hostExportSource   = "revert-export-source"
 	hostExportFresh    = "revert-export-fresh"
 )

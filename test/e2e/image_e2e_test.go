@@ -18,7 +18,7 @@ import (
 	"github.com/opafra/lemano/internal/integrations/ansible/command"
 )
 
-// The hand changes of TestSystemImage on revert-debian.
+// The hand changes of TestSystemImage on revert-image.
 const (
 	imageDir     = "/etc/lemano-image"
 	imagePackage = "lemano-image-probe"
@@ -29,11 +29,12 @@ const (
 // built), next to the packages and files of the image, and compares the
 // host with a run's results: the package and the file are forgotten,
 // what came with the image is counted as part of it. The host is put
-// back.
+// back. It has a host of its own: a file changed there after the first
+// boot, by any other test, would no longer count as the image's.
 func TestSystemImage(t *testing.T) {
 	t.Parallel()
-	leaseExclusive(t, hostRevertDebian)
-	r := newRevertCLI(t, hostRevertDebian, "", nil)
+	leaseExclusive(t, hostRevertImage)
+	r := newRevertCLI(t, hostRevertImage, "", nil)
 	r.h.cleanup(fmt.Sprintf("dpkg -P %[1]s >/dev/null 2>&1 || true\nsed -i '/%[1]s/d' /var/log/dpkg.log\nrm -rf %[2]s /tmp/lemano-image-deb /usr/local/bin/docker", imagePackage, imageDir))
 	r.h.root(fmt.Sprintf(`set -e
 d=/tmp/lemano-image-deb
@@ -136,8 +137,8 @@ apt-mark showmanual | grep -qx %[1]s`, imagePackage, imageDir))
 	// lab's own key is written as a placeholder.
 	golden := forgottenGolden(t, report)
 	t.Logf("the forgotten section:\n%s", golden)
-	if want := readFile(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "forgotten-revert-debian.json")); golden != want {
-		t.Errorf("the forgotten section differs from testdata/forgotten-revert-debian.json")
+	if want := readFile(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "forgotten-revert-image.json")); golden != want {
+		t.Errorf("the forgotten section differs from testdata/forgotten-revert-image.json")
 	}
 }
 

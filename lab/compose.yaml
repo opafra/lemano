@@ -142,6 +142,8 @@ services:
   #   revert-fresh         a clean host an exported Ansible project is applied to
   #                        (RHEL family: its image has the Python Ansible needs)
   #   revert-at            Debian with at and atd (a trial undone by an at job)
+  #   revert-image         Debian that only the system-image test writes on:
+  #                        it needs files untouched since the first boot
   revert-debian:
     <<: *lab-host
     hostname: revert-debian
@@ -184,6 +186,11 @@ services:
     <<: *lab-host
     hostname: revert-fresh
     image: lemano-lab/rocky-9:dev
+
+  revert-image:
+    <<: *lab-host
+    hostname: revert-image
+    image: lemano-lab/debian-12:dev
 
   # Debian with at and atd installed, for the trial that a host undoes with
   # an at job when systemd-run is not there.

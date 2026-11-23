@@ -186,18 +186,18 @@ var Shards = []Shard{
 			"TestRevertCLIUserFolder",
 			"TestRevertDebian",
 			"TestRevertTerminal",
-			"TestSystemImage",
 		},
 	},
 	{
 		Name:  "revert-lockout",
-		Hosts: []string{"revert-lockout", "revert-at"},
+		Hosts: []string{"revert-lockout", "revert-at", "revert-image"},
 		Tests: []string{
 			"TestRevertCLILockout",
 			"TestRevertCLISSHUnitDropIn",
 			"TestRevertCLITrialAt",
 			"TestRevertTrialLockout",
 			"TestSummaryTimer",
+			"TestSystemImage",
 		},
 	},
 	{

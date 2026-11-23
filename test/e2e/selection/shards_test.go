@@ -217,7 +217,7 @@ func TestShardCommandsNeedNoGit(t *testing.T) {
 	if err := run([]string{"-shard", "revert-lockout", "-o", "hosts"}, &out, strings.NewReader("")); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.TrimSpace(out.String()); got != "revert-lockout revert-at" {
+	if got := strings.TrimSpace(out.String()); got != "revert-lockout revert-at revert-image" {
 		t.Errorf("hosts of revert-lockout: %q", got)
 	}
 	if err := run([]string{"-shard", "no-such-shard"}, &out, strings.NewReader("")); err == nil {
