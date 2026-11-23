@@ -169,6 +169,9 @@ func apiVolatile(f discovery.Facts, objects map[string]map[string]any) *v1alpha1
 	if f.UptimeSeconds != nil {
 		v.Facts[discovery.FactUptimeSeconds] = *f.UptimeSeconds
 	}
+	if f.LoadAverage != nil {
+		v.Facts[discovery.FactLoadAverage] = f.LoadAverage
+	}
 	if f.RebootRequired != nil {
 		v.Facts[discovery.FactRebootRequired] = *f.RebootRequired
 	}

@@ -107,6 +107,9 @@ type Facts struct {
 	Kernel        *Kernel `json:"kernel,omitempty"`
 	BootAppID     string  `json:"bootAppId,omitempty"`
 	UptimeSeconds *int64  `json:"uptimeSeconds,omitempty"`
+	// LoadAverage is the load average over 1, 5 and 15 minutes.
+	// Volatile.
+	LoadAverage []float64 `json:"loadAverage,omitempty"`
 	// RebootRequired is nil when it cannot be known on the host.
 	RebootRequired *bool    `json:"rebootRequired,omitempty"`
 	Updates        *Updates `json:"updates,omitempty"`
@@ -193,10 +196,11 @@ type SSH struct {
 // VolatileState holds the volatile facts of a pass: shown with the pass,
 // never stored in a generation.
 type VolatileState struct {
-	BootAppID      string   `json:"bootAppId,omitempty"`
-	UptimeSeconds  *int64   `json:"uptimeSeconds,omitempty"`
-	RebootRequired *bool    `json:"rebootRequired,omitempty"`
-	Updates        *Updates `json:"updates,omitempty"`
+	BootAppID      string    `json:"bootAppId,omitempty"`
+	UptimeSeconds  *int64    `json:"uptimeSeconds,omitempty"`
+	LoadAverage    []float64 `json:"loadAverage,omitempty"`
+	RebootRequired *bool     `json:"rebootRequired,omitempty"`
+	Updates        *Updates  `json:"updates,omitempty"`
 }
 
 // OS holds the operating system's identification from os-release.

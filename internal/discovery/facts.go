@@ -11,20 +11,23 @@ import (
 
 // Fact names, as the facts step sends them and as paths into Facts.
 const (
-	FactMachineAppID       = "machineAppId"
-	FactHostKeySHA256      = "hostKeySha256"
-	FactHostname           = "hostname"
-	FactOSID               = "os.id"
-	FactOSVersionID        = "os.versionId"
-	FactOSIDLike           = "os.idLike"
-	FactOSPrettyName       = "os.prettyName"
-	FactOSVersionCodename  = "os.versionCodename"
-	FactFamily             = "family"
-	FactArch               = "arch"
-	FactKernelRunning      = "kernel.running"
-	FactKernelInstalled    = "kernel.installed"
-	FactBootAppID          = "bootAppId"
-	FactUptimeSeconds      = "uptimeSeconds"
+	FactMachineAppID      = "machineAppId"
+	FactHostKeySHA256     = "hostKeySha256"
+	FactHostname          = "hostname"
+	FactOSID              = "os.id"
+	FactOSVersionID       = "os.versionId"
+	FactOSIDLike          = "os.idLike"
+	FactOSPrettyName      = "os.prettyName"
+	FactOSVersionCodename = "os.versionCodename"
+	FactFamily            = "family"
+	FactArch              = "arch"
+	FactKernelRunning     = "kernel.running"
+	FactKernelInstalled   = "kernel.installed"
+	FactBootAppID         = "bootAppId"
+	FactUptimeSeconds     = "uptimeSeconds"
+	// FactLoadAverage is sent only when the kernel gives it: the load
+	// average over 1, 5 and 15 minutes.
+	FactLoadAverage        = "loadAverage"
 	FactRebootRequired     = "rebootRequired"
 	FactUpdatesPending     = "updates.pending"
 	FactUpdatesSecurity    = "updates.security"
@@ -134,7 +137,7 @@ func CountedFacts() []string {
 // with each pass, never a reason for a generation; a changed boot
 // ID tells the engine the host rebooted.
 func VolatileFacts() []string {
-	return []string{FactBootAppID, FactUptimeSeconds, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
+	return []string{FactBootAppID, FactUptimeSeconds, FactLoadAverage, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
 		FactFirstBoot, FactFirstBootSource, FactContainers}
 }
 
@@ -149,6 +152,7 @@ func (f Facts) Counted() Facts {
 	c := f
 	c.BootAppID = ""
 	c.UptimeSeconds = nil
+	c.LoadAverage = nil
 	c.RebootRequired = nil
 	c.Updates = nil
 	c.UnfinishedTrials = nil
@@ -175,7 +179,7 @@ func (f Facts) Counted() Facts {
 // Volatile returns only the volatile facts of f.
 func (f Facts) Volatile() VolatileState {
 	return VolatileState{
-		BootAppID: f.BootAppID, UptimeSeconds: f.UptimeSeconds,
+		BootAppID: f.BootAppID, UptimeSeconds: f.UptimeSeconds, LoadAverage: f.LoadAverage,
 		RebootRequired: f.RebootRequired, Updates: f.Updates,
 	}
 }

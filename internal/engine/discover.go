@@ -606,6 +606,7 @@ func (p *pass) run(ctx context.Context, conn connector.Connector, log *slog.Logg
 			FilesRead:    obs.content.Files,
 			FilesNotRead: p.contentNotRead,
 			CPUs:         doc.Facts.CPUs,
+			LoadAverage:  doc.Facts.LoadAverage,
 		}
 		log.Warn("the pass time limit ran out: what was read is kept", "limit", timeouts.Pass,
 			"kinds_not_read", len(p.cutKinds), "files_not_read", p.contentNotRead)

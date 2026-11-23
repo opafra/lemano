@@ -149,13 +149,15 @@ type PassTimeLimit struct {
 	// FilesNotRead those it had still to fetch.
 	FilesRead    int `json:"filesRead"`
 	FilesNotRead int `json:"filesNotRead"`
-	// CPUs is the host's processor count, when the facts gave it.
-	CPUs *int64 `json:"cpus,omitempty"`
+	// CPUs is the host's processor count and LoadAverage its load
+	// average over 1, 5 and 15 minutes, when the facts gave them.
+	CPUs        *int64    `json:"cpus,omitempty"`
+	LoadAverage []float64 `json:"loadAverage,omitempty"`
 }
 
 // Volatile holds the values a pass shows but never stores.
 type Volatile struct {
-	// Facts holds the volatile facts: bootAppId, uptimeSeconds,
+	// Facts holds the volatile facts: bootAppId, uptimeSeconds, loadAverage,
 	// rebootRequired, updates.
 	Facts map[string]any `json:"facts,omitempty"`
 	// Objects maps an object's identity ("Kind/identity") to its volatile

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -358,6 +359,21 @@ func (b *builder) fact(name string, value []byte) {
 			return
 		}
 		b.os[name] = string(value)
+	case FactLoadAverage:
+		var la []float64
+		for _, w := range strings.Fields(string(value)) {
+			v, err := strconv.ParseFloat(w, 64)
+			if err != nil || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
+				la = nil
+				break
+			}
+			la = append(la, v)
+		}
+		if len(la) != 3 {
+			b.addError("fact", name, "not three load averages")
+			return
+		}
+		f.LoadAverage = la
 	case FactUptimeSeconds, FactCPUs, FactMemoryBytes:
 		n, err := strconv.ParseInt(string(value), 10, 64)
 		if err != nil || n < 0 {

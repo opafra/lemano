@@ -341,6 +341,9 @@ func timeLimitText(t v1alpha1.PassTimeLimit) string {
 	if t.CPUs != nil {
 		fmt.Fprintf(&b, "; the host has %d processors", *t.CPUs)
 	}
+	if len(t.LoadAverage) == 3 {
+		fmt.Fprintf(&b, ", load average %.2f, %.2f, %.2f", t.LoadAverage[0], t.LoadAverage[1], t.LoadAverage[2])
+	}
 	fmt.Fprintf(&b, ". The next pass reads the rest; to read it all in one pass, raise %s in the target file", t.Setting)
 	return b.String()
 }

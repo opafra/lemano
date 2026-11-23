@@ -207,6 +207,18 @@ case $up in
 *) fact uptimeSeconds "$up" ;;
 esac
 
+# The load average over 1, 5 and 15 minutes, when the kernel gives it.
+la1=
+la5=
+la15=
+if [ -r /proc/loadavg ]; then
+	read -r la1 la5 la15 _ </proc/loadavg || :
+fi
+case "$la1 $la5 $la15" in
+*[!0-9.\ ]* | '  ' | *' ' | ' '*) ;;
+*) fact loadAverage "$la1 $la5 $la15" ;;
+esac
+
 # Whether a reboot is pending. Debian's marker file says yes when it is
 # there; its absence says nothing, because the file only exists where
 # update-notifier-common is installed. The running kernel against the

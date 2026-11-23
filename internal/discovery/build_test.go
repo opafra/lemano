@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -579,5 +580,24 @@ func TestBuildStopsWhenContextEnds(t *testing.T) {
 	cancel2()
 	if _, err := Build(canceled, bytes.NewReader(debianStream(t, nil)), testInput()); !errors.Is(err, context.Canceled) {
 		t.Errorf("before the header: got %v, want context.Canceled", err)
+	}
+}
+
+// The load average is read as three numbers, shown with the pass and
+// never compared.
+func TestBuildLoadAverage(t *testing.T) {
+	add := func(v string) func([]fact) []fact {
+		return func(f []fact) []fact { return append(f, fact{FactLoadAverage, v}) }
+	}
+	d := buildFrom(t, debianStream(t, add("8.12 6.50 4.00")), testInput())
+	if !slices.Equal(d.Facts.LoadAverage, []float64{8.12, 6.5, 4}) {
+		t.Errorf("load average = %v", d.Facts.LoadAverage)
+	}
+	if !IsVolatile(FactLoadAverage) || d.Facts.Counted().LoadAverage != nil || d.Facts.Volatile().LoadAverage == nil {
+		t.Error("the load average is not volatile")
+	}
+	bad := buildFrom(t, debianStream(t, add("8.12 x 4")), testInput())
+	if bad.Facts.LoadAverage != nil || len(bad.Errors) == 0 {
+		t.Errorf("a malformed load average = %v, errors %v", bad.Facts.LoadAverage, bad.Errors)
 	}
 }
