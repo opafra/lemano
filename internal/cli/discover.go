@@ -48,7 +48,9 @@ Every reason a pass did not read something is named: unsafeFolder (the file
 is in a folder that users other than the reader can change), permissionDenied,
 notRegular (a link or a special file), vanished (listed, then gone when
 read), hostKernel (a kernel parameter of the host), unreadable,
-contentChanged, and the failures of a step, the stream or the connection.
+contentChanged, passTimeLimit (the pass ran out of spec.timeouts.pass
+before reading it), and the failures of a step, the stream or the
+connection.
 Each makes the pass partial (exit code 7), except vanished and hostKernel,
 which are only listed. For a reason about one path,
 spec.discovery.acceptNotRead in the target file accepts the paths you name:
@@ -265,9 +267,15 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detai
 			partial = append(partial, r)
 			if !json {
 				for _, e := range r.Errors {
+					if r.TimeLimit != nil && e.Reason == v1alpha1.ReasonPassTimeLimit {
+						continue
+					}
 					if !e.Expected && !e.Accepted {
 						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s (%s)\n", r.Target, e.Kind, e.Scope, e.Message, e.Reason)
 					}
+				}
+				if r.TimeLimit != nil {
+					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s\n", r.Target, timeLimitText(*r.TimeLimit))
 				}
 				printAcceptHint(cmd.ErrOrStderr(), r)
 			}
@@ -316,4 +324,23 @@ func withTarget(e *v1alpha1.Error, target string) *v1alpha1.Error {
 		c.Target = target
 	}
 	return &c
+}
+
+// timeLimitText says what a pass the time limit stopped read, what it
+// left, and the setting that gives it more time.
+func timeLimitText(t v1alpha1.PassTimeLimit) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "the pass time limit (%s) ran out; what was read is kept: %d of %d kinds",
+		t.Limit, t.KindsRead, t.KindsRead+len(t.KindsNotRead))
+	if t.FilesRead+t.FilesNotRead > 0 {
+		fmt.Fprintf(&b, ", the content of %d of %d files", t.FilesRead, t.FilesRead+t.FilesNotRead)
+	}
+	if len(t.KindsNotRead) > 0 {
+		fmt.Fprintf(&b, "; not read: %s", strings.Join(t.KindsNotRead, ", "))
+	}
+	if t.CPUs != nil {
+		fmt.Fprintf(&b, "; the host has %d processors", *t.CPUs)
+	}
+	fmt.Fprintf(&b, ". The next pass reads the rest; to read it all in one pass, raise %s in the target file", t.Setting)
+	return b.String()
 }

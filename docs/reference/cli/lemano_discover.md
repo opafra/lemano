@@ -32,7 +32,9 @@ Every reason a pass did not read something is named: unsafeFolder (the file
 is in a folder that users other than the reader can change), permissionDenied,
 notRegular (a link or a special file), vanished (listed, then gone when
 read), hostKernel (a kernel parameter of the host), unreadable,
-contentChanged, and the failures of a step, the stream or the connection.
+contentChanged, passTimeLimit (the pass ran out of spec.timeouts.pass
+before reading it), and the failures of a step, the stream or the
+connection.
 Each makes the pass partial (exit code 7), except vanished and hostKernel,
 which are only listed. For a reason about one path,
 spec.discovery.acceptNotRead in the target file accepts the paths you name:
