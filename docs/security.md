@@ -231,6 +231,14 @@ then says `not shown: it looks like it holds secrets: <rule>`; `export`
 and `codify` write the content as an undefined variable with a hint, or
 encrypted with Ansible Vault under `--with-secrets`.
 
+The command of a cron entry and the commands of a sudo rule follow the same
+rule in `state pull`: Lemano keeps their text in the store, encrypted under
+the store's keys, and writes it when the file that holds it is readable by
+every user and the text does not look like it holds a secret. A user's
+crontab and a sudoers file are normally not readable by every user, so
+their commands are left out, with the reason. The same holds for the
+options of a mount in `/etc/fstab`.
+
 The rules by name:
 
 | Rule | Files |

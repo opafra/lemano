@@ -42,6 +42,15 @@ enough to read. Everything is still recorded and compared: a change in any
 object shows in `lemano diff`, and `--all` lists every object with every
 field, as the store holds it. `state show` shows any object in full.
 
+**The order of the kinds** is one fixed list, so that what a reader looks at
+first comes first: Package, Service, User, Group, SshAuthorizedKey,
+SudoRule, FirewallRule, File, Cron, Mount, Swap, Checkout, Sysctl, then
+ContainerMount, and any other kind after these, by name. It is the order of
+`state list` (the objects and the summary), of `state pull --all` and of
+the groups of a declaration; within a kind, objects are sorted by identity.
+It is a reading order only: applying a declaration will follow an order of
+its own, computed from what depends on what.
+
 An object is listed when:
 
 - it differs from the target's baseline (changed or added), or it has a
@@ -145,45 +154,96 @@ metadata:
   annotations:
     lemano.dev/generated-from: web-01, generation 5 (2026-11-24T09:15:00Z), baseline generation 4
 spec:
-  targets: {names: [web-01]}
+  targets:
+    names: [web-01]
   resources:
-    - kind: Package
-      name: nginx
-      spec: {version: 1.22.1-9, hold: true}
-    # changed in generation 5 by alice (sudo)
+    - kind: Service
+      defaults:
+        state: running
+      names: [systemd-journald, systemd-logind]
+      items:
+        - name: cron
+          spec:
+            enabled: true
     - kind: File
-      name: /etc/nginx/nginx.conf
-      spec:
-        content: |
-          user www-data;
+      defaults:
         owner: root
         group: root
         mode: "0644"
+      items:
+        # changed in generation 5 by alice (sudo)
+        - name: /etc/nginx/nginx.conf
+          spec:
+            content: |
+              user www-data;
+        - name: /etc/cron.d/backup
+          spec:
+            content: |
+              0 3 * * * root /usr/local/bin/backup --all
 ```
 
-The resources are the objects a [state lists](#what-a-state-lists), in the
-same order. A resource has its `kind`, its `name` (the object's identity,
-which a path keeps with its leading slash) and its `spec`: the fields its
-kind declares (the `spec` of the kind's `schema.json`) that the generation
-shows and that differ from the kind's default. What is only observed (a
-hash, a time, a counter, the order of units) is not part of it.
+The resources are the objects a [state lists](#what-a-state-lists), grouped
+by kind, in the kind order of the list. A resource has its `name` (the
+object's identity, which a path keeps with its leading slash) and its
+`spec`: the fields its kind declares (the `spec` of the kind's
+`schema.json`) that the generation shows and that differ from the kind's
+default. What is only observed (a hash, a time, a counter, the order of
+units) is not part of it.
 
-- **Changes.** A resource that differs from the baseline has a comment
+- **Groups.** `spec.resources` has one group for each kind: its `kind`,
+  `defaults`, `names` and `items`. A value is a default of a field when
+  more than half of the group's resources that are not absent set the
+  field to it, and at least two do. The values a file holds (`content`,
+  `source`) are never defaults, and neither is a kind's own default value,
+  which is never written. A resource whose fields all equal the defaults,
+  and that has no comment, is only named in `names`, sorted. Any other is
+  an item: its `name`, and a `spec` with the fields that differ from the
+  defaults. An item's value overrides the default, and a field the
+  resource lacks is written as `null`, which removes the inherited value
+  (as in a JSON merge patch). A resource that is absent (`ensure: absent`)
+  takes no defaults and counts towards none: it is an item with its own
+  spec. Applying the defaults, then each item's spec, gives back every
+  resource's own declaration, field for field.
+- **Style.** Every mapping is in block style. Only `names` is in flow
+  style, on one line when it fits in 80 columns and one name to a line
+  when it does not.
+
+- **Changes.** An item that differs from the baseline has a comment
   above it that says in which generation it changed or was added and by
   whom, as recorded: a run of an outside tool, a package operation, a
   person on the host, or Lemano's own revert. A change without a record
-  says that it is not attributed. A target without a baseline has none.
+  says that it is not attributed. A target without a baseline has none. A
+  resource with a comment is always an item, never only a name.
 - **What was counted.** The objects that are only counted, with the rule
   of each kind, are comments at the head of the document, so that the data
-  stays a declaration.
+  stays a declaration. The firewall rules and chains a container engine
+  creates for its own networks are counted too, with the rule "declared by
+  the container engine, not on the host", and a state still lists them.
+  Only Docker's tables and chains, the names its documentation gives, are
+  known so far; the rules of other engines are declared like any other.
 - **Sensitive values** are never written. The field is left out and a
-  comment on the resource says which: the command of a cron entry, the
-  commands of a sudo rule, a password option of a mount.
+  comment on the item says which: a password option of a mount, the
+  forced command of an authorized key.
+- **Commands** follow the rule of a file's content. The text of a cron
+  entry's command or of a sudo rule's commands is kept in the store,
+  encrypted, and written when the file that holds it is readable by every
+  user and the text does not look like it holds a secret (see [Secrets by
+  pattern](../../security.md#secrets-by-pattern)). Otherwise the command
+  is left out and the comment says why: the file is not readable by every
+  user (user crontabs and most sudoers files are not), the file is not
+  recorded, the text looks like a secret (the rule is named, never the
+  text), or the text was not kept because the generation was read before
+  texts were kept (reading the server again keeps it). The options of a
+  mount in `/etc/fstab` follow the same rule.
 - **What a spec cannot say** is a comment too: the key of an authorized
-  key (only its fingerprint is recorded), a sudoers file with more than
-  one rule, a cron entry of `/etc/crontab`, a default policy of a firewall.
-- **Layout.** A spec that fits the line is written in flow style on
-  one line, and in block style when it does not.
+  key (only its fingerprint is recorded), a cron entry of `/etc/crontab`.
+- **Nothing declarable.** An object whose kind's shape cannot express it at
+  all is not written as an item with an empty spec. It is counted at the
+  head, with its reason: the default policies of firewall chains,
+  directions and zones, which a rule does not declare, and a sudoers file
+  with more than one rule, aliases, `Defaults` lines or includes, which one
+  rule does not declare. A resource that is counted does not take part in
+  the group's defaults.
 - **The version.** The document carries no `formatVersion`: its
   `apiVersion` is its version, as in every file the engine reads.
 
@@ -225,10 +285,10 @@ host, and the head counts it.
 | Group | `gid`, `system`, `members` |
 | Sysctl | `value` (the live one), `persist: false` when no file sets it |
 | SshAuthorizedKey | `user`, `options` without the forced command |
-| SudoRule | `users` or `group`, `hosts`, `runAs`, `nopasswd`, for a file with one rule; no commands |
-| Cron | `user`, the schedule fields or `special`, `env`, `location`; no command |
-| FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy |
-| Mount | `device`, `fstype`, `options` without a password, `dump`, `pass`, `ensure: unmounted` |
+| SudoRule | `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands` (when the file is readable by every user), for a file with one rule |
+| Cron | `user`, the schedule fields or `special`, `command` (when its file is readable by every user), `env`, `location` |
+| FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy or a rule of a container engine |
+| Mount | `device`, `fstype`, `options` without a password (for a mount of `/etc/fstab`, when the file is readable by every user), `dump`, `pass`, `ensure: unmounted` |
 | Swap | `options`, `sizeBytes` of a swap file, `ensure: present` for a swap that is not in use |
 
 ### --all
@@ -246,7 +306,7 @@ content of files is never part of it.
 | `target` | The target's name. |
 | `generation` | The generation the state belongs to. |
 | `facts` | The facts the generation records: host name, operating system, kernel, architecture and the like. |
-| `items` | The objects, sorted by kind and identity. |
+| `items` | The objects, in the [order of the kinds](#what-a-state-lists), then by identity. |
 
 Each item has:
 

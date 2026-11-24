@@ -27,17 +27,22 @@ func (a *app) statePullCommand() *cobra.Command {
 		Short: "Write the declaration of a server from what was read on it",
 		Long: `Write the declaration of a target: the document someone would have
 written to define the server, from one generation of what was read on it
-(the latest, or the one -g names). It is a Spec, with a resource for each
-object that defines the server (the same ones lemano state list lists),
-each with the fields its kind declares that differ from the kind's
-defaults. What is only observed (hashes, times, counters) is not part of
-it. docs/reference/lemano/state.md describes it.
+(the latest, or the one -g names). It is a Spec, with a group for each
+kind: the resources of the kind that define the server (the same ones
+lemano state list lists), each with the fields its kind declares that
+differ from the kind's defaults. What most resources of a kind share is
+written once as the group's defaults, resources that equal the defaults
+are only named, and the others are items with what differs. What is only
+observed (hashes, times, counters) is not part of it.
+docs/reference/lemano/state.md describes it.
 
-A resource that differs from the baseline has a comment above it that
-says in which generation it changed and by whom, as recorded. The
-objects that are counted and not listed are summed up, with the rule, in
+An item that differs from the baseline has a comment above it that says
+in which generation it changed and by whom, as recorded. The objects
+that are counted and not listed are summed up, with the rule, in
 comments at the head of the document. A value that is sensitive is never
-written: the field is left out and a comment says so. Nothing reads the
+written: the field is left out and a comment says so. A command of a
+cron entry or a sudo rule is written when the file that holds it is
+readable by every user and it looks like no secret. Nothing reads the
 document back yet; it does not change a server.
 
 The content of a small text file that holds no secret is part of the
