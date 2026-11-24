@@ -94,7 +94,10 @@ Package   nginx      Held         -
 
 `state list` lists the objects of one generation, the latest unless
 `--generation` names another, with the conditions and notes their kind
-declares (`Held`, a package pinned against upgrades). `--kind` keeps one
+declares (`Held`, a package pinned against upgrades). It lists what defines
+the server (the packages installed by hand, the files no package owns, the
+kernel parameters a file sets) and counts the rest below the table, each
+kind with its rule; `--all` lists every object. `--kind` keeps one
 kind, and `--flagged` keeps the objects that have a condition or a note,
 which is a short list of what deserves a look. `lemano state list -A`
 lists the objects of the latest generation of every target, with a TARGET
@@ -155,7 +158,7 @@ changed against what was accepted. Moving the baseline as a whole, with
 
 `-o json` (or `-o yaml`) on `target show`, `state list`, `history` and
 `diff` gives the same information as data, and `lemano state pull NAME`
-exports the whole state of a server; see [running Lemano from scripts](scripting.md).
+exports the state of a server (`--all` for every object); see [running Lemano from scripts](scripting.md).
 
 ## Next
 

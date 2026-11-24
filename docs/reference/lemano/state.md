@@ -6,10 +6,10 @@ commands read it from the store. They connect to no server and write
 nothing on one.
 
 ```text
-lemano state list NAME [--kind K] [--flagged] [-g N] [-o json|yaml]
-lemano state list -A [-l SELECTOR] [--kind K] [--flagged] [-o json|yaml]
+lemano state list NAME [--kind K] [--flagged] [--all] [-g N] [-o json|yaml]
+lemano state list -A [-l SELECTOR] [--kind K] [--flagged] [--all] [-o json|yaml]
 lemano state show NAME ADDRESS [-g N] [-o json|yaml]
-lemano state pull NAME [-g N] [-o json|yaml] [--out FILE]
+lemano state pull NAME [--all] [-g N] [-o json|yaml] [--out FILE]
 ```
 
 The flags and examples of each command are also on its
@@ -29,8 +29,61 @@ Sysctl/vm.swappiness
 ```
 
 `state list` prints the objects of a generation with their kinds and
-identities. An address the generation does not have is a usage error
+identities (see [What a state lists](#what-a-state-lists)). An address the generation does not have is a usage error
 (exit 2) that names `state list`.
+
+## What a state lists
+
+A server holds thousands of objects, and most of them are the system's
+own: 900 kernel parameters at their defaults, packages pulled in as
+dependencies, files that match their package. `state list` and `state pull`
+list what defines the server and count the rest, so that the list is short
+enough to read. Everything is still recorded and compared: a change in any
+object shows in `lemano diff`, and `--all` lists every object with every
+field, as the store holds it. `state show` shows any object in full.
+
+An object is listed when:
+
+- it differs from the target's baseline (changed or added), or it has a
+  condition, whatever its kind: drift and what needs attention are never
+  counted away;
+- its kind always lists its objects: Cron, Mount, Swap, ContainerMount,
+  SudoRule, FirewallRule, SshAuthorizedKey and Checkout;
+- or the rule of its kind says so:
+
+| Kind | Listed | Counted |
+|---|---|---|
+| Sysctl | a parameter a file under `/etc`, `/run` or `/usr/local/lib` sets; one whose live value is not the value the files set; one no file sets whose live value changed since the first generation | the others: set only by the system's own files (`/usr/lib`, `/lib`) at the value in force, or set by nothing and unchanged |
+| Package | installed by hand and not with the system; held; not in the installed state | installed with the system, or only as dependencies |
+| File | differs from its package, or belongs to no package; one the target adds; a package file whose check was not made | package files that match, directories, and links and files that package and system tools generate (see below) |
+| Service | enabled, running or failed; defined or changed by a file under `/etc` | static, disabled or idle units the vendor defines |
+| User | an ordinary account; a system account with a login shell or a password | system accounts with no login shell and no password |
+| Group | an ordinary group; a system group that has members | system groups without members |
+
+A parameter changed by hand before the first generation looks like a
+default and is counted: the first generation is the starting point.
+"Ordinary" is the range of IDs 1000 to 60000 for a group, as the group
+object does not record the range of its server; a user carries its own
+`system` flag. A directory is counted because what it holds carries its
+definition; a changed or added directory is listed.
+
+That a file belongs to no package does not prove it was made by hand. The
+places where package scripts, `update-alternatives`, `systemctl enable`,
+the account tools and the certificate tools write are a shipped list
+(`internal/files/generated.go`, version 1): links in `/etc/alternatives`,
+the `*.wants`, `*.requires` and `*.upholds` folders of systemd, the `rc?.d`
+folders and `/etc/ssl/certs`; the certificate bundle and the extracted
+trust store; the `passwd-`, `shadow-`, `group-`, `gshadow-`, `subuid-` and
+`subgid-` copies; the SSH host keys; and `/etc/.updated`. A regular file
+put in a place that holds links is listed.
+
+Below the table of `state list`, and in the `summary` of `state pull` and
+of `-o`, each kind says how many of its objects are listed and how many are
+only counted, with the rule in words. An object of the baseline that the
+generation no longer has cannot be listed: its number is given too
+(`missingFromBaseline`; `lemano diff NAME --baseline` names them).
+`--flagged` narrows the list to objects that are always listed, so it has no
+summary, and neither has `--all`.
 
 ## state show
 
@@ -68,9 +121,10 @@ status; sensitive fields hold keyed hashes.
 
 ## state pull
 
-`state pull` exports the whole state of one generation: the facts it
-records and every object with its stored status. It is YAML by default,
-meant to be read, kept and compared; `-o json` gives JSON. `--out FILE`
+`state pull` exports the state of one generation: the facts it records and
+the objects that define the server with their stored status, or with
+`--all` every object. It is YAML by default, meant to be read, kept and
+compared; `-o json` gives JSON, with the same content. `--out FILE`
 writes the document to FILE, replacing it atomically, readable by its
 owner alone, and prints nothing else.
 
@@ -82,8 +136,21 @@ The document is a `StateList`:
 | `apiVersion`, `kind` | `lemano.dev/v1alpha1` and `StateList`. |
 | `target` | The target's name. |
 | `generation` | The generation the state belongs to. |
-| `facts` | The facts the generation records: host name, operating system, kernel, architecture and the like. |
+| `summary` | What the list leaves out; absent with `--all`. |
+| `facts` | The facts the generation records: host name, operating system, kernel, architecture and the like. The full effective sshd settings are left out without `--all`. |
 | `items` | The objects, sorted by kind and identity. |
+
+The `summary` has one entry for each kind: `listed`, `counted` and, when
+some are counted, the `rule`. It also names `missingFromBaseline` and the
+command that gives every object (`all`).
+
+Without `--all`, the status of an object leaves out what only serves the
+store's comparisons: for a file the keyed hash of its content and the
+reference to the stored copy; for a service the order lists `after` and
+`before`; empty lists and flags that are false (a file's `packageModified`
+and the password flags of a user stay, for there `false` means that the
+check was made). A sensitive field reads `(sensitive value)`, as in
+`state show`, in place of its keyed hash.
 
 Each item has:
 
@@ -94,5 +161,5 @@ Each item has:
 | `conditions`, `notes` | What the kind declares about the object, computed when the state is exported. |
 
 The same rules apply as to every output of the store: a field a kind
-keeps sealed holds a keyed hash, never its value; the content of files
-is not part of the document.
+keeps sealed holds a keyed hash (a marker without `--all`), never its
+value; the content of files is not part of the document.

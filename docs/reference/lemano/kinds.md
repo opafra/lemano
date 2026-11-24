@@ -479,7 +479,9 @@ value and the value the configuration files set at boot.
 `lemano state list NAME` lists the objects of a target's latest generation
 (or of the one `--generation` names) with their conditions and notes;
 `--kind` keeps one kind and `--flagged` the objects that have a condition
-or a note. `lemano target show NAME` counts, below its table, the objects
+or a note. Without `--all`, the list holds the objects that define the
+server and counts the others, kind by kind, below the table; the rules are
+in the [state reference](state.md#what-a-state-lists). `lemano target show NAME` counts, below its table, the objects
 that have each condition. A condition shown with a question mark (`Name?`)
 could not be evaluated on that status, and the reason follows the table.
 The expressions are written in each kind's `kind.yaml`; see the
