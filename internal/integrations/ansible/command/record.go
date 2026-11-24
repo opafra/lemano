@@ -176,10 +176,13 @@ type RecordHostResult struct {
 	// packages, services, sysctl settings, users and groups can be named
 	// by a task, and a task's side effects are never named. NotAttributed
 	// is set instead when the changes could not be attributed to the run
-	// at all, because no pass was taken just before it.
-	Changes       int  `json:"changes,omitempty"`
-	Unmatched     int  `json:"unmatched,omitempty"`
-	NotAttributed bool `json:"notAttributed,omitempty"`
+	// at all, because no complete pass was taken just before it.
+	// NotAttributedKinds names the kinds whose changes were left out of
+	// the run's because the pass before it did not read them whole.
+	Changes            int      `json:"changes,omitempty"`
+	Unmatched          int      `json:"unmatched,omitempty"`
+	NotAttributed      bool     `json:"notAttributed,omitempty"`
+	NotAttributedKinds []string `json:"notAttributedKinds,omitempty"`
 	// Baseline is set when the baseline moved to the generation read
 	// after the run.
 	Baseline bool `json:"baseline,omitempty"`
@@ -532,6 +535,7 @@ func hostResult(host string, r v1alpha1.DiscoverResult) RecordHostResult {
 		} else {
 			out.NotAttributed = true
 		}
+		out.NotAttributedKinds = r.RunNotAttributedKinds
 	}
 	out.NothingChanged = r.Result == v1alpha1.PassUnchanged
 	out.FullCheckNeeded = out.Recorded && r.PackageCheck != nil && r.PackageCheck.LastFull == nil

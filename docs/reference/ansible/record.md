@@ -141,7 +141,10 @@ Modules are matched by their short name in `ansible.builtin`,
 `ansible.legacy`, `ansible.posix` and `community.general`; the path
 arguments of any module count. When the pass before the run failed or was
 not taken, the changes are attributed as any others: the period then
-holds more than the run.
+holds more than the run. When that pass read the host but not every kind
+whole, only the changes in the kinds it did not read whole are attributed
+as any others; the end line names those kinds, and a gap in a kind the
+run did not change does not matter.
 
 With `baseline`, the baseline of each host moves to what the pass after
 the run read when the host ran at least one task that was not skipped,
@@ -171,7 +174,8 @@ no task failed on it, Ansible reached it, and the pass read it whole.
 | `generation`, `added`, `removed`, `changed` | The generation the pass wrote and how many objects it added, removed and changed. |
 | `changes` | `added`, `removed` and `changed` together. |
 | `unmatched` | After a run: how many of the changes are attributed to the run but not named by any changed task. Only files, packages, services, sysctl settings, users and groups can be named by a task, and a task's side effects are not named by it, so this is a count to look at, not a fault. |
-| `notAttributed` | Set instead of `unmatched` when the changes could not be attributed to the run, because no pass was taken just before it. |
+| `notAttributed` | Set instead of `unmatched` when the changes could not be attributed to the run, because no complete pass was taken just before it. |
+| `notAttributedKinds` | The kinds whose changes were left out of the run's, because the pass taken just before the run did not read them whole. A gap in a kind the run did not change does not matter. |
 | `nothingChanged` | The pass found nothing changed and wrote no generation. |
 | `baseline` | The baseline moved to what the pass read. |
 | `outcome` | After a run: how Ansible ended on the host, `ok`, `failed` (a task failed, or a fatal error stopped the host) or `unreachable`. It is stored in the generation the pass wrote when it wrote one (`run.outcome` in `history -o json`; absent on generations recorded before it existed), and on the pass, so that a run which wrote no generation shows it as well (`outcome` of an entry of `runs`). A host that did not end `ok` keeps its baseline where it was. |

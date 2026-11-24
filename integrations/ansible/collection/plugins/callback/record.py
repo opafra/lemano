@@ -530,6 +530,8 @@ def recorded_text(h, before=0, baseline=False):
             what += ", %d not matched to a task" % h["unmatched"]
         elif h.get("notAttributed"):
             what += ", not attributed to the run"
+        if h.get("notAttributedKinds"):
+            what += ", %s not attributed to the run (not read whole before it)" % ", ".join(h["notAttributedKinds"])
     elif h.get("nothingChanged"):
         what = "nothing changed"
     else:

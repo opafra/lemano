@@ -154,6 +154,11 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(record.recorded_text({"host": "web1", "generation": 4, "changes": 2, "notAttributed": True}),
                          "web1 (generation 4: 2 changes, not attributed to the run)")
 
+    def test_recorded_text_names_the_kinds_left_out_of_the_run(self):
+        h = {"host": "web1", "generation": 4, "changes": 2, "notAttributedKinds": ["Sysctl"]}
+        self.assertEqual(record.recorded_text(h),
+                         "web1 (generation 4: 2 changes, Sysctl not attributed to the run (not read whole before it))")
+
     def test_a_run_that_changed_nothing_and_found_nothing_keeps_the_short_form(self):
         self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True}, 0), "web2 (nothing changed)")
         self.assertEqual(record.recorded_text({"host": "web2", "nothingChanged": True}, 2),

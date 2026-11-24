@@ -160,7 +160,7 @@ The rules that keep it so:
   (`unit`, "task" for Ansible), so the core's wording never names a tool's
   concepts. The generation after the run has trigger `run`, and its
   changes are attributed to the run when the pass before it was the run's
-  own; a pass after a run that changed nothing writes no generation but is
+  own and read their kind whole; a pass after a run that changed nothing writes no generation but is
   listed in history and the summary (`runs`). There is no command-line
   flag for it: the integration's program calls the client directly
   (`lemano ansible record`), with target files it builds for the length of

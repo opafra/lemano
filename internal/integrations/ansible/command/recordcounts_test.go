@@ -4,6 +4,7 @@
 package command
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/opafra/lemano/api/v1alpha1"
@@ -29,6 +30,15 @@ func TestHostResultCounts(t *testing.T) {
 		{"not a pass after a run", nil, diff, 3, 0, false},
 		{"nothing changed", &v1alpha1.AttributionCounts{}, &v1alpha1.ObjectDiff{}, 0, 0, false},
 	}
+	t.Run("kinds left out of the run", func(t *testing.T) {
+		r := hostResult("web1", v1alpha1.DiscoverResult{
+			Target: "web1", Result: v1alpha1.PassChanged, Generation: &gen, Objects: diff,
+			Attribution: &v1alpha1.AttributionCounts{Run: 2, Named: 2, Unknown: 1}, RunNotAttributedKinds: []string{"Sysctl"},
+		})
+		if !slices.Equal(r.NotAttributedKinds, []string{"Sysctl"}) || r.NotAttributed {
+			t.Errorf("kinds %v, not attributed %v; want Sysctl and false", r.NotAttributedKinds, r.NotAttributed)
+		}
+	})
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			r := hostResult("web1", v1alpha1.DiscoverResult{

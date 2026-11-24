@@ -250,3 +250,94 @@ func TestOutsideRunValidate(t *testing.T) {
 		t.Error("Discover accepted an invalid run")
 	}
 }
+
+// sysctlStopped is a read in which the Sysctl kind did not finish and
+// nothing else differs from the host's last state.
+func sysctlStopped() fake.Response {
+	return fake.Response{Stdout: testutil.Stream{
+		Facts:      testutil.DebianFacts("web-07"),
+		Objects:    []testutil.Object{builtinFile("/etc/app.conf", []byte("level=1\n"))},
+		KindErrors: []testutil.KindError{{Kind: "Sysctl", Scope: "", Message: "stopped after 60s, the time limit per step"}},
+	}.Bytes()}
+}
+
+// partialBeforeRun takes a first read, a pass before a run in which the
+// Sysctl kind stops, and the pass after the run, which changes the file
+// and, when sysctlChanged is set, the sysctl setting too.
+func partialBeforeRun(t *testing.T, sysctlChanged bool) (v1alpha1.DiscoverResult, map[string]v1alpha1.Attribution) {
+	t.Helper()
+	h := newBuiltinHarness(t)
+	clock := &fakeClock{t: time.Date(2026, 10, 28, 10, 0, 0, 0, time.UTC)}
+	h.eng.now = clock.now
+	v1, v2 := []byte("level=1\n"), []byte("level=2\n")
+	live := "60"
+	if sysctlChanged {
+		live = "10"
+	}
+	h.host("web-07",
+		inventory(builtinFile("/etc/app.conf", v1), sysctl("vm.swappiness", "60")),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v1}),
+		sysctlStopped(),
+		inventory(builtinFile("/etc/app.conf", v2), sysctl("vm.swappiness", live)),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v2}),
+		evidenceResponse(clock.t.Add(2*time.Minute), ""),
+	)
+	tg := target("web-07", nil)
+	runPass(t, h, tg, nil)
+	run := v1alpha1.OutsideRun{Tool: "ansible", ID: "r-5", Title: "site.yml", Unit: "task", Phase: v1alpha1.RunBefore}
+	clock.t = clock.t.Add(time.Minute)
+	before := runPass(t, h, tg, &run)
+	if before.Result != v1alpha1.PassPartial || before.Generation != nil {
+		t.Fatalf("pass before = %+v, want partial without a generation", before)
+	}
+	run.Phase = v1alpha1.RunAfter
+	run.Hints = []v1alpha1.RunHint{{Path: "/etc/app.conf", Note: "Deploy"}}
+	clock.t = clock.t.Add(time.Minute)
+	r := runPass(t, h, tg, &run)
+	if r.Generation == nil {
+		t.Fatalf("pass after = %+v", r)
+	}
+	return r, attributions(t, h, *r.Generation)
+}
+
+// TestOutsideRunGapInAnotherKind: the pass before the run did not read
+// Sysctl whole, but the run changed only a file: the change is the run's.
+func TestOutsideRunGapInAnotherKind(t *testing.T) {
+	r, got := partialBeforeRun(t, false)
+	if a := got["File//etc/app.conf"]; a.Confidence != v1alpha1.ConfidenceRun || a.Run == nil {
+		t.Errorf("app.conf = %+v, want it attributed to the run", a)
+	}
+	if c := r.Attribution; c == nil || c.Run != 1 {
+		t.Errorf("result attribution = %+v, want 1 by the run", c)
+	}
+	if len(r.RunNotAttributedKinds) != 0 {
+		t.Errorf("not attributed kinds = %v, want none", r.RunNotAttributedKinds)
+	}
+}
+
+// TestOutsideRunGapInAChangedKind: the run changed a kind the pass before
+// did not read whole: that kind's change is not the run's, and the result
+// says which kind.
+func TestOutsideRunGapInAChangedKind(t *testing.T) {
+	r, got := partialBeforeRun(t, true)
+	if a := got["File//etc/app.conf"]; a.Confidence != v1alpha1.ConfidenceRun {
+		t.Errorf("app.conf = %+v, want it attributed to the run", a)
+	}
+	if a := got["Sysctl/vm.swappiness"]; a.Confidence == v1alpha1.ConfidenceRun || a.Run != nil {
+		t.Errorf("vm.swappiness = %+v, want it attributed as any change", a)
+	}
+	if !slices.Equal(r.RunNotAttributedKinds, []string{"Sysctl"}) {
+		t.Errorf("not attributed kinds = %v, want Sysctl", r.RunNotAttributedKinds)
+	}
+	if c := r.Attribution; c == nil || c.Run != 1 {
+		t.Errorf("result attribution = %+v, want 1 by the run", c)
+	}
+}
+
+func TestRunAttributionNoteNamesWhatIsLeft(t *testing.T) {
+	c := &v1alpha1.AttributionCounts{Run: 1, Named: 1, Unknown: 1}
+	got := runAttributionNote(c, nil)
+	if !strings.Contains(got, "1 of 2 by the run") || !strings.Contains(got, "1 not attributed to it") {
+		t.Errorf("note = %q", got)
+	}
+}

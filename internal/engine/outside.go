@@ -23,28 +23,43 @@ import (
 // and nothing older. Each changed object a hint names carries the hints'
 // notes. The evidence the host's logs gave is kept as it is.
 //
-// In any other case, a pass after a run whose pass before failed or was
-// not taken, say, the attributions are returned unchanged: the period
-// then holds more than the run.
+// A change in a kind the pass before did not read whole is not attributed
+// to the run, since the period holds more than the run for that kind; the
+// kinds are named in the result. A gap in a kind the run did not change
+// does not matter. In any other case, a pass after a run whose pass
+// before failed or was not taken, say, the attributions are returned
+// unchanged.
 func (p *pass) attributeToRun(ctx context.Context, attrs []json.RawMessage, diff v1alpha1.ObjectDiff) ([]json.RawMessage, error) {
 	if p.outside == nil || p.outside.Phase != v1alpha1.RunAfter {
 		return attrs, nil
 	}
-	ok, err := p.followsRunBefore(ctx)
-	if err != nil || !ok {
+	gaps, err := p.gapsBeforeRun(ctx)
+	if err != nil || gaps.all {
 		return attrs, err
 	}
 	byID := map[string]v1alpha1.Attribution{}
+	raws := map[string]json.RawMessage{}
 	for _, raw := range attrs {
 		var a v1alpha1.Attribution
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, fmt.Errorf("decode attribution: %w", err)
 		}
 		byID[a.ID] = a
+		raws[a.ID] = raw
 	}
-	var out []json.RawMessage
+	var (
+		out      []json.RawMessage
+		notKinds = map[string]bool{}
+	)
 	for _, ids := range [][]string{diff.Added, diff.Removed, diff.Changed} {
 		for _, id := range ids {
+			if kind, _, _ := strings.Cut(id, "/"); gaps.kinds[kind] {
+				notKinds[kind] = true
+				if raw, ok := raws[id]; ok {
+					out = append(out, raw)
+				}
+				continue
+			}
 			a, ok := byID[id]
 			if !ok {
 				a = v1alpha1.Attribution{ID: id, DetectedBy: p.rec.ID}
@@ -61,26 +76,69 @@ func (p *pass) attributeToRun(ctx context.Context, attrs []json.RawMessage, diff
 			out = append(out, b)
 		}
 	}
+	p.result.RunNotAttributedKinds = slices.Sorted(maps.Keys(notKinds))
 	return out, nil
 }
 
-// followsRunBefore reports whether the latest pass of the target before
-// this one is the pass taken before the same run, and saw the target
-// whole: it wrote a generation or found nothing changed.
-func (p *pass) followsRunBefore(ctx context.Context) (bool, error) {
+// readGaps says what the pass before a run did not read whole: all of it,
+// or the kinds listed.
+type readGaps struct {
+	all   bool
+	kinds map[string]bool
+}
+
+// gapsBeforeRun reports what the latest pass of the target before this
+// one, which must be the pass taken before the same run, did not read
+// whole. A pass that did not run to the end, or that is not the run's,
+// has gaps everywhere.
+func (p *pass) gapsBeforeRun(ctx context.Context) (readGaps, error) {
 	passes, err := p.e.store.Passes(ctx, p.target.Name, p.start.Add(-maxRunWindow))
 	if err != nil {
-		return false, err
+		return readGaps{}, err
 	}
 	for i := len(passes) - 1; i >= 0; i-- {
 		q := passes[i]
 		if q.ID == p.rec.ID {
 			continue
 		}
-		return q.OutsideRun == p.outside.ID && q.OutsidePhase == store.OutsideBefore &&
-			(q.Generation != nil || q.Result == store.PassUnchanged), nil
+		if q.OutsideRun != p.outside.ID || q.OutsidePhase != store.OutsideBefore {
+			return readGaps{all: true}, nil
+		}
+		return p.passGaps(q), nil
 	}
-	return false, nil
+	return readGaps{all: true}, nil
+}
+
+// passGaps returns the kinds a pass of this target did not read whole: the
+// kinds it failed to read and those with an error that the target file
+// does not accept. A pass that read the host but wrote no generation
+// because a part of it failed (a script cut, a stream that did not parse)
+// has no kinds to name, so its gaps are everywhere.
+func (p *pass) passGaps(q store.Pass) readGaps {
+	g := readGaps{kinds: map[string]bool{}}
+	for _, k := range q.KindsFailed {
+		g.kinds[k] = true
+	}
+	for _, e := range q.Errors {
+		if e.Accepted {
+			continue
+		}
+		if _, ok := p.e.kinds.Get(e.Kind); ok {
+			g.kinds[e.Kind] = true
+			continue
+		}
+		if q.Generation == nil && q.Result != store.PassUnchanged && !p.readsFor(e.Kind) {
+			return readGaps{all: true}
+		}
+	}
+	switch {
+	case q.Result == store.PassUnreachable:
+		return readGaps{all: true}
+	case q.Result == store.PassPartial && q.Generation == nil && len(q.Errors) == 0 && len(q.KindsFailed) == 0:
+		// Stopped without saying where.
+		return readGaps{all: true}
+	}
+	return g
 }
 
 // maxRunWindow bounds how long a run may last for its passes to bound
@@ -190,7 +248,7 @@ func runAttributionNote(c *v1alpha1.AttributionCounts, o *store.OutsideRun) stri
 	}
 	total := c.Run + c.Package + c.Evidence + c.Unknown
 	if c.Run == 0 {
-		return fmt.Sprintf("; not attributed to the run (no pass was taken just before it): %d package, %d evidence, %d unknown",
+		return fmt.Sprintf("; not attributed to the run (no complete pass was taken just before it): %d package, %d evidence, %d unknown",
 			c.Package, c.Evidence, c.Unknown)
 	}
 	unit := "step"
@@ -201,7 +259,11 @@ func runAttributionNote(c *v1alpha1.AttributionCounts, o *store.OutsideRun) stri
 	if c.Run != total {
 		all = fmt.Sprintf("%d of %d", c.Run, total)
 	}
-	return fmt.Sprintf("; %s by the run, %d matched to the %s that made them", all, c.Named, unit)
+	note := fmt.Sprintf("; %s by the run, %d matched to the %s that made them", all, c.Named, unit)
+	if c.Run != total {
+		note += fmt.Sprintf("; %d not attributed to it (read in part before it)", total-c.Run)
+	}
+	return note
 }
 
 // runPasses lists the passes taken right after a run of another tool,

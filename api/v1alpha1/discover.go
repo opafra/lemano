@@ -91,6 +91,10 @@ type DiscoverResult struct {
 	// the run, Named those of them a hint of the run named. Nil for any
 	// other pass.
 	Attribution *AttributionCounts `json:"attribution,omitempty"`
+	// RunNotAttributedKinds lists the kinds whose changes were not
+	// attributed to the run because the pass before the run did not read
+	// them whole. Left out when there are none.
+	RunNotAttributedKinds []string `json:"runNotAttributedKinds,omitempty"`
 	// Kinds lists the kinds whose coverage state changed since the latest
 	// generation between read and skipped or unsupported; the objects of
 	// these kinds are not in Objects.
