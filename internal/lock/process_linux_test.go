@@ -9,8 +9,11 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/opafra/lemano/internal/store"
 )
 
 func TestParseStat(t *testing.T) {
@@ -164,5 +167,112 @@ func TestPidExists(t *testing.T) {
 	}
 	if exists, err := pidExists(1 << 30); err != nil || exists {
 		t.Errorf("pidExists(1<<30) = %v, %v; want false", exists, err)
+	}
+}
+
+// ownLock is a lock as this very process would have recorded it.
+func ownLock(t *testing.T) (store.Lock, identity) {
+	t.Helper()
+	self := selfIdentity()
+	if !self.known() {
+		t.Skip("/proc does not give this process's identity")
+	}
+	return store.Lock{
+		PID: os.Getpid(), AcquiredAt: time.Now(),
+		ProcStart: self.procStart, BootID: self.bootID, PIDNamespace: self.pidNS,
+	}, self
+}
+
+func TestHolderState(t *testing.T) {
+	own, self := ownLock(t)
+	tests := []struct {
+		name   string
+		change func(*store.Lock)
+		want   verdict
+	}{
+		{"the holder itself", func(*store.Lock) {}, holderAlive},
+		{"same process ID, started at another time", func(l *store.Lock) { l.ProcStart++ }, holderGone},
+		{"same process ID, started a little earlier", func(l *store.Lock) { l.ProcStart-- }, holderGone},
+		{"same start time, another boot", func(l *store.Lock) { l.BootID = "other" }, holderGone},
+		{"another boot, another namespace", func(l *store.Lock) { l.BootID, l.PIDNamespace = "other", "1" }, holderGone},
+		{"another PID namespace", func(l *store.Lock) { l.PIDNamespace = "1" }, holderElsewhere},
+		{"no such process", func(l *store.Lock) { l.PID = 1 << 30 }, holderGone},
+		{"no process ID", func(l *store.Lock) { l.PID = 0 }, holderAlive},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			l := own
+			tt.change(&l)
+			if got := holderState(l, self); got != tt.want {
+				t.Errorf("holderState = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestHolderStateWithoutOwnIdentity: when this process cannot read its own
+// identity it cannot compare, so a lock is kept.
+func TestHolderStateWithoutOwnIdentity(t *testing.T) {
+	own, _ := ownLock(t)
+	own.ProcStart++
+	if got := holderState(own, identity{}); got != holderAlive {
+		t.Errorf("holderState = %d, want holderAlive", got)
+	}
+}
+
+// TestHolderStateOldLock: a lock written before the identity was recorded
+// is judged by its acquisition time, as before.
+func TestHolderStateOldLock(t *testing.T) {
+	_, self := ownLock(t)
+	if !procTrusted() {
+		t.Skip("/proc does not give start times consistent with this process's clock")
+	}
+	l := store.Lock{PID: os.Getpid(), AcquiredAt: time.Now().Add(-time.Hour)}
+	if got := holderState(l, self); got != holderGone {
+		t.Errorf("a process that started an hour after the lock: %d, want holderGone", got)
+	}
+	l.AcquiredAt = time.Now()
+	if got := holderState(l, self); got != holderAlive {
+		t.Errorf("a process that started before the lock: %d, want holderAlive", got)
+	}
+}
+
+// TestHolderStateZombie: an exited process nobody reaped holds nothing.
+func TestHolderStateZombie(t *testing.T) {
+	own, self := ownLock(t)
+	cmd := exec.Command(os.Args[0], "-test.run=^$") //nolint:gosec // G204: runs the test binary itself
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = cmd.Wait() }()
+	deadline := time.Now().Add(10 * time.Second)
+	var st procStat
+	for {
+		var err error
+		if st, err = readStat(cmd.Process.Pid); err == nil && st.state == 'Z' {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the child did not become a zombie: %+v, %v", st, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	own.PID, own.ProcStart = cmd.Process.Pid, st.startTicks
+	if got := holderState(own, self); got != holderGone {
+		t.Errorf("holderState(zombie) = %d, want holderGone", got)
+	}
+}
+
+func TestReadBootIDIsADigest(t *testing.T) {
+	id, err := readBootID()
+	if err != nil {
+		t.Skipf("no boot ID: %v", err)
+	}
+	raw, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(id) != 64 || strings.Contains(id, strings.TrimSpace(string(raw))) {
+		t.Errorf("boot ID %q is not a digest of %q", id, raw)
 	}
 }

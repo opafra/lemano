@@ -7,6 +7,8 @@ package lock
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"math"
@@ -14,6 +16,8 @@ import (
 	"strconv"
 	"syscall"
 	"time"
+
+	"github.com/opafra/lemano/internal/store"
 )
 
 const (
@@ -24,7 +28,8 @@ const (
 
 	// recycleSlack is how much later than the lock's acquisition time a
 	// process may have started before it is declared not to be the holder.
-	// It is far more than any error in the start time (whole seconds), so
+	// It judges only locks that do not record the holder's start time. It
+	// is far more than any error in the start time (whole seconds), so
 	// that a clock correction while the holder runs does not make a live
 	// holder look like a recycled process ID. Where it errs, it errs
 	// towards keeping the lock.
@@ -41,6 +46,95 @@ const (
 // it. It is set once, when the package is initialised, and only read: it
 // calibrates the start times read from /proc.
 var processStart = time.Now()
+
+// selfIdentity reads this process's identity for the locks it takes. It
+// is the zero value when any part cannot be read.
+func selfIdentity() identity {
+	st, err := readStat(os.Getpid())
+	if err != nil {
+		return identity{}
+	}
+	boot, err := readBootID()
+	if err != nil {
+		return identity{}
+	}
+	ns, err := readPIDNamespace()
+	if err != nil {
+		return identity{}
+	}
+	return identity{procStart: st.startTicks, bootID: boot, pidNS: ns}
+}
+
+// holderState judges the holder of a lock taken on this host. A lock that
+// records the holder's identity is judged by it: the holder is gone when
+// the boot differs, or when nothing runs under its process ID, or the
+// process is a zombie, or it started at another time. The lock of another
+// PID namespace is not judged, since its process ID means nothing here.
+// A lock without an identity is judged by processGone.
+func holderState(h store.Lock, self identity) verdict {
+	if h.PID <= 0 {
+		return holderAlive
+	}
+	if !h.HasIdentity() {
+		if processGone(h.PID, h.AcquiredAt) {
+			return holderGone
+		}
+		return holderAlive
+	}
+	if !self.known() {
+		return holderAlive
+	}
+	if h.BootID != self.bootID {
+		return holderGone
+	}
+	if h.PIDNamespace != self.pidNS {
+		return holderElsewhere
+	}
+	if exists, err := pidExists(h.PID); err == nil && !exists {
+		return holderGone
+	}
+	st, err := readStat(h.PID)
+	if err != nil {
+		// The process may have exited between the two steps.
+		if exists, kerr := pidExists(h.PID); kerr == nil && !exists {
+			return holderGone
+		}
+		return holderAlive
+	}
+	if st.state == 'Z' || st.state == 'X' || st.startTicks != h.ProcStart {
+		return holderGone
+	}
+	return holderAlive
+}
+
+// readBootID returns a digest of the kernel's boot ID. The ID itself is
+// never kept: the digest is enough to tell one boot from another.
+func readBootID() (string, error) {
+	data, err := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	if err != nil {
+		return "", err
+	}
+	id := bytes.TrimSpace(data)
+	if len(id) == 0 {
+		return "", errors.New("read boot ID: empty")
+	}
+	sum := sha256.Sum256(id)
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// readPIDNamespace returns the identity of this process's PID namespace:
+// the inode of /proc/self/ns/pid, which processes of one namespace share.
+func readPIDNamespace() (string, error) {
+	info, err := os.Stat("/proc/self/ns/pid")
+	if err != nil {
+		return "", err
+	}
+	st, ok := info.Sys().(*syscall.Stat_t)
+	if !ok || st.Ino == 0 {
+		return "", errors.New("read PID namespace: no inode")
+	}
+	return strconv.FormatUint(st.Ino, 10), nil
+}
 
 // processGone reports whether the process pid, which held a lock taken at
 // acquired, is certainly gone. It answers false when unsure.

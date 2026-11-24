@@ -26,18 +26,19 @@
 // cannot tell whether a process exists, it assumes the process is alive.
 //
 // "No longer exists" is more than a failed kill(pid, 0). A zombie (exited
-// but not yet reaped) counts as gone. On Linux a process that started
-// after the lock was taken cannot be the holder, so a process ID that the
-// system has given to an unrelated process since (after a reboot, or when
-// the numbers wrap) does not keep a dead holder's lock alive; the process
-// start time is read from /proc, and the comparison is skipped whenever
-// /proc does not agree with this process's own clock reading.
+// but not yet reaped) counts as gone. On Linux a lock also records the
+// holder's exact start time, a digest of the boot and its PID namespace,
+// so a different process that was given the holder's process ID, even a
+// moment later, is not mistaken for it; a lock of another boot is gone. A
+// lock of another PID namespace is never taken over, since its process ID
+// means nothing here. A lock written without these values is judged by its
+// acquisition time: a process that started well after it is not the holder.
 //
 // # Limits
 //
 // The lock does not expire and is not refreshed: a holder that hangs
 // keeps it until someone force-unlocks. A host name shared by two
-// machines, or a process ID seen from another PID namespace (two
-// containers that share the store file and a host name), defeats the
-// same-host test; a store file is meant to be used from one machine.
+// machines defeats the same-host test; a store file is meant to be used
+// from one machine. Outside Linux only the existence of the process is
+// tested.
 package lock

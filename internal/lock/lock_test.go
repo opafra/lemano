@@ -401,7 +401,7 @@ func TestUnsureIsNotStale(t *testing.T) {
 	ctx := context.Background()
 	a, _ := newStores(t)
 	l := newLocker(a, Options{Hostname: "laptop"})
-	l.processGone = func(int, time.Time) bool { return false }
+	l.holderState = func(store.Lock, identity) verdict { return holderAlive }
 	insertLock(t, a, "web-07", "lock-unsure", "laptop", 1<<30, time.Now().Add(-time.Hour))
 	if _, err := l.Acquire(ctx, "web-07", "discover"); !errors.Is(err, ErrHeld) {
 		t.Errorf("err = %v, want ErrHeld", err)
@@ -415,7 +415,7 @@ func TestHostNameDecidesSameHost(t *testing.T) {
 	a, _ := newStores(t)
 	l := newLocker(a, Options{Hostname: "laptop"})
 	var asked []int
-	l.processGone = func(pid int, _ time.Time) bool { asked = append(asked, pid); return true }
+	l.holderState = func(h store.Lock, _ identity) verdict { asked = append(asked, h.PID); return holderGone }
 
 	insertLock(t, a, "remote", "lock-r", "server", 10, time.Now())
 	insertLock(t, a, "local", "lock-l", "laptop", 20, time.Now())
@@ -593,5 +593,90 @@ func TestHeldErrorMatchesOnlyErrHeld(t *testing.T) {
 	var held *HeldError
 	if !errors.As(wrapped, &held) || held.Holder.PID != 7 {
 		t.Errorf("errors.As on a wrapped HeldError = %v", held)
+	}
+}
+
+// TestAcquireRecordsIdentity checks that the lock row carries the identity
+// of the process that took it where the system gives one.
+func TestAcquireRecordsIdentity(t *testing.T) {
+	ctx := context.Background()
+	a, _ := newStores(t)
+	l := newLocker(a, Options{Hostname: "laptop"})
+	l.self = identity{procStart: 777, bootID: "boot", pidNS: "4026531836"}
+	lk, err := l.Acquire(ctx, "web-07", "discover")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := a.LockHolder(ctx, "web-07")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ProcStart != 777 || got.BootID != "boot" || got.PIDNamespace != "4026531836" {
+		t.Errorf("stored identity = %d %q %q", got.ProcStart, got.BootID, got.PIDNamespace)
+	}
+	_ = lk.Release(ctx)
+
+	// Where the identity is unknown, nothing is recorded.
+	l.self = identity{}
+	if _, err := l.Acquire(ctx, "web-08", "discover"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = a.LockHolder(ctx, "web-08")
+	if err != nil || got.HasIdentity() || got.ProcStart != 0 {
+		t.Errorf("stored lock = %+v, %v; want no identity", got, err)
+	}
+}
+
+// TestRestartedHolderIsTakenOver: a process with the holder's ID that
+// started later does not keep the lock, however soon it started.
+func TestRestartedHolderIsTakenOver(t *testing.T) {
+	ctx := context.Background()
+	a, _ := newStores(t)
+	l := newLocker(a, Options{Hostname: "laptop"})
+	l.self = identity{procStart: 900, bootID: "boot", pidNS: "ns"}
+	l.holderState = func(h store.Lock, self identity) verdict {
+		if h.ProcStart != self.procStart {
+			return holderGone
+		}
+		return holderAlive
+	}
+	_, ok, err := a.TryLock(ctx, store.Lock{
+		Target: "web-07", ID: "lock-old", User: "ghost", Hostname: "laptop", PID: 1,
+		Command: "discover", AcquiredAt: time.Now(),
+		ProcStart: 100, BootID: "boot", PIDNamespace: "ns",
+	})
+	if err != nil || !ok {
+		t.Fatalf("insert lock: %v, %v", ok, err)
+	}
+	lk, err := l.Acquire(ctx, "web-07", "discover")
+	if err != nil {
+		t.Fatalf("Acquire over a restarted holder's lock: %v", err)
+	}
+	_ = lk.Release(ctx)
+}
+
+// TestLockOfAnotherPIDNamespaceIsNeverTakenOver: the error says why.
+func TestLockOfAnotherPIDNamespaceIsNeverTakenOver(t *testing.T) {
+	ctx := context.Background()
+	a, _ := newStores(t)
+	l := newLocker(a, Options{Hostname: "laptop"})
+	l.holderState = func(store.Lock, identity) verdict { return holderElsewhere }
+	insertLock(t, a, "web-07", "lock-ns", "laptop", 1, time.Now())
+	_, err := l.Acquire(ctx, "web-07", "discover")
+	var held *HeldError
+	if !errors.As(err, &held) || !held.OtherPIDNamespace {
+		t.Fatalf("err = %v, want a HeldError for another PID namespace", err)
+	}
+	if !strings.Contains(err.Error(), "PID namespace") {
+		t.Errorf("message %q does not name the namespace", err)
+	}
+	if got, err := a.LockHolder(ctx, "web-07"); err != nil || got.ID != "lock-ns" {
+		t.Errorf("the lock was changed: %+v, %v", got, err)
+	}
+	// A plain held lock is not blamed on a namespace.
+	l.holderState = func(store.Lock, identity) verdict { return holderAlive }
+	_, err = l.Acquire(ctx, "web-07", "discover")
+	if !errors.As(err, &held) || held.OtherPIDNamespace {
+		t.Errorf("err = %v, want a plain HeldError", err)
 	}
 }

@@ -5,11 +5,14 @@
 
 package lock
 
-import "time"
+import "github.com/opafra/lemano/internal/store"
 
-// processGone cannot tell whether a process exists on this system, so it
+// selfIdentity is unknown: there is no way to read it.
+func selfIdentity() identity { return identity{} }
+
+// holderState cannot tell whether a process exists on this system, so it
 // never says one is gone: a lock is never taken over, and only a forced
 // unlock frees it. A lock that cannot be judged is not stolen.
-func processGone(int, time.Time) bool {
-	return false
+func holderState(store.Lock, identity) verdict {
+	return holderAlive
 }

@@ -84,10 +84,18 @@ var (
 type HeldError struct {
 	Target string
 	Holder Holder
+	// OtherPIDNamespace is set when the holder is on this host but in
+	// another PID namespace, where this process cannot tell whether it is
+	// still running, so the lock is never taken over.
+	OtherPIDNamespace bool
 }
 
 func (e *HeldError) Error() string {
-	return fmt.Sprintf("target %q is locked by %s (lock %s)", e.Target, e.Holder, e.Holder.ID)
+	msg := fmt.Sprintf("target %q is locked by %s (lock %s)", e.Target, e.Holder, e.Holder.ID)
+	if e.OtherPIDNamespace {
+		msg += ": the holder runs in another PID namespace, so it cannot be told whether it is still running"
+	}
+	return msg
 }
 
 // Is makes errors.Is(err, ErrHeld) true.
@@ -118,11 +126,40 @@ type locker struct {
 	hostname      string
 	user          string
 
-	// pid and processGone are fields so that tests can stand in for other
-	// processes; New sets the real ones.
+	// pid, self and holderState are fields so that tests can stand in for
+	// other processes; New sets the real ones.
 	pid         int
-	processGone func(pid int, acquired time.Time) bool
+	self        identity
+	holderState func(h store.Lock, self identity) verdict
 }
+
+// identity is what tells one process from another that was given the same
+// process ID: its start time in clock ticks since boot, a digest of the
+// boot it runs in, and its PID namespace. The zero value means it is
+// unknown, as on systems without /proc.
+type identity struct {
+	procStart uint64
+	bootID    string
+	pidNS     string
+}
+
+func (i identity) known() bool {
+	return i.procStart > 0 && i.bootID != "" && i.pidNS != ""
+}
+
+// verdict is what the lock package concludes about a lock's holder.
+type verdict int
+
+const (
+	// holderAlive covers every case where the holder may still run,
+	// including those where nothing can be told.
+	holderAlive verdict = iota
+	// holderGone means the holder certainly no longer runs.
+	holderGone
+	// holderElsewhere means the holder is on this host but in another PID
+	// namespace, so its process ID means nothing here.
+	holderElsewhere
+)
 
 // New returns a Locker backed by the store's locks table.
 func New(s *store.Store, opts Options) Locker {
@@ -141,7 +178,8 @@ func newLocker(s *store.Store, opts Options) *locker {
 		hostname:      opts.Hostname,
 		user:          opts.User,
 		pid:           os.Getpid(),
-		processGone:   processGone,
+		self:          selfIdentity(),
+		holderState:   holderState,
 	}
 }
 
@@ -164,8 +202,14 @@ func (l *locker) Acquire(ctx context.Context, target, command string) (Lock, err
 		EngineVersion: l.engineVersion,
 		AcquiredAt:    time.Now(),
 	}
+	if l.self.known() {
+		mine.ProcStart, mine.BootID, mine.PIDNamespace = l.self.procStart, l.self.bootID, l.self.pidNS
+	}
 
-	var current store.Lock
+	var (
+		current   store.Lock
+		elsewhere bool
+	)
 	for range maxAttempts {
 		if err := ctx.Err(); err != nil {
 			return nil, fmt.Errorf("acquire lock on %s: %w", target, err)
@@ -178,9 +222,14 @@ func (l *locker) Acquire(ctx context.Context, target, command string) (Lock, err
 		if acquired {
 			return &held{store: l.store, target: target, holder: toHolder(current)}, nil
 		}
-		if current.Hostname != host || !l.processGone(current.PID, current.AcquiredAt) {
+		if current.Hostname != host {
 			break
 		}
+		if state := l.holderState(current, l.self); state != holderGone {
+			elsewhere = state == holderElsewhere
+			break
+		}
+		elsewhere = false
 		// The holder is certainly gone. The takeover compares the ID, so if
 		// someone else took the same stale lock over first, this one fails
 		// and the loop looks at the new holder.
@@ -202,7 +251,7 @@ func (l *locker) Acquire(ctx context.Context, target, command string) (Lock, err
 			return &held{store: l.store, target: target, holder: toHolder(mine)}, nil
 		}
 	}
-	return nil, &HeldError{Target: target, Holder: toHolder(current)}
+	return nil, &HeldError{Target: target, Holder: toHolder(current), OtherPIDNamespace: elsewhere}
 }
 
 // ForceUnlock implements Locker.

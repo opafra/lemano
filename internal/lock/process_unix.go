@@ -9,7 +9,20 @@ import (
 	"errors"
 	"syscall"
 	"time"
+
+	"github.com/opafra/lemano/internal/store"
 )
+
+// selfIdentity is unknown: there is no portable way to read it.
+func selfIdentity() identity { return identity{} }
+
+// holderState is the plain existence test of processGone.
+func holderState(h store.Lock, _ identity) verdict {
+	if processGone(h.PID, h.AcquiredAt) {
+		return holderGone
+	}
+	return holderAlive
+}
 
 // processGone reports whether the process pid is certainly gone. Outside
 // Linux there is no portable way to read when a process started, so only

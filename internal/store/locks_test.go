@@ -278,3 +278,43 @@ func TestTakeOverRace(t *testing.T) {
 		t.Errorf("%d callers took the lock over, want exactly 1", won)
 	}
 }
+
+func TestLockIdentityRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	l := testLock("web-07", "lock-a")
+	l.ProcStart, l.BootID, l.PIDNamespace = 987654, "b00t", "4026531836"
+	if _, ok, err := s.TryLock(ctx, l); err != nil || !ok {
+		t.Fatalf("TryLock = %v, %v", ok, err)
+	}
+	got, err := s.LockHolder(ctx, "web-07")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.ProcStart != 987654 || got.BootID != "b00t" || got.PIDNamespace != "4026531836" || !got.HasIdentity() {
+		t.Errorf("stored lock = %+v, want the identity back", got)
+	}
+	next := testLock("web-07", "lock-b")
+	next.ProcStart, next.BootID, next.PIDNamespace = 5, "b00t", "7"
+	if ok, err := s.TakeOverLock(ctx, "lock-a", next); err != nil || !ok {
+		t.Fatalf("TakeOverLock = %v, %v", ok, err)
+	}
+	got, _ = s.LockHolder(ctx, "web-07")
+	if got.ProcStart != 5 || got.PIDNamespace != "7" {
+		t.Errorf("after take over: %+v", got)
+	}
+}
+
+// TestLockWithoutIdentity: a lock written before the identity was
+// recorded, or by a holder that could not read it, has none.
+func TestLockWithoutIdentity(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	if _, ok, err := s.TryLock(ctx, testLock("web-07", "lock-a")); err != nil || !ok {
+		t.Fatalf("TryLock = %v, %v", ok, err)
+	}
+	got, err := s.LockHolder(ctx, "web-07")
+	if err != nil || got.HasIdentity() || got.ProcStart != 0 || got.BootID != "" || got.PIDNamespace != "" {
+		t.Errorf("stored lock = %+v, %v; want no identity", got, err)
+	}
+}

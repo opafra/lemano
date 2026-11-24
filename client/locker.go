@@ -52,7 +52,8 @@ func (s storeLocker) ForceUnlock(ctx context.Context, target string) (engine.Hol
 func lockError(err error) error {
 	var held *lock.HeldError
 	if errors.As(err, &held) {
-		return &engine.LockHeldError{Target: held.Target, Holder: engine.Holder(held.Holder)}
+		return &engine.LockHeldError{Target: held.Target, Holder: engine.Holder(held.Holder),
+			OtherPIDNamespace: held.OtherPIDNamespace}
 	}
 	return err
 }

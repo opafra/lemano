@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 )
 
@@ -34,6 +35,35 @@ type Lock struct {
 	// AcquiredAt is when the lock was taken. It is stored to the
 	// millisecond.
 	AcquiredAt time.Time
+	// ProcStart, BootID and PIDNamespace identify the holder's process
+	// beyond its ID: its start time in clock ticks since boot, a digest of
+	// the boot it runs in, and its PID namespace. They are zero or empty
+	// when the holder could not read them, and in locks written before
+	// they were recorded.
+	ProcStart    uint64
+	BootID       string
+	PIDNamespace string
+}
+
+// HasIdentity reports whether the lock records the holder's process
+// incarnation completely.
+func (l Lock) HasIdentity() bool {
+	return l.ProcStart > 0 && l.BootID != "" && l.PIDNamespace != ""
+}
+
+// identityArgs returns the values of the identity columns, NULL for the
+// ones not recorded.
+func (l Lock) identityArgs() (procStart, bootID, pidNS any) {
+	if l.ProcStart > 0 && l.ProcStart <= math.MaxInt64 {
+		procStart = int64(l.ProcStart)
+	}
+	if l.BootID != "" {
+		bootID = l.BootID
+	}
+	if l.PIDNamespace != "" {
+		pidNS = l.PIDNamespace
+	}
+	return procStart, bootID, pidNS
 }
 
 // prepare checks a lock before it is written and normalises its time.
@@ -54,17 +84,25 @@ func (l *Lock) prepare() error {
 	return nil
 }
 
-const lockColumns = "target, id, holder, hostname, pid, command, engine_version, acquired_at"
+const lockColumns = "target, id, holder, hostname, pid, command, engine_version, acquired_at, proc_start, boot_id, pid_ns"
 
 func scanLock(sc scanner) (Lock, error) {
 	var (
 		l        Lock
 		acquired int64
+		start    sql.NullInt64
+		bootID   sql.NullString
+		pidNS    sql.NullString
 	)
 	if err := sc.Scan(&l.Target, &l.ID, &l.User, &l.Hostname, &l.PID, &l.Command,
-		&l.EngineVersion, &acquired); err != nil {
+		&l.EngineVersion, &acquired, &start, &bootID, &pidNS); err != nil {
 		return Lock{}, err
 	}
+	if start.Valid && start.Int64 > 0 {
+		l.ProcStart = uint64(start.Int64)
+	}
+	l.BootID = bootID.String
+	l.PIDNamespace = pidNS.String
 	l.AcquiredAt = time.UnixMilli(acquired).UTC()
 	return l, nil
 }
@@ -84,11 +122,14 @@ func (s *Store) TryLock(ctx context.Context, l Lock) (current Lock, acquired boo
 		return Lock{}, false, fmt.Errorf("lock %s: begin: %w", l.Target, err)
 	}
 	defer rollback(tx)
+	start, bootID, pidNS := l.identityArgs()
 	res, err := tx.ExecContext(ctx, `INSERT INTO locks
-		(target, id, holder, hostname, pid, command, engine_version, acquired_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		(target, id, holder, hostname, pid, command, engine_version, acquired_at,
+		 proc_start, boot_id, pid_ns)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (target) DO NOTHING`,
-		l.Target, l.ID, l.User, l.Hostname, l.PID, l.Command, l.EngineVersion, l.AcquiredAt.UnixMilli())
+		l.Target, l.ID, l.User, l.Hostname, l.PID, l.Command, l.EngineVersion, l.AcquiredAt.UnixMilli(),
+		start, bootID, pidNS)
 	if err != nil {
 		return Lock{}, false, fmt.Errorf("lock %s: %w", l.Target, err)
 	}
@@ -120,11 +161,13 @@ func (s *Store) TakeOverLock(ctx context.Context, previousID string, l Lock) (bo
 	if err := l.prepare(); err != nil {
 		return false, fmt.Errorf("take over lock %s: %w", l.Target, err)
 	}
+	start, bootID, pidNS := l.identityArgs()
 	res, err := s.writer.ExecContext(ctx, `UPDATE locks SET
-		id = ?, holder = ?, hostname = ?, pid = ?, command = ?, engine_version = ?, acquired_at = ?
+		id = ?, holder = ?, hostname = ?, pid = ?, command = ?, engine_version = ?, acquired_at = ?,
+		proc_start = ?, boot_id = ?, pid_ns = ?
 		WHERE target = ? AND id = ?`,
 		l.ID, l.User, l.Hostname, l.PID, l.Command, l.EngineVersion, l.AcquiredAt.UnixMilli(),
-		l.Target, previousID)
+		start, bootID, pidNS, l.Target, previousID)
 	if err != nil {
 		return false, fmt.Errorf("take over lock %s: %w", l.Target, err)
 	}

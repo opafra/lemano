@@ -61,12 +61,19 @@ var (
 type LockHeldError struct {
 	Target string
 	Holder Holder
+	// OtherPIDNamespace is set when the holder is on this host but in
+	// another PID namespace, so it cannot be told whether it still runs.
+	OtherPIDNamespace bool
 }
 
 func (e *LockHeldError) Error() string {
 	h := e.Holder
-	return fmt.Sprintf("%s is locked by %s@%s (pid %d, %s, since %s)",
+	msg := fmt.Sprintf("%s is locked by %s@%s (pid %d, %s, since %s)",
 		e.Target, h.User, h.Hostname, h.PID, h.Command, h.AcquiredAt.UTC().Format(time.RFC3339))
+	if e.OtherPIDNamespace {
+		msg += ", in another PID namespace, so it cannot be told whether it is still running"
+	}
+	return msg
 }
 
 // Is makes errors.Is(err, ErrLockHeld) true.
