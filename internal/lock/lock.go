@@ -5,11 +5,14 @@ package lock
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/user"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -131,6 +134,42 @@ type locker struct {
 	pid         int
 	self        identity
 	holderState func(h store.Lock, self identity) verdict
+	takeOS      func(path string) (*osLock, bool, error)
+}
+
+// osLockPath returns the file whose operating system lock stands for the
+// row lock of target, or "" where there is none to take: the store has no
+// file, or the system has no such lock. The file is one of its own for
+// each target, in a folder beside the store's file, named by a digest so
+// that any target name is a safe file name. A file of its own for each
+// target keeps two targets from ever sharing a lock, which byte ranges of
+// one file could.
+func (l *locker) osLockPath(target string) string {
+	path := l.store.Path()
+	if path == "" || !osLocksSupported {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(target))
+	return filepath.Join(filepath.Dir(path), "locks", hex.EncodeToString(sum[:16])+".lock")
+}
+
+// tryOS takes target's operating system lock without waiting. It returns
+// the lock when it got it; contended when another holds it, which proves
+// the holder of the row is alive. With neither, there is no such lock to
+// go by (none on this system, or it could not be taken) and the process
+// identity alone judges the holder.
+func (l *locker) tryOS(target string) (lk *osLock, contended bool) {
+	path := l.osLockPath(target)
+	if path == "" {
+		return nil, false
+	}
+	lk, got, err := l.takeOS(path)
+	if err != nil {
+		l.logger.Warn("no operating system lock for a lock on a target: the holder's process identity alone will judge it",
+			"target", target, "error", err)
+		return nil, false
+	}
+	return lk, !got
 }
 
 // identity is what tells one process from another that was given the same
@@ -180,6 +219,7 @@ func newLocker(s *store.Store, opts Options) *locker {
 		pid:           os.Getpid(),
 		self:          selfIdentity(),
 		holderState:   holderState,
+		takeOS:        takeOSLock,
 	}
 }
 
@@ -206,26 +246,63 @@ func (l *locker) Acquire(ctx context.Context, target, command string) (Lock, err
 		mine.ProcStart, mine.BootID, mine.PIDNamespace = l.self.procStart, l.self.bootID, l.self.pidNS
 	}
 
+	// The operating system lock is taken before the row, and kept while
+	// the row is held: it is what proves to a process on the same kernel
+	// that the holder is alive, however its process ID looks from there.
 	var (
 		current   store.Lock
 		elsewhere bool
+		osl       *osLock
+		done      bool
 	)
+	defer func() {
+		if !done {
+			osl.release()
+		}
+	}()
+	osl, contended := l.tryOS(target)
 	for range maxAttempts {
 		if err := ctx.Err(); err != nil {
 			return nil, fmt.Errorf("acquire lock on %s: %w", target, err)
 		}
+		if contended {
+			// Another process holds it: the holder of the row is alive,
+			// or is taking or giving up the lock this very moment.
+			found, err := l.store.LockHolder(ctx, target)
+			if err == nil {
+				current = found
+				break
+			}
+			if !errors.Is(err, store.ErrNotFound) {
+				return nil, fmt.Errorf("acquire lock on %s: %w", target, err)
+			}
+			// The holder has no row: it was taking the lock, or its row
+			// was force-unlocked, or it was giving it up. The row still
+			// decides who holds the lock, so go on to take it, without
+			// the proof of life this process cannot have; if the holder
+			// is only taking the lock, one of the two loses at the row.
+			contended = false
+		}
+		mine.OSLocked = osl != nil
 		var acquired bool
 		current, acquired, err = l.store.TryLock(ctx, mine)
 		if err != nil {
 			return nil, fmt.Errorf("acquire lock on %s: %w", target, err)
 		}
 		if acquired {
-			return &held{store: l.store, target: target, holder: toHolder(current)}, nil
+			done = true
+			return &held{store: l.store, target: target, holder: toHolder(current), os: osl}, nil
 		}
 		if current.Hostname != host {
 			break
 		}
-		if state := l.holderState(current, l.self); state != holderGone {
+		state := l.holderState(current, l.self)
+		if osl != nil && current.OSLocked {
+			// The holder took the lock too, and this process just did:
+			// the holder is gone, whatever its process ID means here.
+			state = holderGone
+		}
+		if state != holderGone {
 			elsewhere = state == holderElsewhere
 			break
 		}
@@ -248,7 +325,8 @@ func (l *locker) Acquire(ctx context.Context, target, command string) (Lock, err
 				"previous_acquired_at", current.AcquiredAt,
 				"lock", mine.ID,
 				"command", command)
-			return &held{store: l.store, target: target, holder: toHolder(mine)}, nil
+			done = true
+			return &held{store: l.store, target: target, holder: toHolder(mine), os: osl}, nil
 		}
 	}
 	return nil, &HeldError{Target: target, Holder: toHolder(current), OtherPIDNamespace: elsewhere}
@@ -325,6 +403,9 @@ type held struct {
 	store  *store.Store
 	target string
 	holder Holder
+	// os is the operating system lock held with the row; nil where there
+	// is none.
+	os *osLock
 
 	mu       sync.Mutex
 	released bool
@@ -342,6 +423,9 @@ func (h *held) Release(ctx context.Context) error {
 	if h.released {
 		return nil
 	}
+	// The operating system lock goes first: should the row not be deleted,
+	// the next process finds it without a holder and takes it over.
+	h.os.release()
 	// Whether the row was still ours does not matter to the caller: either
 	// way the lock is no longer held.
 	if _, err := h.store.ReleaseLock(ctx, h.target, h.holder.ID); err != nil {

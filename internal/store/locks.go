@@ -43,12 +43,25 @@ type Lock struct {
 	ProcStart    uint64
 	BootID       string
 	PIDNamespace string
+	// OSLocked says the holder holds an operating system lock on a file
+	// beside the store for as long as it holds this lock, which another
+	// process on the same kernel can test. False in locks written before
+	// the holder took one.
+	OSLocked bool
 }
 
 // HasIdentity reports whether the lock records the holder's process
 // incarnation completely.
 func (l Lock) HasIdentity() bool {
 	return l.ProcStart > 0 && l.BootID != "" && l.PIDNamespace != ""
+}
+
+// osLockedArg is the value of the os_locked column.
+func (l Lock) osLockedArg() any {
+	if l.OSLocked {
+		return 1
+	}
+	return nil
 }
 
 // identityArgs returns the values of the identity columns, NULL for the
@@ -84,7 +97,7 @@ func (l *Lock) prepare() error {
 	return nil
 }
 
-const lockColumns = "target, id, holder, hostname, pid, command, engine_version, acquired_at, proc_start, boot_id, pid_ns"
+const lockColumns = "target, id, holder, hostname, pid, command, engine_version, acquired_at, proc_start, boot_id, pid_ns, os_locked"
 
 func scanLock(sc scanner) (Lock, error) {
 	var (
@@ -93,9 +106,10 @@ func scanLock(sc scanner) (Lock, error) {
 		start    sql.NullInt64
 		bootID   sql.NullString
 		pidNS    sql.NullString
+		osLocked sql.NullInt64
 	)
 	if err := sc.Scan(&l.Target, &l.ID, &l.User, &l.Hostname, &l.PID, &l.Command,
-		&l.EngineVersion, &acquired, &start, &bootID, &pidNS); err != nil {
+		&l.EngineVersion, &acquired, &start, &bootID, &pidNS, &osLocked); err != nil {
 		return Lock{}, err
 	}
 	if start.Valid && start.Int64 > 0 {
@@ -103,6 +117,7 @@ func scanLock(sc scanner) (Lock, error) {
 	}
 	l.BootID = bootID.String
 	l.PIDNamespace = pidNS.String
+	l.OSLocked = osLocked.Int64 == 1
 	l.AcquiredAt = time.UnixMilli(acquired).UTC()
 	return l, nil
 }
@@ -125,11 +140,11 @@ func (s *Store) TryLock(ctx context.Context, l Lock) (current Lock, acquired boo
 	start, bootID, pidNS := l.identityArgs()
 	res, err := tx.ExecContext(ctx, `INSERT INTO locks
 		(target, id, holder, hostname, pid, command, engine_version, acquired_at,
-		 proc_start, boot_id, pid_ns)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 proc_start, boot_id, pid_ns, os_locked)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (target) DO NOTHING`,
 		l.Target, l.ID, l.User, l.Hostname, l.PID, l.Command, l.EngineVersion, l.AcquiredAt.UnixMilli(),
-		start, bootID, pidNS)
+		start, bootID, pidNS, l.osLockedArg())
 	if err != nil {
 		return Lock{}, false, fmt.Errorf("lock %s: %w", l.Target, err)
 	}
@@ -164,10 +179,10 @@ func (s *Store) TakeOverLock(ctx context.Context, previousID string, l Lock) (bo
 	start, bootID, pidNS := l.identityArgs()
 	res, err := s.writer.ExecContext(ctx, `UPDATE locks SET
 		id = ?, holder = ?, hostname = ?, pid = ?, command = ?, engine_version = ?, acquired_at = ?,
-		proc_start = ?, boot_id = ?, pid_ns = ?
+		proc_start = ?, boot_id = ?, pid_ns = ?, os_locked = ?
 		WHERE target = ? AND id = ?`,
 		l.ID, l.User, l.Hostname, l.PID, l.Command, l.EngineVersion, l.AcquiredAt.UnixMilli(),
-		start, bootID, pidNS, l.Target, previousID)
+		start, bootID, pidNS, l.osLockedArg(), l.Target, previousID)
 	if err != nil {
 		return false, fmt.Errorf("take over lock %s: %w", l.Target, err)
 	}

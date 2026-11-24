@@ -428,6 +428,10 @@ func TestNoSecretsInOutputOrLogs(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, e := range entries {
+				if e.IsDir() {
+					// The lock files: empty, one for each target.
+					continue
+				}
 				b, err := os.ReadFile(filepath.Join(filepath.Dir(w.store), e.Name()))
 				if err != nil {
 					t.Fatal(err)

@@ -318,3 +318,32 @@ func TestLockWithoutIdentity(t *testing.T) {
 		t.Errorf("stored lock = %+v, %v; want no identity", got, err)
 	}
 }
+
+func TestLockOSLockedRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	l := testLock("web-07", "lock-a")
+	l.OSLocked = true
+	if _, ok, err := s.TryLock(ctx, l); err != nil || !ok {
+		t.Fatalf("TryLock = %v, %v", ok, err)
+	}
+	if got, err := s.LockHolder(ctx, "web-07"); err != nil || !got.OSLocked {
+		t.Fatalf("stored lock = %+v, %v; want OSLocked", got, err)
+	}
+	// A takeover by a holder without one clears it, and the other way.
+	next := testLock("web-07", "lock-b")
+	if ok, err := s.TakeOverLock(ctx, "lock-a", next); err != nil || !ok {
+		t.Fatalf("TakeOverLock = %v, %v", ok, err)
+	}
+	if got, _ := s.LockHolder(ctx, "web-07"); got.OSLocked {
+		t.Errorf("after a takeover by a holder without one: %+v", got)
+	}
+	last := testLock("web-07", "lock-c")
+	last.OSLocked = true
+	if ok, err := s.TakeOverLock(ctx, "lock-b", last); err != nil || !ok {
+		t.Fatalf("TakeOverLock = %v, %v", ok, err)
+	}
+	if got, _ := s.LockHolder(ctx, "web-07"); !got.OSLocked {
+		t.Errorf("after a takeover by a holder with one: %+v", got)
+	}
+}

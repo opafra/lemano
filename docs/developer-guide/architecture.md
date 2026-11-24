@@ -200,9 +200,12 @@ whatever else it fixes.
   The canonical JSON of a generation is the record; any other column is a
   copy that verification checks against it.
 - **One writer per target.** A command that can write a generation for a
-  target takes the target's lock first and never waits for it. A lock is
-  taken over only when its holder ran on this host and its process is
-  gone; any other lock is freed only by an explicit force-unlock.
+  target takes the target's lock first and never waits for it. A holder
+  also keeps an operating system lock on a file beside the store for as
+  long as it holds the row. A lock is taken over only when its holder ran
+  on this host and no longer holds that lock (or, for a row without one,
+  its process is gone); any other lock is freed only by an explicit
+  force-unlock.
 - **The store schema only moves forward.** A schema change is a new
   numbered migration in `internal/store/migrations`; a released migration
   is never edited. A store written by a newer version is refused.
