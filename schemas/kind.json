@@ -46,6 +46,13 @@
       "description": "The field that holds the absolute path of the file each object is read from: the identity field, when the identity has only one, or a string status field. When the step cannot read a file or a directory for lack of privilege (an error that says \"permission denied\", with the path as its scope), the objects the previous generation holds from that path, or from below it, are kept and marked not read instead of being recorded as removed.",
       "$ref": "#/$defs/fieldName"
     },
+    "groupDefaults": {
+      "description": "The values a declaration of a group of this kind writes once, as the group's defaults, when a resource has them. Each is a field of the kind's schema.json and a value that is the convention on every family the kind reads; it is never the field's own default, and never a field that holds a resource's content. A declaration lists only those a resource uses, so a list that does not change never changes what a declaration says.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/fieldName" },
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    },
     "fields": {
       "description": "How the engine treats some status fields.",
       "type": "object",

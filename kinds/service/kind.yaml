@@ -11,6 +11,10 @@ description: A systemd service unit, its state and its merged settings
 # is named with its trailing @ (getty@).
 identity: [name]
 
+# What most units are in a declaration, written once for the group.
+groupDefaults:
+  state: running
+
 fields:
   # Counters and timestamps that move while the unit runs. subState is
   # the detail of activeState (running, exited, dead).

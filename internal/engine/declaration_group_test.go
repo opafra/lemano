@@ -32,9 +32,9 @@ func svc(name string, spec map[string]any, comments ...string) v1alpha1.Declared
 	return v1alpha1.DeclaredResource{Kind: "Service", Name: name, Spec: spec, Comments: comments}
 }
 
-// A field every resource sets, to one value that at least two share, is
-// written once as a default; a resource identical to the defaults is
-// only named, any other is an item that holds what differs.
+// A value the kind fixes as a default is written once when a resource has
+// it; a resource identical to the defaults is only named, any other is an
+// item that holds what differs.
 func TestGroupResourcesDefaultsNamesItems(t *testing.T) {
 	k := builtinKind(t, "Service")
 	in := []v1alpha1.DeclaredResource{
@@ -98,51 +98,6 @@ func TestGroupResourcesRoundTrip(t *testing.T) {
 	}
 }
 
-// A value is a default when more than half of the resources set the field
-// to it, and at least two do. A resource that lacks the field writes null,
-// which removes the default, and expansion gives back what it declared.
-func TestGroupResourcesMajorityAndNull(t *testing.T) {
-	k := builtinKind(t, "Service")
-	in := []v1alpha1.DeclaredResource{
-		svc("a", map[string]any{"state": "running", "enabled": true}),
-		svc("b", map[string]any{"state": "running", "enabled": true}),
-		svc("c", map[string]any{"state": "stopped"}),
-	}
-	g := groupResources(k, in)
-	if g.Defaults["state"] != "running" || g.Defaults["enabled"] != true {
-		t.Errorf("defaults = %v, want state running and enabled true (two of three)", g.Defaults)
-	}
-	if len(g.Items) != 1 || g.Items[0].Name != "c" {
-		t.Fatalf("items = %+v", g.Items)
-	}
-	spec := g.Items[0].Spec
-	if v, ok := spec["enabled"]; !ok || v != nil || spec["state"] != "stopped" {
-		t.Errorf("item c = %v, want state stopped and enabled null", spec)
-	}
-	for _, r := range g.Expand() {
-		for _, want := range in {
-			if r.Name == want.Name {
-				if diff := cmp.Diff(want.Spec, r.Spec); diff != "" {
-					t.Errorf("%s expands to (-want +got):\n%s", r.Name, diff)
-				}
-			}
-		}
-	}
-
-	one := groupResources(k, []v1alpha1.DeclaredResource{svc("a", map[string]any{"state": "running"})})
-	if one.Defaults != nil || len(one.Names) != 0 || len(one.Items) != 1 {
-		t.Errorf("a group of one has defaults or names: %+v", one)
-	}
-	for name, in := range map[string][]v1alpha1.DeclaredResource{
-		"a value shared by one resource": {svc("a", map[string]any{"state": "running"}), svc("b", map[string]any{"state": "stopped"}), svc("c", map[string]any{"state": "failed"})},
-		"half of the resources":          {svc("a", map[string]any{"state": "running"}), svc("b", map[string]any{"state": "running"}), svc("c", map[string]any{"state": "stopped"}), svc("d", map[string]any{"state": "stopped"})},
-	} {
-		if d := groupResources(k, in).Defaults; d != nil {
-			t.Errorf("%s is a default: %v", name, d)
-		}
-	}
-}
-
 // A resource declared absent takes no default and does not count towards
 // one: it is an item with its own spec, and expansion gives it back.
 func TestGroupResourcesAbsent(t *testing.T) {
@@ -199,10 +154,10 @@ func TestDeclarationIsGroupedByKind(t *testing.T) {
 		if g.Kind != "Service" {
 			continue
 		}
-		if g.Defaults["state"] != "running" || g.Defaults["enabled"] != true || !slices.Equal(g.Names, []string{"a.service", "b.service"}) {
+		if diff := cmp.Diff(map[string]any{"state": "running"}, g.Defaults); diff != "" || len(g.Names) != 0 {
 			t.Errorf("service group = %+v", g)
 		}
-		if len(g.Items) != 1 || g.Items[0].Name != "c.service" || g.Items[0].Spec["state"] != "stopped" {
+		if len(g.Items) != 3 || g.Items[2].Name != "c.service" || g.Items[2].Spec["state"] != "stopped" || g.Items[0].Spec["enabled"] != true {
 			t.Errorf("service items = %+v", g.Items)
 		}
 	}
@@ -214,7 +169,7 @@ func TestDeclarationIsGroupedByKind(t *testing.T) {
 // An object whose kind cannot express it (a default policy, which a rule
 // does not declare; a sudoers file of several rules) is not written as an
 // item with an empty spec: it is counted in the head under its reason, and
-// the group's defaults come from the resources that remain.
+// the group has only the resources that remain.
 func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
 	fwRule := func(chain, expression, comment string) testutil.Object {
 		return testutil.Object{Kind: "FirewallRule", ID: comment, Fields: [][2]string{
@@ -251,8 +206,8 @@ func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
 		if g.Kind != "FirewallRule" {
 			continue
 		}
-		if len(g.Items)+len(g.Names) != 2 || g.Defaults["action"] != "accept" {
-			t.Errorf("firewall group = %+v, want the two rules with action accept as a default", g)
+		if len(g.Items)+len(g.Names) != 2 || g.Defaults != nil {
+			t.Errorf("firewall group = %+v, want the two rules and no defaults: the kind fixes none", g)
 		}
 		for _, it := range g.Items {
 			for f, v := range it.Spec {

@@ -114,6 +114,20 @@ func TestStatePullDeclaration(t *testing.T) {
 				t.Errorf("two groups of the kind %s", g.Kind)
 			}
 			kindsSeen[g.Kind] = true
+			// A group's defaults come from its kind, never from its
+			// resources.
+			k, _ := set.Get(g.Kind)
+			fixed := map[string]any{}
+			if k != nil {
+				for _, d := range k.GroupDefaults() {
+					fixed[d.Field] = d.Value
+				}
+			}
+			for field, v := range g.Defaults {
+				if fixed[field] != v {
+					t.Errorf("group %s: default %s = %v, which the kind does not fix", g.Kind, field, v)
+				}
+			}
 		}
 		for _, r := range asJSON.expand() {
 			k, ok := set.Get(r.Kind)

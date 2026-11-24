@@ -52,6 +52,28 @@ failure nor a privilege gap: the engine records the kind as not supported
 on this host, its objects are absent, and the pass stays complete. A tool
 that is missing on a host the kind supports is still an error.
 
+## Group defaults
+
+A declaration of a server writes the resources of a kind as a group. A
+kind lists in `kind.yaml` the values that most of its resources have by
+convention on every family it reads, and the group writes each one once,
+as a default, when at least one of its resources has it:
+
+```yaml
+groupDefaults:
+  owner: root
+  group: root
+  mode: "0644"
+```
+
+The list is fixed, never computed from the resources of a server, so a
+change to one resource never changes what a default is or the lines of
+another resource, and the declarations of two servers can be compared. Each
+name is a field of `schema.json` and each value is valid for it. A value
+that is the field's own default is refused, since a declaration never
+writes it, and so is a field that holds a resource's content. A kind with
+no convention that holds on every family lists none.
+
 ## Sensitive fields
 
 No secret is ever stored in plain text, yet some fields are free text an

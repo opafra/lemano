@@ -65,12 +65,13 @@ type DeclarationSpec struct {
 }
 
 // DeclaredGroup is the resources of one kind in a declaration. A value
-// that more than half of the resources that are not absent set a field to
-// is written once as a default. A resource whose fields all equal the
-// defaults is only named, in Names; any other is an item that holds the
-// fields that differ from the defaults. An item's value overrides the
-// default, and a null value removes it, as in a JSON merge patch. An item
-// that declares ensure: absent takes no defaults.
+// that the kind fixes as a group default, and that at least one of the
+// resources that are not absent has, is written once as a default. A
+// resource whose fields all equal the defaults is only named, in Names;
+// any other is an item that holds the fields that differ from the
+// defaults. An item's value overrides the default, and a null value
+// removes it, as in a JSON merge patch. An item that declares ensure:
+// absent takes no defaults.
 type DeclaredGroup struct {
 	Kind     string         `json:"kind"`
 	Defaults map[string]any `json:"defaults,omitempty"`

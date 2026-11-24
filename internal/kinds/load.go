@@ -85,9 +85,10 @@ type Kind struct {
 	// Dir is the kind's folder.
 	Dir string
 
-	schema *jsonschema.Schema
-	status fieldType
-	spec   []SpecField
+	schema        *jsonschema.Schema
+	status        fieldType
+	spec          []SpecField
+	groupDefaults []GroupDefault
 }
 
 // Adapter is what a kind needs on one family.
@@ -198,6 +199,7 @@ type declaration struct {
 	Identity    []string                  `json:"identity"`
 	Keyed       string                    `json:"keyedIdentity"`
 	ReadFrom    string                    `json:"readFrom"`
+	GroupDefs   map[string]any            `json:"groupDefaults"`
 	Fields      declaredFields            `json:"fields"`
 	Adapters    map[string]map[string]any `json:"adapters"`
 	Effective   string                    `json:"effectiveRead"`
@@ -310,6 +312,9 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, Kept: d.Fields.Kept, KeyedIdentity: d.Keyed, EffectiveRead: d.Effective,
 		ReadFrom: d.ReadFrom, Safety: d.Safety, Conditions: conditions, Notes: notes, ReadScript: string(script), Dir: dir,
 		Adapters: map[string]Adapter{}, schema: sch, status: status, spec: spec,
+	}
+	if k.groupDefaults, err = checkGroupDefaults(k, d.GroupDefs); err != nil {
+		return nil, err
 	}
 	for name, a := range d.Adapters {
 		ad := Adapter{Settings: map[string]any{}}

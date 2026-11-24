@@ -13,6 +13,12 @@ identity: [path]
 # cannot be listed are kept as not read rather than lost.
 readFrom: path
 
+# What most files are in a declaration, written once for the group.
+groupDefaults:
+  owner: root
+  group: root
+  mode: "0644"
+
 fields:
   # Reading a file changes its access time, and saving it unchanged
   # changes its modification time: neither says the file changed. Writing
