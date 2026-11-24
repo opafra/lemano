@@ -446,6 +446,15 @@ func (l *local) GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v
 	return resp, apiErr(err)
 }
 
+func (l *local) GetObject(ctx context.Context, req v1alpha1.ObjectRequest) (*v1alpha1.ObjectDetail, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.Object(ctx, req)
+	return resp, apiErr(err)
+}
+
 func (l *local) GetContents(ctx context.Context, req v1alpha1.ContentsRequest) (*v1alpha1.Contents, error) {
 	eng, err := l.engine(ctx)
 	if err != nil {

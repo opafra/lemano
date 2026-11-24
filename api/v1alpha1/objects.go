@@ -89,3 +89,53 @@ type ObjectConditionCount struct {
 	Status string `json:"status"`
 	Count  int    `json:"count"`
 }
+
+// ObjectRequest asks for one object of a generation of a target.
+type ObjectRequest struct {
+	Name string `json:"name"`
+	// Address names the object as a diff prints it: "Kind/identity".
+	Address string `json:"address"`
+	// Generation is the generation to show; nil is the latest.
+	Generation *int64 `json:"generation,omitempty"`
+}
+
+// ObjectDetail is one object with what is known about it beyond what its
+// generation recorded.
+type ObjectDetail struct {
+	// Item is the object as stored, with its status. Sensitive fields
+	// hold keyed hashes, never their values.
+	Item ObjectItem `json:"item"`
+	// Sensitive lists the fields of the record that are sensitive, as
+	// JSON Pointers ("/status/command"); a person is never shown their
+	// values, not even the keyed hashes.
+	Sensitive []string `json:"sensitive,omitempty"`
+	// Baseline compares the object with the target's baseline; nil when
+	// the target has none.
+	Baseline *ObjectBaseline `json:"baseline,omitempty"`
+	// Content says why the content of a file is not given with the
+	// object; nil for an object that is not a file.
+	Content *ObjectContent `json:"content,omitempty"`
+}
+
+// ObjectBaseline is an object compared with the baseline of its target.
+type ObjectBaseline struct {
+	// Generation is the baseline's generation.
+	Generation int64 `json:"generation"`
+	// State is ObjectInSync, ObjectChanged or ObjectAdded.
+	State string `json:"state"`
+	// Fields lists, for a changed object, the fields that differ from
+	// the accepted state.
+	Fields []FieldChange `json:"fields,omitempty"`
+}
+
+// ObjectContent says what became of the content of a file. The content
+// itself is never part of an object.
+type ObjectContent struct {
+	// Reason is one of the ContentNotShown values when the content is
+	// withheld by the rules of a diff's content; empty when a diff would
+	// show it.
+	Reason string `json:"reason,omitempty"`
+	// SecretRule names the rule by which the content looks like it holds
+	// secrets, set with the reason ContentNotShownSecret.
+	SecretRule string `json:"secretRule,omitempty"`
+}

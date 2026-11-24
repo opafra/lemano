@@ -44,6 +44,9 @@ type Interface interface {
 	// GetObjects returns the objects of a generation of a target, with the
 	// conditions and notes their kinds declare.
 	GetObjects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error)
+	// GetObject returns one object of a generation of a target, with the
+	// fields that are sensitive and how it compares with the baseline.
+	GetObject(ctx context.Context, req v1alpha1.ObjectRequest) (*v1alpha1.ObjectDetail, error)
 	// GetContents returns the stored content of files of a generation of
 	// a target, with the rules of a diff's content.
 	GetContents(ctx context.Context, req v1alpha1.ContentsRequest) (*v1alpha1.Contents, error)

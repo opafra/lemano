@@ -12,13 +12,14 @@ func (a *app) stateCommand() *cobra.Command {
 		Use:   "state",
 		Short: "List, show and export the recorded state of a target",
 		Example: `  lemano state list web-07 --flagged
-  lemano state list -A -l env=prod`,
+  lemano state list -A -l env=prod
+  lemano state show web-07 Package/nginx`,
 		Args: exactArgs(),
 		RunE: func(*cobra.Command, []string) error {
-			return usagef("state needs a subcommand: list")
+			return usagef("state needs a subcommand: list or show")
 		},
 	}
-	cmd.AddCommand(a.stateListCommand())
+	cmd.AddCommand(a.stateListCommand(), a.stateShowCommand())
 	return cmd
 }
 

@@ -291,6 +291,7 @@ func documentCommands() map[string][][]string {
 		"diff":        {{"diff", "web-07", "0", "1"}},
 		"discover":    {{"discover", "web-07"}},
 		"state list":  {{"state", "list", "web-07"}},
+		"state show":  {{"state", "show", "web-07", "Package/nginx"}},
 		"target list": {{"target", "list"}},
 		"target show": {{"target", "show", "web-07"}},
 		"history":     {{"history", "web-07"}},
@@ -315,6 +316,7 @@ func documentClient(t *testing.T) *fakeClient {
 		targets: func(v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) { return &v1alpha1.TargetList{}, nil },
 		target:  func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return &v1alpha1.Target{}, nil },
 		objects: func(v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) { return &v1alpha1.ObjectList{}, nil },
+		object:  func(v1alpha1.ObjectRequest) (*v1alpha1.ObjectDetail, error) { return &v1alpha1.ObjectDetail{}, nil },
 		history: func(v1alpha1.HistoryRequest) (*v1alpha1.History, error) { return &v1alpha1.History{}, nil },
 		revert: func(context.Context, v1alpha1.RevertRequest, client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
 			return &v1alpha1.RevertResponse{Plan: &v1alpha1.RevertPlan{}}, nil
