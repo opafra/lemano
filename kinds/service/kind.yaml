@@ -11,7 +11,7 @@ description: A systemd service unit, its state and its merged settings
 # is named with its trailing @ (getty@).
 identity: [name]
 
-# What most units are in a declaration, written once for the group.
+# The usual value of a field, written once for a group in a declaration.
 groupDefaults:
   state: running
 

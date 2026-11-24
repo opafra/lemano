@@ -13,7 +13,7 @@ identity: [path]
 # cannot be listed are kept as not read rather than lost.
 readFrom: path
 
-# What most files are in a declaration, written once for the group.
+# The usual value of a field, written once for a group in a declaration.
 groupDefaults:
   owner: root
   group: root
