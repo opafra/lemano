@@ -83,11 +83,14 @@ sync, changed, added (not in the baseline) or missing (in the baseline, no
 longer seen). The text counts the objects in sync and lists the others;
 -o json gives the state of every object under states.
 
-Under "Attribution", each object changed is followed by what the host's
-logs recorded about it between the two passes: a package operation
-(confidence package), a sudo command or an audited system call that names
-it (evidence), or nothing (unknown). A command line can hold a secret: it is
-shown as "(sensitive value)", never as text or as its keyed hash.
+Under "Attribution", each object changed has one line saying who changed
+it, from what the host's logs recorded between the two passes: a package
+operation ("installed by alice (apt-get)"), a sudo command or an audited
+system call that names it ("changed by alice (sudo) at 12:05:00"), or
+nothing ("no record of who changed it"). A sudo command is shown below its
+line as the host logged it, unless it looks like it holds a secret, when it
+is left out; -o json carries it as commandLine, or names it under sensitive.
+A firewall rule is attributed to a sudo command that runs a firewall tool.
 ```
 
 ## Synopsis

@@ -323,10 +323,7 @@ func notReadText(r v1alpha1.SummaryNotReadReason, now time.Time) string {
 // apt (unattended-upgrade): bash, curl, libc6 and 38 more", "File
 // /etc/hosts changed (unknown)".
 func groupText(g v1alpha1.ChangeGroup) string {
-	verb := g.Change
-	if a := g.Attribution; g.Kind == "Package" && a.Confidence == v1alpha1.ConfidencePackage && a.Action != "" {
-		verb = pastTense(a.Action)
-	}
+	verb := changeVerb(g.Kind, g.Change, g.Attribution)
 	if g.Count == 1 && len(g.Objects) == 1 {
 		return g.Kind + " " + identityOf(g.Objects[0]) + " " + verb + causeText(g.Attribution)
 	}
@@ -340,6 +337,16 @@ func groupText(g v1alpha1.ChangeGroup) string {
 		s += fmt.Sprintf(" and %d more", n)
 	}
 	return s
+}
+
+// changeVerb is what is said of a change: its own word (added, changed,
+// removed), or for a package the operation the package manager logged
+// (installed, upgraded). The summary and the diff say it the same way.
+func changeVerb(kind, change string, a v1alpha1.GroupAttribution) string {
+	if kind == "Package" && a.Confidence == v1alpha1.ConfidencePackage && a.Action != "" {
+		return pastTense(a.Action)
+	}
+	return change
 }
 
 // causeText says who made a group's changes, after its verb: " by apt
