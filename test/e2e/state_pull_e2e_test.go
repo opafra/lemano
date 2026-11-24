@@ -49,7 +49,8 @@ type declaredResource struct {
 }
 
 // expand writes each group's defaults into its names and items, as a
-// reader of the document applies them.
+// reader of the document applies them: an item's value overrides the
+// default, a null removes it, and an item that is absent takes none.
 func (d declarationOutput) expand() []declaredResource {
 	var out []declaredResource
 	for _, g := range d.Spec.Resources {
@@ -57,11 +58,17 @@ func (d declarationOutput) expand() []declaredResource {
 			out = append(out, declaredResource{g.Kind, n, maps.Clone(g.Defaults)})
 		}
 		for _, it := range g.Items {
-			spec := maps.Clone(g.Defaults)
-			if spec == nil {
-				spec = map[string]any{}
+			spec := map[string]any{}
+			if it.Spec["ensure"] != "absent" {
+				maps.Copy(spec, g.Defaults)
 			}
-			maps.Copy(spec, it.Spec)
+			for k, v := range it.Spec {
+				if v == nil {
+					delete(spec, k)
+					continue
+				}
+				spec[k] = v
+			}
 			out = append(out, declaredResource{g.Kind, it.Name, spec})
 		}
 	}
@@ -173,6 +180,26 @@ func TestStatePullDeclaration(t *testing.T) {
 			if r.Spec["content"] != nil || r.Spec["source"] != nil {
 				t.Errorf("%s has content in its declaration", r.Name)
 			}
+		}
+		// A command is written only from a file every user can read: the
+		// sudoers files of the lab hosts (mode 0440) stay out, a system
+		// crontab or a script of a periodic folder is written.
+		cronCommands, crons := 0, 0
+		for _, r := range asJSON.expand() {
+			switch r.Kind {
+			case "SudoRule":
+				if r.Spec["commands"] != nil {
+					t.Errorf("%s: commands written from a sudoers file", r.Name)
+				}
+			case "Cron":
+				crons++
+				if r.Spec["command"] != nil {
+					cronCommands++
+				}
+			}
+		}
+		if crons > 0 && cronCommands == 0 {
+			t.Errorf("none of the %d cron entries has its command written", crons)
 		}
 		if b, err := json.Marshal(inDir); err != nil || len(b) == 0 {
 			t.Errorf("the document of the folder does not encode: %v", err)

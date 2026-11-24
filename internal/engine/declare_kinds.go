@@ -4,11 +4,14 @@
 package engine
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/opafra/lemano/internal/files"
 	"github.com/opafra/lemano/internal/kinds"
+	"github.com/opafra/lemano/internal/store"
 )
 
 // A declarer turns what a pass observed of one object into the fields of
@@ -27,6 +30,79 @@ type declareContext struct {
 	// groupNames maps a group number to its name, from the Group objects
 	// of the generation being declared.
 	groupNames map[int64]string
+
+	// ctx, e and gen reach the store: the kept text of a command, and the
+	// File object of the file that holds it.
+	ctx context.Context //nolint:containedctx // the context of one Declaration call
+	e   *Engine
+	gen store.Generation
+	// err is the first failure to read the store; Declaration returns it.
+	err error
+}
+
+// fileStatus returns the status of the File object at path in the
+// generation being declared.
+func (c *declareContext) fileStatus(path string) (map[string]any, bool) {
+	key := objectKey("File", path)
+	h, ok := c.gen.Objects[key]
+	if !ok {
+		return nil, false
+	}
+	st, err := c.e.objectStatus(c.ctx, key, h)
+	if err != nil {
+		c.fail(err)
+		return nil, false
+	}
+	return st, true
+}
+
+// fail keeps the first failure to read the store.
+func (c *declareContext) fail(err error) {
+	if c.err == nil {
+		c.err = err
+	}
+}
+
+// readableBy says why the file at src cannot be taken as readable by
+// every user, or "" when it can.
+func (c *declareContext) readableBy(src string) string {
+	if src == "" {
+		return "the file that holds it is not recorded"
+	}
+	fs, ok := c.fileStatus(src)
+	switch {
+	case !ok:
+		return src + " is not recorded, so who can read it is not known"
+	case !worldReadable(fs):
+		return src + " is not readable by every user"
+	}
+	return ""
+}
+
+// shownText gives the text a record holds only as the keyed hash sealed,
+// when it may be written, under the rule of a file's content: the file src
+// that holds it is readable by every user, and the text does not look like
+// a secret. Otherwise it returns why it is left out, in words.
+func (c *declareContext) shownText(src, sealed string) (text, why string) {
+	if sealed == "" {
+		return "", "the record holds no text"
+	}
+	if why := c.readableBy(src); why != "" {
+		return "", why
+	}
+	data, err := c.e.store.Kept(c.ctx, sealed)
+	if errors.Is(err, store.ErrNotFound) {
+		return "", "its text was not kept when this generation was read"
+	}
+	if err != nil {
+		c.fail(err)
+		return "", "its text could not be read"
+	}
+	defer clear(data)
+	if r := files.Secret(src, data); r != "" {
+		return "", "it looks like it holds a secret: " + r
+	}
+	return string(data), ""
 }
 
 // sensitive reports whether the field at path holds a keyed hash in place
@@ -220,7 +296,7 @@ func declareSSHKey(c *declareContext, id string, st map[string]any) (map[string]
 // declareSudoRule declares a file that holds one rule. A file with
 // several rules, aliases or Defaults lines is more than the spec of a
 // rule says: it is declared by its File resource.
-func declareSudoRule(c *declareContext, _ string, st map[string]any) (map[string]any, []string) {
+func declareSudoRule(c *declareContext, id string, st map[string]any) (map[string]any, []string) {
 	spec := map[string]any{}
 	rules, _ := st["rules"].([]any)
 	aliases, _ := st["aliases"].([]any)
@@ -251,8 +327,20 @@ func declareSudoRule(c *declareContext, _ string, st map[string]any) (map[string
 		spec["nopasswd"] = no
 	}
 	var notes []string
-	if c.sensitive("rules", "0", "commands", "0") {
-		notes = append(notes, "commands left out: they are sensitive")
+	var commands []any
+	why := ""
+	for _, sealed := range strList(rule["commands"]) {
+		text, w := c.shownText(id, fmt.Sprint(sealed))
+		if w != "" {
+			why = w
+			break
+		}
+		commands = append(commands, text)
+	}
+	if why != "" {
+		notes = append(notes, "commands left out: "+why)
+	} else {
+		setIf(spec, "commands", commands)
 	}
 	return spec, notes
 }
@@ -281,8 +369,10 @@ func declareCron(c *declareContext, _ string, st map[string]any) (map[string]any
 	if env, ok := st["env"].(map[string]any); ok && len(env) > 0 {
 		spec["env"] = env
 	}
-	if c.sensitive("command") {
-		notes = append(notes, "command left out: it is sensitive")
+	if text, why := c.shownText(str(st, "file"), str(st, "command")); why != "" {
+		notes = append(notes, "command left out: "+why)
+	} else {
+		spec["command"] = text
 	}
 	return spec, notes
 }
@@ -366,7 +456,12 @@ func declareMount(c *declareContext, _ string, st map[string]any) (map[string]an
 			}
 			kept = append(kept, o)
 		}
-		spec["options"] = strings.Join(kept, ",")
+		text := strings.Join(kept, ",")
+		if why := c.optionsLeftOut(inFstab, text); why != "" {
+			notes = append(notes, "options left out: "+why)
+		} else {
+			spec["options"] = text
+		}
 	}
 	if n, ok := intOf(fstab["dump"]); ok {
 		spec["dump"] = n
@@ -380,8 +475,27 @@ func declareMount(c *declareContext, _ string, st map[string]any) (map[string]an
 	case !inFstab:
 		notes = append(notes, "mounted, and not in /etc/fstab")
 	}
-	_ = c
 	return spec, notes
+}
+
+// fstabPath is the file the options of a mount in the table are read from;
+// the options of a mount that is not in it are read from the kernel's list
+// of mounts, which every user can read.
+const fstabPath = "/etc/fstab"
+
+// optionsLeftOut says why the options of a mount are not written, by the
+// rule of a file's content, or "" when they are.
+func (c *declareContext) optionsLeftOut(inFstab bool, opts string) string {
+	if !inFstab {
+		return ""
+	}
+	if why := c.readableBy(fstabPath); why != "" {
+		return why
+	}
+	if r := files.Secret(fstabPath, []byte(opts)); r != "" {
+		return "they look like they hold a secret: " + r
+	}
+	return ""
 }
 
 func declareSwap(_ *declareContext, _ string, st map[string]any) (map[string]any, []string) {

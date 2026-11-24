@@ -97,6 +97,7 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 	if req.Files {
 		d.Files = map[string][]byte{}
 	}
+	dc := &declareContext{groupNames: groups, ctx: ctx, e: e, gen: g}
 	byKind := map[string][]v1alpha1.DeclaredResource{}
 	var kindOrder []string
 	var counts countedObjects
@@ -110,9 +111,17 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 		if err != nil {
 			return nil, err
 		}
-		res, err := e.declareResource(k, item.ID, status, &declareContext{kind: k, groupNames: groups})
+		if item.Kind == "FirewallRule" && ownedByContainerEngine(status) {
+			counts.add(item.Kind, engineRule)
+			continue
+		}
+		dc.kind = k
+		res, err := e.declareResource(k, item.ID, status, dc)
 		if err != nil {
 			return nil, err
+		}
+		if dc.err != nil {
+			return nil, dc.err
 		}
 		if why := undeclarableReason(item.Kind, status); why != "" && len(res.Spec) == 0 {
 			counts.add(item.Kind, why)
