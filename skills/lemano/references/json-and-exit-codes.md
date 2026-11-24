@@ -57,9 +57,9 @@ reason. Do not retry with a pseudo-terminal.
 |---|---|---|---|
 | 0 | | Success. | |
 | 1 | | Other failure. A revert cancelled, or a trial not kept, also gives 1. | Report the message. |
-| 2 | `Invalid` | Usage: unknown flag, missing argument, bad selector. Also `ansible check` or `codify` refusing unsafe tasks, an existing `codify --out` file, or edits not approved. | Fix the command; see `lemano COMMAND --help`. |
+| 2 | `Invalid`, `TrialPending`, `UnfinishedTrial`, `NoUnfinishedTrial` | Usage: unknown flag, missing argument, bad selector. Also `ansible check` or `codify` refusing unsafe tasks, an existing `codify --out` file, or edits not approved. A revert refused because a trial waits for its window (`TrialPending`, `details.endsAt`), because an unfinished trial is on the target (`UnfinishedTrial`, `details.trials`), or `end-trial` with nothing to finish (`NoUnfinishedTrial`). | Fix the command; see `lemano COMMAND --help`. For a trial: wait for `endsAt`, or finish the trials with `lemano target end-trial`, as the human decides. |
 | 3 | `Unreachable` | A target could not be reached. Also the fresh login after a revert trial's write. | Report; do not retry in a loop. |
-| 4 | `HostKeyUnknown`, `HostKeyChanged`, `FingerprintMismatch`, `IdentityChanged` | Host identity. The error carries the fingerprint; the hint names the next step. | Show the fingerprint; the human decides. |
+| 4 | `HostKeyUnknown`, `HostKeyChanged`, `HostKeyUnexpected`, `FingerprintMismatch`, `IdentityChanged` | Host identity. The error carries the fingerprint; the hint names the next step. | Show the fingerprint; the human decides. |
 | 5 | `LockHeld` | Another command holds the target's lock. | Wait or ask; never `unlock --force` on your own. |
 | 6 | `Integrity` | The recorded history does not verify, or is corrupt. | Report; change nothing. |
 | 7 | `Partial` | The command finished but could not read or do everything (kinds not read, a host not compared, a change not applied). | Say what is missing. |
@@ -78,9 +78,11 @@ failure.
 
 `reason` in an error is one of: `Invalid`, `InvalidTargets`, `NotFound`,
 `AlreadyExists`, `Key` (the store key or passphrase is missing or wrong),
-`Unreachable`, `HostKeyUnknown`, `HostKeyChanged`, `FingerprintMismatch`,
-`IdentityChanged`, `LockHeld`, `NotLocked`, `Integrity`, `Partial`,
-`ConfirmationRequired`, `Canceled`, `Internal`. `HostKeyChanged` and
+`Unreachable`, `HostKeyUnknown`, `HostKeyChanged`, `HostKeyUnexpected` (the
+host presented a key the target's `hostKey` does not name),
+`FingerprintMismatch`, `IdentityChanged`, `LockHeld`, `NotLocked`,
+`Integrity`, `Partial`, `TrialPending`, `UnfinishedTrial`,
+`NoUnfinishedTrial`, `ConfirmationRequired`, `Canceled`, `Internal`. `HostKeyChanged` and
 `IdentityChanged` carry the new key and the pinned ones; show them to the
 human, do not act on them.
 
