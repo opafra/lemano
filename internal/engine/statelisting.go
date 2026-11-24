@@ -28,7 +28,7 @@ import (
 var countingRules = map[string]string{
 	"Sysctl":  "no file under /etc, /run or /usr/local/lib sets them, and they are at the value the system's own files set or have not changed since the first generation",
 	"Package": "installed with the system, or only as dependencies of others",
-	"File":    "directories, files that match the package they belong to, and links and files that package and system tools generate",
+	"File":    "directories, package files that match their package or are not verified against its package, and links and files that package and system tools generate",
 	"Service": "static, disabled or idle units that are not running, not failed and defined by the vendor",
 	"User":    "system accounts with no login shell and no password",
 	"Group":   "system groups without members",
@@ -166,7 +166,8 @@ func packageListed(status map[string]any) bool {
 // package owns, unless it lies in a place package and system tools fill,
 // and a file the target adds. A directory is counted: what it holds
 // carries the definition. A package file the package manager could not
-// check is listed, for it cannot be said to match.
+// check is counted as not verified; a difference from the baseline or a
+// condition lists it anyway.
 func fileListed(id string, status map[string]any) bool {
 	if added, _ := status[files.AddedField].(bool); added {
 		return true
@@ -176,8 +177,8 @@ func fileListed(id string, status map[string]any) bool {
 		return false
 	}
 	if ownership, _ := status["ownership"].(string); ownership == "package" {
-		modified, checked := status["packageModified"].(bool)
-		return modified || !checked || typ == "missing"
+		modified, _ := status["packageModified"].(bool)
+		return modified || typ == "missing"
 	}
 	return !files.IsGenerated(id, typ)
 }
@@ -222,32 +223,15 @@ func userListed(status map[string]any) bool {
 	return true
 }
 
-// ordinary accounts have the IDs login.defs gives them by default. The
-// group object does not record the range, so the default decides.
-const (
-	ordinaryIDMin = 1000
-	ordinaryIDMax = 60000
-)
-
 // groupListed lists an ordinary group, and a system group that has
-// members.
+// members. A group recorded before the kind said which it is cannot be
+// judged and is listed.
 func groupListed(status map[string]any) bool {
 	if members, _ := status["members"].([]any); len(members) > 0 {
 		return true
 	}
-	gid, ok := number(status["gid"])
-	return !ok || gid >= ordinaryIDMin && gid <= ordinaryIDMax
-}
-
-// number reads a whole number of a decoded status.
-func number(v any) (int64, bool) {
-	switch n := v.(type) {
-	case int64:
-		return n, true
-	case float64:
-		return int64(n), true
-	}
-	return 0, false
+	system, known := status["system"].(bool)
+	return !known || !system
 }
 
 // summaryCount counts the listed and the counted objects of one kind.

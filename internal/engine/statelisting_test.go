@@ -255,7 +255,7 @@ func TestReadableFileRules(t *testing.T) {
 		{"unowned file", "/etc/app/app.conf", file("none"), true},
 		{"package file that differs", "/etc/ssh/sshd_config", modified, true},
 		{"package file that matches", "/etc/ssh/moduli", unchanged, false},
-		{"package file not checked", "/etc/ssh/moduli", unchecked, true},
+		{"package file not verified against its package", "/etc/ssh/moduli", unchecked, false},
 		{"directory", "/etc/app", map[string]any{"type": "dir"}, false},
 		{"added directory", "/etc/app", map[string]any{"type": "dir", "added": true}, true},
 		{"alternatives link", "/etc/alternatives/awk", link(), false},
@@ -267,6 +267,14 @@ func TestReadableFileRules(t *testing.T) {
 		if got := fileListed(c.id, c.status); got != c.want {
 			t.Errorf("%s: listed = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// TestFileRuleNamesUnverifiedFiles checks that the summary says that
+// package files not verified against their package are counted.
+func TestFileRuleNamesUnverifiedFiles(t *testing.T) {
+	if !strings.Contains(countingRules["File"], "not verified against its package") {
+		t.Errorf("the File rule = %q", countingRules["File"])
 	}
 }
 
@@ -288,9 +296,10 @@ func TestReadableAccountRules(t *testing.T) {
 		{"system user with a shell", userListed(map[string]any{"system": true, "shell": "/bin/bash"}), true},
 		{"system user with a password", userListed(map[string]any{"system": true, "shell": "/bin/false", "hasPassword": true}), true},
 		{"system user with the default shell", userListed(map[string]any{"system": true, "shell": ""}), true},
-		{"ordinary group", groupListed(map[string]any{"gid": int64(1000)}), true},
-		{"system group", groupListed(map[string]any{"gid": int64(33)}), false},
-		{"system group with members", groupListed(map[string]any{"gid": int64(27), "members": []any{"alice"}}), true},
+		{"ordinary group", groupListed(map[string]any{"gid": int64(1000), "system": false}), true},
+		{"system group", groupListed(map[string]any{"gid": int64(33), "system": true}), false},
+		{"system group with members", groupListed(map[string]any{"gid": int64(27), "system": true, "members": []any{"alice"}}), true},
+		{"group recorded without the flag", groupListed(map[string]any{"gid": int64(33)}), true},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: listed = %v, want %v", c.name, c.got, c.want)

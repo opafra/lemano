@@ -55,16 +55,20 @@ An object is listed when:
 |---|---|---|
 | Sysctl | a parameter a file under `/etc`, `/run` or `/usr/local/lib` sets; one whose live value is not the value the files set; one no file sets whose live value changed since the first generation | the others: set only by the system's own files (`/usr/lib`, `/lib`) at the value in force, or set by nothing and unchanged |
 | Package | installed by hand and not with the system; held; not in the installed state | installed with the system, or only as dependencies |
-| File | differs from its package, or belongs to no package; one the target adds; a package file whose check was not made | package files that match, directories, and links and files that package and system tools generate (see below) |
+| File | differs from its package, or belongs to no package; one the target adds | package files that match or were not verified against their package, directories, and links and files that package and system tools generate (see below) |
 | Service | enabled, running or failed; defined or changed by a file under `/etc` | static, disabled or idle units the vendor defines |
 | User | an ordinary account; a system account with a login shell or a password | system accounts with no login shell and no password |
 | Group | an ordinary group; a system group that has members | system groups without members |
 
 A parameter changed by hand before the first generation looks like a
 default and is counted: the first generation is the starting point.
-"Ordinary" is the range of IDs 1000 to 60000 for a group, as the group
-object does not record the range of its server; a user carries its own
-`system` flag. A directory is counted because what it holds carries its
+A user and a group carry a `system` flag: whether the ID is outside the
+range the host's `/etc/login.defs` gives ordinary accounts (`UID_MIN` to
+`UID_MAX`, `GID_MIN` to `GID_MAX`; 1000 to 60000 when it sets none). A
+group recorded before the kind read the flag is listed. A package file
+whose check was not made (no root, or the time ran out) is counted as not
+verified against its package, and listed only when it differs from the
+baseline or has a condition. A directory is counted because what it holds carries its
 definition; a changed or added directory is listed.
 
 That a file belongs to no package does not prove it was made by hand. The
