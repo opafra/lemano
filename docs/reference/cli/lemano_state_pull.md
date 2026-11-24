@@ -1,0 +1,61 @@
+# lemano state pull
+
+Export the whole recorded state of a target
+
+## Description
+
+```text
+Export the whole state of one generation of a target (the latest, or the
+one -g names): the facts the generation records and every object with its
+stored status, with the conditions and notes its kind declares. The
+document is a StateList; docs/reference/lemano/state.md describes it.
+
+It is YAML by default, as a state meant to be read and kept; -o json
+gives JSON. Sensitive fields hold keyed hashes, never their values, and
+the content of files is not part of it, as with lemano state list -o.
+
+With --out the document goes to FILE instead of standard output, and
+nothing else is printed. FILE is replaced atomically, a reader sees the
+old file or the new one whole, and is readable by its owner alone: it
+describes a server.
+```
+
+## Synopsis
+
+```
+lemano state pull NAME [-g N] [-o json|yaml] [--out FILE]
+```
+
+## Examples
+
+```sh
+lemano state pull web-07 > web-07.yaml
+lemano state pull web-07 --out state/web-07.yaml
+lemano state pull web-07 -g 3 -o json | jq '.items | length'
+```
+
+## Flags
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `-g`, `--generation` | int64 | `-1` | the generation to export (default: the latest) |
+| `--out` | string |  | write the document to this file, replacing it atomically, readable by its owner alone |
+| `-o`, `--output` | string |  | output format: yaml or json (default: yaml) |
+
+## Flags inherited from parent commands
+
+| Flag | Type | Default | Description |
+|---|---|---|---|
+| `--log-level` | string | `warn` | log level on standard error: debug, info, warn or error |
+| `--password-prompt` |  |  | ask on the terminal for the login password of each target whose file names none |
+| `--ssh-config` | string |  | ssh configuration file that targets' connection settings are read from, or none to read none (default $LEMANO_SSH_CONFIG, else the files ssh reads) |
+| `--store` | string |  | path of the store (default $LEMANO_STORE, else $XDG_DATA_HOME/lemano/lemano.db) |
+| `--sudo-password-prompt` |  |  | ask on the terminal for the sudo password of each target whose file names none |
+
+## Exit codes
+
+See [exit codes](../lemano/exit-codes.md).
+
+## See also
+
+- [lemano state](lemano_state.md): the parent command

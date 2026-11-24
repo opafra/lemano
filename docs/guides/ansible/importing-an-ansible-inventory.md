@@ -227,7 +227,7 @@ so that you select by group the way you select by any label:
 
 ```sh
 lemano discover -l ansible.lemano.web=true
-lemano get targets -l ansible.lemano.internal=true,ansible.lemano.eu-west.1=true
+lemano target list -l ansible.lemano.internal=true,ansible.lemano.eu-west.1=true
 ```
 
 A label name is letters, digits, `-`, `_` and `.`, starting and ending with a

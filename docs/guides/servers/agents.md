@@ -65,7 +65,7 @@ Rules, which apply to every command:
   is fine.
 
 First steps:
-1. Run "lemano version" and "lemano get targets -o json" and tell me what
+1. Run "lemano version" and "lemano target list -o json" and tell me what
    the store knows.
 2. Ask me which one server to look at. Run "lemano discover NAME -o json"
    on that server only, and summarise the result and any error.
@@ -84,7 +84,7 @@ file names:
   file, and quotes the attribution, including when the cause is unknown.
 - "Which packages were installed by hand on db-02 since the last
   baseline?" It uses `lemano diff db-02 --baseline` and
-  `lemano get objects db-02 --kind Package`.
+  `lemano state list db-02 --kind Package`.
 - "Which parts of web-01 are not in my playbooks?" It runs `lemano ansible
   check site.yml -i inventory --limit web-01` and reads the forgotten
   objects and the coverage, naming the playbooks the scope covers.
@@ -104,7 +104,8 @@ permission prompts still decide what it may run. The skill asks the agent to:
   trial) writes on a server; `discover` and the other passes record
   generations in the local store; `summary --out`, `ansible codify --out`
   or `--write`, `ansible export` and `ansible import --out` write local
-  files; `history`, `diff`, `get`, `verify` and `summary` only read;
+  files; `history`, `diff`, `target list`, `target show`, `state`, `verify` and
+  `summary` only read;
 - show the full revert plan and wait for a clear yes before it writes;
 - leave host keys, machine identities, locks and baselines to you;
 - keep secrets out of its output and its commands.

@@ -143,8 +143,8 @@ string, a number or a boolean), name only fields of the status in
 so an expression could never see it). The length of an expression is
 limited (1024 characters).
 
-Conditions and notes are computed when an object is shown (`lemano get
-objects`, and the counts of `lemano get target`), from the stored status;
+Conditions and notes are computed when an object is shown (`lemano state
+list`, and the counts of `lemano target show`), from the stored status;
 they are never stored in a record. Changing an expression therefore never
 changes a recorded generation or its hash, and an older generation shows
 the conditions the current declaration gives it. Each evaluation has a

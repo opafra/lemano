@@ -40,12 +40,12 @@ spec:
 default is one hour. Lemano does not use it to start anything. It uses it
 to judge what it has recorded:
 
-- **Next pass.** `lemano get targets` shows, in the `NEXT PASS` column,
+- **Next pass.** `lemano target list` shows, in the `NEXT PASS` column,
   when the next pass is due (one interval after the latest pass started,
   whatever its result), as `in 42m`, `due` once that time has come, or
   `overdue 3h` when it is later than half an interval (at most ten
   minutes) past it, the slack a timer's `RandomizedDelaySec` needs.
-  `lemano get target NAME` also states the interval, and `-o json` and
+  `lemano target show NAME` also states the interval, and `-o json` and
   `-o yaml` carry it as `status.schedule`.
 - **Blind windows.** A server is *blind* for the time nobody looked at it.
   A blind window opens when no pass succeeded for **two intervals**: a

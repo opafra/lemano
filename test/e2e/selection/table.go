@@ -70,10 +70,10 @@ var (
 	passCore = []string{
 		"internal/connector/*.go", "internal/connector/ssh/**", "internal/connector/fake/**",
 		"internal/discovery/{frame.sh,evidence.sh,identity.sh,evidence.go,script.go,build.go,data.go,document.go,facts.go,merge.go,reason.go,appid.go,doc.go}",
-		"internal/engine/{discover,engine,connection,facts,fields,objects,schema,targets,history,errors,inventory,doc}.go",
+		"internal/engine/{discover,engine,connection,facts,fields,objects,objectdetail,schema,targets,history,errors,inventory,doc}.go",
 		"internal/store/{store,errors,generation,generations,objects,passes,migrate,doc}.go", "internal/store/migrations/0001_*.sql", "internal/store/migrations/0007_*.sql",
 		"internal/wire/**", "internal/canonical/**", "internal/encode/**", "api/**", "client/**",
-		"internal/cli/{root,discover,get,get_objects,history,output,outfile,exit,connection,doc}.go",
+		"internal/cli/{root,discover,target_list,state,state_list,state_show,state_pull,history,output,outfile,exit,connection,doc}.go",
 		"internal/exitcode/**", "internal/term/**", "internal/targets/**", "schemas/**",
 		"internal/kinds/**", "kinds/{helpers.sh,kinds.go}", "cmd/lemano/**",
 	}
@@ -94,7 +94,7 @@ var (
 	// Secrets by name and content, wherever content leaves the store.
 	secretRules = []string{"internal/files/**", "internal/engine/{content,contents,secrets}.go", "internal/discovery/content.go", "internal/integrations/ansible/{export,exportrender,exportsources,codifyexport}.go"}
 	// The comparison of two generations as the command line shows it.
-	diffPaths = []string{"internal/cli/{diff,diff_content,get_objects}.go", "internal/linediff/**", "internal/engine/{content,contents,attribution}.go"}
+	diffPaths = []string{"internal/cli/{diff,diff_content,state_list}.go", "internal/linediff/**", "internal/engine/{content,contents,attribution}.go"}
 	// Reverting a host: the plan, the write step, the trial.
 	revertPaths = []string{
 		"internal/writestep/**", "internal/engine/{revert*,trialerrors}.go", "internal/cli/{revert,target_end_trial}.go", "client/{writestep,locker}.go",
@@ -187,7 +187,7 @@ var Table = []Test{
 	{"TestNoSudoHostUndeclared", "discover_e2e_test.go", 0, []string{"internal/connector/ssh/**", "internal/discovery/{reason,frame.sh,facts}.go", "internal/engine/{discover,connection}.go", "internal/targets/**"}},
 	{"TestNoSudoHostHardenedPermissions", "scenarios_e2e_test.go", Exclusive | Disruptive, []string{"kinds/{cron,file}/**", "internal/discovery/reason.go", "internal/files/**"}},
 	{"TestUfwEnabled", "scenarios_e2e_test.go", Exclusive | Disruptive, []string{"kinds/firewallrule/**"}},
-	{"TestHostnameChange", "discover_e2e_test.go", Exclusive | Disruptive, []string{"internal/cli/{diff,history,get_objects}.go", "internal/engine/{discover,history}.go", "internal/store/generations.go"}},
+	{"TestHostnameChange", "discover_e2e_test.go", Exclusive | Disruptive, []string{"internal/cli/{diff,history,state_list}.go", "internal/engine/{discover,history}.go", "internal/store/generations.go"}},
 	{"TestIdentityChanged", "identity_e2e_test.go", Exclusive | Disruptive, []string{"internal/discovery/identity.sh", "internal/discovery/appid.go", "internal/cli/{target_confirm_identity,target_rekey}.go", "internal/engine/{discover,targets}.go", "internal/store/targets.go"}},
 	{"TestReboot", "reboot_e2e_test.go", Exclusive | Disruptive, []string{"internal/discovery/{identity.sh,facts.go,merge.go}"}},
 

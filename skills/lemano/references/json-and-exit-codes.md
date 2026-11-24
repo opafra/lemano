@@ -12,7 +12,8 @@
 ## Format version
 
 Every command that prints a document takes `-o json` (and `-o yaml`):
-`get`, `diff`, `history`, `discover`, `baseline`, `verify`, `summary`,
+`target list`, `target show`, `state list`, `state show`, `state pull`,
+`diff`, `history`, `discover`, `baseline`, `verify`, `summary`,
 `secret list`, `version`, `revert`, and `lemano ansible check`, `import`
 and `export`. The document is one JSON object on stdout whose first key is
 `formatVersion` (`"1.0"`). The minor number grows when fields are added;

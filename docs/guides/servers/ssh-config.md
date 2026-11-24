@@ -57,7 +57,7 @@ though ssh itself would fall back to your local user name: Lemano never
 logs in to a target with your own account unless something says so. A
 jump host's default user is your local user name, as for ssh.
 
-`lemano get target NAME` shows the settings in effect for the last
+`lemano target show NAME` shows the settings in effect for the last
 discover and where each came from:
 
 ```text
@@ -67,7 +67,7 @@ connection: user deploy (ssh config), host 10.0.4.17 (ssh config), port 22 (defa
   ssh config: read
 ```
 
-`lemano discover -o json` and `lemano get target NAME -o json` give the
+`lemano discover -o json` and `lemano target show NAME -o json` give the
 same in `connection`.
 
 ## The settings Lemano uses
@@ -172,7 +172,7 @@ settings only.
 
 When no `ssh` client is on `PATH`, or it cannot print its configuration,
 targets are reached with their own files' settings, and `discover` says
-once that your ssh configuration was not read and why. `get target` shows
+once that your ssh configuration was not read and why. `target show` shows
 it for each target as `ssh config: not read: ...`.
 
 If `ssh -G` itself fails, for example on a syntax error in your

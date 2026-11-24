@@ -7,7 +7,8 @@ it can rely on.
 ## JSON output
 
 Every command that prints a document takes `-o json` (and `-o yaml`):
-`get`, `diff`, `history`, `discover`, `baseline`, `verify`, `summary`,
+`target list`, `target show`, `state list`, `state show`, `state pull`,
+`diff`, `history`, `discover`, `baseline`, `verify`, `summary`,
 `secret list`, `version`, `revert`, and `lemano ansible check`, `import`
 and `export`. The document is one JSON object on standard output, and it
 opens with its format version:

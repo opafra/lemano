@@ -50,7 +50,7 @@ the tests.
   is about: `Package` on a host with neither `dpkg` nor `rpm`, `Service` on
   a host where systemd is not running). A skipped or unsupported kind has
   no objects, and the pass stays complete.
-  `lemano get target NAME` shows the state of the latest generation, and
+  `lemano target show NAME` shows the state of the latest generation, and
   `lemano diff` names a kind that was skipped or unsupported in one of the
   two generations compared, instead of listing its objects as added or
   removed.
@@ -59,7 +59,7 @@ the tests.
   readable by root only, on a target read without sudo), the objects read
   from it before are kept unchanged and marked *not read*, with the first
   pass that could not read them, instead of being recorded as removed.
-  `lemano get target`, `lemano diff` and `lemano history` name such files.
+  `lemano target show`, `lemano diff` and `lemano history` name such files.
   `Cron`, `File`, `SudoRule` and `SshAuthorizedKey` say which file each
   object comes from; the other kinds read one source or none per object.
   A `File` that can be listed but not read keeps its record from the
@@ -109,7 +109,7 @@ the tests.
   attention (a kernel value that a reboot would change, a package held
   back, a sudo rule that permits every command without a password) in
   CEL expressions on the object's status; see [Conditions](#conditions).
-  They are computed when an object is shown, with `lemano get objects`, and
+  They are computed when an object is shown, with `lemano state list`, and
   never stored in a record.
 
 | Kind | Identity | Needs root for | Volatile |
@@ -476,10 +476,10 @@ value and the value the configuration files set at boot.
 
 ## Conditions
 
-`lemano get objects NAME` lists the objects of a target's latest generation
+`lemano state list NAME` lists the objects of a target's latest generation
 (or of the one `--generation` names) with their conditions and notes;
 `--kind` keeps one kind and `--flagged` the objects that have a condition
-or a note. `lemano get target NAME` counts, below its table, the objects
+or a note. `lemano target show NAME` counts, below its table, the objects
 that have each condition. A condition shown with a question mark (`Name?`)
 could not be evaluated on that status, and the reason follows the table.
 The expressions are written in each kind's `kind.yaml`; see the

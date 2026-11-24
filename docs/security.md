@@ -91,7 +91,7 @@ escaped, and never the command line. Values put into it (`%h`, `%n`, `%p`,
   Key files that others can read are refused.
 - A key with a passphrase is used only through your SSH agent: Lemano never
   prompts.
-- What Lemano keeps about a connection, shown by `lemano get target`, is the
+- What Lemano keeps about a connection, shown by `lemano target show`, is the
   host, port, user, jump hosts, the paths of identity files and the agent
   socket: no key, no passphrase, no proxy command.
 

@@ -73,13 +73,13 @@ See [exit codes](../lemano/exit-codes.md).
 - [lemano baseline](lemano_baseline.md): Accept a generation as a target's baseline
 - [lemano diff](lemano_diff.md): Show what changed between two generations of a target
 - [lemano discover](lemano_discover.md): Run a discovery pass on targets
-- [lemano get](lemano_get.md): Show the targets the store knows, or the objects of one
 - [lemano history](lemano_history.md): Show a target's generations, and its passes and blind windows
 - [lemano init](lemano_init.md): Create the store and its key
 - [lemano revert](lemano_revert.md): Put a target's files and kernel parameters back to how a generation recorded them
 - [lemano secret](lemano_secret.md): Store passwords and keys in Lemano's encrypted store
+- [lemano state](lemano_state.md): List, show and export the recorded state of a target
 - [lemano summary](lemano_summary.md): Show what changed on your servers, who did it, and what needs you
-- [lemano target](lemano_target.md): Re-pin a target's host key, confirm its new identity or end a trial
+- [lemano target](lemano_target.md): List and show targets, re-pin a host key, confirm a new identity or end a trial
 - [lemano unlock](lemano_unlock.md): Release a target's lock left by a command that is gone
 - [lemano verify](lemano_verify.md): Check a target's hash chain
 - [lemano version](lemano_version.md): Print the version of Lemano and of its formats

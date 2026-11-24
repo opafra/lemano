@@ -14,7 +14,7 @@ and the baseline is shown.
 Each object of a later generation is then in sync (the same as in the
 baseline), changed, added (not in the baseline) or missing (in the
 baseline, no longer seen). lemano diff NAME --baseline lists them, and
-lemano get target NAME counts them.
+lemano target show NAME counts them.
 
 With --only or --skip the baseline does not move: it takes the chosen
 objects from generation SEQ (the latest by default), each as it is there,
@@ -24,7 +24,7 @@ takes every object that differs except those it names. Name an object as
 lemano diff --baseline prints it (File//etc/app.conf), or by its identity
 alone (/etc/app.conf); repeat the flag for several. A name that matches no
 object that differs is refused. Nothing is written to history: the choice
-is kept with the baseline, and shown by lemano get target and lemano diff
+is kept with the baseline, and shown by lemano target show and lemano diff
 NAME --baseline. An accepted object that changes again shows as changed
 against what was accepted. Moving the baseline as a whole, with a
 generation and neither flag, ends these acceptances.

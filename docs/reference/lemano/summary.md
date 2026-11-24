@@ -13,7 +13,7 @@ The flags and examples of the command are also on its [generated page](../cli/le
 | Flag | Meaning |
 |---|---|
 | `NAME...` | Summarise these targets. Without names, every target in the store. |
-| `-l`, `--selector` | Keep the targets whose declared and derived labels match, as `get targets` does. Not with names. |
+| `-l`, `--selector` | Keep the targets whose declared and derived labels match, as `target list` does. Not with names. |
 | `--since` | The period: a Go duration ending now (default `24h`; `48h`, `168h`), or `baseline`. |
 | `-o`, `--output` | `text` (default), `json`, `yaml` or `prometheus`. |
 | `--out FILE` | Write to FILE instead of standard output, atomically (below). |
@@ -89,7 +89,7 @@ Each target:
 |---|---|
 | `name` | The target's name. |
 | `state` | One of the states above. |
-| `conditions` | Its open conditions, as `get target` shows them: `type`, `status`, `reason`, `message`, `lastTransitionTime`. Omitted. |
+| `conditions` | Its open conditions, as `target show` shows them: `type`, `status`, `reason`, `message`, `lastTransitionTime`. Omitted. |
 | `notRead` | Why it was not seen as expected, one entry per reason: `reason`, `since` (when it started), `passes` (unreachable passes), `kinds` (kinds that failed). Omitted. |
 | `baseline` | The baseline's generation, with `--since baseline`. Omitted. |
 | `from`, `to` | The generations changes are counted between. Omitted when the target has no generation. |

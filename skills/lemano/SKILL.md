@@ -32,8 +32,8 @@ guess a flag or a command.
   FILE` (a patch) and `--write` (the human's role files, in place),
   `lemano ansible export --out DIR`, and `lemano ansible import --out
   FILE`.
-- **Read only:** `history`, `diff`, `get`, `verify`, `version`,
-  `secret list`, and `summary` without `--out`. They read the store and
+- **Read only:** `history`, `diff`, `target list`, `target show`, `state`, `verify`,
+  `version`, `secret list`, and `summary` without `--out`. They read the store and
   connect to nothing.
 
 ## Rules that always apply
@@ -106,8 +106,10 @@ With no target file but an Ansible inventory, `lemano ansible discover
 | What generations does this server have? | `lemano history NAME -o json` (`--passes` adds passes and blind windows) |
 | What changed between two generations? | `lemano diff NAME SEQ_A SEQ_B -o json` |
 | What differs from the accepted baseline? | `lemano diff NAME --baseline -o json` |
-| Which servers does the store know? | `lemano get targets -o json` (`-l env=prod` selects by label) |
-| What objects does a server have? | `lemano get objects NAME --kind Package -o json` |
+| Which servers does the store know? | `lemano target list -o json` (`-l env=prod` selects by label) |
+| What objects does a server have? | `lemano state list NAME --kind Package -o json` |
+| What is one object's attributes? | `lemano state show NAME Package/nginx -o json` |
+| Give me the whole state of a server | `lemano state pull NAME -o json` (YAML without `-o`; `--out FILE` writes a file) |
 | Is the history intact? | `lemano verify NAME` (exit 6 when it is not) |
 
 `summary` reads the store only and connects to nothing: run `discover`

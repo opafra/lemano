@@ -221,7 +221,7 @@ example) cancels its trial at once.
 > that reboots during the window keeps the new files, the next pass records
 > the trial as not undone, and the folder stays in `/var/lib/lemano/trial`.
 > That pass reports it on the target as the condition `UnfinishedTrial`
-> (`lemano get target NAME`), with the command that finishes it:
+> (`lemano target show NAME`), with the command that finishes it:
 >
 > ```sh
 > lemano target end-trial NAME --undo    # put the saved files back

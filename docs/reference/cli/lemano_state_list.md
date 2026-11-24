@@ -1,22 +1,16 @@
-# lemano get
+# lemano state list
 
-Show the targets the store knows, or the objects of one
+List the objects a generation of a target holds
 
 ## Description
 
 ```text
-Show the targets the store knows, as recorded by their last discover: a
-table by default, or the targets as KRM objects with their status with -o.
-
-Selectors match the labels the target files declare and the labels derived
-from discovered facts (os, os.version, family, arch).
-
-"get objects NAME" lists the objects a target's generation holds (the
+"state list NAME" lists the objects a target's generation holds (the
 latest, or the one --generation names) with the conditions and notes their
 kinds declare. They are computed when shown from what was recorded, never
 stored. With -o, each object carries its stored status.
 
-"get objects -A" lists the objects of the latest generation of every
+"state list -A" lists the objects of the latest generation of every
 target, or of those -l selects, with a TARGET column; with -o, each object
 names its target. It takes no name and no --generation. Targets that have
 no generation yet are left out.
@@ -25,30 +19,28 @@ no generation yet are left out.
 ## Synopsis
 
 ```
-lemano get targets|target|objects [NAME] [-l SELECTOR] [-o json|yaml]
+lemano state list [NAME | -A [-l SELECTOR]] [-o json|yaml]
 ```
 
 ## Examples
 
 ```sh
-lemano get targets
-lemano get target web-07 -o yaml
-lemano get objects web-07 --flagged
-lemano get objects web-07 --kind Sysctl --generation 3
-lemano get objects -A --flagged
-lemano get objects -A -l env=prod --kind Package -o json
+lemano state list web-07 --flagged
+lemano state list web-07 --kind Sysctl --generation 3
+lemano state list -A --flagged
+lemano state list -A -l env=prod --kind Package -o json
 ```
 
 ## Flags
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `-A`, `--all-targets` |  |  | get objects: list the objects of every target's latest generation (with -l, of the targets it selects) |
-| `--flagged` |  |  | get objects: keep only the objects that have a condition or a note |
-| `-g`, `--generation` | int64 | `-1` | get objects: the generation to show (default: the latest) |
-| `-k`, `--kind` | string |  | get objects: keep only the objects of this kind |
+| `-A`, `--all-targets` |  |  | list the objects of every target's latest generation (with -l, of the targets it selects) |
+| `--flagged` |  |  | keep only the objects that have a condition or a note |
+| `-g`, `--generation` | int64 | `-1` | the generation to show (default: the latest) |
+| `-k`, `--kind` | string |  | keep only the objects of this kind |
 | `-o`, `--output` | string |  | output format: json or yaml (default: a table for people) |
-| `-l`, `--selector` | string |  | label selector: key=value pairs separated by commas, all of which must match |
+| `-l`, `--selector` | string |  | label selector with -A: key=value pairs separated by commas, all of which must match |
 
 ## Flags inherited from parent commands
 
@@ -66,4 +58,4 @@ See [exit codes](../lemano/exit-codes.md).
 
 ## See also
 
-- [lemano](lemano.md): the parent command
+- [lemano state](lemano_state.md): the parent command

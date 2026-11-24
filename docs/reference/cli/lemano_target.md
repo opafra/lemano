@@ -1,6 +1,6 @@
 # lemano target
 
-Re-pin a target's host key, confirm its new identity or end a trial
+List and show targets, re-pin a host key, confirm a new identity or end a trial
 
 ## Synopsis
 
@@ -11,6 +11,8 @@ lemano target
 ## Examples
 
 ```sh
+lemano target list
+lemano target show web-07
 lemano target rekey web-07 --fingerprint SHA256:Qx3...
 lemano target confirm-identity web-07
 lemano target end-trial web-07 --undo
@@ -35,4 +37,6 @@ See [exit codes](../lemano/exit-codes.md).
 - [lemano](lemano.md): the parent command
 - [lemano target confirm-identity](lemano_target_confirm-identity.md): Accept a target's new machine identity
 - [lemano target end-trial](lemano_target_end-trial.md): Undo or keep a revert's trial that nothing finished on a target
+- [lemano target list](lemano_target_list.md): List the targets the store knows
 - [lemano target rekey](lemano_target_rekey.md): Pin a target's new host key, given its exact fingerprint
+- [lemano target show](lemano_target_show.md): Show one target: its last pass, schedule, connection and conditions

@@ -119,7 +119,7 @@ that is not a reference, without repeating it. `prompt` asks on the
 terminal, without echo, once per target and command; without a terminal
 the command fails. The global flags `--password-prompt` and
 `--sudo-password-prompt` do the same for every target whose file names
-no password. `lemano get target` shows only that a password was used and
+no password. `lemano target show` shows only that a password was used and
 the kind of its reference. See [Storing passwords and keys in
 Lemano](../../guides/servers/secrets.md) and [Security
 model](../../security.md).
@@ -154,7 +154,7 @@ and the global switch `--ssh-config`, are in
 ### What a pass does not read
 
 A pass names every reason it did not read something. Each reason is kept
-with the error (`reason` in `-o json`) and shown by `discover`, `get`,
+with the error (`reason` in `-o json`) and shown by `discover`, `target show`,
 `history` and `summary`.
 
 | Reason | Meaning | Partial |
@@ -164,7 +164,7 @@ with the error (`reason` in `-o json`) and shown by `discover`, `get`,
 | `notRegular` | A symbolic link or a special file, which are not read. | yes |
 | `vanished` | Listed, then gone when read: a race, not a gap. | no, listed only |
 | `hostKernel` | A kernel parameter of the host, outside the user namespace the pass runs in: even its root cannot read it. | no, listed only |
-| `credentials` | The file holds credentials, by its name or its content: see [Files never read](#files-never-read). The text output of `discover` and `get` counts them in one line; `-o json` and `history` name each. | no, counted |
+| `credentials` | The file holds credentials, by its name or its content: see [Files never read](#files-never-read). The text output of `discover` and `target show` counts them in one line; `-o json` and `history` name each. | no, counted |
 | `overLimit` | A file the target adds is larger than `addedFileLimit`, or past `addedFileCount`. | no, listed only |
 | `noSuchUser` | A user `userFiles` names is not on the host: nothing of theirs is read. | no, listed only |
 | `unreadable`, `contentChanged`, `invalidPath` | The read began and failed or timed out; the content changed between the two reads of a pass; the path is not a valid name. | yes |
@@ -186,7 +186,7 @@ spec:
 
 An accepted gap does not make the pass partial, so the pass exits 0 and
 a generation is complete. It is never silent: the file stays listed with
-its reason and `accepted: true`, `get` counts it in its note, and `history`
+its reason and `accepted: true`, `target show` counts it in its note, and `history`
 and `summary` carry it (`gapsNotRead` in `summary -o json`). Lemano does
 not see changes to a file it does not read. The same reason on a path the
 entry does not cover still makes the pass partial. When a pass is partial

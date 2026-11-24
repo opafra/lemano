@@ -34,10 +34,12 @@ default is a table or text for people. `summary` also takes `-o text` and
 | `lemano history NAME [--passes] [-o json]` | Generations, passes, blind windows. |
 | `lemano diff NAME SEQ_A SEQ_B [--no-content] [-o json]` | Field-level changes between two generations, with attribution. |
 | `lemano diff NAME --baseline [SEQ] [-o json]` | Each object as in sync, changed, added or missing against the baseline. |
-| `lemano get targets [-l SELECTOR] [-o json]` | Targets and their last pass. |
-| `lemano get target NAME [-o json]` | One target, with conditions and schedule. |
-| `lemano get objects NAME [--kind KIND] [--generation N] [--flagged] [-o json]` | The objects of a generation. |
-| `lemano get objects -A [-l SELECTOR] [--kind KIND] [--flagged] [-o json]` | The objects of the latest generation of every target, each with its target. |
+| `lemano target list [-l SELECTOR] [-o json]` | Targets and their last pass. |
+| `lemano target show NAME [-o json]` | One target, with conditions and schedule. |
+| `lemano state list NAME [--kind KIND] [--generation N] [--flagged] [-o json]` | The objects of a generation. |
+| `lemano state list -A [-l SELECTOR] [--kind KIND] [--flagged] [-o json]` | The objects of the latest generation of every target, each with its target. |
+| `lemano state show NAME KIND/IDENTITY [--generation N] [-o json]` | One object's attributes, sensitive fields hidden; `~` marks fields that differ from the baseline. |
+| `lemano state pull NAME [--generation N] [-o json] [--out FILE]` | The whole state of a generation (facts and every object), YAML by default; `--out` writes atomically, mode 0600. |
 | `lemano baseline NAME --show` | Show the baseline without changing it. |
 | `lemano verify NAME [-o json]` | Walk the hash chain. Exit 6 on a break. |
 | `lemano version [-o json]` | Versions of Lemano and its formats. |

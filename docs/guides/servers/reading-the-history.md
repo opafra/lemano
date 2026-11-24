@@ -15,7 +15,7 @@ its kind and an identity that stays the same when the object is edited:
 ## The servers Lemano knows
 
 ```console
-$ lemano get targets
+$ lemano target list
 NAME     HOST         FAMILY   LAST PASS   NEXT PASS   RESULT      GENERATION   CONDITIONS   NOTE
 db-01    192.0.2.20   debian   14m         in 46m      unchanged   3            -            -
 web-01   192.0.2.10   debian   14m         in 46m      changed     2            -            -
@@ -28,7 +28,7 @@ changed host key. `NOTE` says what the last pass could not read. A
 single server has more detail:
 
 ```console
-$ lemano get target web-01
+$ lemano target show web-01
 ```
 
 It prints the same row, then what is expected of the schedule, the
@@ -83,7 +83,7 @@ instead of letting a gap look like a quiet server.
 ## What was on the server
 
 ```console
-$ lemano get objects web-01 --kind Package --generation 2
+$ lemano state list web-01 --kind Package --generation 2
 KIND      IDENTITY   CONDITIONS   NOTES
 Package   adduser    -            -
 Package   apt        -            -
@@ -92,11 +92,11 @@ Package   nginx      Held         -
 ...
 ```
 
-`get objects` lists the objects of one generation, the latest unless
+`state list` lists the objects of one generation, the latest unless
 `--generation` names another, with the conditions and notes their kind
 declares (`Held`, a package pinned against upgrades). `--kind` keeps one
 kind, and `--flagged` keeps the objects that have a condition or a note,
-which is a short list of what deserves a look. `lemano get objects -A`
+which is a short list of what deserves a look. `lemano state list -A`
 lists the objects of the latest generation of every target, with a TARGET
 column (`-l` keeps some targets); it takes no name and no `--generation`.
 The kinds, their identities and their conditions are in the [kinds reference](../../reference/lemano/kinds.md#conditions).
@@ -146,15 +146,16 @@ default) and `--skip` takes every object that differs except those it
 names. Each is accepted as it is in that generation, or as gone when the
 generation no longer has it; the baseline stays at its own generation for
 all the rest, and nothing is written to the history. `lemano diff web-01
---baseline` and `lemano get target web-01` list which objects come from
+--baseline` and `lemano target show web-01` list which objects come from
 which generation, and an accepted object that changes again shows as
 changed against what was accepted. Moving the baseline as a whole, with
 `lemano baseline web-01 SEQ`, ends these acceptances.
 
 ## For a script
 
-`-o json` (or `-o yaml`) on `get`, `history` and `diff` gives the same
-information as data; see [running Lemano from scripts](scripting.md).
+`-o json` (or `-o yaml`) on `target show`, `state list`, `history` and
+`diff` gives the same information as data, and `lemano state pull NAME`
+exports the whole state of a server; see [running Lemano from scripts](scripting.md).
 
 ## Next
 

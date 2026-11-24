@@ -21,7 +21,7 @@ lemano target confirm-identity NAME
 
 ```sh
 lemano target confirm-identity web-07
-lemano get target web-07
+lemano target show web-07
 ```
 
 ## Flags inherited from parent commands
