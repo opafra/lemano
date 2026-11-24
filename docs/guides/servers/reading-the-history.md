@@ -157,8 +157,12 @@ changed against what was accepted. Moving the baseline as a whole, with
 ## For a script
 
 `-o json` (or `-o yaml`) on `target show`, `state list`, `history` and
-`diff` gives the same information as data, and `lemano state pull NAME`
-exports the state of a server (`--all` for every object); see [running Lemano from scripts](scripting.md).
+`diff` gives the same information as data. `lemano state pull NAME` writes
+the declaration of a server, the document someone would have written to
+define it (`--out-dir DIR` puts the content of its files beside it, and
+`--all` gives every object as it was recorded); see
+[State](../../reference/lemano/state.md#state-pull) and
+[running Lemano from scripts](scripting.md).
 
 ## Next
 

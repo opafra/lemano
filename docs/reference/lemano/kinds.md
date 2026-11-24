@@ -18,6 +18,10 @@ the tests.
   not change when the object is edited, so a changed object is one object
   changed, not one removed and one added. `lemano diff` writes it as
   `Kind/identity`.
+- **Declared fields.** The `spec` of a kind's `schema.json` lists the fields
+  a declaration of the kind sets, each with its default. `lemano state pull`
+  writes them from what a pass observed: see
+  [State](state.md#declared-fields) for what each kind gives.
 - **Volatile fields** (a restart counter, a file's times, a mount's usage,
   firewall counters) are shown with each pass and never stored: they never
   write a generation.

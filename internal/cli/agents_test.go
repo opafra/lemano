@@ -318,6 +318,7 @@ func documentClient(t *testing.T) *fakeClient {
 		target:  func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return &v1alpha1.Target{}, nil },
 		objects: func(v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) { return &v1alpha1.ObjectList{}, nil },
 		state:   func(v1alpha1.StateRequest) (*v1alpha1.StateList, error) { return &v1alpha1.StateList{}, nil },
+		declare: func(v1alpha1.DeclarationRequest) (*v1alpha1.Declaration, error) { return sampleDeclaration(), nil },
 		object:  func(v1alpha1.ObjectRequest) (*v1alpha1.ObjectDetail, error) { return &v1alpha1.ObjectDetail{}, nil },
 		history: func(v1alpha1.HistoryRequest) (*v1alpha1.History, error) { return &v1alpha1.History{}, nil },
 		revert: func(context.Context, v1alpha1.RevertRequest, client.RevertPrompter) (*v1alpha1.RevertResponse, error) {
@@ -335,7 +336,9 @@ func documentClient(t *testing.T) *fakeClient {
 
 // TestEveryDocumentCarriesFormatVersion runs every command that has -o
 // with -o json and -o yaml: the document opens with formatVersion. A new
-// command with -o must be added to documentCommands.
+// command with -o must be added to documentCommands. The one exception is
+// the declaration state pull writes: a Spec, whose apiVersion is its
+// version.
 func TestEveryDocumentCarriesFormatVersion(t *testing.T) {
 	covered := documentCommands()
 	// The commands of the tree that have an output flag are all covered.
@@ -354,6 +357,15 @@ func TestEveryDocumentCarriesFormatVersion(t *testing.T) {
 	walk((&app{}).rootCommand(), "")
 	for name, lines := range covered {
 		for _, args := range lines {
+			if name == "state pull" {
+				for _, format := range []string{"json", "yaml"} {
+					_, out, _ := run(t, documentClient(t), append(append([]string{}, args...), "-o", format)...)
+					if strings.Contains(out, "formatVersion") || !strings.Contains(out, "apiVersion") {
+						t.Errorf("%v -o %s: a declaration has an apiVersion and no formatVersion:\n%.200s", args, format, out)
+					}
+				}
+				continue
+			}
 			code, out, stderr := run(t, documentClient(t), append(append([]string{}, args...), "-o", "json")...)
 			if code != ExitOK {
 				t.Errorf("%s: exit %d, stderr %s", name, code, stderr)

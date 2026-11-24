@@ -35,5 +35,5 @@ See [exit codes](../lemano/exit-codes.md).
 
 - [lemano](lemano.md): the parent command
 - [lemano state list](lemano_state_list.md): List the objects a generation of a target holds
-- [lemano state pull](lemano_state_pull.md): Export the whole recorded state of a target
+- [lemano state pull](lemano_state_pull.md): Write the declaration of a server from what was read on it
 - [lemano state show](lemano_state_show.md): Show the attributes of one object of a target

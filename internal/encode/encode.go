@@ -38,13 +38,24 @@ const FormatVersion = "1.0"
 // an object (an array, a string) cannot take it and is refused, so that
 // no command prints a document without a version.
 func Object(w io.Writer, format string, v any) error {
+	return write(w, format, v, true)
+}
+
+// Unversioned is Object for a document whose own apiVersion is its
+// version, which formatVersion would only repeat.
+func Unversioned(w io.Writer, format string, v any) error {
+	return write(w, format, v, false)
+}
+
+func write(w io.Writer, format string, v any, versioned bool) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("encode output: %w", err)
 	}
-	raw, err = withFormatVersion(raw)
-	if err != nil {
-		return err
+	if versioned {
+		if raw, err = withFormatVersion(raw); err != nil {
+			return err
+		}
 	}
 	var b bytes.Buffer
 	if err := json.Indent(&b, raw, "", "  "); err != nil {

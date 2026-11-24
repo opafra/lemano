@@ -17,7 +17,7 @@ One page per command. They are written from the commands' own help (`make docs`)
 | [lemano secret set](lemano_secret_set.md) | Store a secret, replacing one of the same name |
 | [lemano state](lemano_state.md) | List, show and export the recorded state of a target |
 | [lemano state list](lemano_state_list.md) | List the objects a generation of a target holds |
-| [lemano state pull](lemano_state_pull.md) | Export the whole recorded state of a target |
+| [lemano state pull](lemano_state_pull.md) | Write the declaration of a server from what was read on it |
 | [lemano state show](lemano_state_show.md) | Show the attributes of one object of a target |
 | [lemano summary](lemano_summary.md) | Show what changed on your servers, who did it, and what needs you |
 | [lemano target](lemano_target.md) | List and show targets, re-pin a host key, confirm a new identity or end a trial |

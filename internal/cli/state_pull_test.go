@@ -19,39 +19,48 @@ func sampleState() *v1alpha1.StateList {
 		Facts: &v1alpha1.Facts{Hostname: "web-07", Family: "debian", CPUs: &cpus},
 		Items: []v1alpha1.ObjectItem{
 			{Kind: "Package", ID: "nginx", Conditions: []v1alpha1.ObjectCondition{}, Status: map[string]any{"version": "1.24.0"}},
-			{Kind: "Sysctl", ID: "vm.swappiness", Conditions: []v1alpha1.ObjectCondition{}, Status: map[string]any{"live": "60"}},
+			{Kind: "Sysctl", ID: "vm.swappiness", Conditions: []v1alpha1.ObjectCondition{{Type: "Held", Status: v1alpha1.ConditionTrue}}, Status: map[string]any{"live": "60"}},
 		},
 	}
 }
 
-func stateClient(t *testing.T, req *v1alpha1.StateRequest) *fakeClient {
-	return &fakeClient{t: t, state: func(r v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
-		*req = r
-		return sampleState(), nil
-	}}
+// stateClient answers state pull with the sample state, or with the
+// sample declaration, and records the request.
+func stateClient(t *testing.T, req *v1alpha1.DeclarationRequest) *fakeClient {
+	return &fakeClient{t: t,
+		declare: func(r v1alpha1.DeclarationRequest) (*v1alpha1.Declaration, error) {
+			*req = r
+			return sampleDeclaration(), nil
+		},
+		state: func(r v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
+			req.Name, req.Generation = r.Name, r.Generation
+			return sampleState(), nil
+		},
+	}
 }
 
 func TestStatePullYAMLByDefault(t *testing.T) {
-	var req v1alpha1.StateRequest
+	var req v1alpha1.DeclarationRequest
 	code, out, stderr := run(t, stateClient(t, &req), "state", "pull", "web-07")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
-	if req.Name != "web-07" || req.Generation != nil {
-		t.Errorf("request = %+v, want the latest generation of web-07", req)
+	if req.Name != "web-07" || req.Generation != nil || req.Files || req.InlineLimit != v1alpha1.DefaultInlineLimit {
+		t.Errorf("request = %+v, want the latest generation of web-07, content inline, the default limit", req)
 	}
-	if !strings.HasPrefix(out, "formatVersion: ") {
-		t.Errorf("default output is not YAML with the format version first:\n%.200s", out)
+	if strings.Contains(out, "formatVersion") {
+		t.Errorf("the declaration has a format version, and its apiVersion is its version:\n%.200s", out)
 	}
-	for _, want := range []string{"kind: StateList", "target: web-07", "generation: 3", "hostname: web-07", "id: nginx", "version: 1.24.0"} {
+	for _, want := range []string{"kind: Spec", "name: web-07", "# changed in generation 5 by alice (sudo)", "- kind: Package"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
 	}
 }
 
+// JSON carries the data of the declaration and none of its comments.
 func TestStatePullJSON(t *testing.T) {
-	var req v1alpha1.StateRequest
+	var req v1alpha1.DeclarationRequest
 	code, out, stderr := run(t, stateClient(t, &req), "state", "pull", "web-07", "-g", "3", "-o", "json")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
@@ -59,13 +68,18 @@ func TestStatePullJSON(t *testing.T) {
 	if req.Generation == nil || *req.Generation != 3 {
 		t.Errorf("request = %+v, want generation 3", req)
 	}
-	var back v1alpha1.StateList
+	var back v1alpha1.Declaration
+	if strings.Contains(out, "formatVersion") {
+		t.Errorf("the declaration has a format version:\n%.200s", out)
+	}
 	if err := json.Unmarshal([]byte(out), &back); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
-	if back.Kind != v1alpha1.KindStateList || back.Target != "web-07" || back.Generation != 3 ||
-		back.Facts == nil || back.Facts.Hostname != "web-07" || len(back.Items) != 2 {
+	if back.Kind != v1alpha1.KindSpec || back.Metadata.Name != "web-07" || len(back.Spec.Resources) != 6 {
 		t.Errorf("document = %+v", back)
+	}
+	if strings.Contains(out, "alice (sudo)") || strings.Contains(out, "Declaration of") {
+		t.Errorf("JSON carries comments:\n%s", out)
 	}
 }
 
@@ -75,6 +89,10 @@ func TestStatePullRefusals(t *testing.T) {
 		{"state", "pull", "a", "b"},
 		{"state", "pull", "web-07", "-g", "-3"},
 		{"state", "pull", "web-07", "-o", "xml"},
+		{"state", "pull", "web-07", "--out", "a", "--out-dir", "b"},
+		{"state", "pull", "web-07", "--all", "--out-dir", "b"},
+		{"state", "pull", "web-07", "--all", "--inline-limit", "10"},
+		{"state", "pull", "web-07", "--inline-limit", "-1"},
 	} {
 		code, _, stderr := run(t, &fakeClient{t: t}, args...)
 		if code != ExitUsage {
@@ -83,37 +101,50 @@ func TestStatePullRefusals(t *testing.T) {
 	}
 }
 
+// --all gives the observed record, with the conditions of an object in
+// its status.
 func TestStatePullAll(t *testing.T) {
-	var req v1alpha1.StateRequest
-	fc := stateClient(t, &req)
-	if code, _, stderr := run(t, fc, "state", "pull", "web-07"); code != ExitOK || !req.Readable {
-		t.Errorf("default: exit code %d, request %+v; stderr: %s", code, req, stderr)
-	}
-	if code, _, stderr := run(t, fc, "state", "pull", "web-07", "--all"); code != ExitOK || req.Readable {
-		t.Errorf("--all: exit code %d, request %+v; stderr: %s", code, req, stderr)
-	}
-}
-
-func TestStatePullSummary(t *testing.T) {
-	fc := &fakeClient{t: t, state: func(v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
-		s := sampleState()
-		s.Summary = &v1alpha1.StateSummary{
-			Kinds: []v1alpha1.KindSummary{{Kind: "Sysctl", Listed: 1, Counted: 884, Rule: "no file sets them"}},
-			All:   "lemano state pull web-07 --all",
-		}
-		return s, nil
-	}}
-	code, out, stderr := run(t, fc, "state", "pull", "web-07")
+	var req v1alpha1.DeclarationRequest
+	code, out, stderr := run(t, stateClient(t, &req), "state", "pull", "web-07", "--all", "-o", "json")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
-	i, j := strings.Index(out, "summary:"), strings.Index(out, "facts:")
-	if i < 0 || j < i {
-		t.Fatalf("the summary does not come before the facts:\n%s", out)
-	}
-	for _, want := range []string{"counted: 884", "rule: no file sets them", "all: lemano state pull web-07 --all"} {
-		if !strings.Contains(out[i:j], want) {
-			t.Errorf("summary lacks %q:\n%s", want, out[i:j])
+	var back struct {
+		Kind  string
+		Items []struct {
+			Kind   string
+			Status struct {
+				Conditions []v1alpha1.ObjectCondition
+				Live       string
+			}
 		}
+	}
+	if err := json.Unmarshal([]byte(out), &back); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if !strings.Contains(out, `"formatVersion"`) {
+		t.Errorf("--all has no format version:\n%.200s", out)
+	}
+	if back.Kind != v1alpha1.KindStateList || len(back.Items) != 2 {
+		t.Fatalf("document = %+v", back)
+	}
+	if c := back.Items[1].Status.Conditions; len(c) != 1 || c[0].Type != "Held" || c[0].Status != "True" || back.Items[1].Status.Live != "60" {
+		t.Errorf("status of the second item = %+v, want its conditions in the Kubernetes shape", back.Items[1].Status)
+	}
+	if strings.Contains(out, `"conditions": [`) && strings.Index(out, `"conditions"`) < strings.Index(out, `"status"`) {
+		t.Errorf("conditions come before the status:\n%s", out)
+	}
+}
+
+// The flags reach the engine's request.
+func TestStatePullFlags(t *testing.T) {
+	var req v1alpha1.DeclarationRequest
+	dir := t.TempDir()
+	code, _, stderr := run(t, stateClient(t, &req), "state", "pull", "web-07", "--out-dir", dir+"/d", "--inline-limit", "100")
+	if code != ExitOK {
+		t.Fatalf("exit code %d; stderr: %s", code, stderr)
+	}
+	if !req.Files || req.InlineLimit != 100 {
+		t.Errorf("request = %+v, want files and a limit of 100", req)
 	}
 }

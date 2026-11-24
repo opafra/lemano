@@ -11,7 +11,8 @@ Every command that prints a document takes `-o json` (and `-o yaml`):
 `diff`, `history`, `discover`, `baseline`, `verify`, `summary`,
 `secret list`, `version`, `revert`, and `lemano ansible check`, `import`
 and `export`. The document is one JSON object on standard output, and it
-opens with its format version:
+opens with its format version (the declaration `state pull` writes, a
+`Spec`, has its `apiVersion` instead):
 
 ```console
 $ lemano version -o json

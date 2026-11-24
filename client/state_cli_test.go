@@ -59,8 +59,16 @@ func TestStateCommands(t *testing.T) {
 	contains(t, "state show of an unknown object", stderr, "lemano state list web-07")
 
 	stdout, _ = w.must(cli.ExitOK, "state", "pull", "web-07")
-	contains(t, "state pull", stdout, "formatVersion: ", "kind: StateList", "target: web-07", "generation: 1", "hostname: web-07", "id: vm.swappiness", "live: \"10\"",
-		"summary:", "counted: 1", "all: lemano state pull web-07 --all")
+	contains(t, "state pull", stdout, "# Declaration", "kind: Spec", "lemano.dev/generated-from:", "names: [web-07]",
+		"# Declaration of the 1 of the 2 objects read on web-07", "# changed in generation 1, not attributed\n",
+		"- kind: Sysctl\n", "name: vm.swappiness\n", `spec: {value: "10", persist: false}`)
+	if strings.Contains(stdout, "vm.max_map_count") {
+		t.Errorf("state pull declares a parameter no file sets and nothing changed:\n%s", stdout)
+	}
+	stdout, _ = w.must(cli.ExitOK, "state", "pull", "web-07", "--all")
+	contains(t, "state pull --all", stdout, "formatVersion: ", "kind: StateList", "target: web-07", "generation: 1", "hostname: web-07", "id: vm.swappiness", "live: \"10\"", "conditions: []")
+	stdout, _ = w.must(cli.ExitOK, "state", "pull", "web-07", "-o", "json")
+	contains(t, "state pull -o json", stdout, `"kind": "Spec"`, `"value": "10"`)
 	stdout, _ = w.must(cli.ExitOK, "state", "pull", "web-07", "-g", "0", "-o", "json", "--all")
 	contains(t, "state pull -o json --all", stdout, `"generation": 0`, `"live": "60"`, `"live": "65530"`)
 	if strings.Contains(stdout, `"summary"`) {
@@ -73,9 +81,19 @@ func TestStateCommands(t *testing.T) {
 		t.Errorf("state pull --out printed %q and %q", stdout, stderr)
 	}
 	b, err := os.ReadFile(out) //nolint:gosec // a file in the test's own home folder
-	if err != nil || !strings.Contains(string(b), "kind: StateList") {
+	if err != nil || !strings.Contains(string(b), "kind: Spec") {
 		t.Errorf("file = %q, %v", b, err)
 	}
+	dir := filepath.Join(w.home, "declarations")
+	stdout, stderr = w.must(cli.ExitOK, "state", "pull", "web-07", "--out-dir", dir)
+	if stdout != "" || stderr != "" {
+		t.Errorf("state pull --out-dir printed %q and %q", stdout, stderr)
+	}
+	b, err = os.ReadFile(filepath.Join(dir, "web-07.yaml")) //nolint:gosec // a file in the test's own home folder
+	if err != nil || !strings.Contains(string(b), "kind: Spec") {
+		t.Errorf("document = %q, %v", b, err)
+	}
+	w.must(cli.ExitUsage, "state", "pull", "web-07", "--out", out, "--out-dir", dir)
 	if info, err := os.Stat(out); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
 		t.Errorf("file mode = %v, %v; want 0600", info.Mode(), err)
 	}

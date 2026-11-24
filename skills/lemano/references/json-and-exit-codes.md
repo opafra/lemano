@@ -16,7 +16,8 @@ Every command that prints a document takes `-o json` (and `-o yaml`):
 `diff`, `history`, `discover`, `baseline`, `verify`, `summary`,
 `secret list`, `version`, `revert`, and `lemano ansible check`, `import`
 and `export`. The document is one JSON object on stdout whose first key is
-`formatVersion` (`"1.0"`). The minor number grows when fields are added;
+`formatVersion` (`"1.0"`), except the declaration of `state pull` (a `Spec`),
+whose `apiVersion` is its version. The minor number grows when fields are added;
 the major number changes when a field is removed or changes meaning.
 Check the major number (`"1"`), ignore fields you do not know, and stop
 and tell the human if the major number is not `1`.

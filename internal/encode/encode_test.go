@@ -10,6 +10,18 @@ import (
 	"testing"
 )
 
+func TestUnversionedHasNoFormatVersion(t *testing.T) {
+	for _, format := range []string{JSON, YAML} {
+		var b bytes.Buffer
+		if err := Unversioned(&b, format, map[string]string{"apiVersion": "x/v1"}); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(b.String(), "formatVersion") || !strings.Contains(b.String(), "apiVersion") {
+			t.Errorf("%s: %q", format, b.String())
+		}
+	}
+}
+
 func TestObjectCarriesFormatVersionFirst(t *testing.T) {
 	type doc struct {
 		Name  string `json:"name"`

@@ -57,6 +57,7 @@ var EveryHost = []string{
 	"TestServiceHandChange",
 	"TestServiceRead",
 	"TestSshAuthorizedKeyHandChange",
+	"TestStatePullDeclaration",
 	"TestSudoRuleHandChange",
 	"TestSwapRead",
 	"TestUserAndGroupHandChange",

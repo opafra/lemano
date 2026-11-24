@@ -1,57 +1,67 @@
 # lemano state pull
 
-Export the whole recorded state of a target
+Write the declaration of a server from what was read on it
 
 ## Description
 
 ```text
-Export the state of one generation of a target (the latest, or the
-one -g names): the facts the generation records and the objects that
-define the server, with their status and the conditions and notes their
-kind declares. The document is a StateList; docs/reference/lemano/state.md
-describes it.
+Write the declaration of a target: the document someone would have
+written to define the server, from one generation of what was read on it
+(the latest, or the one -g names). It is a Spec, with a resource for each
+object that defines the server (the same ones lemano state list lists),
+each with the fields its kind declares that differ from the kind's
+defaults. What is only observed (hashes, times, counters) is not part of
+it. docs/reference/lemano/state.md describes it.
 
-The objects that do not define the server (kernel parameters no file
-sets, packages installed with the system or as dependencies, files that
-match their package, static or idle services, system accounts) are
-counted, kind by kind with the rule, in the summary at the head of the
-document, and an object that differs from the baseline or has a condition
-is always listed. Fields that only serve the store's comparisons, empty
-lists and false flags are left out. --all exports every object with every
-field and the full sshd settings, as the store holds them.
+A resource that differs from the baseline has a comment above it that
+says in which generation it changed and by whom, as recorded. The
+objects that are counted and not listed are summed up, with the rule, in
+comments at the head of the document. A value that is sensitive is never
+written: the field is left out and a comment says so. Nothing reads the
+document back yet; it does not change a server.
 
-It is YAML by default, as a state meant to be read and kept; -o json
-gives JSON. Sensitive fields hold keyed hashes, never their values, and
-the content of files is not part of it, as with lemano state list -o.
+The content of a small text file that holds no secret is part of the
+document, as a block. A file that may hold a secret, is binary, or is
+larger than --inline-limit (16384 bytes by default) is written without
+its content, with a comment that gives the reason. With --out-dir the
+content of each file is written below DIR/files and named by the
+resource as its source, and the document is DIR/NAME.yaml.
 
-With --out the document goes to FILE instead of standard output, and
-nothing else is printed. FILE is replaced atomically, a reader sees the
-old file or the new one whole, and is readable by its owner alone: it
-describes a server.
+It is YAML by default; -o json gives the same data as JSON, which has
+no comments. With --out the document goes to FILE, replacing it
+atomically, readable by its owner alone, and nothing else is printed.
+--out-dir does the same for a folder, which is made readable by its
+owner alone, as are its files.
+
+With --all it exports every object with every field, as the store holds
+it, as a StateList: the observed record, with the conditions of each
+object in its status.
 ```
 
 ## Synopsis
 
 ```
-lemano state pull NAME [-g N] [-o json|yaml] [--out FILE]
+lemano state pull NAME [--all] [-g N] [-o json|yaml] [--out FILE | --out-dir DIR] [--inline-limit BYTES]
 ```
 
 ## Examples
 
 ```sh
 lemano state pull web-07 > web-07.yaml
+lemano state pull web-07 --out-dir declarations/web-07
 lemano state pull web-07 --all --out state/web-07-all.yaml
-lemano state pull web-07 --out state/web-07.yaml
-lemano state pull web-07 -g 3 -o json | jq '.items | length'
+lemano state pull web-07 -g 3 -o json | jq '.spec.resources | length'
 ```
 
 ## Flags
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
-| `--all` |  |  | export every object with every field, not only those that define the server |
+| `--all` |  |  | export every object with every field, as the store holds it, not the declaration |
 | `-g`, `--generation` | int64 | `-1` | the generation to export (default: the latest) |
+| `--inline-limit` | int64 | `16384` | the largest file content written, in bytes |
 | `--out` | string |  | write the document to this file, replacing it atomically, readable by its owner alone |
+| `--out-dir` | string |  | write the document and the content of its files to this folder, readable by its owner alone |
 | `-o`, `--output` | string |  | output format: yaml or json (default: yaml) |
 
 ## Flags inherited from parent commands

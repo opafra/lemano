@@ -24,13 +24,13 @@ func TestStatePullOut(t *testing.T) {
 	defer syscall.Umask(old)
 	dir := t.TempDir()
 	name := filepath.Join(dir, "web-07.yaml")
-	var req v1alpha1.StateRequest
+	var req v1alpha1.DeclarationRequest
 	code, out, stderr := run(t, stateClient(t, &req), "state", "pull", "web-07", "--out", name)
 	if code != ExitOK || out != "" || stderr != "" {
 		t.Fatalf("exit code %d, stdout %q, stderr %q; want nothing printed", code, out, stderr)
 	}
 	b, err := os.ReadFile(name) //nolint:gosec // G304: a file of this test's own folder
-	if err != nil || !strings.HasPrefix(string(b), "formatVersion: ") {
+	if err != nil || !strings.HasPrefix(string(b), "# Declaration of the") {
 		t.Fatalf("file = %q, %v; want YAML", b, err)
 	}
 	if fi, err := os.Stat(name); err != nil || fi.Mode().Perm() != 0o600 {
@@ -76,7 +76,7 @@ func TestStatePullOutKeepsFileOnFailure(t *testing.T) {
 	if err := os.WriteFile(name, []byte("old\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fc := &fakeClient{t: t, state: func(v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
+	fc := &fakeClient{t: t, declare: func(v1alpha1.DeclarationRequest) (*v1alpha1.Declaration, error) {
 		return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonNotFound, Message: "target web-07: not found: it has not been discovered"}
 	}}
 	if code, _, _ := run(t, fc, "state", "pull", "web-07", "--out", name); code == ExitOK {

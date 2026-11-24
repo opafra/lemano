@@ -146,6 +146,7 @@ var Table = []Test{
 
 	// Reading each kind and what is derived from it.
 	{"TestObjectConditionsOnRealHosts", "conditions_e2e_test.go", 0, []string{"kinds/**", "internal/cond/**", "internal/kinds/**", "internal/engine/conditions.go"}},
+	{"TestStatePullDeclaration", "state_pull_e2e_test.go", 0, []string{"kinds/**", "internal/kinds/spec.go", "internal/engine/declar*.go", "internal/cli/{state_pull,declaration_yaml,outdir}.go", "api/v1alpha1/declaration.go"}},
 	{"TestSysctlConditions", "conditions_e2e_test.go", Exclusive | Disruptive, []string{"kinds/sysctl/**", "internal/cond/**", "internal/kinds/conditions.go", "internal/engine/conditions.go"}},
 	{"TestCronRead", "cron_e2e_test.go", 0, []string{"kinds/cron/**", "kinds/helpers.sh"}},
 	{"TestCronNoSudoHost", "cron_e2e_test.go", 0, []string{"kinds/cron/**", "internal/discovery/reason.go"}},

@@ -9,7 +9,7 @@ nothing on one.
 lemano state list NAME [--kind K] [--flagged] [--all] [-g N] [-o json|yaml]
 lemano state list -A [-l SELECTOR] [--kind K] [--flagged] [--all] [-o json|yaml]
 lemano state show NAME ADDRESS [-g N] [-o json|yaml]
-lemano state pull NAME [--all] [-g N] [-o json|yaml] [--out FILE]
+lemano state pull NAME [--all] [-g N] [-o json|yaml] [--out FILE | --out-dir DIR] [--inline-limit BYTES]
 ```
 
 The flags and examples of each command are also on its
@@ -81,8 +81,8 @@ trust store; the `passwd-`, `shadow-`, `group-`, `gshadow-`, `subuid-` and
 `subgid-` copies; the SSH host keys; and `/etc/.updated`. A regular file
 put in a place that holds links is listed.
 
-Below the table of `state list`, and in the `summary` of `state pull` and
-of `-o`, each kind says how many of its objects are listed and how many are
+Below the table of `state list`, in the `summary` of `state list -o` and in
+the comments at the head of `state pull`, each kind says how many of its objects are listed and how many are
 only counted, with the rule in words. An object of the baseline that the
 generation no longer has cannot be listed: its number is given too
 (`missingFromBaseline`; `lemano diff NAME --baseline` names them).
@@ -121,18 +121,123 @@ by name, with nested maps and lists indented:
   block.
 
 With `-o`, the object is printed as stored, as a KRM object with its
-status; sensitive fields hold keyed hashes.
+status; sensitive fields hold keyed hashes. The conditions the kind
+declares are `status.conditions`, each one a `type`, a `status`
+(`True`, or `Unknown` when it could not be judged), and for an unknown
+one a `reason` and a `message`. `state list -o` prints them the same way;
+its tables name them in a column.
 
 ## state pull
 
-`state pull` exports the state of one generation: the facts it records and
-the objects that define the server with their stored status, or with
-`--all` every object. It is YAML by default, meant to be read, kept and
-compared; `-o json` gives JSON, with the same content. `--out FILE`
-writes the document to FILE, replacing it atomically, readable by its
-owner alone, and prints nothing else.
+`state pull` writes the declaration of a server: the document someone
+would have written to define it, made from one generation of what was read
+on it. It is read-only. Nothing reads the document back yet and it changes
+no server. It is YAML by default; `-o json` gives the same data as JSON,
+which has no comments.
 
-The document is a `StateList`:
+```yaml
+# Declaration of the 93 of the 1520 objects read on web-01 that define the
+# server. The others are counted, not listed: ...
+apiVersion: lemano.dev/v1alpha1
+kind: Spec
+metadata:
+  name: web-01
+  annotations:
+    lemano.dev/generated-from: web-01, generation 5 (2026-11-24T09:15:00Z), baseline generation 4
+spec:
+  targets: {names: [web-01]}
+  resources:
+    - kind: Package
+      name: nginx
+      spec: {version: 1.22.1-9, hold: true}
+    # changed in generation 5 by alice (sudo)
+    - kind: File
+      name: /etc/nginx/nginx.conf
+      spec:
+        content: |
+          user www-data;
+        owner: root
+        group: root
+        mode: "0644"
+```
+
+The resources are the objects a [state lists](#what-a-state-lists), in the
+same order. A resource has its `kind`, its `name` (the object's identity,
+which a path keeps with its leading slash) and its `spec`: the fields its
+kind declares (the `spec` of the kind's `schema.json`) that the generation
+shows and that differ from the kind's default. What is only observed (a
+hash, a time, a counter, the order of units) is not part of it.
+
+- **Changes.** A resource that differs from the baseline has a comment
+  above it that says in which generation it changed or was added and by
+  whom, as recorded: a run of an outside tool, a package operation, a
+  person on the host, or Lemano's own revert. A change without a record
+  says that it is not attributed. A target without a baseline has none.
+- **What was counted.** The objects that are only counted, with the rule
+  of each kind, are comments at the head of the document, so that the data
+  stays a declaration.
+- **Sensitive values** are never written. The field is left out and a
+  comment on the resource says which: the command of a cron entry, the
+  commands of a sudo rule, a password option of a mount.
+- **What a spec cannot say** is a comment too: the key of an authorized
+  key (only its fingerprint is recorded), a sudoers file with more than
+  one rule, a cron entry of `/etc/crontab`, a default policy of a firewall.
+- **Layout.** A spec that fits the line is written in flow style on
+  one line, and in block style when it does not.
+- **The version.** The document carries no `formatVersion`: its
+  `apiVersion` is its version, as in every file the engine reads.
+
+### File content
+
+A file's content is part of its resource when the file is a text file that
+may not hold a secret and is not larger than `--inline-limit` (16384
+bytes by default), as a literal block under `content`. The rules are the
+ones a diff follows for content: a file that is not readable by every
+user, that holds what Lemano keeps sealed elsewhere (sudoers files, sshd's
+configuration), whose name or content looks like it holds secrets, that is
+binary, that the target excludes or stores no content of, is written
+without content. The resource has a comment that says why. `--inline-limit`
+holds in `--out-dir` too.
+
+With `--out-dir DIR` nothing is inlined. The document is `DIR/NAME.yaml`
+(`NAME.json` with `-o json`), the content of each file is
+`DIR/files/<path>`, and the resource names it as `source: files/<path>`.
+The folders are readable by their owner alone, as are the files, which are
+written one at a time and replace an earlier file atomically, the document
+last. A file already in the folder that the document does not name is left
+as it is. `--out FILE` writes the document alone, atomically, readable by
+its owner alone, and prints nothing else; `--out` and `--out-dir` exclude
+each other.
+
+### Declared fields
+
+What each kind writes, from what the generation recorded. A
+ContainerMount is not written: the container engine declares it, not the
+host, and the head counts it.
+
+| Kind | Fields written |
+|---|---|
+| Package | `version`, `hold`, `manual` (when the package was installed as a dependency); `ensure: absent` for a package that is not installed |
+| File | `type` (when not a file), `owner`, `group`, `mode`, `target` of a link, `content` or `source`; `ensure: absent` for a package's file that is gone |
+| Checkout | `vcs`, `remote`, `branch` |
+| Service | `state` (running or stopped), `enabled` (when the unit has an install section), `masked` |
+| User | `uid`, `group` (the name of the primary group, from the generation's groups), `groups`, `shell`, `home`, `system`, `locked` |
+| Group | `gid`, `system`, `members` |
+| Sysctl | `value` (the live one), `persist: false` when no file sets it |
+| SshAuthorizedKey | `user`, `options` without the forced command |
+| SudoRule | `users` or `group`, `hosts`, `runAs`, `nopasswd`, for a file with one rule; no commands |
+| Cron | `user`, the schedule fields or `special`, `env`, `location`; no command |
+| FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy |
+| Mount | `device`, `fstype`, `options` without a password, `dump`, `pass`, `ensure: unmounted` |
+| Swap | `options`, `sizeBytes` of a swap file, `ensure: present` for a swap that is not in use |
+
+### --all
+
+`--all` writes the whole record as a `StateList`: the facts the generation
+records and every object with its stored status, as the store holds
+it. It is YAML by default and `-o json` gives JSON. With it `--out FILE`
+works as before, and `--out-dir` and `--inline-limit` do not apply: the
+content of files is never part of it.
 
 | Field | Meaning |
 |---|---|
@@ -140,30 +245,17 @@ The document is a `StateList`:
 | `apiVersion`, `kind` | `lemano.dev/v1alpha1` and `StateList`. |
 | `target` | The target's name. |
 | `generation` | The generation the state belongs to. |
-| `summary` | What the list leaves out; absent with `--all`. |
-| `facts` | The facts the generation records: host name, operating system, kernel, architecture and the like. The full effective sshd settings are left out without `--all`. |
+| `facts` | The facts the generation records: host name, operating system, kernel, architecture and the like. |
 | `items` | The objects, sorted by kind and identity. |
-
-The `summary` has one entry for each kind: `listed`, `counted` and, when
-some are counted, the `rule`. It also names `missingFromBaseline` and the
-command that gives every object (`all`).
-
-Without `--all`, the status of an object leaves out what only serves the
-store's comparisons: for a file the keyed hash of its content and the
-reference to the stored copy; for a service the order lists `after` and
-`before`; empty lists and flags that are false (a file's `packageModified`
-and the password flags of a user stay, for there `false` means that the
-check was made). A sensitive field reads `(sensitive value)`, as in
-`state show`, in place of its keyed hash.
 
 Each item has:
 
 | Field | Meaning |
 |---|---|
 | `kind`, `id` | The object's kind and identity. |
-| `status` | What the pass recorded, as the kind defines it. |
-| `conditions`, `notes` | What the kind declares about the object, computed when the state is exported. |
+| `status` | What the pass recorded, as the kind defines it, and under `status.conditions` what the kind declares about the object, computed when the state is exported. |
+| `notes` | The notes the kind declares that apply. |
 
 The same rules apply as to every output of the store: a field a kind
-keeps sealed holds a keyed hash (a marker without `--all`), never its
-value; the content of files is not part of the document.
+keeps sealed holds a keyed hash, never its value; the content of files is
+not part of the document.
