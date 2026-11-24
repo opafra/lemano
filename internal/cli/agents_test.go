@@ -290,7 +290,7 @@ func documentCommands() map[string][][]string {
 		"baseline":    {{"baseline", "web-07", "--show"}},
 		"diff":        {{"diff", "web-07", "0", "1"}},
 		"discover":    {{"discover", "web-07"}},
-		"get":         {{"get", "objects", "web-07"}},
+		"state list":  {{"state", "list", "web-07"}},
 		"target list": {{"target", "list"}},
 		"target show": {{"target", "show", "web-07"}},
 		"history":     {{"history", "web-07"}},

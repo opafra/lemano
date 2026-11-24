@@ -21,13 +21,13 @@ func sampleObjects() *v1alpha1.ObjectList {
 	}}
 }
 
-func TestGetObjectsTable(t *testing.T) {
+func TestStateListTable(t *testing.T) {
 	var req v1alpha1.ObjectsRequest
 	fc := &fakeClient{t: t, objects: func(r v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
 		req = r
 		return sampleObjects(), nil
 	}}
-	code, out, stderr := run(t, fc, "get", "objects", "web-07", "--kind", "Sysctl", "-g", "3", "--flagged")
+	code, out, stderr := run(t, fc, "state", "list", "web-07", "--kind", "Sysctl", "-g", "3", "--flagged")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
@@ -59,13 +59,13 @@ func lineWith(out, s string) string {
 	return ""
 }
 
-func TestGetObjectsJSON(t *testing.T) {
+func TestStateListJSON(t *testing.T) {
 	var req v1alpha1.ObjectsRequest
 	fc := &fakeClient{t: t, objects: func(r v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
 		req = r
 		return sampleObjects(), nil
 	}}
-	code, out, stderr := run(t, fc, "get", "objects", "web-07", "-o", "json")
+	code, out, stderr := run(t, fc, "state", "list", "web-07", "-o", "json")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
@@ -82,21 +82,21 @@ func TestGetObjectsJSON(t *testing.T) {
 	}
 }
 
-func TestGetObjectsEmpty(t *testing.T) {
+func TestStateListEmpty(t *testing.T) {
 	fc := &fakeClient{t: t, objects: func(v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
 		return &v1alpha1.ObjectList{Target: "web-07", Generation: 0, Items: []v1alpha1.ObjectItem{}}, nil
 	}}
-	code, out, _ := run(t, fc, "get", "objects", "web-07", "--flagged")
+	code, out, _ := run(t, fc, "state", "list", "web-07", "--flagged")
 	if code != ExitOK || !strings.Contains(out, "no object has a condition or a note in generation 0 of web-07") {
 		t.Errorf("exit code %d, output %q", code, out)
 	}
 }
 
-func TestGetObjectsUsage(t *testing.T) {
+func TestStateListUsage(t *testing.T) {
 	for _, args := range [][]string{
-		{"get", "objects"},
-		{"get", "objects", "web-07", "-g", "-2"},
-		{"get", "objects", "web-07", "-o", "xml"},
+		{"state", "list"},
+		{"state", "list", "web-07", "-g", "-2"},
+		{"state", "list", "web-07", "-o", "xml"},
 	} {
 		code, _, stderr := run(t, &fakeClient{t: t}, args...)
 		if code != ExitUsage {
@@ -105,7 +105,7 @@ func TestGetObjectsUsage(t *testing.T) {
 	}
 }
 
-func TestGetTargetShowsObjectConditions(t *testing.T) {
+func TestTargetShowObjectConditions(t *testing.T) {
 	tg := &v1alpha1.Target{
 		TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindTarget},
 		Metadata: v1alpha1.ObjectMeta{Name: "web-07"},
@@ -119,7 +119,7 @@ func TestGetTargetShowsObjectConditions(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
-	for _, want := range []string{"object conditions (lemano get objects web-07 --flagged):", "Sysctl LiveDiffersFromPersisted: 2", "SudoRule PermitsAll?: 1"} {
+	for _, want := range []string{"object conditions (lemano state list web-07 --flagged):", "Sysctl LiveDiffersFromPersisted: 2", "SudoRule PermitsAll?: 1"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output lacks %q:\n%s", want, out)
 		}
@@ -160,12 +160,12 @@ func allObjectsClient(t *testing.T, sel *string, reqs *[]v1alpha1.ObjectsRequest
 	}
 }
 
-func TestGetObjectsAllTargetsTable(t *testing.T) {
+func TestStateListAllTargetsTable(t *testing.T) {
 	var (
 		sel  string
 		reqs []v1alpha1.ObjectsRequest
 	)
-	code, out, stderr := run(t, allObjectsClient(t, &sel, &reqs), "get", "objects", "-A", "-l", "env=prod", "--kind", "Package", "--flagged")
+	code, out, stderr := run(t, allObjectsClient(t, &sel, &reqs), "state", "list", "-A", "-l", "env=prod", "--kind", "Package", "--flagged")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
@@ -190,12 +190,12 @@ func TestGetObjectsAllTargetsTable(t *testing.T) {
 	}
 }
 
-func TestGetObjectsAllTargetsJSON(t *testing.T) {
+func TestStateListAllTargetsJSON(t *testing.T) {
 	var (
 		sel  string
 		reqs []v1alpha1.ObjectsRequest
 	)
-	code, out, stderr := run(t, allObjectsClient(t, &sel, &reqs), "get", "objects", "-A", "-o", "json")
+	code, out, stderr := run(t, allObjectsClient(t, &sel, &reqs), "state", "list", "-A", "-o", "json")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}
@@ -212,27 +212,28 @@ func TestGetObjectsAllTargetsJSON(t *testing.T) {
 	}
 }
 
-func TestGetObjectsAllTargetsEmpty(t *testing.T) {
+func TestStateListAllTargetsEmpty(t *testing.T) {
 	fc := &fakeClient{t: t, targets: func(v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
 		return &v1alpha1.TargetList{}, nil
 	}}
-	if code, out, _ := run(t, fc, "get", "objects", "-A"); code != ExitOK || !strings.Contains(out, "no objects in the latest generation of any target") {
+	if code, out, _ := run(t, fc, "state", "list", "-A"); code != ExitOK || !strings.Contains(out, "no objects in the latest generation of any target") {
 		t.Errorf("exit code %d, output %q", code, out)
 	}
-	if _, out, _ := run(t, fc, "get", "objects", "-A", "-o", "json"); !strings.Contains(out, `"items": []`) {
+	if _, out, _ := run(t, fc, "state", "list", "-A", "-o", "json"); !strings.Contains(out, `"items": []`) {
 		t.Errorf("an empty list must print an empty array: %q", out)
 	}
 }
 
-func TestGetObjectsAllTargetsRefusals(t *testing.T) {
+func TestStateListAllTargetsRefusals(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"get", "objects"}, "-A"},
-		{[]string{"get", "objects", "web-07", "-A"}, "not both"},
-		{[]string{"get", "objects", "-A", "--generation", "3"}, "--generation"},
-		{[]string{"get", "objects", "-A", "-g", "0"}, "--generation"},
+		{[]string{"state", "list"}, "-A"},
+		{[]string{"state", "list", "web-07", "-A"}, "not both"},
+		{[]string{"state", "list", "web-07", "-l", "env=prod"}, "-A"},
+		{[]string{"state", "list", "-A", "--generation", "3"}, "--generation"},
+		{[]string{"state", "list", "-A", "-g", "0"}, "--generation"},
 	} {
 		code, _, stderr := run(t, &fakeClient{t: t}, tc.args...)
 		if code != ExitUsage || !strings.Contains(stderr, tc.want) {
@@ -240,8 +241,8 @@ func TestGetObjectsAllTargetsRefusals(t *testing.T) {
 		}
 	}
 	// The usage line of the missing name names both forms.
-	_, _, stderr := run(t, &fakeClient{t: t}, "get", "objects")
-	if !strings.Contains(stderr, "lemano get objects NAME") || !strings.Contains(stderr, "lemano get objects -A") {
+	_, _, stderr := run(t, &fakeClient{t: t}, "state", "list")
+	if !strings.Contains(stderr, "lemano state list NAME") || !strings.Contains(stderr, "lemano state list -A") {
 		t.Errorf("usage line = %q, want both forms", stderr)
 	}
 }

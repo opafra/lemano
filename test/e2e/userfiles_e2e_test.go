@@ -112,7 +112,7 @@ chown -R %[1]s: %[2]s`, u, home, key, marker))
 			t.Errorf("%s is not named as refused in -o json", f)
 		}
 	}
-	list := decode[objectsOutput](t, e.expect(0, "get", "objects", "rec", "-o", "json"))
+	list := decode[objectsOutput](t, e.expect(0, "state", "list", "rec", "-o", "json"))
 	status := map[string]map[string]any{}
 	for _, it := range list.Items {
 		if it.Kind == "File" && strings.HasPrefix(it.ID, home+"/") {

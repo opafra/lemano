@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// The types below are what "get objects -o json" prints, written out with
+// The types below are what "state list -o json" prints, written out with
 // the field names as literals (see output_e2e_test.go).
 type objectsOutput struct {
 	Target     string       `json:"target"`
@@ -60,9 +60,9 @@ func TestObjectConditionsOnRealHosts(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		e := firstPass(t, h).env(t)
-		list := decode[objectsOutput](t, e.expect(0, "get", "objects", h.name, "-o", "json"))
+		list := decode[objectsOutput](t, e.expect(0, "state", "list", h.name, "-o", "json"))
 		if list.Generation != 0 || len(list.Items) == 0 {
-			t.Fatalf("get objects: generation %d with %d objects, want generation 0 and some objects", list.Generation, len(list.Items))
+			t.Fatalf("state list: generation %d with %d objects, want generation 0 and some objects", list.Generation, len(list.Items))
 		}
 		flagged := 0
 		for _, it := range list.Items {
@@ -87,11 +87,11 @@ func TestObjectConditionsOnRealHosts(t *testing.T) {
 		}
 
 		// The same list, as the table and with only the flagged objects.
-		only := decode[objectsOutput](t, e.expect(0, "get", "objects", h.name, "--flagged", "-o", "json"))
+		only := decode[objectsOutput](t, e.expect(0, "state", "list", h.name, "--flagged", "-o", "json"))
 		if len(only.Items) != flagged {
 			t.Errorf("--flagged lists %d objects, the full list has %d flagged", len(only.Items), flagged)
 		}
-		table := e.expect(0, "get", "objects", h.name, "--flagged").Stdout
+		table := e.expect(0, "state", "list", h.name, "--flagged").Stdout
 		if flagged > 0 && !strings.HasPrefix(table, "KIND") {
 			t.Errorf("the table of flagged objects:\n%s", table)
 		}
@@ -101,9 +101,9 @@ func TestObjectConditionsOnRealHosts(t *testing.T) {
 			t.Errorf("target show lacks the object conditions:\n%s", target)
 		}
 		// A kind the host does not have, and a generation it does not have.
-		e.expect(2, "get", "objects", h.name, "--kind", "Nothing")
-		e.expect(1, "get", "objects", h.name, "--generation", "9")
-		if all := e.expect(0, "get", "objects", h.name, "--kind", "Sysctl", "-o", "json"); len(decode[objectsOutput](t, all).Items) == 0 && coverageHas(t, e, h, "Sysctl") {
+		e.expect(2, "state", "list", h.name, "--kind", "Nothing")
+		e.expect(1, "state", "list", h.name, "--generation", "9")
+		if all := e.expect(0, "state", "list", h.name, "--kind", "Sysctl", "-o", "json"); len(decode[objectsOutput](t, all).Items) == 0 && coverageHas(t, e, h, "Sysctl") {
 			t.Errorf("no Sysctl object in the list")
 		}
 	})
@@ -153,7 +153,7 @@ func TestSysctlConditions(t *testing.T) {
 	e := b.env(t)
 	find := func(args ...string) (objectItem, bool) {
 		t.Helper()
-		list := decode[objectsOutput](t, e.expect(0, append([]string{"get", "objects", h.name, "--kind", "Sysctl", "-o", "json"}, args...)...))
+		list := decode[objectsOutput](t, e.expect(0, append([]string{"state", "list", h.name, "--kind", "Sysctl", "-o", "json"}, args...)...))
 		for _, it := range list.Items {
 			if it.ID == key {
 				return it, true
@@ -174,7 +174,7 @@ func TestSysctlConditions(t *testing.T) {
 	if !it.has("LiveDiffersFromPersisted") || it.has("SetElsewhere") {
 		t.Errorf("persisted %s, live %s: conditions = %+v, want LiveDiffersFromPersisted only", persisted, original, it.Conditions)
 	}
-	if human := e.expect(0, "get", "objects", h.name, "--kind", "Sysctl", "--flagged").Stdout; !strings.Contains(human, "LiveDiffersFromPersisted") {
+	if human := e.expect(0, "state", "list", h.name, "--kind", "Sysctl", "--flagged").Stdout; !strings.Contains(human, "LiveDiffersFromPersisted") {
 		t.Errorf("the table lacks the condition:\n%s", human)
 	}
 	if target := e.expect(0, "target", "show", h.name).Stdout; !strings.Contains(target, "Sysctl LiveDiffersFromPersisted") {

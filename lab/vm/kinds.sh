@@ -206,7 +206,7 @@ expect added FirewallRule/lemano-vm-allow
 expect added FirewallRule/lemano-vm-ssh
 expect added Mount//mnt/lemano-cifs
 expect added Swap//var/lemano-vm-swap
-lemano get objects lab-vm --kind Swap -o json >"$work/swap.json"
+lemano state list lab-vm --kind Swap -o json >"$work/swap.json"
 json "$work/swap.json" '[.. | objects | select(.id? == "/var/lemano-vm-swap") | .status | select(.active == true and .origin == "fstab" and .type == "file")] | length == 1' ||
 	fail "the swap file is not read as in use from fstab: $(jq -c . "$work/swap.json")"
 echo "second pass: the parameter changed; the rules, the mount and the swap added; the swap in use"

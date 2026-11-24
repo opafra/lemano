@@ -12,16 +12,16 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 )
 
-// objectFlags are the options of get objects.
+// objectFlags are the options of state list.
 type objectFlags struct {
 	kind       string
 	generation int64
 	flagged    bool
 }
 
-// getObjects lists the objects of one generation of a target with their
+// stateListOne lists the objects of one generation of a target with their
 // conditions and notes.
-func (a *app) getObjects(cmd *cobra.Command, name, output string, f objectFlags) error {
+func (a *app) stateListOne(cmd *cobra.Command, name, output string, f objectFlags) error {
 	req := v1alpha1.ObjectsRequest{Name: name, Kind: f.kind, Flagged: f.flagged, IncludeStatus: output != outputTable}
 	if cmd.Flags().Changed("generation") {
 		if f.generation < 0 {
@@ -71,9 +71,9 @@ func (a *app) getObjects(cmd *cobra.Command, name, output string, f objectFlags)
 	return nil
 }
 
-// getAllObjects lists the objects of the latest generation of every
+// stateListAll lists the objects of the latest generation of every
 // target the selector keeps, in the order of the targets.
-func (a *app) getAllObjects(cmd *cobra.Command, selector, output string, f objectFlags) error {
+func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f objectFlags) error {
 	c, err := a.getClient()
 	if err != nil {
 		return err
@@ -151,7 +151,7 @@ func printObjectConditions(cmd *cobra.Command, t v1alpha1.Target) {
 		return
 	}
 	out := cmd.OutOrStdout()
-	_, _ = fmt.Fprintln(out, "object conditions (lemano get objects "+t.Metadata.Name+" --flagged):")
+	_, _ = fmt.Fprintln(out, "object conditions (lemano state list "+t.Metadata.Name+" --flagged):")
 	for _, c := range t.Status.ObjectConditions {
 		name := c.Type
 		if c.Status != v1alpha1.ConditionTrue {
