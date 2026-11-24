@@ -68,15 +68,15 @@ func TestInitWithPassphrase(t *testing.T) {
 	if _, err := os.Stat(e.keyPath()); err == nil {
 		t.Errorf("init wrote a key file although the store is sealed by a passphrase")
 	}
-	e.expect(0, "get", "targets")
+	e.expect(0, "target", "list")
 
 	// The same store, without the passphrase or with another one, is
 	// refused.
 	plain := newEnv(t)
 	plain.dataHome = e.dataHome
-	plain.expect(1, "get", "targets")
+	plain.expect(1, "target", "list")
 	wrong := newEnv(t)
 	wrong.dataHome = e.dataHome
 	wrong.setenv("LEMANO_PASSPHRASE", randomHex(t, 16))
-	wrong.expect(1, "get", "targets")
+	wrong.expect(1, "target", "list")
 }

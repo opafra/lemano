@@ -172,11 +172,11 @@ func TestDiscoverHistoryDiffVerify(t *testing.T) {
 		t.Errorf("diff shows more than the hostname:\n%s", stdout)
 	}
 
-	stdout, _ = w.must(cli.ExitOK, "get", "targets")
-	contains(t, "get targets", stdout, "NAME", "web-07", "10.0.0.7", "debian", "changed", "1")
-	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07", "-o", "yaml")
-	contains(t, "get target -o yaml", stdout, "kind: Target", "hostname: web-08", "family: debian", "credential: file:"+filepath.Join(w.targets, "keys", "web-07"))
-	stdout, _ = w.must(cli.ExitOK, "get", "targets", "-l", "family=rhel")
+	stdout, _ = w.must(cli.ExitOK, "target", "list")
+	contains(t, "target list", stdout, "NAME", "web-07", "10.0.0.7", "debian", "changed", "1")
+	stdout, _ = w.must(cli.ExitOK, "target", "show", "web-07", "-o", "yaml")
+	contains(t, "target show -o yaml", stdout, "kind: Target", "hostname: web-08", "family: debian", "credential: file:"+filepath.Join(w.targets, "keys", "web-07"))
+	stdout, _ = w.must(cli.ExitOK, "target", "list", "-l", "family=rhel")
 	if strings.Contains(stdout, "web-07") {
 		t.Errorf("selector family=rhel listed web-07:\n%s", stdout)
 	}
@@ -229,16 +229,16 @@ func TestNextPass(t *testing.T) {
 	w.must(cli.ExitOK, "init")
 	stdout, _ := w.must(cli.ExitOK, "discover", "-f", w.targets)
 	contains(t, "first discover", stdout, "changed")
-	stdout, _ = w.must(cli.ExitOK, "get", "targets")
-	contains(t, "get targets", stdout, "NEXT PASS", "in 59m")
-	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07")
-	contains(t, "get target", stdout, "a pass is expected every 1h0m0s; next pass in 59m")
+	stdout, _ = w.must(cli.ExitOK, "target", "list")
+	contains(t, "target list", stdout, "NEXT PASS", "in 59m")
+	stdout, _ = w.must(cli.ExitOK, "target", "show", "web-07")
+	contains(t, "target show", stdout, "a pass is expected every 1h0m0s; next pass in 59m")
 
 	w.agePasses(90 * time.Minute)
-	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07")
-	contains(t, "get target overdue", stdout, "next pass overdue 30m")
-	stdout, _ = w.must(cli.ExitOK, "get", "target", "web-07", "-o", "json")
-	contains(t, "get target json", stdout, `"overdue": true`, `"interval": "1h0m0s"`)
+	stdout, _ = w.must(cli.ExitOK, "target", "show", "web-07")
+	contains(t, "target show overdue", stdout, "next pass overdue 30m")
+	stdout, _ = w.must(cli.ExitOK, "target", "show", "web-07", "-o", "json")
+	contains(t, "target show json", stdout, `"overdue": true`, `"interval": "1h0m0s"`)
 }
 
 // agePasses moves the start of every recorded pass back by d, as if
@@ -270,7 +270,7 @@ func TestHostKeyRefusals(t *testing.T) {
 		Pinned: []connector.HostKey{{Type: "ssh-ed25519", Fingerprint: testutil.Fingerprint("old")}}}})
 	_, stderr = w.must(cli.ExitIdentity, "discover", "-f", w.targets)
 	contains(t, "changed key", stderr, "has changed", "lemano target rekey web-07 --fingerprint "+presented.Fingerprint)
-	stdout, _ := w.must(cli.ExitOK, "get", "targets")
+	stdout, _ := w.must(cli.ExitOK, "target", "list")
 	contains(t, "condition", stdout, "HostKeyChanged")
 }
 
@@ -299,7 +299,7 @@ func TestRekeyAndConfirmIdentity(t *testing.T) {
 
 	_, stderr := w.must(cli.ExitIdentity, "discover", "-f", w.targets)
 	contains(t, "identity changed", stderr, "lemano target confirm-identity web-07")
-	stdout, _ = w.must(cli.ExitOK, "get", "targets")
+	stdout, _ = w.must(cli.ExitOK, "target", "list")
 	contains(t, "condition", stdout, "IdentityChanged")
 	stdout, _ = w.must(cli.ExitOK, "target", "confirm-identity", "web-07")
 	contains(t, "confirm", stdout, "Confirmed the new identity of web-07: new targetUid ")
@@ -399,7 +399,7 @@ func TestNoSecretsInOutputOrLogs(t *testing.T) {
 				{"--log-level", "debug", "discover", "-f", w.targets},
 				{"--log-level", "debug", "discover", "-f", w.targets, "-o", "json"},
 				{"--log-level", "debug", "history", "old", "--passes", "-o", "yaml"},
-				{"--log-level", "debug", "get", "target", "old", "-o", "json"},
+				{"--log-level", "debug", "target", "show", "old", "-o", "json"},
 				{"--log-level", "debug", "verify", "old"},
 			} {
 				code, stdout, stderr := w.lemano(args...)
@@ -464,7 +464,7 @@ func TestPartialPassExitsSeven(t *testing.T) {
 
 func TestNoStore(t *testing.T) {
 	w := newWorld(t)
-	_, stderr := w.must(cli.ExitError, "get", "targets")
+	_, stderr := w.must(cli.ExitError, "target", "list")
 	contains(t, "no store", stderr, "no store at", "lemano init")
 }
 

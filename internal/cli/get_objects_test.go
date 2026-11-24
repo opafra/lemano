@@ -115,7 +115,7 @@ func TestGetTargetShowsObjectConditions(t *testing.T) {
 		}},
 	}
 	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return tg, nil }}
-	code, out, stderr := run(t, fc, "get", "target", "web-07")
+	code, out, stderr := run(t, fc, "target", "show", "web-07")
 	if code != ExitOK {
 		t.Fatalf("exit code %d; stderr: %s", code, stderr)
 	}

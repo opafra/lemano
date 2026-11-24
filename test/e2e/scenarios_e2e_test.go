@@ -110,9 +110,9 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 	if len(human.Stderr) != 0 {
 		t.Errorf("a skipped gap wrote to standard error:\n%s", human.Stderr)
 	}
-	get := e.expect(0, "get", "target", h.name)
+	get := e.expect(0, "target", "show", h.name)
 	if want := "Cron /etc/crontab: not read (permission denied) since pass " + res.PassID; !strings.Contains(get.Stdout, want) {
-		t.Errorf("get target does not say %q:\n%s", want, get.Stdout)
+		t.Errorf("target show does not say %q:\n%s", want, get.Stdout)
 	}
 
 	// Against the baseline, the crontab's mode changed; its entries,
@@ -141,14 +141,14 @@ func TestNoSudoHostHardenedPermissions(t *testing.T) {
 		t.Errorf("after hardening: sources not read = %+v, want File /etc/crontab with its content kept, since pass %s", res.Coverage.SourcesNotRead, res.PassID)
 	}
 	if want := "File /etc/crontab: content not read (permission denied) since pass " + res.PassID; !strings.Contains(get.Stdout, want) {
-		t.Errorf("get target does not say %q:\n%s", want, get.Stdout)
+		t.Errorf("target show does not say %q:\n%s", want, get.Stdout)
 	}
 	if text := e.expect(0, "diff", h.name, "--baseline"); !strings.Contains(text.Stdout, "  ~ File//etc/crontab (changed)\n") ||
 		!strings.Contains(text.Stdout, `~ status.mode: "0644" -> "0600"`) {
 		t.Errorf("diff --baseline does not show the crontab's mode:\n%s", text.Stdout)
 	}
 	if tg := e.target(h.name); tg.Status == nil || tg.Status.Baseline == nil || tg.Status.Baseline.Seq != 0 || tg.Status.Baseline.Changed == 0 {
-		t.Errorf("get target: baseline = %+v, want generation 0 with changed objects", tg.Status)
+		t.Errorf("target show: baseline = %+v, want generation 0 with changed objects", tg.Status)
 	}
 
 	r.must(t, "chmod "+modes[0]+" /etc/crontab\nchmod "+modes[1]+" /etc/cron.d", false)

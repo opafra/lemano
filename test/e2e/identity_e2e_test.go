@@ -30,7 +30,7 @@ func TestIdentityChanged(t *testing.T) {
 	e := firstPass(t, h).env(t)
 	before := e.target(h.name).Status
 	if before == nil || before.TargetUID == "" || before.Facts == nil {
-		t.Fatalf("get target: status = %+v, want a targetUid and facts", before)
+		t.Fatalf("target show: status = %+v, want a targetUid and facts", before)
 	}
 
 	r.restore(t, "printf '%s\\n' "+machineID+" > /etc/machine-id")
@@ -59,7 +59,7 @@ func TestIdentityChanged(t *testing.T) {
 		t.Errorf("history: %d generations and %d passes, want 1 and 3", len(hist.Generations), len(hist.Passes))
 	}
 	e.expect(0, "verify", h.name)
-	if table := e.expect(0, "get", "targets"); !strings.Contains(table.Stdout, "IdentityChanged") {
+	if table := e.expect(0, "target", "list"); !strings.Contains(table.Stdout, "IdentityChanged") {
 		t.Errorf("the table of targets should show the condition:\n%s", table.Stdout)
 	}
 

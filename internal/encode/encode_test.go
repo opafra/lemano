@@ -91,14 +91,14 @@ func TestWantsJSON(t *testing.T) {
 		args []string
 		want bool
 	}{
-		{[]string{"get", "targets", "-o", "json"}, true},
-		{[]string{"get", "targets", "-ojson"}, true},
-		{[]string{"get", "targets", "-o=json"}, true},
-		{[]string{"get", "targets", "--output", "json"}, true},
-		{[]string{"get", "targets", "--output=json"}, true},
+		{[]string{"target", "list", "-o", "json"}, true},
+		{[]string{"target", "list", "-ojson"}, true},
+		{[]string{"target", "list", "-o=json"}, true},
+		{[]string{"target", "list", "--output", "json"}, true},
+		{[]string{"target", "list", "--output=json"}, true},
 		{[]string{"--frobnicate", "-o", "json"}, true},
-		{[]string{"get", "targets", "-o", "yaml"}, false},
-		{[]string{"get", "targets"}, false},
+		{[]string{"target", "list", "-o", "yaml"}, false},
+		{[]string{"target", "list"}, false},
 		{[]string{"-o"}, false},
 		{[]string{"secret", "set", "x", "--", "-o", "json"}, false},
 	} {

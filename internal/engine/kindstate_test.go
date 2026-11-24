@@ -65,7 +65,7 @@ func TestUnsupportedKindLeavesThePassComplete(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c := st.Status.Coverage; c == nil || !slices.Equal(c.KindsUnsupported, []string{"Sysctl"}) {
-		t.Errorf("get target coverage = %+v, want Sysctl unsupported", c)
+		t.Errorf("target show coverage = %+v, want Sysctl unsupported", c)
 	}
 	hist, err := h.eng.History(t.Context(), "web-07", false)
 	if err != nil {

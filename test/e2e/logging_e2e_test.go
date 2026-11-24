@@ -50,7 +50,7 @@ func debugSession(t *testing.T, e *env, h labHost) {
 	e.addHost(h)
 	e.expect(0, append([]string{"discover", h.name, "-f", e.targetsDir, "--accept-new-host-key"}, debug...)...)
 	e.expect(0, append([]string{"discover", h.name, "-f", e.targetsDir}, debug...)...)
-	e.expect(0, append([]string{"get", "target", h.name, "-o", "yaml"}, debug...)...)
+	e.expect(0, append([]string{"target", "show", h.name, "-o", "yaml"}, debug...)...)
 	e.expect(0, append([]string{"history", h.name, "--passes"}, debug...)...)
 	e.expect(0, append([]string{"verify", h.name}, debug...)...)
 

@@ -214,6 +214,6 @@ func TestSkippedKindKeepsNoObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c := st.Status.Coverage; c == nil || !slices.Equal(c.KindsSkipped, []string{"Sysctl"}) {
-		t.Errorf("get target coverage = %+v, want Sysctl skipped", c)
+		t.Errorf("target show coverage = %+v, want Sysctl skipped", c)
 	}
 }

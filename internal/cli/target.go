@@ -10,15 +10,17 @@ import (
 func (a *app) targetCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "target",
-		Short: "Re-pin a target's host key, confirm its new identity or end a trial",
-		Example: `  lemano target rekey web-07 --fingerprint SHA256:Qx3...
+		Short: "List and show targets, re-pin a host key, confirm a new identity or end a trial",
+		Example: `  lemano target list
+  lemano target show web-07
+  lemano target rekey web-07 --fingerprint SHA256:Qx3...
   lemano target confirm-identity web-07
   lemano target end-trial web-07 --undo`,
 		Args: exactArgs(),
 		RunE: func(*cobra.Command, []string) error {
-			return usagef("target needs a subcommand: rekey, confirm-identity or end-trial")
+			return usagef("target needs a subcommand: list, show, rekey, confirm-identity or end-trial")
 		},
 	}
-	cmd.AddCommand(a.targetRekeyCommand(), a.targetConfirmIdentityCommand(), a.targetEndTrialCommand())
+	cmd.AddCommand(a.targetListCommand(), a.targetShowCommand(), a.targetRekeyCommand(), a.targetConfirmIdentityCommand(), a.targetEndTrialCommand())
 	return cmd
 }

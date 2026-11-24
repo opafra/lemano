@@ -546,7 +546,7 @@ func summaryActions(ts v1alpha1.TargetSummary, withBaseline, noBaseline, changed
 	for _, r := range ts.NotRead {
 		switch r.Reason {
 		case v1alpha1.NotReadPartial, v1alpha1.NotReadKindsFailed:
-			out = append(out, "lemano get target "+name)
+			out = append(out, "lemano target show "+name)
 		default:
 			out = append(out, "lemano history "+name+" --passes")
 		}

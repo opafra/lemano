@@ -26,7 +26,7 @@ import (
 	"github.com/opafra/lemano/internal/connector/ssh"
 )
 
-// connection is how a target was reached, as discover and get target give
+// connection is how a target was reached, as discover and target show give
 // it.
 type connection struct {
 	SSHConfig       string            `json:"sshConfig"`
@@ -190,9 +190,9 @@ Host lab-wrong-user
 	if !e.knownHostsHas(h.conn.Address()) {
 		t.Errorf("no key pinned for %s:\n%s", h.conn.Address(), readFile(t, e.knownHostsPath()))
 	}
-	human := e.expect(0, "get", "target", "alias")
+	human := e.expect(0, "target", "show", "alias")
 	if !strings.Contains(human.Stdout, "connection: user lemano (ssh config), host "+h.conn.Host+" (ssh config)") {
-		t.Errorf("get target does not say where the settings came from:\n%s", human.Stdout)
+		t.Errorf("target show does not say where the settings came from:\n%s", human.Stdout)
 	}
 
 	stated := e.discover(0, "stated")
@@ -344,7 +344,7 @@ Host lab-broken
 	if broken.Error == nil || !strings.Contains(broken.Error.Message, "exited with status 7") || !strings.Contains(broken.Error.Message, "the proxy broke") {
 		t.Errorf("error = %+v, want the exit status and standard error", broken.Error)
 	}
-	e.expect(0, "get", "target", "proxied")
+	e.expect(0, "target", "show", "proxied")
 	if strings.Contains(e.allOutput(), marker) || strings.Contains(e.allOutput(), "-o BatchMode") {
 		t.Error("a proxy command line appeared in the output")
 	}
@@ -426,9 +426,9 @@ func TestWithoutSSHConfig(t *testing.T) {
 	if n := strings.Count(r.Stderr, "your ssh configuration was not read (the ssh client was not found on PATH)"); n != 1 {
 		t.Errorf("the note appears %d times, want once:\n%s", n, r.Stderr)
 	}
-	got := e.expect(0, "get", "target", names[0])
+	got := e.expect(0, "target", "show", names[0])
 	if !strings.Contains(got.Stdout, "ssh config: not read: the ssh client was not found on PATH") {
-		t.Errorf("get target does not say the configuration was not read:\n%s", got.Stdout)
+		t.Errorf("target show does not say the configuration was not read:\n%s", got.Stdout)
 	}
 
 	// Turned off for the run, and for one target: nothing runs.

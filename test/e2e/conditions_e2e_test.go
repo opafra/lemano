@@ -96,9 +96,9 @@ func TestObjectConditionsOnRealHosts(t *testing.T) {
 			t.Errorf("the table of flagged objects:\n%s", table)
 		}
 		// One target: the summary below the table counts the same objects.
-		target := e.expect(0, "get", "target", h.name).Stdout
+		target := e.expect(0, "target", "show", h.name).Stdout
 		if flagged > 0 && !strings.Contains(target, "object conditions") && !onlyNotes(only.Items) {
-			t.Errorf("get target lacks the object conditions:\n%s", target)
+			t.Errorf("target show lacks the object conditions:\n%s", target)
 		}
 		// A kind the host does not have, and a generation it does not have.
 		e.expect(2, "get", "objects", h.name, "--kind", "Nothing")
@@ -123,7 +123,7 @@ func coverageHas(t *testing.T, e *env, h labHost, kind string) bool {
 		Status struct {
 			Coverage coverage `json:"coverage"`
 		} `json:"status"`
-	}](t, e.expect(0, "get", "target", h.name, "-o", "json"))
+	}](t, e.expect(0, "target", "show", h.name, "-o", "json"))
 	return tg.Status.Coverage.Objects[kind] > 0
 }
 
@@ -177,8 +177,8 @@ func TestSysctlConditions(t *testing.T) {
 	if human := e.expect(0, "get", "objects", h.name, "--kind", "Sysctl", "--flagged").Stdout; !strings.Contains(human, "LiveDiffersFromPersisted") {
 		t.Errorf("the table lacks the condition:\n%s", human)
 	}
-	if target := e.expect(0, "get", "target", h.name).Stdout; !strings.Contains(target, "Sysctl LiveDiffersFromPersisted") {
-		t.Errorf("get target lacks the count:\n%s", target)
+	if target := e.expect(0, "target", "show", h.name).Stdout; !strings.Contains(target, "Sysctl LiveDiffersFromPersisted") {
+		t.Errorf("target show lacks the count:\n%s", target)
 	}
 
 	// Two files that disagree: the later one applies, the note names the

@@ -127,7 +127,7 @@ chmod 600 /root/.ssh/authorized_keys`, true)
 		}
 	}
 	e.expect(0, "history", h.name, "--passes")
-	e.expect(0, "get", "target", h.name, "-o", "json")
+	e.expect(0, "target", "show", h.name, "-o", "json")
 	e.expect(0, "verify", h.name)
 
 	if strings.Contains(e.allOutput(), marker) {

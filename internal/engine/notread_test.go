@@ -163,7 +163,7 @@ func TestSourceNotReadKeepsItsObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	if cov := got.Status.Coverage; cov == nil || len(cov.SourcesNotRead) != 2 || cov.SourcesNotRead[0].PassID != second.PassID {
-		t.Errorf("get target coverage = %+v, want the two sources not read since the second pass", cov)
+		t.Errorf("target show coverage = %+v, want the two sources not read since the second pass", cov)
 	}
 	hist, err := h.eng.History(t.Context(), "web-07", false)
 	if err != nil {

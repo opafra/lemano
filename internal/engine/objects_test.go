@@ -219,7 +219,7 @@ func TestSysctlObjectsAndCountedChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c := st.Status.Coverage; c == nil || c.Objects["Sysctl"] != 2 || !slices.Contains(c.KindsRead, "Sysctl") {
-		t.Errorf("get target coverage = %+v", c)
+		t.Errorf("target show coverage = %+v", c)
 	}
 }
 

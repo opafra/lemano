@@ -19,7 +19,7 @@ func TestJSONErrorIsTheLastLineOfStderr(t *testing.T) {
 		return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonUnreachable, Message: "web1 is down", Target: "web1"}
 	}}
 	var stdout, stderr bytes.Buffer
-	code := Run(t.Context(), []string{"get", "target", "web1", "-o", "json"}, Options{
+	code := Run(t.Context(), []string{"target", "show", "web1", "-o", "json"}, Options{
 		Stdout: &stdout, Stderr: &stderr, Getenv: func(string) string { return "" },
 		NewClient: func(o client.Options) (client.Interface, error) {
 			o.Logger.Warn("the ssh configuration has a Match block that is ignored")

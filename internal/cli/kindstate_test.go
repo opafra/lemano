@@ -81,7 +81,7 @@ func TestGetTargetNamesUnsupportedKinds(t *testing.T) {
 		},
 	}
 	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return tg, nil }}
-	code, stdout, _ := run(t, fc, "get", "target", "arch-01")
+	code, stdout, _ := run(t, fc, "target", "show", "arch-01")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d", code)
 	}

@@ -18,7 +18,7 @@ import (
 func seqPtr(n int64) *int64 { return &n }
 
 // TestBaseline checks that a generation is accepted as the baseline,
-// diff --baseline and get target show each object in sync, changed,
+// diff --baseline and target show show each object in sync, changed,
 // added or missing, and setting the same baseline again changes
 // nothing.
 func TestBaseline(t *testing.T) {
@@ -89,7 +89,7 @@ func TestBaseline(t *testing.T) {
 	}
 	b := got.Status.Baseline
 	if b == nil || b.Seq != 0 || b.Generation != 1 || b.InSync != 1 || b.Changed != 1 || b.Added != 1 || b.Missing != 1 {
-		t.Errorf("get target baseline = %+v, want generation 0 against 1: 1 in sync, 1 changed, 1 added, 1 missing", b)
+		t.Errorf("target show baseline = %+v, want generation 0 against 1: 1 in sync, 1 changed, 1 added, 1 missing", b)
 	}
 
 	// A new baseline moves the reference: everything is in sync again.
@@ -198,10 +198,10 @@ func TestBaselineAcceptOneOfTwoChanges(t *testing.T) {
 	if b := resp.Baseline; b.InSync != 2 || b.Changed != 0 || b.Added != 1 || b.Missing != 1 {
 		t.Errorf("counts = %+v, want 2 in sync, 1 added, 1 missing", b)
 	}
-	// What get target shows, and where the diff says it comes from.
+	// What target show shows, and where the diff says it comes from.
 	got, err := h.eng.GetTarget(t.Context(), "web-07")
 	if err != nil || len(got.Status.Baseline.Accepted) != 1 || got.Status.Baseline.Changed != 0 {
-		t.Errorf("get target baseline = %+v, %v", got.Status.Baseline, err)
+		t.Errorf("target show baseline = %+v, %v", got.Status.Baseline, err)
 	}
 	d, err := h.eng.DiffBaseline(t.Context(), "web-07", -1, DiffOptions{})
 	if err != nil || d.From != 0 || len(d.Baseline.Accepted) != 1 || d.Baseline.Accepted[0].Generation != 1 {

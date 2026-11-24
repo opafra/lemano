@@ -48,7 +48,7 @@ func TestFirstDiscover(t *testing.T) {
 		tgt := e.target(h.name)
 		st := tgt.Status
 		if st == nil || st.Facts == nil || st.Facts.OS == nil || st.Facts.Kernel == nil {
-			t.Fatalf("get target: status = %+v, want facts with os and kernel", st)
+			t.Fatalf("target show: status = %+v, want facts with os and kernel", st)
 		}
 		f := st.Facts
 		if f.HostKeySHA256 != res.HostKey.Fingerprint {
@@ -66,9 +66,9 @@ func TestFirstDiscover(t *testing.T) {
 		if st.DerivedLabels["family"] != f.Family {
 			t.Errorf("derived label family = %q, want %q", st.DerivedLabels["family"], f.Family)
 		}
-		// The first pass reads them and get target shows the coverage.
+		// The first pass reads them and target show shows the coverage.
 		if st.Coverage == nil || len(st.Coverage.KindsFailed) != 0 || !slices.Contains(st.Coverage.KindsRead, "Sysctl") || st.Coverage.Objects["Sysctl"] == 0 {
-			t.Errorf("get target: coverage = %+v, want Sysctl read with objects and nothing failed", st.Coverage)
+			t.Errorf("target show: coverage = %+v, want Sysctl read with objects and nothing failed", st.Coverage)
 		}
 		if f.CPUs == nil || f.MemoryBytes == nil || f.Virtualization == "" || (h.hasSudo() && (f.SSH == nil || f.SSH.PermitRootLogin == "")) {
 			t.Errorf("facts = %+v, want cpus, memoryBytes, virtualization and ssh.permitRootLogin", f)
@@ -91,11 +91,11 @@ func TestFirstDiscover(t *testing.T) {
 		}
 
 		// The same facts, seen through the other commands.
-		list := decode[targetList](t, e.expect(0, "get", "targets", "-o", "json"))
+		list := decode[targetList](t, e.expect(0, "target", "list", "-o", "json"))
 		if len(list.Items) != 1 || list.Items[0].Metadata.Name != h.name {
-			t.Errorf("get targets: items = %+v, want only %s", list.Items, h.name)
+			t.Errorf("target list: items = %+v, want only %s", list.Items, h.name)
 		}
-		if table := e.expect(0, "get", "targets"); !strings.Contains(table.Stdout, h.name) || !strings.Contains(table.Stdout, f.Family) {
+		if table := e.expect(0, "target", "list"); !strings.Contains(table.Stdout, h.name) || !strings.Contains(table.Stdout, f.Family) {
 			t.Errorf("the table of targets should show %s and its family %s:\n%s", h.name, f.Family, table.Stdout)
 		}
 		hist := e.history(h.name, false)
@@ -287,7 +287,7 @@ func TestNoSudoHost(t *testing.T) {
 	tgt := e.target(h.name)
 	if tgt.Spec.Connector.Privilege != "user" || tgt.Status == nil || tgt.Status.LastPass == nil ||
 		tgt.Status.LastPass.Privilege != "user" || !onlyExpected(tgt.Status.LastPass.Errors) {
-		t.Errorf("get target: spec privilege %q, status %+v; want user and the last pass's expected gaps", tgt.Spec.Connector.Privilege, tgt.Status)
+		t.Errorf("target show: spec privilege %q, status %+v; want user and the last pass's expected gaps", tgt.Spec.Connector.Privilege, tgt.Status)
 	}
 
 	// The people's view says the same, without a failure.
@@ -296,8 +296,8 @@ func TestNoSudoHost(t *testing.T) {
 		!strings.Contains(human.Stdout, "skipped (needs root): "+h.name+": fact ssh.permitRootLogin: permission denied") || human.Stderr != "" {
 		t.Errorf("discover table:\nstdout:\n%s\nstderr:\n%s", human.Stdout, human.Stderr)
 	}
-	if out := e.expect(0, "get", "target", h.name).Stdout; !strings.Contains(out, "skipped (needs root): fact ssh.permitRootLogin: permission denied") {
-		t.Errorf("get target table:\n%s", out)
+	if out := e.expect(0, "target", "show", h.name).Stdout; !strings.Contains(out, "skipped (needs root): fact ssh.permitRootLogin: permission denied") {
+		t.Errorf("target show table:\n%s", out)
 	}
 	if out := e.expect(0, "history", h.name, "--passes").Stdout; !strings.Contains(out, "fact ssh.permitRootLogin: skipped (needs root)") {
 		t.Errorf("history --passes table:\n%s", out)

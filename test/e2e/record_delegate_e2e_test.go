@@ -78,7 +78,7 @@ func TestAnsibleRecordDelegatedTask(t *testing.T) {
 	}
 
 	names := map[string]bool{}
-	for _, tg := range decode[targetList](t, e.expect(0, "get", "targets", "-o", "json")).Items {
+	for _, tg := range decode[targetList](t, e.expect(0, "target", "list", "-o", "json")).Items {
 		names[tg.Metadata.Name] = true
 	}
 	t.Logf("targets after the run: %v", names)

@@ -33,10 +33,10 @@ func (e *env) discover(code int, name string, extra ...string) discoverResult {
 	return out.Results[0]
 }
 
-// target runs "lemano get target NAME -o json".
+// target runs "lemano target show NAME -o json".
 func (e *env) target(name string) targetObject {
 	e.t.Helper()
-	return decode[targetObject](e.t, e.expect(0, "get", "target", name, "-o", "json"))
+	return decode[targetObject](e.t, e.expect(0, "target", "show", name, "-o", "json"))
 }
 
 // history runs "lemano history NAME -o json", with the passes when asked.

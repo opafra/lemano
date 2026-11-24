@@ -99,9 +99,9 @@ func TestSchedule(t *testing.T) {
 	// The next pass is due 30 minutes after the pass began, and the table
 	// counts whole minutes: 29 when the check comes within a minute of the
 	// pass, and fewer by the minutes the commands in between took.
-	table := e.expect(0, "get", "targets").Stdout
+	table := e.expect(0, "target", "list").Stdout
 	if n, ok := minutesIn(table, "in "); !strings.Contains(table, "NEXT PASS") || !ok || n > 29 || n < 29-int(time.Since(began)/time.Minute) {
-		t.Errorf("get targets should show the next pass in 29m (less the %s since the pass began):\n%s", time.Since(began).Round(time.Second), table)
+		t.Errorf("target list should show the next pass in 29m (less the %s since the pass began):\n%s", time.Since(began).Round(time.Second), table)
 	}
 	if hist := e.history(h.name, true); hist.Interval != "30m0s" || len(hist.BlindWindows) != 0 {
 		t.Errorf("history: interval = %q, blind windows = %+v; want 30m0s and none", hist.Interval, hist.BlindWindows)
@@ -114,9 +114,9 @@ func TestSchedule(t *testing.T) {
 		t.Errorf("schedule after 45m = %+v, want overdue", sch)
 	}
 	// Overdue by 15 minutes, and by the minutes the commands took.
-	target := e.expect(0, "get", "target", h.name).Stdout
+	target := e.expect(0, "target", "show", h.name).Stdout
 	if n, ok := minutesIn(target, "next pass overdue "); !ok || n < 15 || n > 15+int(time.Since(began)/time.Minute) {
-		t.Errorf("get target should say the pass is overdue by 15m (plus the %s since the pass began):\n%s", time.Since(began).Round(time.Second), target)
+		t.Errorf("target show should say the pass is overdue by 15m (plus the %s since the pass began):\n%s", time.Since(began).Round(time.Second), target)
 	}
 	if hist := e.history(h.name, true); len(hist.BlindWindows) != 0 {
 		t.Errorf("blind windows after one missed interval = %+v, want none", hist.BlindWindows)

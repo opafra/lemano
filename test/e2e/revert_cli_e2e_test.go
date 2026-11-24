@@ -422,7 +422,7 @@ func unfinishedTrial(t *testing.T, r *revertCLI) {
 	h.cleanup("rm -rf " + dir + " && rmdir /var/lib/lemano/trial /var/lib/lemano 2>/dev/null || true")
 	h.root("mkdir -p -m 0700 /var/lib/lemano/trial " + dir + " && : >" + dir + "/pending && printf 'systemd\\n' >" + dir + "/how")
 	r.discover()
-	obj := r.e.expect(0, "get", "target", r.name, "-o", "json").Stdout
+	obj := r.e.expect(0, "target", "show", r.name, "-o", "json").Stdout
 	if !strings.Contains(obj, `"type": "UnfinishedTrial"`) || !strings.Contains(obj, "an unfinished trial was found on the host ("+id) ||
 		!strings.Contains(obj, "lemano target end-trial "+r.name+" --undo") {
 		t.Fatalf("no UnfinishedTrial condition:\n%s", obj)
@@ -434,7 +434,7 @@ func unfinishedTrial(t *testing.T, r *revertCLI) {
 	if left := h.trialLeftovers(); left != "" {
 		t.Errorf("end-trial left: %q", left)
 	}
-	if obj := r.e.expect(0, "get", "target", r.name, "-o", "json").Stdout; strings.Contains(obj, "UnfinishedTrial") {
+	if obj := r.e.expect(0, "target", "show", r.name, "-o", "json").Stdout; strings.Contains(obj, "UnfinishedTrial") {
 		t.Errorf("the condition stays:\n%s", obj)
 	}
 }

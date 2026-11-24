@@ -345,7 +345,7 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 		t.Errorf("no detailed warning for the refused host key:\n%s", out)
 	}
 	names := map[string]bool{}
-	for _, tg := range decode[targetList](t, e.expect(0, "get", "targets", "-o", "json")).Items {
+	for _, tg := range decode[targetList](t, e.expect(0, "target", "list", "-o", "json")).Items {
 		names[tg.Metadata.Name] = true
 	}
 	if !names["rec"] || names["elsewhere"] || names["controller"] {

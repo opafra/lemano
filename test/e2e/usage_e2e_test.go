@@ -22,7 +22,7 @@ func TestUsageErrors(t *testing.T) {
 		{"unknown command", []string{"frobnicate"}},
 		{"unknown flag", []string{"version", "--frobnicate"}},
 		{"bad log level", []string{"--log-level", "loud", "version"}},
-		{"bad output format", []string{"get", "targets", "-o", "toml"}},
+		{"bad output format", []string{"target", "list", "-o", "toml"}},
 		{"missing argument", []string{"verify"}},
 		{"names and selector together", []string{"discover", "a", "-l", "env=prod"}},
 		{"no parallelism", []string{"discover", "--parallel", "0"}},
@@ -63,7 +63,7 @@ func TestVersion(t *testing.T) {
 func TestNoStore(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
-		{"get", "targets"},
+		{"target", "list"},
 		{"history", "web-07"},
 		{"verify", "web-07"},
 	} {
@@ -84,7 +84,7 @@ func TestUnknownTarget(t *testing.T) {
 	e := newEnv(t)
 	e.initStore()
 	for _, args := range [][]string{
-		{"get", "target", "nowhere"},
+		{"target", "show", "nowhere"},
 		{"history", "nowhere"},
 		{"verify", "nowhere"},
 		{"diff", "nowhere", "0", "1"},

@@ -705,7 +705,7 @@ func TestSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(list.Items) != 1 || list.Items[0].Metadata.Name != "web" {
-		t.Errorf("get targets = %+v", list.Items)
+		t.Errorf("target list = %+v", list.Items)
 	}
 
 	_, err = h.eng.Discover(t.Context(), DiscoverInput{Targets: ts, Names: []string{"nope"}})

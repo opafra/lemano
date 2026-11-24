@@ -199,13 +199,13 @@ func TestUsageErrors(t *testing.T) {
 		args []string
 	}{
 		{"unknown command", []string{"frobnicate"}},
-		{"unknown flag", []string{"get", "targets", "--nope"}},
+		{"unknown flag", []string{"target", "list", "--nope"}},
 		{"missing argument", []string{"history"}},
 		{"bad output", []string{"version", "-o", "xml"}},
 		{"bad sequence", []string{"diff", "web-07", "0", "one"}},
 		{"unlock without force", []string{"unlock", "web-07"}},
 		{"names and selector", []string{"discover", "web-07", "-l", "role=web"}},
-		{"bad resource", []string{"get", "pods"}},
+		{"bad subcommand", []string{"target", "pods"}},
 		{"bad log level", []string{"--log-level", "loud", "version"}},
 		{"rekey without fingerprint", []string{"target", "rekey", "web-07"}},
 		{"parallel zero", []string{"discover", "--parallel", "0"}},
@@ -241,7 +241,7 @@ func TestExitCodes(t *testing.T) {
 			fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
 				return nil, &v1alpha1.Error{Reason: reason, Message: "boom"}
 			}}
-			code, _, stderr := run(t, fc, "get", "target", "web-07")
+			code, _, stderr := run(t, fc, "target", "show", "web-07")
 			if code != want {
 				t.Errorf("exit code = %d, want %d", code, want)
 			}
@@ -414,7 +414,7 @@ func TestGetTargetNamesEveryGap(t *testing.T) {
 		},
 	}
 	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return tg, nil }}
-	code, stdout, _ := run(t, fc, "get", "target", "nosudo")
+	code, stdout, _ := run(t, fc, "target", "show", "nosudo")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d", code)
 	}
@@ -471,7 +471,7 @@ func TestOutputFormats(t *testing.T) {
 	}
 	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return tgt, nil }}
 
-	code, out, _ := run(t, fc, "get", "target", "web-07", "-o", "json")
+	code, out, _ := run(t, fc, "target", "show", "web-07", "-o", "json")
 	if code != ExitOK {
 		t.Fatalf("json: exit %d", code)
 	}
@@ -483,7 +483,7 @@ func TestOutputFormats(t *testing.T) {
 		t.Errorf("json round trip (-want +got):\n%s", diff)
 	}
 
-	code, out, _ = run(t, fc, "get", "target", "web-07", "-o", "yaml")
+	code, out, _ = run(t, fc, "target", "show", "web-07", "-o", "yaml")
 	if code != ExitOK {
 		t.Fatalf("yaml: exit %d", code)
 	}
@@ -497,7 +497,7 @@ func TestOutputFormats(t *testing.T) {
 		}
 	}
 
-	code, out, _ = run(t, fc, "get", "target", "web-07")
+	code, out, _ = run(t, fc, "target", "show", "web-07")
 	if code != ExitOK || !strings.HasPrefix(out, "NAME") || !strings.Contains(out, "unchanged") {
 		t.Errorf("table: exit %d:\n%s", code, out)
 	}

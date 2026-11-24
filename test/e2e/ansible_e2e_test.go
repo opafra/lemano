@@ -438,10 +438,10 @@ func TestAnsibleInventoryEndToEnd(t *testing.T) {
 	if pw.Privilege != "root" || pw.Connection == nil || pw.Connection.Password != "ansible" || pw.Connection.SudoPassword != "ansible" {
 		t.Errorf("lab-pw: privilege %q, connection %+v; want root with both passwords from ansible", pw.Privilege, pw.Connection)
 	}
-	human := e.expect(0, "get", "target", "lab-pw")
+	human := e.expect(0, "target", "show", "lab-pw")
 	for _, want := range []string{"logged in with the password (ansible)", "sudo with the sudo password (ansible)"} {
 		if !strings.Contains(human.Stdout, want) {
-			t.Errorf("get target lacks %q:\n%s", want, human.Stdout)
+			t.Errorf("target show lacks %q:\n%s", want, human.Stdout)
 		}
 	}
 

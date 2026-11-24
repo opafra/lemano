@@ -164,7 +164,7 @@ func TestUnreachableTarget(t *testing.T) {
 
 	st := e.target("gone").Status
 	if st == nil || st.LastPass == nil || st.LastPass.Result != "unreachable" {
-		t.Errorf("get target: status = %+v, want a last pass that is unreachable", st)
+		t.Errorf("target show: status = %+v, want a last pass that is unreachable", st)
 	}
 }
 
@@ -190,7 +190,7 @@ func TestBlindWindow(t *testing.T) {
 		t.Errorf("unreachable pass: result = %q, error = %+v", res.Result, res.Error)
 	}
 	if got := e.target(h.name).Status; got == nil || got.LastPass == nil || got.LastPass.Result != "unreachable" {
-		t.Errorf("get target: status = %+v, want a last pass that is unreachable", got)
+		t.Errorf("target show: status = %+v, want a last pass that is unreachable", got)
 	}
 	if open := e.history(h.name, true).BlindWindows; len(open) != 1 || open[0].To != nil || open[0].UnreachablePasses != 1 {
 		t.Errorf("blind windows while unreachable = %+v, want one open window with one unreachable pass", open)

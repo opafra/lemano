@@ -47,7 +47,7 @@ func TestJSONErrorOfAnAPIError(t *testing.T) {
 	fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) {
 		return nil, &v1alpha1.Error{Reason: v1alpha1.ReasonLockHeld, Message: "web1 is locked by another command", Target: "web1"}
 	}}
-	code, stdout, stderr := run(t, fc, "get", "target", "web1", "-o", "json")
+	code, stdout, stderr := run(t, fc, "target", "show", "web1", "-o", "json")
 	if code != ExitLock || stdout != "" {
 		t.Fatalf("exit %d, stdout %q", code, stdout)
 	}
@@ -57,19 +57,19 @@ func TestJSONErrorOfAnAPIError(t *testing.T) {
 		t.Errorf("error = %+v", d.Error)
 	}
 	// Without -o json: today's text.
-	code, _, stderr = run(t, fc, "get", "target", "web1")
+	code, _, stderr = run(t, fc, "target", "show", "web1")
 	if code != ExitLock || !strings.HasPrefix(stderr, "error: web1 is locked") || !strings.Contains(stderr, "\nhint: ") {
 		t.Errorf("text: exit %d, stderr %q", code, stderr)
 	}
 	// -o yaml keeps the text too.
-	if _, _, stderr = run(t, fc, "get", "target", "web1", "-o", "yaml"); !strings.HasPrefix(stderr, "error: ") {
+	if _, _, stderr = run(t, fc, "target", "show", "web1", "-o", "yaml"); !strings.HasPrefix(stderr, "error: ") {
 		t.Errorf("yaml: stderr %q", stderr)
 	}
 }
 
 func TestJSONErrorOfAUsageMistake(t *testing.T) {
 	for _, args := range [][]string{
-		{"get", "targets", "--frobnicate", "-o", "json"}, // cobra fails before the command runs
+		{"target", "list", "--frobnicate", "-o", "json"}, // cobra fails before the command runs
 		{"frobnicate", "-o", "json"},
 		{"verify", "--output=json"}, // missing argument
 		{"discover", "--parallel", "0", "-ojson"},
@@ -290,7 +290,9 @@ func documentCommands() map[string][][]string {
 		"baseline":    {{"baseline", "web-07", "--show"}},
 		"diff":        {{"diff", "web-07", "0", "1"}},
 		"discover":    {{"discover", "web-07"}},
-		"get":         {{"get", "targets"}, {"get", "target", "web-07"}, {"get", "objects", "web-07"}},
+		"get":         {{"get", "objects", "web-07"}},
+		"target list": {{"target", "list"}},
+		"target show": {{"target", "show", "web-07"}},
 		"history":     {{"history", "web-07"}},
 		"revert":      {{"revert", "web-07", "--to", "0", "--dry-run"}},
 		"summary":     {{"summary"}},
@@ -388,7 +390,7 @@ func TestJSONErrorCarriesDetails(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return nil, tt.err }}
-			code, _, stderr := run(t, fc, "get", "target", "web1", "-o", "json")
+			code, _, stderr := run(t, fc, "target", "show", "web1", "-o", "json")
 			if code != tt.code {
 				t.Fatalf("exit %d, want %d", code, tt.code)
 			}

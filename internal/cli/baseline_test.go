@@ -97,7 +97,7 @@ func TestDiffBaseline(t *testing.T) {
 	}
 }
 
-// TestNotReadShown checks that diff and get target name a source
+// TestNotReadShown checks that diff and target show name a source
 // not read and the objects kept for it.
 func TestNotReadShown(t *testing.T) {
 	nr := []v1alpha1.SourceNotRead{{Kind: "Cron", Source: "/etc/crontab", PassID: "pass-2", Objects: []string{"Cron//etc/crontab/0a1b2c3d4e5f", "Cron//etc/crontab/abcdefabcdef"}}}
@@ -117,8 +117,8 @@ func TestNotReadShown(t *testing.T) {
 		"    Cron//etc/crontab/0a1b2c3d4e5f\n    Cron//etc/crontab/abcdefabcdef\n"; !strings.Contains(stdout, want) {
 		t.Errorf("diff stdout lacks %q:\n%s", want, stdout)
 	}
-	if _, stdout, _ = run(t, fc, "get", "target", "nosudo"); !strings.Contains(stdout, line) {
-		t.Errorf("get target stdout lacks %q:\n%s", line, stdout)
+	if _, stdout, _ = run(t, fc, "target", "show", "nosudo"); !strings.Contains(stdout, line) {
+		t.Errorf("target show stdout lacks %q:\n%s", line, stdout)
 	}
 }
 
@@ -151,7 +151,7 @@ func TestGetTargetShowsBaseline(t *testing.T) {
 			Status:   &v1alpha1.TargetStatus{Baseline: testBaselineStatus(), Conditions: []v1alpha1.Condition{}},
 		}, nil
 	}}
-	code, stdout, _ := run(t, fc, "get", "target", "web-07")
+	code, stdout, _ := run(t, fc, "target", "show", "web-07")
 	if code != ExitOK {
 		t.Fatalf("exit code = %d", code)
 	}

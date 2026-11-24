@@ -217,7 +217,7 @@ echo "second pass: the parameter changed; the rules, the mount and the swap adde
 lemano diff lab-vm 0 1 >"$work/diff.txt"
 lemano diff lab-vm 0 1 -o json >"$work/diff.json"
 lemano history lab-vm --passes >"$work/history.txt"
-lemano get target lab-vm -o json >"$work/target.json"
+lemano target show lab-vm -o json >"$work/target.json"
 lemano verify lab-vm >"$work/verify.txt" || fail "verify does not pass after two passes"
 if grep -rqF -- "$marker" "$work"; then
 	fail "the password reaches the store or an output: $(grep -rlF -- "$marker" "$work" | tr '\n' ' ')"
