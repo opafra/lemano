@@ -201,8 +201,8 @@ units) is not part of it.
   values that are the convention on every family it reads, and a group
   writes the ones that at least one of its resources has. A file has
   `owner: root`, `group: root` and `mode: "0644"`; a service has
-  `state: running`; a cron entry has `user: root` and `*` for each of the
-  five schedule fields. The other kinds have none. A kind's own default
+  `state: running`; a cron entry has `user: root`; a firewall rule has
+  `backend: nftables`. The other kinds have none. A kind's own default
   value is never listed, since it is never written, and neither is a
   value a file holds (`content`, `source`). Because the lists are fixed, a
   change to one resource never moves a default or rewrites the lines of
@@ -297,7 +297,7 @@ host, and the head counts it.
 | Sysctl | `value` (the live one), `persist: false` when no file sets it |
 | SshAuthorizedKey | `user`, `options` without the forced command |
 | SudoRule | `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands` (when the file is readable by every user), for a file with one rule |
-| Cron | `user`, the schedule fields or `special`, `command` (when its file is readable by every user), `env`, `location` |
+| Cron | `user`, the schedule fields (a field that is `*` is not written) or `special`, `command` (when its file is readable by every user), `env`, `location`; for a script of `/etc/cron.hourly`, `daily`, `weekly`, `monthly` or `yearly`, its `period` instead of a schedule and a location |
 | FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy or a rule of a container engine |
 | Mount | `device`, `fstype`, `options` without a password (for a mount of `/etc/fstab`, when the file is readable by every user), `dump`, `pass`, `ensure: unmounted` |
 | Swap | `options`, `sizeBytes` of a swap file, `ensure: present` for a swap that is not in use |

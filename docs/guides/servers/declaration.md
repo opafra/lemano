@@ -175,7 +175,7 @@ so a group says the conventional values of its kind once:
 - **`defaults`** hold the values the kind fixes as conventional, when at
   least one resource of the group has them. A file's are `owner: root`,
   `group: root` and `mode: "0644"`; a service's is `state: running`; a
-  cron entry's are `user: root` and `*` for each field of its schedule.
+  cron entry's is `user: root`; a firewall rule's is `backend: nftables`.
   The other kinds have none. The lists are fixed, not worked out from the
   server, so they are the same on every server.
 - **`names`** lists the resources that match the defaults exactly, and have
@@ -295,26 +295,23 @@ user and the text does not look like it holds a secret:
     - kind: Cron
       defaults:
         user: root
-        hour: '*'
-        day: '*'
-        month: '*'
-        weekday: '*'
       items:
-        - name: /etc/cron.d/e2scrub_all/42f7a3cc647e
+        - name: /etc/cron.d/e2scrub_all/606b6eec61d0
           spec:
             minute: "10"
             hour: "3"
             command: test -e /run/systemd/system || SERVICE_MODE=1 /sbin/e2scrub_all -A -r
             location: cron.d
-        # schedule not written: a script of the daily folder, run by the system
         - name: /etc/cron.daily/apt-compat
           spec:
-            hour: null
-            day: null
-            month: null
-            weekday: null
             command: /etc/cron.daily/apt-compat
+            period: daily
 ```
+
+A schedule field that is `*` is not written, as `*` is its default: the
+entry above runs at 03:10 every day. A script in `/etc/cron.daily` or its
+siblings has no schedule of its own, since the system runs it, so its `period`
+names the folder instead.
 
 A user's crontab and most sudoers files are not readable by every user, so
 their commands are left out, and the comment on the resource says so. It
@@ -349,8 +346,8 @@ one file was edited and one cron entry added by hand:
  metadata:
    name: debian-12
    annotations:
--    lemano.dev/generated-from: debian-12, generation 0 (2026-11-24T22:28:06Z), baseline generation 0
-+    lemano.dev/generated-from: debian-12, generation 1 (2026-11-24T22:28:09Z), baseline generation 0
+-    lemano.dev/generated-from: debian-12, generation 0 (2026-11-24T22:41:51Z), baseline generation 0
++    lemano.dev/generated-from: debian-12, generation 1 (2026-11-24T22:41:55Z), baseline generation 0
 ...
 +        # added in generation 1, not attributed
 +        # content not written: the file may hold secrets, it holds commands, keys or mount options that Lemano keeps sealed
@@ -368,7 +365,7 @@ one file was edited and one cron entry added by hand:
 +              Authorised use only
 ...
 +        # added in generation 1, not attributed
-+        - name: /etc/cron.d/backup/374a4f52f0d7
++        - name: /etc/cron.d/backup/6953be92c50b
 +          spec:
 +            minute: "0"
 +            hour: "3"
