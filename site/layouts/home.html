@@ -5,8 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 The landing page; see DESIGN.md. Every statement is true of the code on
 main. Every output on the page is either copied from the
 documentation (the README's quick start, the guides to scheduling, to the
-daily summary and to recording Ansible runs, the kinds reference, the
-ansible check reference) or, for the hero's session, the summary file,
+daily summary, to the declaration and to recording Ansible runs, the kinds
+reference, the ansible check reference) or, for the hero's session, the summary file,
 the revert's plan and the Ansible commands, written line by line in the
 formats the command-line tools print (internal/cli: discover, summary,
 diff, revert; internal/integrations/ansible: check, codify, export), with
@@ -33,13 +33,14 @@ $ lemano state show web-01 File//etc/nginx/nginx.conf
 # File//etc/nginx/nginx.conf: generation 5 of web-01
 # baseline (generation 4): changed
 ~ File "/etc/nginx/nginx.conf" {
-      group     = "root"
-      mode      = "0644"
-      owner     = "root"
-      ownership = "package"
-~     sha256Mac = "hmac-sha256:9c1f2b7e…"
-~     size      = 1425
-      type      = "file"
+      ...
+      group       = "root"
+      mode        = "0644"
+      owner       = "root"
+      ownership   = "package"
+~     sha256Mac   = "hmac-sha256:9c1f2b7e…"
+~     size        = 1425
+      type        = "file"
 ~ }
 # content: not printed here; lemano diff shows how it changed
 
@@ -87,6 +88,48 @@ Recorded as generation 6 (complete): reverted to 4.` -}}
   (dict "name" "FirewallRule" "what" "A firewall rule, and the default policy of a base chain.")
   (dict "name" "Sysctl" "what" "A kernel parameter, with its live value and the value the configuration files set at boot.")
 -}}
+{{- $declaration := `$ lemano state pull debian-12
+# Declaration of the 83 of the 1520 objects read on debian-12 that define the
+# server.
+# The others are counted, not listed:
+#   Package 138: installed with the system, or only as dependencies of others
+#   Service 80: static, disabled or idle units that are not running, not failed
+#     and defined by the vendor
+...
+spec:
+  resources:
+    - kind: Service
+      defaults:
+        state: running
+      names:
+        - dbus
+        - systemd-journald
+        - systemd-logind
+        ...
+      items:
+        - name: cron
+          spec:
+            enabled: true
+        - name: console-getty
+          spec:
+            state: stopped
+            masked: true
+    - kind: File
+      defaults:
+        owner: root
+        group: root
+        mode: "0644"
+      items:
+        - name: /etc/hostname
+          spec:
+            content: |
+              debian-12
+        # content not written: the file may hold secrets, it is not world-readable
+        - name: /etc/shadow
+          spec:
+            group: shadow
+            mode: "0640"
+        ...` -}}
 {{- $ansible := `$ ansible-playbook -i inventory.yml site.yml
 ...
 lemano: recorded rec (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved)
@@ -155,9 +198,25 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
     </div>
   </section>
 
-  <section class="lm-section lm-band">
+  <section class="lm-section">
     <div class="lm-wrap">
       {{ partial "rule.html" 2 }}
+      <div class="lm-split lm-split-wide">
+        <div class="lm-split-text">
+          <h2>The server, written down</h2>
+          <p>Most servers were never written down. <code>lemano state pull</code> writes one as a declaration: what defines it, grouped by kind, with the values most resources share said once.</p>
+          <p>There is nothing to write first and nothing to change on the server. What is only counted is counted at the head of the document, with the rule that left it out, and a file's text is written only when it is safe to show.</p>
+          <p>Keep the document in Git and the history of a server becomes a diff you can review. It is read-only today: nothing reads the declaration back yet.</p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/declaration/" }}">From a server to its declaration</a> <a class="lm-more" href="{{ relURL "docs/reference/lemano/state/" }}">State</a></p>
+        </div>
+        {{ partial "terminal.html" (dict "title" "debian-12: its declaration, in part" "text" $declaration "plain" true "phoneCommands" 1) }}
+      </div>
+    </div>
+  </section>
+
+  <section class="lm-section lm-band">
+    <div class="lm-wrap">
+      {{ partial "rule.html" 3 }}
       <div class="lm-split lm-split-wide">
         <div class="lm-split-text">
           <h2>Check your servers against your playbooks</h2>
@@ -219,7 +278,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
 
   <section class="lm-section">
     <div class="lm-wrap">
-      {{ partial "rule.html" 3 }}
+      {{ partial "rule.html" 4 }}
       <div class="lm-split lm-split-flip lm-split-wide">
         <div class="lm-split-text">
           <h2>Put a file back, after you read the plan</h2>
@@ -261,7 +320,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
 
   <section class="lm-section lm-how-section">
     <div class="lm-wrap">
-      {{ partial "rule.html" 4 }}
+      {{ partial "rule.html" 5 }}
       <div class="lm-head">
         <h2>How it works</h2>
         <p>Each pass sends a shell script to the server and reads back what it finds. Nothing is installed there, and reading changes nothing in its configuration; only <code>lemano revert</code> writes. Each generation records the hash of the one before it, so <code>lemano verify</code> can check the whole history.</p>
@@ -288,7 +347,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
 
   <section class="lm-section lm-section-tint">
     <div class="lm-wrap">
-      {{ partial "rule.html" 5 }}
+      {{ partial "rule.html" 6 }}
       <div class="lm-split">
         <div class="lm-split-text">
           <h2>What changed today, on every server</h2>
@@ -322,7 +381,7 @@ Persistent=true</code></pre>
 
   <section class="lm-section lm-install" id="install">
     <div class="lm-wrap">
-      {{ partial "rule.html" 6 }}
+      {{ partial "rule.html" 7 }}
       <div class="lm-head">
         <h2>Read your first server</h2>
         <p>There is no release yet: build from source with Go 1.27.4 or later. Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</p>
