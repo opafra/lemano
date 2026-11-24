@@ -4,6 +4,8 @@
 package v1alpha1
 
 import (
+	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 )
@@ -111,15 +113,84 @@ type ObjectItem struct {
 	// ID is the object's identity within its kind.
 	ID string `json:"id"`
 	// Conditions are the object's conditions that hold or could not be
-	// judged, in the order the kind declares them.
-	Conditions []ObjectCondition `json:"conditions"`
+	// judged, in the order the kind declares them. A document carries
+	// them as status.conditions.
+	Conditions []ObjectCondition `json:"-"`
 	// Notes are the kind's notes that apply.
 	Notes []string `json:"notes,omitempty"`
 	// Problems are the notes that could not be computed.
 	Problems []string `json:"problems,omitempty"`
 	// Status is the object's stored status; set only when asked for.
 	// Sensitive fields hold keyed hashes, never their values.
-	Status map[string]any `json:"status,omitempty"`
+	Status map[string]any `json:"-"`
+}
+
+// itemJSON is the document form of an ObjectItem: the conditions are
+// part of its status, in the shape of Kubernetes' conditions.
+type itemJSON struct {
+	Target     string         `json:"target,omitempty"`
+	Generation *int64         `json:"generation,omitempty"`
+	Kind       string         `json:"kind"`
+	ID         string         `json:"id"`
+	Status     map[string]any `json:"status"`
+	Notes      []string       `json:"notes,omitempty"`
+	Problems   []string       `json:"problems,omitempty"`
+}
+
+// conditionsField is the status field that holds an object's conditions
+// in a document.
+const conditionsField = "conditions"
+
+// MarshalJSON writes the item with its conditions in status.conditions.
+func (it ObjectItem) MarshalJSON() ([]byte, error) {
+	status := maps.Clone(it.Status)
+	if status == nil {
+		status = map[string]any{}
+	}
+	conds := it.Conditions
+	if conds == nil {
+		conds = []ObjectCondition{}
+	}
+	status[conditionsField] = conds
+	return json.Marshal(itemJSON{
+		Target: it.Target, Generation: it.Generation, Kind: it.Kind, ID: it.ID,
+		Status: status, Notes: it.Notes, Problems: it.Problems,
+	})
+}
+
+// UnmarshalJSON reads an item written by MarshalJSON.
+func (it *ObjectItem) UnmarshalJSON(b []byte) error {
+	var j struct {
+		Target     string                     `json:"target"`
+		Generation *int64                     `json:"generation"`
+		Kind       string                     `json:"kind"`
+		ID         string                     `json:"id"`
+		Status     map[string]json.RawMessage `json:"status"`
+		Notes      []string                   `json:"notes"`
+		Problems   []string                   `json:"problems"`
+	}
+	if err := json.Unmarshal(b, &j); err != nil {
+		return err
+	}
+	*it = ObjectItem{Target: j.Target, Generation: j.Generation, Kind: j.Kind, ID: j.ID, Notes: j.Notes, Problems: j.Problems}
+	it.Conditions = []ObjectCondition{}
+	if raw, ok := j.Status[conditionsField]; ok {
+		if err := json.Unmarshal(raw, &it.Conditions); err != nil {
+			return err
+		}
+		delete(j.Status, conditionsField)
+	}
+	if len(j.Status) > 0 {
+		it.Status = make(map[string]any, len(j.Status))
+		for name, raw := range j.Status {
+			var v any
+			if err := json.Unmarshal(raw, &v); err != nil {
+				return err
+			}
+			it.Status[name] = v
+		}
+	}
+	return nil
 }
 
 // The statuses of an [ObjectCondition].

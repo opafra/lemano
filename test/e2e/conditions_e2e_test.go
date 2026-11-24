@@ -6,6 +6,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -20,12 +21,38 @@ type objectsOutput struct {
 }
 
 type objectItem struct {
-	Kind       string            `json:"kind"`
-	ID         string            `json:"id"`
-	Conditions []objectCondition `json:"conditions"`
-	Notes      []string          `json:"notes"`
-	Problems   []string          `json:"problems"`
+	Kind     string   `json:"kind"`
+	ID       string   `json:"id"`
+	Notes    []string `json:"notes"`
+	Problems []string `json:"problems"`
+	// Status holds the object's fields; its conditions are read out of
+	// status.conditions into Conditions.
 	Status     map[string]any    `json:"status"`
+	Conditions []objectCondition `json:"-"`
+}
+
+// UnmarshalJSON reads the conditions from the item's status.
+func (it *objectItem) UnmarshalJSON(b []byte) error {
+	type plain objectItem
+	var p struct {
+		plain
+		Status struct {
+			Conditions []objectCondition `json:"conditions"`
+		} `json:"status"`
+	}
+	if err := json.Unmarshal(b, &p); err != nil {
+		return err
+	}
+	var fields struct {
+		Status map[string]any `json:"status"`
+	}
+	if err := json.Unmarshal(b, &fields); err != nil {
+		return err
+	}
+	delete(fields.Status, "conditions")
+	*it = objectItem(p.plain)
+	it.Status, it.Conditions = fields.Status, p.Status.Conditions
+	return nil
 }
 
 type objectCondition struct {
