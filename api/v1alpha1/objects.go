@@ -27,6 +27,10 @@ type ObjectsRequest struct {
 	// are counted in Summary. Without it, every object is listed with
 	// every field of its status.
 	Readable bool `json:"readable,omitempty"`
+	// ByKindOrder lists the kinds in the order a reader looks at them
+	// (see engine.KindOrder) instead of by name; the objects of a kind
+	// stay sorted by identity.
+	ByKindOrder bool `json:"byKindOrder,omitempty"`
 }
 
 // ObjectList is the objects of one generation.

@@ -129,6 +129,9 @@ func (e *Engine) Objects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1a
 	if summarise {
 		out.Summary = buildSummary(counts, ls.missing(req.Kind), "")
 	}
+	if req.ByKindOrder {
+		inKindOrder(out.Items, out.Summary)
+	}
 	return out, nil
 }
 

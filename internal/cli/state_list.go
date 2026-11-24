@@ -26,7 +26,7 @@ type objectFlags struct {
 // stateListOne lists the objects of one generation of a target with their
 // conditions and notes.
 func (a *app) stateListOne(cmd *cobra.Command, name, output string, f objectFlags) error {
-	req := v1alpha1.ObjectsRequest{Name: name, Kind: f.kind, Flagged: f.flagged, IncludeStatus: output != outputTable, Readable: !f.all}
+	req := v1alpha1.ObjectsRequest{Name: name, Kind: f.kind, Flagged: f.flagged, IncludeStatus: output != outputTable, Readable: !f.all, ByKindOrder: true}
 	if cmd.Flags().Changed("generation") {
 		if f.generation < 0 {
 			return usagef("%d is not a generation number (0, 1, 2, ...)", f.generation)
@@ -96,7 +96,7 @@ func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f object
 			continue
 		}
 		list, err := c.GetObjects(cmd.Context(), v1alpha1.ObjectsRequest{
-			Name: t.Metadata.Name, Kind: f.kind, Flagged: f.flagged, IncludeStatus: output != outputTable, Readable: !f.all})
+			Name: t.Metadata.Name, Kind: f.kind, Flagged: f.flagged, IncludeStatus: output != outputTable, Readable: !f.all, ByKindOrder: true})
 		if err != nil {
 			return err
 		}

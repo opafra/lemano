@@ -59,7 +59,7 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 		return nil, invalidf("the content limit cannot be negative")
 	}
 	limit := cmp.Or(req.InlineLimit, v1alpha1.DefaultInlineLimit)
-	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, Readable: true})
+	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, Readable: true, ByKindOrder: true})
 	if err != nil {
 		return nil, err
 	}

@@ -75,7 +75,7 @@ func (e *Engine) Object(ctx context.Context, req v1alpha1.ObjectRequest) (*v1alp
 // facts and every object with its stored status, or with req.Readable
 // the objects that define the server, under the rules of Objects.
 func (e *Engine) State(ctx context.Context, req v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
-	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, IncludeStatus: true, Readable: req.Readable})
+	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, IncludeStatus: true, Readable: req.Readable, ByKindOrder: true})
 	if err != nil {
 		return nil, err
 	}
