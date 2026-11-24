@@ -64,6 +64,12 @@
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/fieldPath" }
         },
+        "kept": {
+          "description": "Sensitive paths whose text the engine also keeps, encrypted under the store's keys and named by the keyed hash that stands in its place, so that a later reader who may show it can give it back. Each must be one of the sensitive paths.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/fieldPath" }
+        },
         "compare": {
           "description": "Reserved: how declared values are compared with status, per field.",
           "type": "object"

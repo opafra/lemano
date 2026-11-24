@@ -42,8 +42,9 @@ The command itself can hold a credential too (`mysqldump -pPASSWORD`), so
 it is a sensitive field: the engine stores the keyed hash of the command
 (`hmac-sha256:...`, under the store's key) in place of the text. The same
 command gives the same hash in one store, so an unchanged entry writes no
-generation; the full text stays in the crontab's content, kept encrypted
-as a `File`.
+generation. The text is kept too, encrypted under the store's keys and
+named by that hash (`fields.kept` in `kind.yaml`), for a declaration that
+may show it; a crontab's content is also kept encrypted as a `File`.
 
 The last runs of a command are not read, and the kind has no volatile
 field. `anacron`'s own table and systemd timers are not read.

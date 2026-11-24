@@ -37,9 +37,14 @@ the tests.
   key. The same value always gives the same hash in one store, so an
   unchanged value writes no generation and a changed value shows as a
   change; the hash cannot be checked against a guess without the store's
-  key. Where the full text matters, it stays in the encrypted content of
-  the file that holds it, read as a `File`. An identity never holds such a
-  value, nor a plain hash of one.
+  key. An identity never holds such a value, nor a plain hash of one. The
+  text of a cron command and of a sudo rule's commands is also kept in the
+  store, encrypted under the store's keys and named by that hash, so that
+  `state pull` can write it when the file that holds it is readable by
+  every user and the text does not look like it holds a secret; it is in
+  no record, generation or output otherwise. It is kept again at each
+  pass, so a record read before texts were kept has its text after the
+  next read.
 - **What needs root.** Each kind reads what an ordinary account can read
   and reports the rest as "permission denied", never as empty. On a target
   that expects root (the default), such a gap makes the pass partial
@@ -301,8 +306,9 @@ crontab, or a script run from `/etc/cron.daily` and its siblings.
 - **Identity:** the scope and a keyed hash of the entry's schedule, user
   and command (`deploy/9f3c1a07be42`), or the script's path for a periodic
   script. The name never repeats the command line.
-- **Hidden:** the command is a sensitive field, stored as a keyed hash.
-  Environment settings other than `SHELL`, `PATH`, `MAILTO`, `CRON_TZ`,
+- **Hidden:** the command is a sensitive field, stored as a keyed hash;
+  its text is kept encrypted for a declaration that may show it (see
+  [`state pull`](state.md#state-pull)). Environment settings other than `SHELL`, `PATH`, `MAILTO`, `CRON_TZ`,
   `HOME` and `LOGNAME` are not recorded.
 - **Root:** the users' spool can only be listed by root.
 - **Limits:** the last runs of a command, `anacron`'s table and systemd
@@ -426,7 +432,8 @@ with its rules, aliases, `Defaults` lines and includes parsed.
 - **Identity:** the file's path.
 - **Hidden:** the commands of each rule and of each command alias are
   sensitive fields, stored as keyed hashes; their number and order stay
-  visible. Users, hosts, run-as lists, options, tags and `Defaults` are
+  visible. The text of a rule's commands is kept encrypted for a
+  declaration that may show it, as for a cron command. Users, hosts, run-as lists, options, tags and `Defaults` are
   recorded as written. The content of the files is a `File`.
 - **Root:** the whole kind.
 - **Limits:** aliases are recorded, not expanded; effective rights

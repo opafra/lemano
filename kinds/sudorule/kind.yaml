@@ -19,6 +19,9 @@ fields:
   # Commands with their arguments can hold a credential: each is stored
   # as its keyed hash, never as written, in rules and in command aliases.
   sensitive: [rules.*.commands.*, aliases.*.commands.*]
+  # The text of a rule's commands is kept too, encrypted, for a declaration
+  # that may show it.
+  kept: [rules.*.commands.*]
 
 adapters:
   any:

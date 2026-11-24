@@ -82,7 +82,7 @@
           "enum": ["hourly", "daily", "weekly", "monthly", "yearly"]
         },
         "command": {
-          "description": "The command line as written; for a periodic script, the script's path. Sensitive: a command line can hold a credential, so the engine stores the keyed hash of it (hmac-sha256:...), never the text, which stays in the crontab's encrypted content.",
+          "description": "The command line as written; for a periodic script, the script's path. Sensitive: a command line can hold a credential, so the engine stores the keyed hash of it (hmac-sha256:...), never the text, which is kept apart, encrypted.",
           "type": "string",
           "minLength": 1
         },

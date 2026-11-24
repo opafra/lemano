@@ -61,6 +61,10 @@ type Input struct {
 	// of ssh.effective that hold a command or free text. The document
 	// never holds those values in plain text. Required.
 	Seal kinds.Seal
+	// Keep, when set, receives the text of each sensitive field a kind
+	// keeps (Kind.Kept) with the keyed hash that stands in its place, to
+	// store it encrypted. An error is reported as an error of the pass.
+	Keep func(ctx context.Context, sealed string, text []byte) error
 	// KeepData names the C records a step prints for the next pass (the
 	// Checkout kind's checkout-files): their data is kept in the
 	// document's Data, in order. Other C records are ignored.
@@ -119,6 +123,7 @@ func Build(ctx context.Context, r io.Reader, in Input) (*Document, error) {
 		return nil, fmt.Errorf("build discovery document: %w", err)
 	}
 	b := newBuilder(in)
+	b.ctx = ctx
 	wr := wire.NewReader(r, in.Limits)
 	for {
 		if err := ctx.Err(); err != nil {
@@ -161,6 +166,8 @@ type objectKey struct{ kind, id string }
 
 // builder collects one stream into a document.
 type builder struct {
+	// ctx is the context of Build, for what a keep function stores.
+	ctx       context.Context //nolint:containedctx // the builder lives for one Build call
 	in        Input
 	doc       *Document
 	header    bool
@@ -676,7 +683,13 @@ func (b *builder) objectsAndCoverage() {
 			}
 			continue
 		}
-		k.SealSensitive(status, b.in.Seal)
+		var keep kinds.Keep
+		if b.in.Keep != nil {
+			keep = func(sealed string, text []byte) error { return b.in.Keep(b.ctx, sealed, text) }
+		}
+		if err := k.SealSensitive(status, b.in.Seal, keep); err != nil {
+			b.addError(key.kind, id, "could not keep the text of a sensitive field: "+err.Error())
+		}
 		count[key.kind]++
 		d.Objects = append(d.Objects, Object{Kind: key.kind, ID: id, Status: status})
 	}

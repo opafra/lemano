@@ -221,7 +221,7 @@ func TestSealSensitive(t *testing.T) {
 		},
 		"defaults": []any{"Defaults env_reset"},
 	}
-	k.SealSensitive(status, testSeal)
+	_ = k.SealSensitive(status, testSeal, nil)
 	want := map[string]any{
 		"entries": int64(3),
 		"rules": []any{
@@ -240,7 +240,7 @@ func TestSealSensitive(t *testing.T) {
 	}
 	// A status without the sensitive fields is left as it is.
 	plain := map[string]any{"entries": int64(0)}
-	k.SealSensitive(plain, testSeal)
+	_ = k.SealSensitive(plain, testSeal, nil)
 	if diff := cmp.Diff(map[string]any{"entries": int64(0)}, plain); diff != "" {
 		t.Errorf("status without sensitive fields (-want +got):\n%s", diff)
 	}
@@ -286,7 +286,7 @@ func TestSensitiveStepsSealed(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				k.SealSensitive(o.Status, testSeal)
+				_ = k.SealSensitive(o.Status, testSeal, nil)
 				after, err := json.Marshal(o.Status)
 				if err != nil {
 					t.Fatal(err)

@@ -103,17 +103,35 @@ func (k *Kind) KeyIdentity(id string, seal Seal) (string, bool) {
 	return head + keyed[:keyedIDLength] + dup, true
 }
 
+// Keep stores the text of a kept sensitive field, encrypted, under the
+// keyed hash that stands in its place in the record.
+type Keep func(sealed string, text []byte) error
+
 // SealSensitive replaces the value of every sensitive field of status,
 // in place, by seal of it. A path that is absent from this status is
 // skipped. Call it on a status that matched the kind's schema, so each
-// sensitive value is a string.
-func (k *Kind) SealSensitive(status map[string]any, seal Seal) {
+// sensitive value is a string. The text of a field the kind keeps is also
+// given to keep, which may be nil; the first error it returns is returned
+// once every field is sealed.
+func (k *Kind) SealSensitive(status map[string]any, seal Seal, keep Keep) error {
+	var first error
 	for _, path := range k.Sensitive {
 		parts := strings.Split(path, ".")
+		s := seal
+		if keep != nil && slices.Contains(k.Kept, path) {
+			s = func(value []byte) string {
+				sealed := seal(value)
+				if err := keep(sealed, value); err != nil && first == nil {
+					first = err
+				}
+				return sealed
+			}
+		}
 		if v, ok := status[parts[0]]; ok {
-			status[parts[0]] = sealAt(v, parts[1:], seal)
+			status[parts[0]] = sealAt(v, parts[1:], s)
 		}
 	}
+	return first
 }
 
 // sealAt returns v with the field that parts lead to sealed.

@@ -47,6 +47,7 @@ func (p *pass) buildInput(res connector.Result, fingerprint string) discovery.In
 		GapsExpected:  p.target.Connector.Privilege == targets.PrivilegeUser && res.Privilege == connector.PrivilegeUser,
 		Accept:        p.accept(),
 		Seal:          e.seal,
+		Keep:          e.keep,
 		KeepData:      []string{checkoutFilesData},
 	}
 }

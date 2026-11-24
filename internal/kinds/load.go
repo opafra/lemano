@@ -57,6 +57,9 @@ type Kind struct {
 	// Sensitive lists the paths of the status fields whose values are
 	// stored only as keyed hashes (see SealSensitive).
 	Sensitive []string
+	// Kept lists the sensitive paths whose text is also kept, encrypted,
+	// by whoever stores the record (see SealSensitive).
+	Kept []string
 	// KeyedIdentity is the last identity field when the step sends it as
 	// the SHA-256 of sensitive text (see KeyIdentity); empty otherwise.
 	KeyedIdentity string
@@ -219,6 +222,7 @@ type declaredNote struct {
 type declaredFields struct {
 	Volatile  []string `json:"volatile"`
 	Sensitive []string `json:"sensitive"`
+	Kept      []string `json:"kept"`
 }
 
 func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, error) {
@@ -278,6 +282,11 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 			return nil, err
 		}
 	}
+	for _, p := range d.Fields.Kept {
+		if !slices.Contains(d.Fields.Sensitive, p) {
+			return nil, fmt.Errorf("kept field %s is not one of the sensitive fields", p)
+		}
+	}
 	if d.Keyed != "" && d.Keyed != d.Identity[len(d.Identity)-1] {
 		return nil, fmt.Errorf("keyedIdentity %s must be the last identity field", d.Keyed)
 	}
@@ -298,7 +307,7 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 
 	k := &Kind{
 		Name: d.Kind, Version: d.Version, Family: d.Family, Description: d.Description,
-		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, KeyedIdentity: d.Keyed, EffectiveRead: d.Effective,
+		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, Kept: d.Fields.Kept, KeyedIdentity: d.Keyed, EffectiveRead: d.Effective,
 		ReadFrom: d.ReadFrom, Safety: d.Safety, Conditions: conditions, Notes: notes, ReadScript: string(script), Dir: dir,
 		Adapters: map[string]Adapter{}, schema: sch, status: status, spec: spec,
 	}

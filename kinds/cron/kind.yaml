@@ -27,6 +27,8 @@ fields:
   # A command line can hold a credential (a password given as an
   # argument): it is stored as its keyed hash, never as written.
   sensitive: [command]
+  # The text is kept too, encrypted, for a declaration that may show it.
+  kept: [command]
 
 adapters:
   any:

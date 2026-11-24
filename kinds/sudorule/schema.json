@@ -54,7 +54,7 @@
               "options": { "description": "Options such as CWD=, CHROOT=, TIMEOUT=, NOTBEFORE=, as written.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
               "tags": { "description": "The tags in effect (NOPASSWD, SETENV, NOEXEC...).", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
               "nopasswd": { "description": "Whether the NOPASSWD tag is in effect.", "type": "boolean" },
-              "commands": { "description": "Commands and command aliases with their arguments, as written; a leading ! denies. Sensitive: a command line can hold a credential, so the engine stores the keyed hash of each (hmac-sha256:...), never the text, which stays in the file's encrypted content.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+              "commands": { "description": "Commands and command aliases with their arguments, as written; a leading ! denies. Sensitive: a command line can hold a credential, so the engine stores the keyed hash of each (hmac-sha256:...), never the text, which is kept apart, encrypted.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
             }
           }
         },

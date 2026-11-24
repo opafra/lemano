@@ -48,8 +48,10 @@ and of each command alias (`aliases.*.commands`) are sensitive fields:
 the engine stores the keyed hash of each command (`hmac-sha256:...`,
 under the store's key) in place of its text. Their number and order stay
 visible, the same command gives the same hash in one store, and a changed
-command changes the object; the text stays in the file's content, kept
-encrypted. Users, hosts, run-as lists, options, tags and `Defaults`
+command changes the object. The text of a rule's commands is kept too,
+encrypted under the store's keys and named by that hash (`fields.kept` in
+`kind.yaml`), for a declaration that may show it; the file's content is
+also kept encrypted as a `File`. Users, hosts, run-as lists, options, tags and `Defaults`
 lines are recorded as written.
 
 ## What is not parsed
