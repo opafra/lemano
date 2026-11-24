@@ -1,5 +1,5 @@
 ---
 title: Lemano
-tagline: Know what changed on your Linux servers
-description: A history of your Linux servers, read over SSH with nothing installed on them.
+tagline: Every server resource, under management
+description: Lemano manages Linux servers from what is already on them, over SSH with nothing installed, and gives your Ansible playbooks the same management and control.
 ---

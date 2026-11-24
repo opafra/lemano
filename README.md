@@ -4,41 +4,49 @@
 [![Lab](https://github.com/opafra/lemano/actions/workflows/lab.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/lab.yml)
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
 
-Lemano keeps a history of your Linux servers: what is on each one, what
-changed, and when. It connects over SSH, installs nothing on the server,
-and records every observed state as a numbered generation in a local,
-encrypted store. Generations are hash-chained, so the history can be
-verified, and any two of them can be compared. Reading a server changes
-nothing in its configuration; only `lemano revert` writes to it.
+Lemano is a tool for managing Linux servers from what is already on them.
+It reads each server over SSH, installs nothing on it, and brings every
+package, file, service, user, key, firewall rule, mount and scheduled task
+under management on the first read, with nothing to declare first. Each
+state is kept as a numbered generation in a local, encrypted,
+hash-chained store, so you can see what changed, who changed it, and put
+it back.
+
+```sh
+lemano discover web-01                             # every resource under management
+lemano diff web-01 --baseline                      # what drifted from what you accepted
+lemano revert web-01 --to 0 /etc/nginx/nginx.conf  # put it back, from a plan you approve
+```
+
+Lemano writes back files and kernel parameters itself; packages, services
+and users go back to their accepted state through Ansible. Reading a
+server changes nothing on it; only `lemano revert` writes to it.
 
 Use Lemano to:
 
-- Record what a server looks like, without an agent on it
-- See exactly what changed between two points in time
-- Put files and kernel parameters back to how a generation recorded them
-- Notice when a server was reinstalled, rebooted, or could not be reached
+- Bring a server under management in one command, with no agent and
+  nothing to write first
+- Accept a state as the baseline, whole or change by change, and see every
+  drift from it
+- Know who changed what: each change attributed to the Ansible run that
+  made it, or shown as made by hand
+- Put files and kernel parameters back, from a plan you approve, with a
+  trial that undoes itself if you lose access
+- Ask across all your servers at once: which ones run a package version,
+  where a setting differs
 - Check that the recorded history is intact
+
+**With Ansible**, Lemano brings your playbooks and roles under the same
+management and control: it records what every run changed, checks your
+servers against your playbooks (in sync, drifted, missing, or managed by
+none of them), proposes edits to your roles for changes made by hand, and
+exports a server as an Ansible project that rebuilds it elsewhere. See
+[Lemano and Ansible](docs/guides/ansible/index.md).
 
 ## Status
 
-Lemano is in early development. There are no releases yet, and commands,
-file formats and the store layout can still change.
-
-What works today: Lemano connects to a server, pins its host key and reads
-its packages, configuration files (their content stored encrypted),
-services, users, groups, SSH authorized keys, sudo rules, cron jobs,
-firewall rules, kernel parameters, mounts and swap, with facts such as the
-operating system, kernel, pending updates and the effective SSH settings.
-It records a generation when something changes, logs every pass, and
-verifies the history. It shows changes field by field, compares a server
-with an accepted baseline, and reverts files and kernel parameters to an
-earlier generation.
-
-With Ansible, Lemano reads your inventory as its list of servers, records
-what each playbook run changed, checks servers against your playbooks (what
-is in sync, drifted, missing or managed by none of them), proposes edits
-to your roles for changes made by hand, and exports a server as a new
-Ansible project. See [Lemano and Ansible](docs/guides/ansible/index.md).
+Lemano is in early development: commands, file formats and the store
+layout can still change before version 1.0.
 
 ## Install
 

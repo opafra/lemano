@@ -109,7 +109,7 @@ brews:
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
     directory: Formula
     homepage: https://github.com/opafra/lemano
-    description: Keeps a verifiable history of your Linux servers, read over SSH
+    description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
     license: AGPL-3.0-only
     # A pre-release does not reach the tap.
     skip_upload: auto

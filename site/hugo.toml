@@ -117,7 +117,7 @@ enableGitInfo = false
       icon = "github"
 
 [params]
-  description = "Lemano keeps a history of your Linux servers: what is on each one, what changed, and when. Agentless, over SSH, in an encrypted, verifiable store."
+  description = "Lemano manages Linux servers from what is already on them: every resource under management on the first read, every change versioned, attributed and put back. Agentless, over SSH, in an encrypted, verifiable store."
   repository = "https://github.com/opafra/lemano"
   displayUpdatedDate = false
 
