@@ -43,7 +43,7 @@ $ lemano history web-01
 SEQ   CREATED                TRIGGER    STATUS     SUMMARY
 0     2026-11-10T09:14:07Z   discover   complete   first discovery
 1     2026-11-11T16:02:51Z   discover   complete   changed: hostname; objects: 0 added, 0 removed, 1 changed
-2     2026-11-12T08:00:12Z   discover   complete   no fact changed; objects: 1 added, 0 removed, 1 changed; attributed: 1 package, 0 evidence, 1 unknown
+2     2026-11-12T08:00:12Z   discover   complete   no fact changed; objects: 1 added, 0 removed, 1 changed; who changed it: 1 by a package manager, 1 unknown
 ```
 
 Each line is a generation, oldest first. `TRIGGER` says what started the
@@ -129,8 +129,7 @@ Objects:
 
 `+` is an object that was added, `-` one that was removed, `~` one that
 changed, with each field that differs below it; the facts that changed
-come first, under `Facts:`. Under `Attribution:` come the lines the host
-itself recorded about who made a change, when its logs say. A file's
+come first, under `Facts:`. A file's
 content is shown only when it is safe to: see
 [the security model](../../security.md#secrets-by-pattern). To compare with a
 state you have checked rather than with the previous generation, accept a
@@ -154,6 +153,46 @@ all the rest, and nothing is written to the history. `lemano diff web-01
 which generation, and an accepted object that changes again shows as
 changed against what was accepted. Moving the baseline as a whole, with
 `lemano baseline web-01 SEQ`, ends these acceptances.
+
+## Who changed it
+
+Below the objects, `diff` says who made each change, from what the server
+itself logged between the two passes: a package manager's history, the
+commands run through `sudo`, and audit records when `auditd` has rules in
+place. Each object has a line in the words of the
+[summary](daily-summary.md), then what the logs hold:
+
+```text
+Attribution:
+  FirewallRule lemano-e2e-plain: added by lemano (sudo) at 23:31:30
+    lemano logged in from 172.19.0.22 (publickey SHA256:/5WwPYWlpHYXyvLKdCJ9HnO+FZmK4Vgh7OxvNQBPha8)
+    sudo /usr/sbin/nft add rule inet lemano_e2e_plain input tcp dport 8080 accept comment "lemano-e2e-plain"
+  File /etc/lemano-e2e-plain.conf: changed by lemano (sudo) at 23:31:30
+    lemano logged in from 172.19.0.22 (publickey SHA256:/5WwPYWlpHYXyvLKdCJ9HnO+FZmK4Vgh7OxvNQBPha8)
+    sudo /usr/bin/sed -i s/1/2/ /etc/lemano-e2e-plain.conf
+  File /etc/hosts: no record of who changed it
+```
+
+- The time is the server's, in UTC; the date is added when the lines are
+  not all of one day. A package line reads `installed by alice (apt-get)`,
+  and a change found after an Ansible run `changed by ansible run site.yml`
+  with the task below it.
+- A `sudo` command is shown as the server logged it, unless it looks like it
+  holds a secret (a password or a token given as an argument): the same rule
+  that keeps a cron command out of a declaration. The change is still
+  attributed; only the command is left out. Commands attributed before this
+  was shown were not kept, and stay left out.
+- A file is attributed to a command that names its path. A firewall rule has
+  no path, so it is attributed to a command that runs a firewall tool
+  (`ufw`, `firewall-cmd`, `nft`, `iptables`, `ip6tables` or `iptables-nft`)
+  in the same period; when several ran, those that also name the rule's
+  port, address or comment are kept. A tool started through another program
+  (`sh -c`, `env`) is not seen.
+- `no record of who changed it` means the logs hold nothing that names the
+  object, or nothing in the period; Lemano does not guess.
+
+`-o json` gives the same records, with the command line in `commandLine`
+when it may be shown and `"sensitive": ["command"]` when it is left out.
 
 ## For a script
 

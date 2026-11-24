@@ -120,7 +120,9 @@ In `diff` output, `objects.added`, `removed` and `changed` list
 to}`; a field marked `"sensitive": true` has no values on purpose. The
 `attribution` array says who or what changed an object, with a
 `confidence` of `package`, `evidence` or `unknown`: quote the confidence
-with the claim, and say "unknown" when it is.
+with the claim, and say "unknown" when it is. A sudo evidence has its
+command in `commandLine` unless it looked like it held a secret, when
+`sensitive` names `command`; never guess the command.
 
 Answering "why did this change?": find the generation with `history`, read
 the `diff` for the object, then its attribution. If attribution is

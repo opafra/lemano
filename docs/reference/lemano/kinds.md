@@ -80,7 +80,8 @@ the tests.
   fields that changed. A sensitive field shows as `(sensitive value)`, with
   neither its old nor its new value, nor the keyed hash that stands in its
   place. The same holds for the sealed settings of sshd (the fact
-  `ssh.effective`) and for the command line of an attribution.
+  `ssh.effective`). The command line of an attribution is shown unless it
+  looks like it holds a secret.
 - **Content of a changed file.** A `File` whose content changed shows, in
   the text of `lemano diff`, the lines that changed (`~ content changed`,
   then a unified diff of 3 lines of context, cut after 200 lines), taken

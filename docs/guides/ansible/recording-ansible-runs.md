@@ -161,7 +161,7 @@ $ lemano history rec
 SEQ   CREATED                TRIGGER    STATUS      SUMMARY
 0     2026-10-28T23:07:27Z   discover   complete    first discovery
 1     2026-10-28T23:07:53Z   run        complete    ansible run site.yml by root: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them
-2     2026-10-28T23:08:20Z   discover   complete    no fact changed; objects: 1 added, 0 removed, 0 changed; attributed: 0 package, 0 evidence, 1 unknown
+2     2026-10-28T23:08:20Z   discover   complete    no fact changed; objects: 1 added, 0 removed, 0 changed; who changed it: 1 unknown
 -     2026-10-28T23:08:31Z   run        unchanged   ansible run site.yml by root: nothing changed
 ```
 
@@ -198,16 +198,15 @@ Objects:
       ~ status.sources.0.value: "0" -> "1"
 
 Attribution:
-  File//etc/app/first.conf: run (pass-01a184c4-...)
-    ansible run site.yml: "Write one file per host"
-  File//etc/app/second.conf: run (pass-01a184c4-...)
-    ansible run site.yml: "Write one file per host"
-  File//etc/app/app.conf: run (pass-01a184c4-...)
-    ansible run site.yml: "Deploy app config"
-  File//etc/sysctl.d/90-redirects.conf: run (pass-01a184c4-...)
-    ansible run site.yml: "Set accept_redirects at boot"
-  Sysctl/net.ipv4.conf.lo.accept_redirects: run (pass-01a184c4-...)
-    ansible run site.yml
+  File /etc/app/first.conf: added by ansible run site.yml
+    task "Write one file per host"
+  File /etc/app/second.conf: added by ansible run site.yml
+    task "Write one file per host"
+  File /etc/app/app.conf: changed by ansible run site.yml
+    task "Deploy app config"
+  File /etc/sysctl.d/90-redirects.conf: changed by ansible run site.yml
+    task "Set accept_redirects at boot"
+  Sysctl net.ipv4.conf.lo.accept_redirects: changed by ansible run site.yml
 ```
 
 The live sysctl value was set by a `command` task, which names nothing

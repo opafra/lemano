@@ -185,8 +185,9 @@ whatever else it fixes.
   and a change still shows. A name derived from such text holds a short
   keyed hash, never a plain one, and errors name fields, never values.
   A command line found in a host's logs for attribution (sudo's, apt's,
-  dnf's) is kept as its keyed hash beside the program's name, never as
-  text, and no output shows the hash. A proxy command is never logged,
+  dnf's) is kept as its keyed hash beside the program's name, and no output
+  shows the hash. The text of a sudo command is also kept, encrypted apart
+  from the record, and shown unless it looks like it holds a secret. A proxy command is never logged,
   shown or put in an error; its failures carry its exit status and the
   start of its standard error.
 - **Host keys are pinned.** An unknown host key is refused unless the
@@ -248,9 +249,9 @@ whatever else it fixes.
 - **A baseline is a pointer.** `lemano baseline` records which generation
   a target is compared with; it copies nothing and never changes history.
 - **Diffs never show a sensitive value.** A field the kind declares
-  sensitive, a sealed setting of the `ssh.effective` fact and the command
-  line of an attribution are listed as changed with no value, not even
-  their keyed hash.
+  sensitive and a sealed setting of the `ssh.effective` fact are listed as
+  changed with no value, not even their keyed hash. The command line of an
+  attribution is shown only when it does not look like it holds a secret.
 - **No gap is silent.** Everything a pass could not read is listed with
   the pass, by kind and scope, and the pass is partial. The one exception
   is a target declared with `spec.connector.privilege: user`, run without

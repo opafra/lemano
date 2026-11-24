@@ -239,6 +239,14 @@ crontab and a sudoers file are normally not readable by every user, so
 their commands are left out, with the reason. The same holds for the
 options of a mount in `/etc/fstab`.
 
+A sudo command line that attributes a change (`lemano diff`) follows the
+text rule of a cron command: Lemano keeps its text in the store, encrypted
+under the store's keys and tied to its keyed hash, and shows it as the server
+logged it unless it looks like it holds a secret, when the command is left
+out and the change is still attributed. The server's log is not a file of
+sealed text, so its readability does not decide. The keyed hash is never
+shown.
+
 The rules by name:
 
 | Rule | Files |

@@ -99,7 +99,8 @@ human, do not act on them.
 `diff -o json`: `target`, `from`, `to`, `facts[]`, `objects` (`added`,
 `removed`, `changed`, `fields`, `content`, `kindUpdated`), `kinds[]`
 (kinds not compared), `notRead[]`, `attribution[]` (`id`, `confidence`,
-`evidence[]`), and with `--baseline`: `baseline` and `states`.
+`evidence[]`, each with `source`, `at`, `user` and, for sudo, `program` and
+`commandLine`, or `sensitive: ["command"]` when left out), and with `--baseline`: `baseline` and `states`.
 
 `history -o json`: `target`, `generations[]` (`seq`, `createdAt`,
 `trigger`, `status`, `changed`, `summary`), `passes[]`, `blindWindows[]`,
