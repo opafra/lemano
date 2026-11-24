@@ -481,7 +481,7 @@ func TestSummaryRevertsAndTrials(t *testing.T) {
 		summaries = append(summaries, fmt.Sprintf("%d %s: %s", g.Seq, g.Trigger, g.Summary))
 	}
 	wantSummaries := []string{
-		"1 discover: no fact changed; objects: 0 added, 0 removed, 2 changed; attributed: 0 package, 1 evidence, 1 unknown",
+		"1 discover: no fact changed; objects: 0 added, 0 removed, 2 changed; who changed it: 1 by a user, 1 unknown",
 		"2 revert: reverted to 0: 2 applied; approved: yes typed at a terminal",
 		"3 trial: trial of the revert to 0 not kept: undone at once",
 	}

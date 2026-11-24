@@ -368,34 +368,13 @@ func recordCauses(cause map[string]v1alpha1.GroupAttribution, g store.Generation
 	return nil
 }
 
-// packageSourceRank ranks the logs that record package operations: the
-// package manager's own history names who asked and how, the low-level
-// logs only what changed.
-var packageSourceRank = map[string]int{"apt": 2, "dnf": 2, "dpkg": 1, "dnf-rpm": 1}
-
 // groupAttribution keeps, of an object's attribution, what its group
-// shares: the latest record of the kind its confidence comes from, best
-// source first. The command line is left out.
+// shares: the record its cause is read from. The command line is left
+// out.
 func groupAttribution(a v1alpha1.Attribution) v1alpha1.GroupAttribution {
 	out := v1alpha1.GroupAttribution{Confidence: a.Confidence}
-	var pick *v1alpha1.Evidence
-	switch a.Confidence {
-	case v1alpha1.ConfidencePackage:
-		for i := range a.Evidence {
-			ev := &a.Evidence[i]
-			if r := packageSourceRank[ev.Source]; r > 0 && (pick == nil || r >= packageSourceRank[pick.Source]) {
-				pick = ev
-			}
-		}
-	case v1alpha1.ConfidenceEvidence:
-		for i := range a.Evidence {
-			if ev := &a.Evidence[i]; ev.Source == "sudo" || ev.Source == "auditd" {
-				pick = ev
-			}
-		}
-	}
-	if pick != nil {
-		out.Source, out.User, out.Program, out.Action = pick.Source, pick.User, pick.Program, pick.Action
+	if ev, ok := a.Cause(); ok {
+		out.Source, out.User, out.Program, out.Action = ev.Source, ev.User, ev.Program, ev.Action
 	}
 	return out
 }

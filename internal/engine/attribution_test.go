@@ -130,8 +130,18 @@ func TestAttribution(t *testing.T) {
 	if ev := d.Attribution[0].Evidence[0]; ev.Command != "" || !slices.Equal(ev.Sensitive, []string{"command"}) {
 		t.Errorf("diff evidence = %+v, want the command hidden and named sensitive", ev)
 	}
-	if shown, err := json.Marshal(d.Attribution); err != nil || strings.Contains(string(shown), "hmac-sha256:") {
-		t.Errorf("the diff shows a keyed hash (%v): %s", err, shown)
+	if shown, err := json.Marshal(d.Attribution); err != nil || strings.Contains(string(shown), "hmac-sha256:") || strings.Contains(string(shown), commandSecret) {
+		t.Errorf("the diff shows a keyed hash or a secret (%v): %s", err, shown)
+	}
+	// A command line that does not look like it holds a secret is shown as
+	// logged; the one with a token is not, whatever the store keeps.
+	for _, a := range d.Attribution {
+		if a.ID != "Sysctl/vm.swappiness" {
+			continue
+		}
+		if ev := a.Evidence[0]; ev.CommandLine != "/usr/sbin/sysctl -w vm.swappiness=10" || len(ev.Sensitive) != 0 {
+			t.Errorf("sysctl evidence = %+v, want its command line shown", ev)
+		}
 	}
 	if d, err = h.eng.Diff(t.Context(), "web-07", 1, 0, DiffOptions{}); err != nil || len(d.Attribution) != 0 {
 		t.Errorf("diff 1 0 attribution = %+v, %v: a diff backwards lists none", d.Attribution, err)

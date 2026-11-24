@@ -17,6 +17,7 @@ import (
 	"github.com/opafra/lemano/internal/canonical"
 	"github.com/opafra/lemano/internal/connector"
 	"github.com/opafra/lemano/internal/discovery"
+	"github.com/opafra/lemano/internal/files"
 	"github.com/opafra/lemano/internal/store"
 )
 
@@ -85,10 +86,22 @@ func (p *pass) attribute(ctx context.Context, latest *store.Generation, diff v1a
 	if !ok {
 		ev, window = attribution.Events{}, attribution.Window{}
 	}
+	var keepErr error
 	entries := attribution.Attribute(attribution.Input{
 		PassID: p.rec.ID, Window: window, Objects: objs, Events: ev, Users: users,
 		Seal: func(s string) string { return p.e.seal([]byte(s)) },
+		Keep: func(sealed, text string) {
+			if keepErr != nil || !commandMayBeShown(text) {
+				return
+			}
+			b := []byte(text)
+			defer clear(b)
+			keepErr = p.e.keep(ctx, sealed, b)
+		},
 	})
+	if keepErr != nil {
+		return nil, fmt.Errorf("keep the text of a command: %w", keepErr)
+	}
 	out := make([]json.RawMessage, 0, len(entries))
 	for _, a := range entries {
 		b, err := json.Marshal(a)
@@ -246,16 +259,32 @@ func attributionCounts(g store.Generation) (*v1alpha1.AttributionCounts, error) 
 }
 
 // attributionNote says in a few words how a generation's changes are
-// attributed, to follow its summary: "; attributed: 1 package, 2
-// evidence, 1 unknown". It is "" without attributions.
+// attributed, to follow its summary: "; who changed it: 1 by a package
+// manager, 2 by a user, 1 unknown". It is "" without attributions.
 func attributionNote(c *v1alpha1.AttributionCounts) string {
 	if c == nil {
 		return ""
 	}
 	if c.Run > 0 && c.Package+c.Evidence+c.Unknown == 0 {
-		return fmt.Sprintf("; attributed to the run: %d, %d named by it", c.Run, c.Named)
+		return fmt.Sprintf("; changed by the run: %d, %d named by it", c.Run, c.Named)
 	}
-	return fmt.Sprintf("; attributed: %d package, %d evidence, %d unknown", c.Package, c.Evidence, c.Unknown)
+	return "; who changed it: " + causeCounts(c)
+}
+
+// causeCounts says how many changes each kind of cause made, leaving out
+// the kinds with none: "1 by a package manager, 2 by a user, 1 unknown".
+func causeCounts(c *v1alpha1.AttributionCounts) string {
+	var parts []string
+	if c.Package > 0 {
+		parts = append(parts, fmt.Sprintf("%d by a package manager", c.Package))
+	}
+	if c.Evidence > 0 {
+		parts = append(parts, fmt.Sprintf("%d by a user", c.Evidence))
+	}
+	if c.Unknown > 0 {
+		parts = append(parts, fmt.Sprintf("%d unknown", c.Unknown))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // diffAttributions returns what the generations after from, up to to,
@@ -280,26 +309,55 @@ func (e *Engine) diffAttributions(ctx context.Context, name string, from, to int
 		}
 		for _, a := range list {
 			if listed[a.ID] {
-				out = append(out, hideSealed(a))
+				shown, err := e.showAttribution(ctx, a)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, shown)
 			}
 		}
 	}
 	return out, nil
 }
 
-// hideSealed returns a stored attribution as it is shown: the keyed hash
-// of a command line stands in the record for something that was not
-// stored, and is not printed. The field is named in the record's
-// Sensitive list instead, so that a change is still seen to have a
-// command behind it. The decoded record is the caller's own to change.
-func hideSealed(a v1alpha1.Attribution) v1alpha1.Attribution {
+// commandMayBeShown reports whether a command line may be kept and shown:
+// the rule of a cron command and of a file's content, since a command
+// line can carry a password.
+func commandMayBeShown(text string) bool {
+	return files.SecretContent([]byte(text)) == ""
+}
+
+// showAttribution returns a stored attribution as it is shown. The keyed
+// hash of a command line is never printed. A sudo command whose text was
+// kept, and still may be shown, is given as CommandLine; any other is
+// named in the record's Sensitive list, so that a change is still seen
+// to have a command behind it. The decoded record is the caller's own to
+// change.
+func (e *Engine) showAttribution(ctx context.Context, a v1alpha1.Attribution) (v1alpha1.Attribution, error) {
 	for i := range a.Evidence {
-		if a.Evidence[i].Command != "" {
-			a.Evidence[i].Command = ""
-			a.Evidence[i].Sensitive = append(a.Evidence[i].Sensitive, "command")
+		ev := &a.Evidence[i]
+		if ev.Command == "" {
+			continue
+		}
+		hash := ev.Command
+		ev.Command = ""
+		if ev.Source == "sudo" {
+			text, err := e.store.Kept(ctx, hash)
+			switch {
+			case err == nil:
+				if commandMayBeShown(string(text)) {
+					ev.CommandLine = string(text)
+				}
+				clear(text)
+			case !errors.Is(err, store.ErrNotFound):
+				return a, err
+			}
+		}
+		if ev.CommandLine == "" {
+			ev.Sensitive = append(ev.Sensitive, "command")
 		}
 	}
-	return a
+	return a, nil
 }
 
 // users maps the user IDs of the target's User objects to their names.

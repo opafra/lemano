@@ -248,8 +248,7 @@ func runAttributionNote(c *v1alpha1.AttributionCounts, o *store.OutsideRun) stri
 	}
 	total := c.Run + c.Package + c.Evidence + c.Unknown
 	if c.Run == 0 {
-		return fmt.Sprintf("; not attributed to the run (no complete pass was taken just before it): %d package, %d evidence, %d unknown",
-			c.Package, c.Evidence, c.Unknown)
+		return "; not matched to the run (no complete pass was taken just before it); who changed it: " + causeCounts(c)
 	}
 	unit := "step"
 	if o != nil && o.Unit != "" {

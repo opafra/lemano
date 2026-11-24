@@ -39,11 +39,12 @@ type Attribution struct {
 	Run *RunAttribution `json:"run,omitempty"`
 }
 
-// Evidence is one record of a host's log about a change. Command lines
-// are never kept as text, since they can hold a secret: the store keeps
-// the keyed hash of the whole line, which only its key can check against
-// a guess, and Program names the program alone. The keyed hash is not
-// shown either.
+// Evidence is one record of a host's log about a change. A command line
+// can hold a secret: the record keeps the keyed hash of the whole line,
+// which only its key can check against a guess, and Program names the
+// program alone. The text of a sudo command line that does not look like
+// it holds a secret is also kept, encrypted apart from the record, and
+// shown as CommandLine. The keyed hash is never shown.
 type Evidence struct {
 	// Source is the log the record comes from: apt, dpkg, dnf (dnf's
 	// history), dnf-rpm (dnf's rpm log), sudo, sshd or auditd.
@@ -67,9 +68,15 @@ type Evidence struct {
 	// system call came from, apt's command).
 	Program string `json:"program,omitempty"`
 	// Command is the keyed hash (hmac-sha256:...) of the whole command
-	// line, as the store keeps it. What the engine shows leaves it out
-	// and names the field in Sensitive instead.
+	// line, as the store keeps it. What the engine shows leaves it out:
+	// the line itself is in CommandLine when it may be shown, else the
+	// field is named in Sensitive.
 	Command string `json:"command,omitempty"`
+	// CommandLine is a sudo command line as the host logged it. It is
+	// shown unless it looks like it holds a secret (the rule a file's
+	// content and a cron command follow) or its text was not kept when
+	// the change was found.
+	CommandLine string `json:"commandLine,omitempty"`
 	// Sensitive names the fields of this record that are sealed and not
 	// shown, such as "command": the record had a value there, and the
 	// keyed hash that stands for it is never printed.
@@ -92,4 +99,35 @@ type AttributionCounts struct {
 	// those of them a hint of the run named.
 	Run   int `json:"run,omitempty"`
 	Named int `json:"named,omitempty"`
+}
+
+// packageSourceRank ranks the logs that record package operations: the
+// package manager's own history names who asked and how, the low-level
+// logs only what changed.
+var packageSourceRank = map[string]int{"apt": 2, "dnf": 2, "dpkg": 1, "dnf-rpm": 1}
+
+// Cause returns the record the attribution's cause is read from: for a
+// package, the latest record of the best source; for evidence, the latest
+// sudo or audit record. ok is false when there is none.
+func (a Attribution) Cause() (ev Evidence, ok bool) {
+	var pick *Evidence
+	switch a.Confidence {
+	case ConfidencePackage:
+		for i := range a.Evidence {
+			e := &a.Evidence[i]
+			if r := packageSourceRank[e.Source]; r > 0 && (pick == nil || r >= packageSourceRank[pick.Source]) {
+				pick = e
+			}
+		}
+	case ConfidenceEvidence:
+		for i := range a.Evidence {
+			if e := &a.Evidence[i]; e.Source == "sudo" || e.Source == "auditd" {
+				pick = e
+			}
+		}
+	}
+	if pick == nil {
+		return Evidence{}, false
+	}
+	return *pick, true
 }
