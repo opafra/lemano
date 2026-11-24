@@ -1,0 +1,33 @@
+{
+  "objects": [
+    {
+      "id": "first",
+      "status": {
+        "gid": 1000,
+        "system": false
+      }
+    },
+    {
+      "id": "high",
+      "status": {
+        "gid": 60001,
+        "system": true
+      }
+    },
+    {
+      "id": "last",
+      "status": {
+        "gid": 60000,
+        "system": false
+      }
+    },
+    {
+      "id": "low",
+      "status": {
+        "gid": 999,
+        "system": true
+      }
+    }
+  ],
+  "errors": []
+}

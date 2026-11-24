@@ -11,6 +11,7 @@ The group's name, as `/etc/group` lists it.
 | Field | Meaning |
 |---|---|
 | `gid` | The group ID. |
+| `system` | Whether the group ID is outside the range of ordinary groups: `GID_MIN` to `GID_MAX` in `/etc/login.defs`, 1000 to 60000 when the file does not set them. |
 | `members` | The accounts `/etc/group` lists as members, sorted, each once. Absent when there are none. |
 
 An account whose primary group this is does not appear in `members`: the

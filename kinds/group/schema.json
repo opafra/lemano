@@ -35,9 +35,13 @@
       "description": "The group as read on the host.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["gid"],
+      "required": ["gid", "system"],
       "properties": {
         "gid": { "description": "The numeric group ID.", "type": "integer", "minimum": 0 },
+        "system": {
+          "description": "Whether the group ID is outside the range of ordinary groups (GID_MIN to GID_MAX in /etc/login.defs, 1000 to 60000 by default).",
+          "type": "boolean"
+        },
         "members": {
           "description": "The accounts /etc/group lists as members, sorted, each once. Absent when there are none. Accounts whose primary group this is are not listed here; their own gid says so.",
           "type": "array",

@@ -1,0 +1,4 @@
+{
+  "description": "Without /etc/login.defs the ordinary range is 1000 to 60000",
+  "tools": {}
+}

@@ -3,7 +3,7 @@
 
 format: 1
 kind: Group
-version: 1.0.0
+version: 1.1.0
 family: linux
 description: A local group and the accounts it lists as members
 

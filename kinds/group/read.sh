@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # The Group kind's read step. With LEMANO_OP=discover it prints one object
-# per local group in /etc/group: its ID and the accounts it lists as
+# per local group in /etc/group: its ID, whether the ID is outside the
+# range of ordinary groups (GID_MIN to GID_MAX in /etc/login.defs, 1000 to
+# 60000 when the file does not set them) and the accounts it lists as
 # members.
 #
 # Groups are read from the file, not through the name service, so that
@@ -32,8 +34,26 @@ if [ ! -r "$group" ]; then
 	exit 0
 fi
 
+LEMANO_LOGINDEFS=${LEMANO_ROOT:-}/etc/login.defs
+export LEMANO_LOGINDEFS
+if [ -r "$LEMANO_LOGINDEFS" ]; then
+	set -- "$LEMANO_LOGINDEFS" "$group"
+else
+	set -- "$group"
+fi
+
 awk "$lemano_awk"'
-	BEGIN { FS = ":" }
+	BEGIN { FS = ":"; gidmin = 1000; gidmax = 60000 }
+	FILENAME == ENVIRON["LEMANO_LOGINDEFS"] {
+		line = $0
+		sub(/^[ \t]+/, "", line)
+		n = split(line, w, /[ \t]+/)
+		if (n >= 2 && w[2] ~ /^[0-9]+$/) {
+			if (w[1] == "GID_MIN") gidmin = w[2] + 0
+			if (w[1] == "GID_MAX") gidmax = w[2] + 0
+		}
+		next
+	}
 	{
 		name = $1
 		if (name == "" || substr(name, 1, 1) == "#") next
@@ -51,6 +71,7 @@ awk "$lemano_awk"'
 			next
 		}
 		lemano_o("Group", name, "gid", $3)
+		lemano_o("Group", name, "system", ($3 + 0 < gidmin || $3 + 0 > gidmax) ? "true" : "false")
 		n = split($4, m, ",")
 		k = 0
 		split("", once)
@@ -67,4 +88,4 @@ awk "$lemano_awk"'
 		}
 		for (i = 1; i <= k; i++) lemano_o("Group", name, "members." (i - 1), mem[i])
 	}
-' "$group"
+' "$@"

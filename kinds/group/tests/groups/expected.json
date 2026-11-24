@@ -3,13 +3,15 @@
     {
       "id": "docker",
       "status": {
-        "gid": 999
+        "gid": 999,
+        "system": false
       }
     },
     {
       "id": "root",
       "status": {
-        "gid": 0
+        "gid": 0,
+        "system": true
       }
     },
     {
@@ -19,7 +21,8 @@
         "members": [
           "alice",
           "bob"
-        ]
+        ],
+        "system": true
       }
     },
     {
@@ -29,7 +32,8 @@
         "members": [
           "alice",
           "bob"
-        ]
+        ],
+        "system": false
       }
     }
   ],
