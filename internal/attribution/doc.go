@@ -16,11 +16,14 @@
 //     confidence package, and so is a file that package owns;
 //   - the journal: sudo's command lines and sshd's logins. A command whose
 //     arguments name the object (its path, or its identity) is evidence;
-//     the login of the user who ran it, in the period, is added to it;
+//     the login of the user who ran it, in the period, is added to it. A
+//     firewall rule is named by no path: a command that runs one of
+//     FirewallTools counts for it;
 //   - auditd's records, when its rules were already in place: a system
 //     call on the object's path is evidence.
 //
 // Command lines can hold secrets (a password passed as an argument), so
-// they never appear in an attribution: only the program and the keyed
-// hash of the whole line, sealed by the caller's function.
+// an attribution holds only the program and the keyed hash of the whole
+// line, sealed by the caller's function. A sudo command line is also
+// given to the caller's Keep function, which stores its text apart.
 package attribution

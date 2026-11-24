@@ -49,6 +49,10 @@ type Input struct {
 	Users map[int64]string
 	// Seal returns the keyed hash of a sensitive value.
 	Seal func(string) string
+	// Keep, when set, receives each sudo command line with the keyed hash
+	// Seal gave it, for the caller to keep its text where only it may
+	// read it; it decides which are kept.
+	Keep func(sealed, text string)
 }
 
 // Attribute returns one attribution per object, in the order given.
@@ -66,11 +70,19 @@ func Attribute(in Input) []v1alpha1.Attribution {
 		}
 		tokens := objectTokens(o)
 		users := map[string]time.Time{}
+		var firewall []CommandEvent
+		if o.Kind == "FirewallRule" {
+			firewall = firewallCommands(o, ev.Commands)
+		}
 		for _, c := range ev.Commands {
-			if commandNames(c, tokens) {
+			if commandNames(c, tokens) || slices.Contains(firewall, c) {
+				sealed := in.Seal(c.Command)
+				if in.Keep != nil {
+					in.Keep(sealed, c.Command)
+				}
 				found = append(found, v1alpha1.Evidence{
 					Source: "sudo", At: c.At, User: c.User, RunAs: c.RunAs,
-					Program: program(c.Command), Command: in.Seal(c.Command),
+					Program: program(c.Command), Command: sealed,
 				})
 				users[c.User] = laterOf(users[c.User], c.At)
 			}
