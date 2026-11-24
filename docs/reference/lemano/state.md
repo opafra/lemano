@@ -196,19 +196,25 @@ default. What is only observed (a hash, a time, a counter, the order of
 units) is not part of it.
 
 - **Groups.** `spec.resources` has one group for each kind: its `kind`,
-  `defaults`, `names` and `items`. A value is a default of a field when
-  more than half of the group's resources that are not absent set the
-  field to it, and at least two do. The values a file holds (`content`,
-  `source`) are never defaults, and neither is a kind's own default value,
-  which is never written. A resource whose fields all equal the defaults,
-  and that has no comment, is only named in `names`, sorted. Any other is
-  an item: its `name`, and a `spec` with the fields that differ from the
-  defaults. An item's value overrides the default, and a field the
-  resource lacks is written as `null`, which removes the inherited value
-  (as in a JSON merge patch). A resource that is absent (`ensure: absent`)
-  takes no defaults and counts towards none: it is an item with its own
-  spec. Applying the defaults, then each item's spec, gives back every
-  resource's own declaration, field for field.
+  `defaults`, `names` and `items`. The defaults of a group are not
+  computed from its resources: each kind has a short fixed list of the
+  values that are the convention on every family it reads, and a group
+  writes the ones that at least one of its resources has. A file has
+  `owner: root`, `group: root` and `mode: "0644"`; a service has
+  `state: running`; a cron entry has `user: root` and `*` for each of the
+  five schedule fields. The other kinds have none. A kind's own default
+  value is never listed, since it is never written, and neither is a
+  value a file holds (`content`, `source`). Because the lists are fixed, a
+  change to one resource never moves a default or rewrites the lines of
+  another, and two servers' declarations can be compared. A resource whose
+  fields all equal the defaults, and that has no comment, is only named in
+  `names`, sorted. Any other is an item: its `name`, and a `spec` with the
+  fields that differ from the defaults. An item's value overrides the
+  default, and a field the resource lacks is written as `null`, which
+  removes the inherited value (as in a JSON merge patch). A resource that
+  is absent (`ensure: absent`) takes no defaults and counts towards none:
+  it is an item with its own spec. Applying the defaults, then each item's
+  spec, gives back every resource's own declaration, field for field.
 - **Style.** Every mapping is in block style. Only `names` is in flow
   style, on one line when it fits in 80 columns and one name to a line
   when it does not.

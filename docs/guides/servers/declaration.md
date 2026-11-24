@@ -147,7 +147,7 @@ reason.
 
 Under `spec.resources` there is one group for each kind. Writing every
 service as a block of its own would repeat the same line a hundred times,
-so a group says what most of its resources share once:
+so a group says the conventional values of its kind once:
 
 ```yaml
     - kind: Service
@@ -172,9 +172,12 @@ so a group says what most of its resources share once:
             enabled: true
 ```
 
-- **`defaults`** hold the value more than half of the group's resources
-  have for a field, when at least two have it. Here most services are
-  running.
+- **`defaults`** hold the values the kind fixes as conventional, when at
+  least one resource of the group has them. A file's are `owner: root`,
+  `group: root` and `mode: "0644"`; a service's is `state: running`; a
+  cron entry's are `user: root` and `*` for each field of its schedule.
+  The other kinds have none. The lists are fixed, not worked out from the
+  server, so they are the same on every server.
 - **`names`** lists the resources that match the defaults exactly, and have
   nothing else to say. `dbus` is a running service and that is all.
 - **`items`** are every other resource: its `name`, and a `spec` with only
@@ -292,21 +295,24 @@ user and the text does not look like it holds a secret:
     - kind: Cron
       defaults:
         user: root
+        hour: '*'
         day: '*'
         month: '*'
+        weekday: '*'
       items:
-        - name: /etc/cron.d/e2scrub_all/ce5718e64f78
+        - name: /etc/cron.d/e2scrub_all/42f7a3cc647e
           spec:
             minute: "10"
             hour: "3"
-            weekday: '*'
             command: test -e /run/systemd/system || SERVICE_MODE=1 /sbin/e2scrub_all -A -r
             location: cron.d
         # schedule not written: a script of the daily folder, run by the system
         - name: /etc/cron.daily/apt-compat
           spec:
+            hour: null
             day: null
             month: null
+            weekday: null
             command: /etc/cron.daily/apt-compat
 ```
 
@@ -336,11 +342,15 @@ When something changes, the commit shows it. This is the same server after
 one file was edited and one cron entry added by hand:
 
 ```text
+-# Declaration of the 83 of the 1520 objects read on debian-12 that define the
++# Declaration of the 85 of the 1522 objects read on debian-12 that define the
+ # server.
+...
  metadata:
    name: debian-12
    annotations:
--    lemano.dev/generated-from: debian-12, generation 0 (2026-11-24T21:59:07Z)
-+    lemano.dev/generated-from: debian-12, generation 1 (2026-11-24T21:59:10Z), baseline generation 0
+-    lemano.dev/generated-from: debian-12, generation 0 (2026-11-24T22:28:06Z), baseline generation 0
++    lemano.dev/generated-from: debian-12, generation 1 (2026-11-24T22:28:09Z), baseline generation 0
 ...
 +        # added in generation 1, not attributed
 +        # content not written: the file may hold secrets, it holds commands, keys or mount options that Lemano keeps sealed
@@ -358,7 +368,7 @@ one file was edited and one cron entry added by hand:
 +              Authorised use only
 ...
 +        # added in generation 1, not attributed
-+        - name: /etc/cron.d/backup/8637b20e464f
++        - name: /etc/cron.d/backup/374a4f52f0d7
 +          spec:
 +            minute: "0"
 +            hour: "3"
@@ -366,12 +376,9 @@ one file was edited and one cron entry added by hand:
 +            location: cron.d
 ```
 
-Defaults are chosen group by group from what is there, so a new resource
-can move one. In the same diff, `weekday: '*'` became a default of the cron
-group and left every entry that had it, which shows as lines removed from
-entries that did not change. Read a diff of a declaration for the
-resources that were added, changed or removed, and expect the odd line that
-only moved a default.
+Only the head, the lines of the resources that changed, and their comments
+differ. The defaults of a group are the fixed values of its kind, so a new
+resource never moves a default or the lines of another resource.
 
 The declaration holds what Lemano keeps encrypted in its store, in plain
 text: the content of the files it may show. Keep it in a repository that is
