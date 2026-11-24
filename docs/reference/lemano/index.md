@@ -10,8 +10,8 @@ own commands report and return. Every command's flags are in the
   out.
 - [Revert](revert.md): the plan, the checks before writing, trials and
   what a revert records.
-- [State](state.md): listing, showing and exporting what a target's
-  generations recorded.
+- [State](state.md): listing and showing what a target's generations
+  recorded, and writing the declaration of a server.
 - [Summary](summary.md): the report, its periods and its formats.
 - [Exit codes](exit-codes.md): what each code means to a script.
 - [Credential helpers](credential-helpers.md): programs that give

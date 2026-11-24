@@ -34,6 +34,7 @@ Use Lemano to:
   trial that undoes itself if you lose access
 - Ask across all your servers at once: which ones run a package version,
   where a setting differs
+- Write down what defines a server as one declaration you can keep in Git
 - Check that the recorded history is intact
 
 **With Ansible**, Lemano brings your playbooks and roles under the same

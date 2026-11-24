@@ -107,9 +107,9 @@ With no target file but an Ansible inventory, `lemano ansible discover
 | What changed between two generations? | `lemano diff NAME SEQ_A SEQ_B -o json` |
 | What differs from the accepted baseline? | `lemano diff NAME --baseline -o json` |
 | Which servers does the store know? | `lemano target list -o json` (`-l env=prod` selects by label) |
-| What objects does a server have? | `lemano state list NAME --kind Package -o json` |
+| What objects does a server have? | `lemano state list NAME --kind Package -o json` (lists what defines the server and counts the rest, each kind with its rule, in `summary`; `--all` lists every object) |
 | What is one object's attributes? | `lemano state show NAME Package/nginx -o json` |
-| Give me the state of a server | `lemano state pull NAME -o json` (a declaration of the server: a Spec with a resource for each object that defines it; YAML without `-o`; `--out FILE` writes a file, `--out-dir DIR` also the content of its files; `--all` gives every object as recorded, in a StateList) |
+| Give me the state of a server | `lemano state pull NAME -o json` (a declaration of the server: a `Spec` with one group for each kind, each with `defaults`, `names` and `items`; it is read-only, nothing reads it back; YAML without `-o` has comments that say what was counted or left out and why; `--out FILE` writes a file, `--out-dir DIR` also the content of its files; `--all` gives every object as recorded, in a StateList) |
 | Is the history intact? | `lemano verify NAME` (exit 6 when it is not) |
 
 `summary` reads the store only and connects to nothing: run `discover`

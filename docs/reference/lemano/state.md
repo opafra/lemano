@@ -107,12 +107,17 @@ by name, with nested maps and lists indented:
 # File//etc/app/app.conf: generation 3 of web-07
 # baseline (generation 1): changed
 ~ File "/etc/app/app.conf" {
-      group  = "root"
-~     mode   = "0640"
-      owner  = "root"
-      sha256 = "2c26b46b68ffc68ff99b453c1d304134"
-      size   = 214
-      type   = "file"
+~     content     = {
+~         ref = "blob:hmac-sha256:15e1a0c6..."
+~     }
+~     contentHash = "hmac-sha256:15e1a0c6..."
+      group       = "root"
+      mode        = "0640"
+      owner       = "root"
+      ownership   = "none"
+~     sha256Mac   = "hmac-sha256:2d6076dc..."
+~     size        = 214
+      type        = "file"
 ~ }
 # content: not shown: the file may hold secrets, it is not world-readable
 ```

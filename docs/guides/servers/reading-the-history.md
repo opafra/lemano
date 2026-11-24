@@ -10,7 +10,7 @@ counted changed, Lemano records a new numbered *generation*; a pass that
 finds nothing new is logged and writes none. An *object* is one thing a
 pass reads: a file, a package, a service, a user. Each object is named by
 its kind and an identity that stays the same when the object is edited:
-`File//etc/hosts`, `Package/htop`, `Service/nginx.service`.
+`File//etc/hosts`, `Package/htop`, `Service/nginx`.
 
 ## The servers Lemano knows
 
@@ -84,12 +84,12 @@ instead of letting a gap look like a quiet server.
 
 ```console
 $ lemano state list web-01 --kind Package --generation 2
-KIND      IDENTITY   CONDITIONS   NOTES
-Package   adduser    -            -
-Package   apt        -            -
-Package   htop       -            -
-Package   nginx      Held         -
-...
+KIND      IDENTITY         CONDITIONS   NOTES
+Package   htop             -            -
+Package   nginx            Held         -
+Package   openssh-server   -            -
+listed 3 of 141 objects; 138 counted, not listed (lemano state list web-01 --all lists every object):
+  Package   138   installed with the system, or only as dependencies of others
 ```
 
 `state list` lists the objects of one generation, the latest unless
@@ -97,7 +97,8 @@ Package   nginx      Held         -
 declares (`Held`, a package pinned against upgrades). It lists what defines
 the server (the packages installed by hand, the files no package owns, the
 kernel parameters a file sets) and counts the rest below the table, each
-kind with its rule; `--all` lists every object. `--kind` keeps one
+kind with its rule; `--all` lists every object. `lemano state show NAME
+KIND/IDENTITY` prints one object with every field recorded. `--kind` keeps one
 kind, and `--flagged` keeps the objects that have a condition or a note,
 which is a short list of what deserves a look. `lemano state list -A`
 lists the objects of the latest generation of every target, with a TARGET
@@ -159,13 +160,14 @@ changed against what was accepted. Moving the baseline as a whole, with
 `-o json` (or `-o yaml`) on `target show`, `state list`, `history` and
 `diff` gives the same information as data. `lemano state pull NAME` writes
 the declaration of a server, the document someone would have written to
-define it (`--out-dir DIR` puts the content of its files beside it, and
-`--all` gives every object as it was recorded); see
-[State](../../reference/lemano/state.md#state-pull) and
-[running Lemano from scripts](scripting.md).
+define it: [From a server to its declaration](declaration.md) shows it, and
+[running Lemano from scripts](scripting.md) the other documents a script
+can read.
 
 ## Next
 
+- [From a server to its declaration](declaration.md): what defines a
+  server, written as one document
 - [Seeing what changed every day](daily-summary.md): one summary of what
   changed on all your servers
 - [Running on a schedule](scheduling.md)
