@@ -131,6 +131,24 @@ state you have checked rather than with the previous generation, accept a
 [baseline](../../reference/cli/lemano_baseline.md) and use
 `lemano diff web-01 --baseline`.
 
+Not every change since the baseline is one you want to accept. To take
+only some of them, name the objects as the diff prints them:
+
+```sh
+lemano baseline web-01 --only /etc/nginx/conf.d/app.conf --only Package/nginx
+lemano baseline web-01 --skip Sysctl/vm.swappiness
+```
+
+`--only` takes the objects it names from the generation (the latest by
+default) and `--skip` takes every object that differs except those it
+names. Each is accepted as it is in that generation, or as gone when the
+generation no longer has it; the baseline stays at its own generation for
+all the rest, and nothing is written to the history. `lemano diff web-01
+--baseline` and `lemano get target web-01` list which objects come from
+which generation, and an accepted object that changes again shows as
+changed against what was accepted. Moving the baseline as a whole, with
+`lemano baseline web-01 SEQ`, ends these acceptances.
+
 ## For a script
 
 `-o json` (or `-o yaml`) on `get`, `history` and `diff` gives the same

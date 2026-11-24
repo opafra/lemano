@@ -74,6 +74,7 @@ All of them need the human's request or approval (see SKILL.md).
 |---|---|
 | `lemano init` | Creates the store and its key file. Never replaces either. |
 | `lemano baseline NAME [SEQ]` | Sets the baseline. |
+| `lemano baseline NAME [SEQ] --only ID...` or `--skip ID...` | Takes the chosen objects of generation SEQ into the baseline, each as it is there, and leaves the baseline's generation for the rest. |
 | `lemano target rekey NAME --fingerprint SHA256:... [--jump host:port]` | Pins a new host key. |
 | `lemano target confirm-identity NAME` | Accepts a new machine identity. |
 | `lemano target end-trial NAME --undo\|--keep [--trial ID]` | Finishes a trial left on a host (writes on the host). |

@@ -278,7 +278,9 @@ Against it, generation 1 has 1580 in sync, 1 changed, 0 added, 0 missing; see: l
 ```
 
 `lemano diff web-01 --baseline` lists the objects that are not in sync,
-with their changed fields.
+with their changed fields. To accept only some of them, name them:
+`lemano baseline web-01 --only /etc/hosts`, or take all but a few with
+`--skip`.
 
 ### Put a file back
 

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/opafra/lemano/internal/crypto"
@@ -146,5 +147,54 @@ func TestMigrateStoreAtVersion1(t *testing.T) {
 	}
 	if r, err := s.Verify(ctx, "web-07"); err != nil || !r.OK() {
 		t.Errorf("Verify after the migration: %+v, %v", r, err)
+	}
+}
+
+func TestBaselineObjects(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	putTestTarget(t, s, "web-07")
+	g0 := mustAppend(t, s, testGeneration("web-07", "web-07", nil))
+	mustAppend(t, s, testGeneration("web-07", "web-07b", nil))
+
+	if err := s.AcceptBaselineObjects(ctx, "web-07", []BaselineObject{{Object: "Sysctl/a", Seq: 1, Present: true}}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("accepting without a baseline: err = %v, want ErrNotFound", err)
+	}
+	if _, err := s.SetBaseline(ctx, Baseline{Target: "web-07", Seq: 0, Hash: g0.Hash}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.BaselineObjects(ctx, "web-07"); err != nil || len(got) != 0 {
+		t.Fatalf("BaselineObjects of a fresh baseline = %v, %v; want none", got, err)
+	}
+	if err := s.AcceptBaselineObjects(ctx, "web-07", []BaselineObject{
+		{Object: "Sysctl/b", Seq: 1, Present: false}, {Object: "Sysctl/a", Seq: 1, Present: true}}); err != nil {
+		t.Fatalf("AcceptBaselineObjects: %v", err)
+	}
+	want := []BaselineObject{{Object: "Sysctl/a", Seq: 1, Present: true}, {Object: "Sysctl/b", Seq: 1}}
+	if got, err := s.BaselineObjects(ctx, "web-07"); err != nil || !slices.Equal(got, want) {
+		t.Errorf("BaselineObjects = %v, %v; want %v", got, err, want)
+	}
+	// Accepting an object again replaces its acceptance.
+	if err := s.AcceptBaselineObjects(ctx, "web-07", []BaselineObject{{Object: "Sysctl/a", Seq: 0, Present: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.BaselineObjects(ctx, "web-07"); got[0].Seq != 0 {
+		t.Errorf("a second acceptance did not replace the first: %v", got)
+	}
+	// A refused batch changes nothing.
+	err := s.AcceptBaselineObjects(ctx, "web-07", []BaselineObject{{Object: "Sysctl/c", Seq: 1, Present: true}, {Object: "Sysctl/d", Seq: 9, Present: true}})
+	if !errors.Is(err, ErrNotFound) {
+		t.Errorf("accepting from a missing generation: err = %v, want ErrNotFound", err)
+	}
+	if got, _ := s.BaselineObjects(ctx, "web-07"); len(got) != 2 {
+		t.Errorf("a refused batch left %v", got)
+	}
+	// Moving the baseline as a whole clears them, even to the same
+	// generation.
+	if _, err := s.SetBaseline(ctx, Baseline{Target: "web-07", Seq: 0, Hash: g0.Hash}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.BaselineObjects(ctx, "web-07"); err != nil || len(got) != 0 {
+		t.Errorf("BaselineObjects after moving the baseline = %v, %v; want none", got, err)
 	}
 }

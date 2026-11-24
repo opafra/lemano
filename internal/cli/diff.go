@@ -191,6 +191,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	out := cmd.OutOrStdout()
 	if d.Baseline != nil {
 		_, _ = fmt.Fprintf(out, "%s: baseline (generation %d) -> generation %d\n", d.Target, d.From, d.To)
+		printAccepted(out, d.Baseline.Accepted)
 	} else {
 		_, _ = fmt.Fprintf(out, "%s: generation %d -> %d\n", d.Target, d.From, d.To)
 	}

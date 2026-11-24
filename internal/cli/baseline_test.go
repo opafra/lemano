@@ -159,3 +159,46 @@ func TestGetTargetShowsBaseline(t *testing.T) {
 		t.Errorf("stdout lacks %q:\n%s", want, stdout)
 	}
 }
+
+func TestBaselineCommandTakesObjects(t *testing.T) {
+	var got []v1alpha1.BaselineRequest
+	fc := &fakeClient{t: t, baseline: func(r v1alpha1.BaselineRequest) (*v1alpha1.BaselineResponse, error) {
+		got = append(got, r)
+		st := testBaselineStatus()
+		st.Accepted = []v1alpha1.AcceptedObject{
+			{ID: "File//etc/app.conf", Generation: 4},
+			{ID: "Package/nginx", Generation: 5, Absent: true},
+		}
+		return &v1alpha1.BaselineResponse{Target: r.Name, Set: true, AcceptedNow: []string{"File//etc/app.conf"}, Baseline: st}, nil
+	}}
+	code, stdout, _ := run(t, fc, "baseline", "web-07", "4", "--only", "/etc/app.conf", "--only", "Package/nginx")
+	if code != ExitOK {
+		t.Fatalf("exit code = %d", code)
+	}
+	if len(got) != 1 || got[0].Seq == nil || *got[0].Seq != 4 || len(got[0].Only) != 2 || got[0].Only[0] != "/etc/app.conf" || len(got[0].Skip) != 0 {
+		t.Errorf("request = %+v, want generation 4 with two --only names", got)
+	}
+	for _, want := range []string{
+		"Took 1 object into the baseline of web-07:\n  File//etc/app.conf\n",
+		"Baseline of web-07: generation 2 (unchanged by alice)\n",
+		"2 objects taken from other generations:\n  File//etc/app.conf (as in generation 4)\n  Package/nginx (absent in generation 5)\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout lacks %q:\n%s", want, stdout)
+		}
+	}
+	got = nil
+	if code, _, _ = run(t, fc, "baseline", "web-07", "--skip", "Sysctl/vm.swappiness"); code != ExitOK ||
+		len(got) != 1 || got[0].Seq != nil || len(got[0].Skip) != 1 {
+		t.Errorf("--skip: exit %d, requests %+v", code, got)
+	}
+	for _, args := range [][]string{
+		{"baseline", "web-07", "--only", "a", "--skip", "b"},
+		{"baseline", "web-07", "--only", "a", "--show"},
+		{"baseline", "web-07", "--skip", "a", "--show"},
+	} {
+		if code, _, _ := run(t, &fakeClient{t: t}, args...); code != ExitUsage {
+			t.Errorf("%v: exit code = %d, want %d", args, code, ExitUsage)
+		}
+	}
+}

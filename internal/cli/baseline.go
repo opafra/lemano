@@ -16,8 +16,9 @@ import (
 
 func (a *app) baselineCommand() *cobra.Command {
 	var (
-		output string
-		show   bool
+		output     string
+		show       bool
+		only, skip []string
 	)
 	cmd := &cobra.Command{
 		Use:   "baseline NAME [SEQ]",
@@ -31,16 +32,37 @@ and the baseline is shown.
 Each object of a later generation is then in sync (the same as in the
 baseline), changed, added (not in the baseline) or missing (in the
 baseline, no longer seen). lemano diff NAME --baseline lists them, and
-lemano get target NAME counts them.`,
+lemano get target NAME counts them.
+
+With --only or --skip the baseline does not move: it takes the chosen
+objects from generation SEQ (the latest by default), each as it is there,
+or as absent when that generation no longer has it, and keeps its own
+generation for everything else. --only takes the objects it names; --skip
+takes every object that differs except those it names. Name an object as
+lemano diff --baseline prints it (File//etc/app.conf), or by its identity
+alone (/etc/app.conf); repeat the flag for several. A name that matches no
+object that differs is refused. Nothing is written to history: the choice
+is kept with the baseline, and shown by lemano get target and lemano diff
+NAME --baseline. An accepted object that changes again shows as changed
+against what was accepted. Moving the baseline as a whole, with a
+generation and neither flag, ends these acceptances.`,
 		Example: `  lemano baseline web-07
   lemano baseline web-07 3
+  lemano baseline web-07 3 --only /etc/ssh/sshd_config --only Package/nginx
+  lemano baseline web-07 --skip Sysctl/vm.swappiness
   lemano baseline web-07 --show`,
 		Args: rangeArgs("NAME", "SEQ"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkOutput(output); err != nil {
 				return err
 			}
-			req := v1alpha1.BaselineRequest{Name: args[0], Show: show}
+			req := v1alpha1.BaselineRequest{Name: args[0], Show: show, Only: only, Skip: skip}
+			if len(only) > 0 && len(skip) > 0 {
+				return usagef("give --only or --skip, not both")
+			}
+			if show && (len(only) > 0 || len(skip) > 0) {
+				return usagef("give --show, or objects to take with --only or --skip, not both")
+			}
 			if len(args) == 2 {
 				if show {
 					return usagef("give a generation to set the baseline, or --show, not both")
@@ -67,6 +89,8 @@ lemano get target NAME counts them.`,
 		},
 	}
 	cmd.Flags().BoolVar(&show, "show", false, "only show the baseline, changing nothing")
+	cmd.Flags().StringArrayVar(&only, "only", nil, "take only this object (Kind/identity or identity) from the generation into the baseline; repeatable")
+	cmd.Flags().StringArrayVar(&skip, "skip", nil, "take every object that differs except this one (Kind/identity or identity); repeatable")
 	addOutputFlag(cmd, &output)
 	return cmd
 }
@@ -92,12 +116,36 @@ func printBaseline(out io.Writer, r *v1alpha1.BaselineResponse) error {
 	if r.Set {
 		how = "accepted now"
 	}
+	if len(r.AcceptedNow) > 0 {
+		_, _ = fmt.Fprintf(out, "Took %s into the baseline of %s:\n", plural(len(r.AcceptedNow), "object", "objects"), r.Target)
+		for _, id := range r.AcceptedNow {
+			_, _ = fmt.Fprintf(out, "  %s\n", id)
+		}
+		how = "unchanged"
+	}
 	if b.SetBy != "" {
 		how += " by " + b.SetBy
 	}
 	_, _ = fmt.Fprintf(out, "Baseline of %s: generation %d (%s)\n", r.Target, b.Seq, how)
+	printAccepted(out, b.Accepted)
 	_, err := fmt.Fprintf(out, "Against it, %s\n", baselineCounts(r.Target, *b))
 	return err
+}
+
+// printAccepted says which objects of a baseline come from a generation
+// other than its own.
+func printAccepted(out io.Writer, accepted []v1alpha1.AcceptedObject) {
+	if len(accepted) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(out, "%s taken from other generations:\n", plural(len(accepted), "object", "objects"))
+	for _, a := range accepted {
+		if a.Absent {
+			_, _ = fmt.Fprintf(out, "  %s (absent in generation %d)\n", a.ID, a.Generation)
+		} else {
+			_, _ = fmt.Fprintf(out, "  %s (as in generation %d)\n", a.ID, a.Generation)
+		}
+	}
 }
 
 // printBaselineNote says, below the table of one target, which generation
@@ -108,6 +156,7 @@ func printBaselineNote(out io.Writer, t v1alpha1.Target) {
 	}
 	b := *t.Status.Baseline
 	_, _ = fmt.Fprintf(out, "baseline: generation %d; %s\n", b.Seq, baselineCounts(t.Metadata.Name, b))
+	printAccepted(out, b.Accepted)
 }
 
 // baselineCounts says in one line how the latest generation compares with

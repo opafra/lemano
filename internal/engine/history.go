@@ -330,6 +330,13 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64, opts Dif
 	if err != nil {
 		return nil, err
 	}
+	return e.diffLoaded(ctx, name, a, b, opts)
+}
+
+// diffLoaded is Diff of two generations already read, which need not be
+// stored as they are: a baseline with objects accepted from later
+// generations is compared as one.
+func (e *Engine) diffLoaded(ctx context.Context, name string, a, b store.Generation, opts DiffOptions) (*v1alpha1.Diff, error) {
 	fa, err := generationFacts(a)
 	if err != nil {
 		return nil, err
@@ -354,12 +361,12 @@ func (e *Engine) Diff(ctx context.Context, name string, from, to int64, opts Dif
 			return nil, err
 		}
 	}
-	attrs, err := e.diffAttributions(ctx, name, from, to, objs)
+	attrs, err := e.diffAttributions(ctx, name, a.Seq, b.Seq, objs)
 	if err != nil {
 		return nil, err
 	}
 	return &v1alpha1.Diff{
-		Target: name, From: from, To: to,
+		Target: name, From: a.Seq, To: b.Seq,
 		FromTargetUID: a.TargetUID, ToTargetUID: b.TargetUID,
 		Facts: facts, Objects: objs, Kinds: kinds, Attribution: attrs,
 		NotRead: apiNotRead(latestNotRead(&b)),

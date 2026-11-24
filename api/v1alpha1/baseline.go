@@ -13,14 +13,25 @@ type BaselineRequest struct {
 	Seq *int64 `json:"seq,omitempty"`
 	// Show only shows the baseline, changing nothing.
 	Show bool `json:"show,omitempty"`
+	// Only and Skip take chosen objects of the generation into the
+	// baseline instead of moving it: Only the objects it names, Skip all
+	// the objects that differ except those it names. Each name is an
+	// object ("Kind/identity") or an identity alone. They cannot be
+	// combined, and the baseline must already exist.
+	Only []string `json:"only,omitempty"`
+	Skip []string `json:"skip,omitempty"`
 }
 
 // BaselineResponse is a target's baseline after the request.
 type BaselineResponse struct {
 	Target string `json:"target"`
-	// Set is true when the request made a new baseline, false when the
-	// generation already was the baseline or the request only showed it.
+	// Set is true when the request changed the baseline: a new baseline,
+	// the acceptance of objects, or the end of earlier acceptances; false
+	// when the generation already was the baseline or the request only
+	// showed it.
 	Set bool `json:"set"`
+	// AcceptedNow lists the objects the request took into the baseline.
+	AcceptedNow []string `json:"acceptedNow,omitempty"`
 	// Baseline is nil when the target has none (only when showing).
 	Baseline *BaselineStatus `json:"baseline,omitempty"`
 }
@@ -35,6 +46,22 @@ type BaselineRef struct {
 	// SetAt is when the baseline was set; SetBy who set it, when known.
 	SetAt time.Time `json:"setAt"`
 	SetBy string    `json:"setBy,omitempty"`
+	// Accepted lists the objects whose accepted state comes from another
+	// generation than Seq, sorted by identity. Left out when there are
+	// none.
+	Accepted []AcceptedObject `json:"accepted,omitempty"`
+}
+
+// AcceptedObject is an object taken into a baseline from a generation
+// other than the baseline's own.
+type AcceptedObject struct {
+	// ID is the object, "Kind/identity".
+	ID string `json:"id"`
+	// Generation is where its accepted state comes from.
+	Generation int64 `json:"generation"`
+	// Absent is set when the object is not in that generation: the
+	// accepted state is that it is gone.
+	Absent bool `json:"absent,omitempty"`
 }
 
 // BaselineStatus is a baseline and how the target's latest generation

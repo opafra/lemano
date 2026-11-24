@@ -27,8 +27,22 @@ type Baseline struct {
 	SetBy string
 }
 
+// BaselineObject is an object accepted into a baseline from a generation
+// other than the baseline's own: its state there stands for its state in
+// the baseline.
+type BaselineObject struct {
+	// Object is the object's identity, "Kind/identity".
+	Object string
+	// Seq is the generation the object was accepted from.
+	Seq int64
+	// Present is false when the object is absent from that generation:
+	// the baseline then has no such object either.
+	Present bool
+}
+
 // SetBaseline makes generation b.Seq of b.Target the target's baseline,
-// replacing any earlier one, and returns it as stored. b.Hash must be that
+// replacing any earlier one and the objects accepted into it, and returns
+// it as stored. b.Hash must be that
 // generation's hash: a caller that read the generation cannot point at
 // another one by mistake. It fails with ErrNotFound when the target has no
 // such generation, and with ErrInvalid when the hash differs.
@@ -53,6 +67,9 @@ func (s *Store) SetBaseline(ctx context.Context, b Baseline) (Baseline, error) {
 		return Baseline{}, fmt.Errorf("set baseline of %s: %w: generation %d has another hash", b.Target, ErrInvalid, b.Seq)
 	}
 	now := nowMillis()
+	if _, err := tx.ExecContext(ctx, "DELETE FROM baseline_objects WHERE target = ?", b.Target); err != nil {
+		return Baseline{}, fmt.Errorf("set baseline of %s: %w", b.Target, err)
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO baselines (target, seq, hash, set_at, set_by)
 		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT (target) DO UPDATE SET
@@ -95,4 +112,77 @@ func (s *Store) Baseline(ctx context.Context, target string) (Baseline, error) {
 	b.SetAt = time.UnixMilli(setAt).UTC()
 	b.SetBy = setBy.String
 	return b, nil
+}
+
+// AcceptBaselineObjects adds objects to the baseline of target, each
+// accepted from the generation it names, replacing the acceptance of an
+// object already accepted. It fails with ErrNotFound when the target has
+// no baseline or an object names a generation it does not have.
+func (s *Store) AcceptBaselineObjects(ctx context.Context, target string, objs []BaselineObject) error {
+	tx, err := s.writer.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("accept objects into the baseline of %s: %w", target, err)
+	}
+	defer rollback(tx)
+	var one int
+	err = tx.QueryRowContext(ctx, "SELECT 1 FROM baselines WHERE target = ?", target).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("accept objects into the baseline of %s: %w: it has no baseline", target, ErrNotFound)
+	}
+	if err != nil {
+		return fmt.Errorf("accept objects into the baseline of %s: %w", target, err)
+	}
+	for _, o := range objs {
+		if o.Object == "" || o.Seq < 0 {
+			return fmt.Errorf("accept objects into the baseline of %s: %w: an object and a generation are required", target, ErrInvalid)
+		}
+		err = tx.QueryRowContext(ctx, "SELECT 1 FROM generations WHERE target = ? AND seq = ?", target, o.Seq).Scan(&one)
+		if errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("accept objects into the baseline of %s: generation %d: %w", target, o.Seq, ErrNotFound)
+		}
+		if err != nil {
+			return fmt.Errorf("accept objects into the baseline of %s: %w", target, err)
+		}
+		present := 0
+		if o.Present {
+			present = 1
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO baseline_objects (target, object, seq, present)
+			VALUES (?, ?, ?, ?)
+			ON CONFLICT (target, object) DO UPDATE SET seq = excluded.seq, present = excluded.present`,
+			target, o.Object, o.Seq, present); err != nil {
+			return fmt.Errorf("accept objects into the baseline of %s: %w", target, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("accept objects into the baseline of %s: commit: %w", target, err)
+	}
+	return nil
+}
+
+// BaselineObjects returns the objects accepted into the baseline of
+// target, sorted by identity; none when it has none or no baseline.
+func (s *Store) BaselineObjects(ctx context.Context, target string) ([]BaselineObject, error) {
+	rows, err := s.reader.QueryContext(ctx,
+		"SELECT object, seq, present FROM baseline_objects WHERE target = ? ORDER BY object", target)
+	if err != nil {
+		return nil, fmt.Errorf("baseline objects of %s: %w", target, err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []BaselineObject
+	for rows.Next() {
+		var (
+			o       BaselineObject
+			present int
+		)
+		if err := rows.Scan(&o.Object, &o.Seq, &present); err != nil {
+			return nil, fmt.Errorf("baseline objects of %s: %w", target, err)
+		}
+		o.Present = present == 1
+		out = append(out, o)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("baseline objects of %s: %w", target, err)
+	}
+	return out, nil
 }

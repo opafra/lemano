@@ -180,7 +180,17 @@ func (e *Engine) targetSummary(ctx context.Context, t v1alpha1.Target, now, sinc
 			return ts, err
 		}
 		if ok {
-			if err := e.summaryChanges(ctx, &ts, name, sums, from, inPeriod); err != nil {
+			var base *store.Generation
+			if withBaseline {
+				// With objects accepted into it, the baseline is not its
+				// generation alone.
+				_, g, err := e.baseline(ctx, name)
+				if err != nil {
+					return ts, err
+				}
+				base = &g
+			}
+			if err := e.summaryChanges(ctx, &ts, name, sums, from, inPeriod, base); err != nil {
 				return ts, err
 			}
 			if withBaseline {
@@ -266,7 +276,7 @@ func (e *Engine) summaryPeriod(ctx context.Context, name string, sums []store.Ge
 // summaryChanges fills what changed on a target between generation from
 // and its latest one: the generations of the period, the facts, the
 // objects grouped by cause, and the kinds whose coverage changed.
-func (e *Engine) summaryChanges(ctx context.Context, ts *v1alpha1.TargetSummary, name string, sums []store.GenerationSummary, from int64, inPeriod []store.GenerationSummary) error {
+func (e *Engine) summaryChanges(ctx context.Context, ts *v1alpha1.TargetSummary, name string, sums []store.GenerationSummary, from int64, inPeriod []store.GenerationSummary, accepted *store.Generation) error {
 	to := sums[len(sums)-1].Seq
 	ts.From, ts.To = &from, &to
 	ts.FirstDiscovery = len(inPeriod) > 0 && inPeriod[0].Seq == 0
@@ -314,6 +324,9 @@ func (e *Engine) summaryChanges(ctx context.Context, ts *v1alpha1.TargetSummary,
 		return err
 	}
 	ts.Facts = changedNames(facts)
+	if accepted != nil {
+		base = *accepted
+	}
 	objs, kinds, err := e.diffGenerations(ctx, base, latest)
 	if err != nil {
 		return err
