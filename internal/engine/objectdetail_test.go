@@ -72,6 +72,38 @@ func TestObjectBaseline(t *testing.T) {
 	}
 }
 
+// TestState checks that a generation's state holds its facts and every
+// object with its status, and that another generation can be asked for.
+func TestState(t *testing.T) {
+	h := newHarness(t)
+	h.host("web-07",
+		inventory(sysctl("a", "1"), sysctl("b", "1")),
+		inventory(sysctl("a", "1"), sysctl("b", "2"), sysctl("d", "1")),
+	)
+	tg := target("web-07", nil)
+	h.discoverFull(t, tg)
+	h.discoverFull(t, tg)
+
+	latest, err := h.eng.State(t.Context(), v1alpha1.StateRequest{Name: "web-07"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if latest.Kind != v1alpha1.KindStateList || latest.Target != "web-07" || latest.Generation != 1 ||
+		latest.Facts == nil || latest.Facts.Hostname != "web-07" || len(latest.Items) != 3 {
+		t.Fatalf("latest state = %+v", latest)
+	}
+	if it := latest.Items[1]; it.ID != "b" || it.Status["live"] != "2" {
+		t.Errorf("second item = %+v, want b with its status", it)
+	}
+	first, err := h.eng.State(t.Context(), v1alpha1.StateRequest{Name: "web-07", Generation: seqPtr(0)})
+	if err != nil || first.Generation != 0 || len(first.Items) != 2 || first.Items[1].Status["live"] != "1" {
+		t.Errorf("generation 0 = %+v, %v", first, err)
+	}
+	if _, err := h.eng.State(t.Context(), v1alpha1.StateRequest{Name: "nowhere"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown target: err = %v, want ErrNotFound", err)
+	}
+}
+
 // TestObjectFileContent checks that a file's object says why its content
 // is withheld and never carries it.
 func TestObjectFileContent(t *testing.T) {

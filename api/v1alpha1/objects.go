@@ -139,3 +139,30 @@ type ObjectContent struct {
 	// secrets, set with the reason ContentNotShownSecret.
 	SecretRule string `json:"secretRule,omitempty"`
 }
+
+// KindStateList is the kind of a [StateList].
+const KindStateList = "StateList"
+
+// StateRequest asks for the whole recorded state of a target in one
+// generation.
+type StateRequest struct {
+	Name string `json:"name"`
+	// Generation is the generation to export; nil is the latest.
+	Generation *int64 `json:"generation,omitempty"`
+}
+
+// StateList is the whole recorded state of one generation of a target:
+// its facts and every object with its stored status. Sensitive fields
+// hold keyed hashes, never their values, and the content of files is not
+// part of it.
+type StateList struct {
+	TypeMeta
+	Target string `json:"target"`
+	// Generation is the generation the state belongs to.
+	Generation int64 `json:"generation"`
+	// Facts are the facts the generation records.
+	Facts *Facts `json:"facts,omitempty"`
+	// Items are the objects, sorted by kind and identity, each with its
+	// status, conditions and notes.
+	Items []ObjectItem `json:"items"`
+}

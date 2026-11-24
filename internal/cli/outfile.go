@@ -21,7 +21,18 @@ import (
 //
 // A new file gets the mode a shell redirect gives one, 0666 less the
 // umask; an existing file keeps its mode, as with a redirect.
-func writeFileAtomic(name string, data []byte) (err error) {
+func writeFileAtomic(name string, data []byte) error {
+	return writeAtomic(name, data, false)
+}
+
+// writePrivateFileAtomic is writeFileAtomic for a file that describes a
+// server: it is always readable by its owner alone, whatever the umask
+// and whatever the file it replaces was.
+func writePrivateFileAtomic(name string, data []byte) error {
+	return writeAtomic(name, data, true)
+}
+
+func writeAtomic(name string, data []byte, private bool) (err error) {
 	dir, base := filepath.Split(name)
 	if base == "" {
 		return usagef("--out %q names a folder, not a file", name)
@@ -33,6 +44,10 @@ func writeFileAtomic(name string, data []byte) (err error) {
 		}
 		keep = fi.Mode().Perm()
 	}
+	create := os.FileMode(0o666)
+	if private {
+		create, keep = 0o600, 0o600
+	}
 	var (
 		f   *os.File
 		tmp string
@@ -40,7 +55,7 @@ func writeFileAtomic(name string, data []byte) (err error) {
 	for range 10 {
 		tmp = filepath.Join(dir, "."+base+"."+rand.Text()[:10]+".tmp")
 		// The kernel applies the umask to 0666, as it does for a redirect.
-		f, err = os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666) //nolint:gosec // G302,G304: the mode a shell redirect gives; the path is the user's own --out
+		f, err = os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, create) //nolint:gosec // G302,G304: the mode a shell redirect gives, or 0600; the path is the user's own --out
 		if !errors.Is(err, fs.ErrExist) {
 			break
 		}

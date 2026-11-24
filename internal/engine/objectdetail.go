@@ -71,6 +71,32 @@ func (e *Engine) Object(ctx context.Context, req v1alpha1.ObjectRequest) (*v1alp
 	return detail, nil
 }
 
+// State returns the whole recorded state of one generation of a target:
+// its facts and every object with its stored status, under the rules of
+// Objects.
+func (e *Engine) State(ctx context.Context, req v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
+	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, IncludeStatus: true})
+	if err != nil {
+		return nil, err
+	}
+	g, err := e.store.Generation(ctx, req.Name, list.Generation)
+	if err != nil {
+		return nil, err
+	}
+	out := &v1alpha1.StateList{
+		TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindStateList},
+		Target:   req.Name, Generation: list.Generation, Items: list.Items,
+	}
+	if g.Observation != nil && len(g.Observation.Facts) > 0 {
+		facts, err := generationFacts(g)
+		if err != nil {
+			return nil, err
+		}
+		out.Facts = apiFacts(facts)
+	}
+	return out, nil
+}
+
 // objectBaseline compares one object of g with the target's baseline, or
 // returns nil when the target has none. An object whose record differs
 // only in the version of the kind that read it is in sync, as in a diff.
