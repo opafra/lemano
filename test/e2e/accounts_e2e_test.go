@@ -57,7 +57,7 @@ func TestAccountKinds(t *testing.T) {
 			}
 			// The lab's own account, its group, its key and its sudo rule,
 			// among the objects the store gives back.
-			list := decode[objectsOutput](t, e.expect(0, "state", "list", h.name, "-o", "json"))
+			list := decode[objectsOutput](t, e.expect(0, "state", "list", h.name, "--all", "-o", "json"))
 			stored := map[string]bool{}
 			for _, it := range list.Items {
 				stored[it.Kind+"/"+it.ID] = true

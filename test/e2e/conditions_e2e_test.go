@@ -60,7 +60,7 @@ func TestObjectConditionsOnRealHosts(t *testing.T) {
 	t.Parallel()
 	forEachHost(t, func(t *testing.T, h labHost) {
 		e := firstPass(t, h).env(t)
-		list := decode[objectsOutput](t, e.expect(0, "state", "list", h.name, "-o", "json"))
+		list := decode[objectsOutput](t, e.expect(0, "state", "list", h.name, "--all", "-o", "json"))
 		if list.Generation != 0 || len(list.Items) == 0 {
 			t.Fatalf("state list: generation %d with %d objects, want generation 0 and some objects", list.Generation, len(list.Items))
 		}
@@ -103,7 +103,7 @@ func TestObjectConditionsOnRealHosts(t *testing.T) {
 		// A kind the host does not have, and a generation it does not have.
 		e.expect(2, "state", "list", h.name, "--kind", "Nothing")
 		e.expect(1, "state", "list", h.name, "--generation", "9")
-		if all := e.expect(0, "state", "list", h.name, "--kind", "Sysctl", "-o", "json"); len(decode[objectsOutput](t, all).Items) == 0 && coverageHas(t, e, h, "Sysctl") {
+		if all := e.expect(0, "state", "list", h.name, "--kind", "Sysctl", "--all", "-o", "json"); len(decode[objectsOutput](t, all).Items) == 0 && coverageHas(t, e, h, "Sysctl") {
 			t.Errorf("no Sysctl object in the list")
 		}
 	})
@@ -153,7 +153,7 @@ func TestSysctlConditions(t *testing.T) {
 	e := b.env(t)
 	find := func(args ...string) (objectItem, bool) {
 		t.Helper()
-		list := decode[objectsOutput](t, e.expect(0, append([]string{"state", "list", h.name, "--kind", "Sysctl", "-o", "json"}, args...)...))
+		list := decode[objectsOutput](t, e.expect(0, append([]string{"state", "list", h.name, "--kind", "Sysctl", "--all", "-o", "json"}, args...)...))
 		for _, it := range list.Items {
 			if it.ID == key {
 				return it, true

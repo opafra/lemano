@@ -82,3 +82,38 @@ func TestStatePullRefusals(t *testing.T) {
 		}
 	}
 }
+
+func TestStatePullAll(t *testing.T) {
+	var req v1alpha1.StateRequest
+	fc := stateClient(t, &req)
+	if code, _, stderr := run(t, fc, "state", "pull", "web-07"); code != ExitOK || !req.Readable {
+		t.Errorf("default: exit code %d, request %+v; stderr: %s", code, req, stderr)
+	}
+	if code, _, stderr := run(t, fc, "state", "pull", "web-07", "--all"); code != ExitOK || req.Readable {
+		t.Errorf("--all: exit code %d, request %+v; stderr: %s", code, req, stderr)
+	}
+}
+
+func TestStatePullSummary(t *testing.T) {
+	fc := &fakeClient{t: t, state: func(v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
+		s := sampleState()
+		s.Summary = &v1alpha1.StateSummary{
+			Kinds: []v1alpha1.KindSummary{{Kind: "Sysctl", Listed: 1, Counted: 884, Rule: "no file sets them"}},
+			All:   "lemano state pull web-07 --all",
+		}
+		return s, nil
+	}}
+	code, out, stderr := run(t, fc, "state", "pull", "web-07")
+	if code != ExitOK {
+		t.Fatalf("exit code %d; stderr: %s", code, stderr)
+	}
+	i, j := strings.Index(out, "summary:"), strings.Index(out, "facts:")
+	if i < 0 || j < i {
+		t.Fatalf("the summary does not come before the facts:\n%s", out)
+	}
+	for _, want := range []string{"counted: 884", "rule: no file sets them", "all: lemano state pull web-07 --all"} {
+		if !strings.Contains(out[i:j], want) {
+			t.Errorf("summary lacks %q:\n%s", want, out[i:j])
+		}
+	}
+}

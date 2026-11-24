@@ -109,7 +109,7 @@ With no target file but an Ansible inventory, `lemano ansible discover
 | Which servers does the store know? | `lemano target list -o json` (`-l env=prod` selects by label) |
 | What objects does a server have? | `lemano state list NAME --kind Package -o json` |
 | What is one object's attributes? | `lemano state show NAME Package/nginx -o json` |
-| Give me the whole state of a server | `lemano state pull NAME -o json` (YAML without `-o`; `--out FILE` writes a file) |
+| Give me the state of a server | `lemano state pull NAME -o json` (YAML without `-o`; `--out FILE` writes a file; it lists what defines the server and counts the rest in `summary`; `--all` gives every object) |
 | Is the history intact? | `lemano verify NAME` (exit 6 when it is not) |
 
 `summary` reads the store only and connects to nothing: run `discover`

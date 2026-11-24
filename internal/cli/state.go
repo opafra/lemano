@@ -39,12 +39,22 @@ latest, or the one --generation names) with the conditions and notes their
 kinds declare. They are computed when shown from what was recorded, never
 stored. With -o, each object carries its stored status.
 
+The list holds what defines the server: for example the kernel parameters
+a file sets or that were changed, the packages installed by hand, the
+files no package owns or that differ from their package, the services
+that are enabled, running or defined under /etc, and the ordinary
+accounts. The objects that do not are counted, kind by kind with the
+rule, below the table (in the summary of -o). An object that differs from
+the baseline or has a condition is always listed. --all lists every
+object with every field.
+
 "state list -A" lists the objects of the latest generation of every
 target, or of those -l selects, with a TARGET column; with -o, each object
 names its target. It takes no name and no --generation. Targets that have
 no generation yet are left out.`,
 		Example: `  lemano state list web-07 --flagged
   lemano state list web-07 --kind Sysctl --generation 3
+  lemano state list web-07 --all
   lemano state list -A --flagged
   lemano state list -A -l env=prod --kind Package -o json`,
 		Args: cobra.MaximumNArgs(1),
@@ -77,6 +87,7 @@ no generation yet are left out.`,
 	cmd.Flags().StringVarP(&objects.kind, "kind", "k", "", "keep only the objects of this kind")
 	cmd.Flags().Int64VarP(&objects.generation, "generation", "g", -1, "the generation to show (default: the latest)")
 	cmd.Flags().BoolVar(&objects.flagged, "flagged", false, "keep only the objects that have a condition or a note")
+	cmd.Flags().BoolVar(&objects.all, "all", false, "list every object, not only those that define the server, with every field of -o")
 	addOutputFlag(cmd, &output)
 	return cmd
 }

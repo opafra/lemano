@@ -246,3 +246,76 @@ func TestStateListAllTargetsRefusals(t *testing.T) {
 		t.Errorf("usage line = %q, want both forms", stderr)
 	}
 }
+
+func summarisedObjects() *v1alpha1.ObjectList {
+	l := sampleObjects()
+	l.Summary = &v1alpha1.StateSummary{
+		Kinds: []v1alpha1.KindSummary{
+			{Kind: "Package", Listed: 0, Counted: 131, Rule: "installed with the system, or only as dependencies of others"},
+			{Kind: "Sysctl", Listed: 2, Counted: 884, Rule: "no file sets them"},
+			{Kind: "User", Listed: 3},
+		},
+		MissingFromBaseline: 2,
+	}
+	return l
+}
+
+// TestStateListReadable checks that the list is readable by default, that
+// --all asks for every object, and that what is counted is said below the
+// table with its rule.
+func TestStateListReadable(t *testing.T) {
+	var req v1alpha1.ObjectsRequest
+	fc := &fakeClient{t: t, objects: func(r v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
+		req = r
+		if r.Readable {
+			return summarisedObjects(), nil
+		}
+		return sampleObjects(), nil
+	}}
+	code, out, stderr := run(t, fc, "state", "list", "web-07")
+	if code != ExitOK || !req.Readable {
+		t.Fatalf("exit code %d, request %+v; stderr: %s", code, req, stderr)
+	}
+	for _, want := range []string{
+		"listed 5 of 1020 objects; 1015 counted, not listed (lemano state list web-07 --all lists every object):",
+		"Package", "131", "installed with the system, or only as dependencies of others",
+		"Sysctl", "884", "no file sets them",
+		"2 objects of the baseline are missing",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "User ") {
+		t.Errorf("a kind with nothing counted is named:\n%s", out)
+	}
+	code, out, stderr = run(t, fc, "state", "list", "web-07", "--all")
+	if code != ExitOK || req.Readable || strings.Contains(out, "counted") {
+		t.Errorf("--all: exit code %d, request %+v, output %q; stderr: %s", code, req, out, stderr)
+	}
+}
+
+// TestStateListAllTargetsReadable checks that the counts of the targets are
+// added up below the table of -A.
+func TestStateListAllTargetsReadable(t *testing.T) {
+	var sel string
+	var reqs []v1alpha1.ObjectsRequest
+	fc := allObjectsClient(t, &sel, &reqs)
+	fc.objects = func(r v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
+		reqs = append(reqs, r)
+		l := sampleObjects()
+		l.Target = r.Name
+		l.Summary = &v1alpha1.StateSummary{Kinds: []v1alpha1.KindSummary{{Kind: "Sysctl", Listed: 2, Counted: 10, Rule: "no file sets them"}}}
+		return l, nil
+	}
+	code, out, stderr := run(t, fc, "state", "list", "-A")
+	if code != ExitOK || !reqs[0].Readable {
+		t.Fatalf("exit code %d, request %+v; stderr: %s", code, reqs, stderr)
+	}
+	if want := "listed 4 of 24 objects; 20 counted, not listed (lemano state list -A --all lists every object):"; !strings.Contains(out, want) {
+		t.Errorf("output lacks %q:\n%s", want, out)
+	}
+	if code, _, _ := run(t, fc, "state", "list", "-A", "--all"); code != ExitOK || reqs[len(reqs)-1].Readable {
+		t.Errorf("--all with -A: exit code %d, request %+v", code, reqs[len(reqs)-1])
+	}
+}
