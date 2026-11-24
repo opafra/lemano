@@ -32,10 +32,12 @@ key file, connect limit, jump hosts, proxy command, and `ansible://`
 references for the passwords the inventory sets, which Ansible answers at connection time.
 Nothing of this is written to the store or to a file of yours: the
 settings live in a temporary target file for the length of the command.
-A host's discovery settings (included and excluded paths, content limit,
-interval) and its name come from its Lemano target when it has one: the
-target whose label `ansible.lemano.host` holds the host's inventory name,
-else the target named as the host.
+A host's discovery settings (every `spec.discovery` setting, such as
+the included and excluded paths, the gaps it accepts, the content limits
+and the intervals) and its name come from its Lemano target when it has
+one; the users' own files the inventory names replace the target's. A
+host's target is the one whose label `ansible.lemano.host` holds the host's
+inventory name, else the target named as the host.
 
 A host with no target gets one, named as the import names it, unless
 `createTargets` is `false`. A host the inventory does not have (added

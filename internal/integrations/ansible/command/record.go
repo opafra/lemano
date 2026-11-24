@@ -797,32 +797,14 @@ func storedTargetDoc(t v1alpha1.Target) (map[string]any, error) {
 	return targetDoc(t.Metadata.Name, t.Metadata.Labels, conn, t.Spec.Discovery, uf), nil
 }
 
-// targetDoc builds a target file's document.
+// targetDoc builds a target file's document. The discovery settings are
+// the stored target's, all of them as its API form encodes them, so that a
+// setting added to the API later is carried without a change here; the
+// user files of the inventory, when it gives some, win over the stored
+// ones.
 func targetDoc(name string, labels map[string]string, conn map[string]any, d *v1alpha1.DiscoverySpec, userFiles map[string]any) map[string]any {
 	spec := map[string]any{"connector": conn}
-	if d != nil || userFiles != nil {
-		disc := map[string]any{}
-		if userFiles != nil {
-			disc["userFiles"] = userFiles
-		}
-		if d == nil {
-			d = &v1alpha1.DiscoverySpec{}
-		}
-		if d.Interval != "" {
-			disc["interval"] = d.Interval
-		}
-		if len(d.IncludePaths) > 0 {
-			disc["includePaths"] = d.IncludePaths
-		}
-		if len(d.ExcludePaths) > 0 {
-			disc["excludePaths"] = d.ExcludePaths
-		}
-		if len(d.ContentExcludePaths) > 0 {
-			disc["contentExcludePaths"] = d.ContentExcludePaths
-		}
-		if d.ContentLimit > 0 {
-			disc["contentLimit"] = d.ContentLimit
-		}
+	if disc := discoveryDoc(d, userFiles); disc != nil {
 		spec["discovery"] = disc
 	}
 	meta := map[string]any{"name": name}
@@ -830,6 +812,37 @@ func targetDoc(name string, labels map[string]string, conn map[string]any, d *v1
 		meta["labels"] = labels
 	}
 	return map[string]any{"apiVersion": v1alpha1.APIVersion, "kind": v1alpha1.KindTarget, "metadata": meta, "spec": spec}
+}
+
+// discoveryDoc returns the spec.discovery of a target file from the
+// stored copy of the settings and the user files of the inventory, which
+// replace the stored ones; nil when there is neither.
+func discoveryDoc(d *v1alpha1.DiscoverySpec, userFiles map[string]any) map[string]any {
+	if d == nil && userFiles == nil {
+		return nil
+	}
+	disc := map[string]any{}
+	if d != nil {
+		// The API form is the target file's form: the same names and
+		// shapes, with the defaults applied.
+		b, err := json.Marshal(d)
+		if err == nil {
+			err = json.Unmarshal(b, &disc)
+		}
+		if err != nil {
+			// A spec of plain values always encodes; were it not so, the
+			// loader's defaults apply.
+			disc = map[string]any{}
+		}
+		// A limit of zero is the default, not a value to state.
+		if v, ok := disc["contentLimit"].(float64); ok && v == 0 {
+			delete(disc, "contentLimit")
+		}
+	}
+	if userFiles != nil {
+		disc["userFiles"] = userFiles
+	}
+	return disc
 }
 
 // writeTarget writes a target file into dir. JSON is YAML: the loader
