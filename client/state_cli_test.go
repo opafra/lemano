@@ -61,7 +61,7 @@ func TestStateCommands(t *testing.T) {
 	stdout, _ = w.must(cli.ExitOK, "state", "pull", "web-07")
 	contains(t, "state pull", stdout, "# Declaration", "kind: Spec", "lemano.dev/generated-from:", "names: [web-07]",
 		"# Declaration of the 1 of the 2 objects read on web-07", "# changed in generation 1, not attributed\n",
-		"- kind: Sysctl\n", "name: vm.swappiness\n", `spec: {value: "10", persist: false}`)
+		"- kind: Sysctl\n", "- name: vm.swappiness\n", "spec:\n", "value: \"10\"\n", "persist: false\n")
 	if strings.Contains(stdout, "vm.max_map_count") {
 		t.Errorf("state pull declares a parameter no file sets and nothing changed:\n%s", stdout)
 	}

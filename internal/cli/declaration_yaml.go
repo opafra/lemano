@@ -14,26 +14,27 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 )
 
-// lineWidth is the width a declaration's lines are kept to: a resource's
-// spec is written on one line when it fits, in blocks when it does not.
+// lineWidth is the width a declaration's lines are kept to: a group's
+// names are written on one line when they fit, one to a line when they do
+// not.
 const lineWidth = 80
 
-// specIndent is the indentation of a resource's spec key: the document's
-// indentation of two spaces under spec, resources, and the item.
-const specIndent = 6
+// namesIndent is the indentation of a group's keys: the document's
+// indentation of two spaces under spec, resources, and the group.
+const namesIndent = 6
 
 // declarationYAML writes a declaration as a YAML document: the head of
-// the document and the notes of each resource as comments, a small spec on
-// one line, and the content of a file as a literal block.
+// the document and the notes of each item as comments, every mapping in
+// block style, a group's names on one line when they fit, and the content
+// of a file as a literal block.
 func declarationYAML(d *v1alpha1.Declaration) ([]byte, error) {
 	resources := &yaml.Node{Kind: yaml.SequenceNode}
-	for _, r := range d.Spec.Resources {
-		resources.Content = append(resources.Content, resourceNode(r))
+	for _, g := range d.Spec.Resources {
+		resources.Content = append(resources.Content, groupNode(g))
 	}
 	targets := mapNode(
 		"names", flowSeq(d.Spec.Targets.Names),
 	)
-	targets.Style = yaml.FlowStyle
 	meta := mapNode("name", scalar(d.Metadata.Name))
 	if len(d.Metadata.Annotations) > 0 {
 		ann := &yaml.Node{Kind: yaml.MappingNode}
@@ -62,46 +63,68 @@ func declarationYAML(d *v1alpha1.Declaration) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// resourceNode is one item of spec.resources.
-func resourceNode(r v1alpha1.DeclaredResource) *yaml.Node {
-	item := mapNode("kind", scalar(r.Kind), "name", scalar(r.Name))
-	item.HeadComment = comment(r.Comments)
-	if len(r.Spec) == 0 {
-		spec := &yaml.Node{Kind: yaml.MappingNode, Style: yaml.FlowStyle}
-		item.Content = append(item.Content, scalar("spec"), spec)
-		return item
+// groupNode is one item of spec.resources: the resources of one kind.
+func groupNode(g v1alpha1.DeclaredGroup) *yaml.Node {
+	n := mapNode("kind", scalar(g.Kind))
+	if len(g.Defaults) > 0 {
+		n.Content = append(n.Content, scalar("defaults"), specNode(g.Defaults, g.DefaultsOrder))
 	}
-	spec := &yaml.Node{Kind: yaml.MappingNode}
-	keys := slices.Clone(r.Order)
-	for _, k := range sortedKeys(r.Spec) {
+	if len(g.Names) > 0 {
+		names := flowSeq(g.Names)
+		if !fitsOneLine(names) {
+			names.Style = 0
+		}
+		n.Content = append(n.Content, scalar("names"), names)
+	}
+	if len(g.Items) > 0 {
+		items := &yaml.Node{Kind: yaml.SequenceNode}
+		for _, it := range g.Items {
+			items.Content = append(items.Content, itemNode(it))
+		}
+		n.Content = append(n.Content, scalar("items"), items)
+	}
+	return n
+}
+
+// itemNode is one item of a group's items.
+func itemNode(it v1alpha1.DeclaredItem) *yaml.Node {
+	n := mapNode("name", scalar(it.Name))
+	n.HeadComment = comment(it.Comments)
+	if len(it.Spec) > 0 {
+		n.Content = append(n.Content, scalar("spec"), specNode(it.Spec, it.Order))
+	}
+	return n
+}
+
+// specNode is a mapping of spec fields in block style, in the given order,
+// then any other field by name. A text of several lines is a literal
+// block.
+func specNode(spec map[string]any, order []string) *yaml.Node {
+	n := &yaml.Node{Kind: yaml.MappingNode}
+	keys := slices.Clone(order)
+	for _, k := range sortedKeys(spec) {
 		if !slices.Contains(keys, k) {
 			keys = append(keys, k)
 		}
 	}
-	multiline := false
 	for _, k := range keys {
-		v, ok := r.Spec[k]
+		v, ok := spec[k]
 		if !ok {
 			continue
 		}
-		n := valueNode(v)
+		vn := valueNode(v)
 		if s, isStr := v.(string); isStr && strings.Contains(s, "\n") {
-			n.Style = yaml.LiteralStyle
-			multiline = true
+			vn.Style = yaml.LiteralStyle
 		}
-		spec.Content = append(spec.Content, scalar(k), n)
+		n.Content = append(n.Content, scalar(k), vn)
 	}
-	if !multiline && fitsOneLine(spec) {
-		spec.Style = yaml.FlowStyle
-	}
-	item.Content = append(item.Content, scalar("spec"), spec)
-	return item
+	return n
 }
 
-// fitsOneLine reports whether the spec, written in flow style under its
-// key, stays within lineWidth.
-func fitsOneLine(spec *yaml.Node) bool {
-	flow := *spec
+// fitsOneLine reports whether the sequence, written in flow style under a
+// group's key, stays within lineWidth.
+func fitsOneLine(seq *yaml.Node) bool {
+	flow := *seq
 	flow.Style = yaml.FlowStyle
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)
@@ -111,7 +134,7 @@ func fitsOneLine(spec *yaml.Node) bool {
 	}
 	_ = enc.Close()
 	text := strings.TrimRight(buf.String(), "\n")
-	return !strings.Contains(text, "\n") && specIndent+len("spec: ")+len(text) <= lineWidth
+	return !strings.Contains(text, "\n") && namesIndent+len("names: ")+len(text) <= lineWidth
 }
 
 // valueNode encodes a value of a spec: a string, number, boolean, list or
@@ -131,6 +154,7 @@ func scalar(s string) *yaml.Node {
 	return n
 }
 
+// flowSeq is a sequence of strings in flow style.
 func flowSeq(items []string) *yaml.Node {
 	n := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle}
 	for _, s := range items {

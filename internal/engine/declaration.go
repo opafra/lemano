@@ -91,13 +91,15 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 		}},
 		Spec: v1alpha1.DeclarationSpec{
 			Targets:   v1alpha1.DeclarationTargets{Names: []string{req.Name}},
-			Resources: []v1alpha1.DeclaredResource{},
+			Resources: []v1alpha1.DeclaredGroup{},
 		},
-		Head: declarationHead(req.Name, declaredSummary(list.Summary)),
 	}
 	if req.Files {
 		d.Files = map[string][]byte{}
 	}
+	byKind := map[string][]v1alpha1.DeclaredResource{}
+	var kindOrder []string
+	var counts countedObjects
 	for _, item := range list.Items {
 		key := objectKey(item.Kind, item.ID)
 		k, ok := e.kinds.Get(item.Kind)
@@ -112,6 +114,10 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 		if err != nil {
 			return nil, err
 		}
+		if why := undeclarableReason(item.Kind, status); why != "" && len(res.Spec) == 0 {
+			counts.add(item.Kind, why)
+			continue
+		}
 		if c, ok := causes[key]; ok {
 			res.Comments = append([]string{c}, res.Comments...)
 		}
@@ -121,8 +127,16 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 			}
 			res.Order = specOrder(k, res.Spec)
 		}
-		d.Spec.Resources = append(d.Spec.Resources, res)
+		if _, seen := byKind[item.Kind]; !seen {
+			kindOrder = append(kindOrder, item.Kind)
+		}
+		byKind[item.Kind] = append(byKind[item.Kind], res)
 	}
+	for _, kind := range kindOrder {
+		k, _ := e.kinds.Get(kind)
+		d.Spec.Resources = append(d.Spec.Resources, groupResources(k, byKind[kind]))
+	}
+	d.Head = declarationHead(req.Name, declaredSummary(list.Summary), counts)
 	return d, nil
 }
 
@@ -372,7 +386,7 @@ func causeText(a v1alpha1.GroupAttribution) string {
 
 // declarationHead says, as lines of comment, what the declaration lists
 // and what it only counts.
-func declarationHead(name string, s *v1alpha1.StateSummary) []string {
+func declarationHead(name string, s *v1alpha1.StateSummary, extra countedObjects) []string {
 	if s == nil {
 		return nil
 	}
@@ -381,12 +395,19 @@ func declarationHead(name string, s *v1alpha1.StateSummary) []string {
 		listed += k.Listed
 		counted += k.Counted
 	}
+	// What the declaration leaves out of the objects listed is counted as
+	// well.
+	listed -= extra.total()
+	counted += extra.total()
 	lines := wrapHead(fmt.Sprintf("Declaration of the %d of the %d objects read on %s that define the server.", listed, listed+counted, name), "", "")
 	if counted > 0 {
 		lines = append(lines, "The others are counted, not listed:")
 		for _, k := range s.Kinds {
 			if k.Counted > 0 {
 				lines = append(lines, wrapHead(fmt.Sprintf("%s %d: %s", k.Kind, k.Counted, k.Rule), "  ", "    ")...)
+			}
+			for _, c := range extra.of(k.Kind) {
+				lines = append(lines, wrapHead(fmt.Sprintf("%s %d: %s", k.Kind, c.n, c.reason), "  ", "    ")...)
 			}
 		}
 	}

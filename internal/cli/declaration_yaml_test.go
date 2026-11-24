@@ -5,6 +5,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -21,19 +22,33 @@ func sampleDeclaration() *v1alpha1.Declaration {
 			"lemano.dev/generated-from": "web-07, generation 5 (2026-11-24T09:15:00Z), baseline generation 4"}},
 		Spec: v1alpha1.DeclarationSpec{
 			Targets: v1alpha1.DeclarationTargets{Names: []string{"web-07"}},
-			Resources: []v1alpha1.DeclaredResource{
-				{Kind: "Package", Name: "nginx", Spec: map[string]any{"version": "1.22.1-9", "hold": true}, Order: []string{"version", "hold"}},
-				{Kind: "Package", Name: "tzdata", Spec: map[string]any{"version": "2024a"}, Order: []string{"version"},
-					Comments: []string{"changed in generation 5 by alice (sudo)"}},
-				{Kind: "File", Name: "/etc/nginx/nginx.conf",
-					Spec:  map[string]any{"type": "file", "content": "user www-data;\nworker_processes 2;\n", "owner": "root", "group": "root", "mode": "0644"},
-					Order: []string{"type", "content", "owner", "group", "mode"}},
-				{Kind: "File", Name: "/etc/app/long-name-for-a-configuration-file.conf",
-					Spec:  map[string]any{"owner": "application-owner", "group": "application-group", "mode": "0640", "source": "files/etc/app/long-name-for-a-configuration-file.conf"},
-					Order: []string{"owner", "group", "mode", "source"}},
-				{Kind: "Cron", Name: "alice/aaaa", Spec: map[string]any{"user": "alice"}, Order: []string{"user"},
-					Comments: []string{"command left out: it is sensitive"}},
-				{Kind: "ContainerMount", Name: "web/etc", Spec: map[string]any{}},
+			Resources: []v1alpha1.DeclaredGroup{
+				{Kind: "Package", Items: []v1alpha1.DeclaredItem{
+					{Name: "nginx", Spec: map[string]any{"version": "1.22.1-9", "hold": true}, Order: []string{"version", "hold"}},
+					{Name: "tzdata", Spec: map[string]any{"version": "2024a"}, Order: []string{"version"},
+						Comments: []string{"changed in generation 5 by alice (sudo)"}},
+				}},
+				{Kind: "Service",
+					Defaults: map[string]any{"state": "running"}, DefaultsOrder: []string{"state"},
+					Names: []string{"cron", "dbus", "ssh"},
+					Items: []v1alpha1.DeclaredItem{
+						{Name: "nginx", Spec: map[string]any{"enabled": true}, Order: []string{"enabled"}},
+						{Name: "getty@", Spec: map[string]any{"state": nil, "enabled": true}, Order: []string{"state", "enabled"}},
+					}},
+				{Kind: "File",
+					Defaults: map[string]any{"owner": "root", "group": "root", "mode": "0644"}, DefaultsOrder: []string{"owner", "group", "mode"},
+					Items: []v1alpha1.DeclaredItem{
+						{Name: "/etc/nginx/nginx.conf", Spec: map[string]any{"content": "user www-data;\nworker_processes 2;\n"}, Order: []string{"content"}},
+						{Name: "/etc/app/long-name-for-a-configuration-file.conf",
+							Spec:  map[string]any{"owner": "application-owner", "source": "files/etc/app/long-name-for-a-configuration-file.conf"},
+							Order: []string{"owner", "source"}},
+					}},
+				{Kind: "Cron", Items: []v1alpha1.DeclaredItem{
+					{Name: "alice/aaaa", Spec: map[string]any{"user": "alice", "command": "/usr/bin/true"}, Order: []string{"user", "command"}},
+					{Name: "alice/bbbb", Spec: map[string]any{"user": "alice"}, Order: []string{"user"},
+						Comments: []string{"command left out: /var/spool/cron/crontabs/alice is not readable by every user"}},
+				}},
+				{Kind: "Group", Names: []string{"empty"}},
 			},
 		},
 		Head: []string{"Declaration of the 6 of the 90 objects read on web-07 that define the server.", "The others are counted, not listed:", "  Sysctl 84: rule"},
@@ -50,13 +65,31 @@ func TestDeclarationYAMLShape(t *testing.T) {
 	for _, want := range []string{
 		"# Declaration of the 6 of the 90 objects read on web-07 that define the server.\n",
 		"kind: Spec\n",
-		"    - kind: Package\n      name: nginx\n      spec: {version: 1.22.1-9, hold: true}\n",
-		"    # changed in generation 5 by alice (sudo)\n    - kind: Package\n",
-		"        content: |\n          user www-data;\n          worker_processes 2;\n",
-		"    - kind: ContainerMount\n      name: web/etc\n      spec: {}\n",
+		"    - kind: Service\n      defaults:\n        state: running\n      names: [cron, dbus, ssh]\n      items:\n        - name: nginx\n          spec:\n            enabled: true\n",
+		"        - name: getty@\n          spec:\n            state: null\n            enabled: true\n",
+		"      defaults:\n        owner: root\n        group: root\n        mode: \"0644\"\n",
+		"        # changed in generation 5 by alice (sudo)\n        - name: tzdata\n",
+		"            content: |\n              user www-data;\n              worker_processes 2;\n",
+		"        - name: alice/aaaa\n          spec:\n            user: alice\n            command: /usr/bin/true\n",
+		"        # command left out: /var/spool/cron/crontabs/alice is not readable by every user\n        - name: alice/bbbb\n",
+		"    - kind: Group\n      names: [empty]\n",
+		"  targets:\n    names: [web-07]\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("document lacks %q", want)
+		}
+	}
+	// Block style for every mapping; only a group's names are in flow
+	// style.
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "#") {
+			continue
+		}
+		if strings.Contains(l, ": {") || strings.Contains(l, "{}") {
+			t.Errorf("a mapping in flow style: %s", l)
+		}
+		if strings.Contains(l, ": [") && !strings.Contains(l, "names: [") {
+			t.Errorf("a list in flow style: %s", l)
 		}
 	}
 }
@@ -97,20 +130,31 @@ func normalise(v any) any {
 	return out
 }
 
-// A spec that does not fit the line is written in blocks.
-func TestDeclarationYAMLBlockWhenLong(t *testing.T) {
-	out, err := declarationYAML(sampleDeclaration())
+// Names that do not fit on one line are written one to a line, in block
+// style; those that fit stay on one line.
+func TestDeclarationYAMLNamesBlockWhenLong(t *testing.T) {
+	d := sampleDeclaration()
+	var names []string
+	for i := range 20 {
+		names = append(names, fmt.Sprintf("service-number-%02d", i))
+	}
+	d.Spec.Resources = []v1alpha1.DeclaredGroup{{Kind: "Service", Names: names}}
+	out, err := declarationYAML(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "      spec:\n        owner: application-owner\n        group: application-group\n"
-	if !strings.Contains(string(out), want) {
-		t.Errorf("a long spec is not in block style:\n%s", out)
+	text := string(out)
+	if !strings.Contains(text, "      names:\n        - service-number-00\n        - service-number-01\n") {
+		t.Errorf("long names are not in block style:\n%s", text)
 	}
-	for _, l := range strings.Split(string(out), "\n") {
-		if strings.Contains(l, "spec: {") && len(l) > lineWidth {
-			t.Errorf("a one-line spec of %d columns: %s", len(l), l)
-		}
+	if strings.Contains(text, "names: [service") {
+		t.Errorf("long names on one line:\n%s", text)
+	}
+	var back struct {
+		Spec struct{ Resources []struct{ Names []string } }
+	}
+	if err := yaml.Unmarshal(out, &back); err != nil || len(back.Spec.Resources[0].Names) != 20 {
+		t.Errorf("names do not read back: %v, %v", back, err)
 	}
 }
 
@@ -119,10 +163,14 @@ func TestDeclarationYAMLBlockWhenLong(t *testing.T) {
 func TestDeclarationYAMLKeepsValues(t *testing.T) {
 	d := sampleDeclaration()
 	odd := " leading\ntrailing  \n\ttab\nno newline at the end"
-	d.Spec.Resources = []v1alpha1.DeclaredResource{
-		{Kind: "Package", Name: "perl", Spec: map[string]any{"version": "5.10"}, Order: []string{"version"}},
-		{Kind: "Package", Name: "off", Spec: map[string]any{"version": "no"}, Order: []string{"version"}},
-		{Kind: "File", Name: "/etc/odd", Spec: map[string]any{"content": odd}, Order: []string{"content"}},
+	d.Spec.Resources = []v1alpha1.DeclaredGroup{
+		{Kind: "Package", Items: []v1alpha1.DeclaredItem{
+			{Name: "perl", Spec: map[string]any{"version": "5.10"}, Order: []string{"version"}},
+			{Name: "off", Spec: map[string]any{"version": "no"}, Order: []string{"version"}},
+		}},
+		{Kind: "File", Items: []v1alpha1.DeclaredItem{
+			{Name: "/etc/odd", Spec: map[string]any{"content": odd}, Order: []string{"content"}},
+		}},
 	}
 	out, err := declarationYAML(d)
 	if err != nil {
@@ -131,7 +179,10 @@ func TestDeclarationYAMLKeepsValues(t *testing.T) {
 	var doc struct {
 		Spec struct {
 			Resources []struct {
-				Spec map[string]any
+				Items []struct {
+					Name string
+					Spec map[string]any
+				}
 			}
 		}
 	}
@@ -139,7 +190,7 @@ func TestDeclarationYAMLKeepsValues(t *testing.T) {
 		t.Fatalf("not YAML: %v\n%s", err, out)
 	}
 	rs := doc.Spec.Resources
-	if rs[0].Spec["version"] != "5.10" || rs[1].Spec["version"] != "no" || rs[2].Spec["content"] != odd {
+	if rs[0].Items[0].Spec["version"] != "5.10" || rs[0].Items[1].Spec["version"] != "no" || rs[1].Items[0].Spec["content"] != odd {
 		t.Errorf("values changed: %v\n%s", rs, out)
 	}
 }

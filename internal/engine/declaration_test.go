@@ -60,14 +60,24 @@ func declarationHarness(t *testing.T) *harness {
 	return h
 }
 
+// resources are the resources of a declaration with each group's defaults
+// written into them, as a reader applies them.
+func resources(d *v1alpha1.Declaration) []v1alpha1.DeclaredResource {
+	var out []v1alpha1.DeclaredResource
+	for _, g := range d.Spec.Resources {
+		out = append(out, g.Expand()...)
+	}
+	return out
+}
+
 func resourceOf(t *testing.T, d *v1alpha1.Declaration, kind, name string) v1alpha1.DeclaredResource {
 	t.Helper()
-	for _, r := range d.Spec.Resources {
+	for _, r := range resources(d) {
 		if r.Kind == kind && r.Name == name {
 			return r
 		}
 	}
-	t.Fatalf("no %s %s among %d resources", kind, name, len(d.Spec.Resources))
+	t.Fatalf("no %s %s among %d resources", kind, name, len(resources(d)))
 	return v1alpha1.DeclaredResource{}
 }
 
@@ -97,11 +107,11 @@ func TestDeclarationFieldsPerKind(t *testing.T) {
 			t.Errorf("%s %s (-want +got):\n%s", c.kind, c.name, diff)
 		}
 	}
-	if _, ok := d.Spec.Resources[0].Spec["manual"]; ok {
-		t.Errorf("a package asked for by hand, the default, is written: %v", d.Spec.Resources[0].Spec)
+	if _, ok := resourceOf(t, d, "Package", "nginx").Spec["manual"]; ok {
+		t.Errorf("a package asked for by hand, the default, is written: %v", resourceOf(t, d, "Package", "nginx").Spec)
 	}
 	// A package installed as a dependency is counted, not declared.
-	for _, r := range d.Spec.Resources {
+	for _, r := range resources(d) {
 		if r.Name == "dep" {
 			t.Errorf("a dependency is declared: %+v", r)
 		}
@@ -116,7 +126,7 @@ func TestDeclarationLeavesOutSensitiveValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cron v1alpha1.DeclaredResource
-	for _, r := range d.Spec.Resources {
+	for _, r := range resources(d) {
 		if r.Kind == "Cron" {
 			cron = r
 		}
@@ -132,7 +142,7 @@ func TestDeclarationLeavesOutSensitiveValues(t *testing.T) {
 	}
 	b, _ := json.Marshal(d)
 	all := string(b) + strings.Join(d.Head, "\n")
-	for _, r := range d.Spec.Resources {
+	for _, r := range resources(d) {
 		all += strings.Join(r.Comments, "\n")
 	}
 	for _, secret := range []string{"hunter2", "hmac-sha256", cronSecretCommand} {
@@ -257,7 +267,7 @@ func TestDeclarationLeavesOutContainerMounts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, r := range d.Spec.Resources {
+	for _, r := range resources(d) {
 		if r.Kind == "ContainerMount" {
 			t.Errorf("a container mount is declared: %+v", r)
 		}
@@ -282,7 +292,7 @@ func TestDeclarationSpecsAreValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, r := range d.Spec.Resources {
+	for _, r := range resources(d) {
 		k, ok := h.eng.kinds.Get(r.Kind)
 		if !ok {
 			t.Fatalf("unknown kind %s", r.Kind)

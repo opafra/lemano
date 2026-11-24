@@ -75,7 +75,7 @@ func TestStatePullJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &back); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, out)
 	}
-	if back.Kind != v1alpha1.KindSpec || back.Metadata.Name != "web-07" || len(back.Spec.Resources) != 6 {
+	if back.Kind != v1alpha1.KindSpec || back.Metadata.Name != "web-07" || len(back.Spec.Resources) != 5 {
 		t.Errorf("document = %+v", back)
 	}
 	if strings.Contains(out, "alice (sudo)") || strings.Contains(out, "Declaration of") {

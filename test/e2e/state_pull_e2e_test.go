@@ -7,6 +7,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,6 +18,18 @@ import (
 	"github.com/opafra/lemano/internal/kinds"
 )
 
+type declaredItemOutput struct {
+	Name string         `json:"name"`
+	Spec map[string]any `json:"spec"`
+}
+
+type declaredGroupOutput struct {
+	Kind     string               `json:"kind"`
+	Defaults map[string]any       `json:"defaults"`
+	Names    []string             `json:"names"`
+	Items    []declaredItemOutput `json:"items"`
+}
+
 type declarationOutput struct {
 	APIVersion string `json:"apiVersion"`
 	Kind       string `json:"kind"`
@@ -24,21 +37,45 @@ type declarationOutput struct {
 		Name string `json:"name"`
 	} `json:"metadata"`
 	Spec struct {
-		Resources []struct {
-			Kind string         `json:"kind"`
-			Name string         `json:"name"`
-			Spec map[string]any `json:"spec"`
-		} `json:"resources"`
+		Resources []declaredGroupOutput `json:"resources"`
 	} `json:"spec"`
+}
+
+// declaredResource is one resource of a group with the group's defaults
+// written into it.
+type declaredResource struct {
+	Kind, Name string
+	Spec       map[string]any
+}
+
+// expand writes each group's defaults into its names and items, as a
+// reader of the document applies them.
+func (d declarationOutput) expand() []declaredResource {
+	var out []declaredResource
+	for _, g := range d.Spec.Resources {
+		for _, n := range g.Names {
+			out = append(out, declaredResource{g.Kind, n, maps.Clone(g.Defaults)})
+		}
+		for _, it := range g.Items {
+			spec := maps.Clone(g.Defaults)
+			if spec == nil {
+				spec = map[string]any{}
+			}
+			maps.Copy(spec, it.Spec)
+			out = append(out, declaredResource{g.Kind, it.Name, spec})
+		}
+	}
+	return out
 }
 
 // TestStatePullDeclaration pulls the declaration of every lab host after
 // its first discovery, as one document and into a folder, and checks that
-// it is YAML that reads back as the JSON form, that each resource's spec
-// is valid against its kind's schema, that the files of the folder are
-// private and named by their resources, and that no keyed hash and no
-// content of a file that may hold a secret is written. It changes nothing
-// on the hosts.
+// it is YAML that reads back as the JSON form, that it holds one group
+// for each kind, that each resource's spec, once its group's defaults are
+// written into it, is valid against its kind's schema, that the files of
+// the folder are private and named by their resources, and that no keyed
+// hash and no content of a file that may hold a secret is written. It
+// changes nothing on the hosts.
 func TestStatePullDeclaration(t *testing.T) {
 	t.Parallel()
 	set, err := kinds.Builtin()
@@ -60,17 +97,23 @@ func TestStatePullDeclaration(t *testing.T) {
 		if asJSON.Kind != "Spec" || asJSON.Metadata.Name != h.name || len(asJSON.Spec.Resources) == 0 {
 			t.Fatalf("JSON declaration = %+v", asJSON)
 		}
-		if len(fromYAML.Spec.Resources) != len(asJSON.Spec.Resources) {
-			t.Errorf("YAML has %d resources, JSON %d", len(fromYAML.Spec.Resources), len(asJSON.Spec.Resources))
+		if len(fromYAML.Spec.Resources) != len(asJSON.Spec.Resources) || len(fromYAML.expand()) != len(asJSON.expand()) {
+			t.Errorf("YAML has %d groups and %d resources, JSON %d and %d",
+				len(fromYAML.Spec.Resources), len(fromYAML.expand()), len(asJSON.Spec.Resources), len(asJSON.expand()))
 		}
 		kindsSeen := map[string]bool{}
-		for _, r := range asJSON.Spec.Resources {
+		for _, g := range asJSON.Spec.Resources {
+			if kindsSeen[g.Kind] {
+				t.Errorf("two groups of the kind %s", g.Kind)
+			}
+			kindsSeen[g.Kind] = true
+		}
+		for _, r := range asJSON.expand() {
 			k, ok := set.Get(r.Kind)
 			if !ok {
 				t.Errorf("unknown kind %s", r.Kind)
 				continue
 			}
-			kindsSeen[r.Kind] = true
 			if err := k.ValidateSpec(r.Spec); err != nil {
 				t.Errorf("%s %s: %v", r.Kind, r.Name, err)
 			}
@@ -93,7 +136,7 @@ func TestStatePullDeclaration(t *testing.T) {
 		if err := yaml.Unmarshal(written, &inDir); err != nil {
 			t.Fatalf("the document of the folder is not YAML: %v", err)
 		}
-		for _, r := range inDir.Spec.Resources {
+		for _, r := range inDir.expand() {
 			if _, inline := r.Spec["content"]; inline {
 				t.Errorf("%s %s: content inside the document of a folder", r.Kind, r.Name)
 			}
@@ -123,7 +166,7 @@ func TestStatePullDeclaration(t *testing.T) {
 				t.Errorf("the declaration holds %q", bad)
 			}
 		}
-		for _, r := range append(asJSON.Spec.Resources, inDir.Spec.Resources...) {
+		for _, r := range append(asJSON.expand(), inDir.expand()...) {
 			if r.Name != "/etc/shadow" && r.Name != "/etc/gshadow" {
 				continue
 			}
