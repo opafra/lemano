@@ -60,6 +60,19 @@ func (e *Engine) Objects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1a
 		return nil, err
 	}
 	out := &v1alpha1.ObjectList{Target: req.Name, Generation: g.Seq, Items: []v1alpha1.ObjectItem{}}
+	// With Readable, an object is listed or counted by the rules of a
+	// state; narrowing to the flagged objects leaves nothing to count,
+	// for they are always listed.
+	summarise := req.Readable && !req.Flagged
+	var (
+		ls     *lister
+		counts = map[string]*summaryCount{}
+	)
+	if req.Readable {
+		if ls, err = e.newLister(ctx, req.Name, g); err != nil {
+			return nil, err
+		}
+	}
 	for _, key := range slices.Sorted(maps.Keys(g.Objects)) {
 		kind, id, _ := strings.Cut(key, "/")
 		if req.Kind != "" && kind != req.Kind {
@@ -71,22 +84,50 @@ func (e *Engine) Objects(ctx context.Context, req v1alpha1.ObjectsRequest) (*v1a
 			continue
 		}
 		item := v1alpha1.ObjectItem{Kind: kind, ID: id, Conditions: []v1alpha1.ObjectCondition{}}
-		if judge || req.IncludeStatus {
-			status, err := e.objectStatus(ctx, key, g.Objects[key])
+		var status map[string]any
+		if judge || req.IncludeStatus || req.Readable {
+			status, err = e.objectStatus(ctx, key, g.Objects[key])
 			if err != nil {
 				return nil, err
 			}
 			if judge {
 				apply(&item, k.Evaluate(ctx, env, status))
 			}
-			if req.IncludeStatus {
-				item.Status = status
+		}
+		if req.Readable {
+			listed, err := ls.listed(ctx, item, status)
+			if err != nil {
+				return nil, err
 			}
+			if summarise {
+				c := counts[kind]
+				if c == nil {
+					c = &summaryCount{}
+					counts[kind] = c
+				}
+				if listed {
+					c.listed++
+				} else {
+					c.counted++
+				}
+			}
+			if !listed {
+				continue
+			}
+			if req.IncludeStatus {
+				status = readable(k, kind, status)
+			}
+		}
+		if req.IncludeStatus {
+			item.Status = status
 		}
 		if req.Flagged && len(item.Conditions) == 0 && len(item.Notes) == 0 && len(item.Problems) == 0 {
 			continue
 		}
 		out.Items = append(out.Items, item)
+	}
+	if summarise {
+		out.Summary = buildSummary(counts, ls.missing(req.Kind), "")
 	}
 	return out, nil
 }

@@ -71,11 +71,11 @@ func (e *Engine) Object(ctx context.Context, req v1alpha1.ObjectRequest) (*v1alp
 	return detail, nil
 }
 
-// State returns the whole recorded state of one generation of a target:
-// its facts and every object with its stored status, under the rules of
-// Objects.
+// State returns the recorded state of one generation of a target: its
+// facts and every object with its stored status, or with req.Readable
+// the objects that define the server, under the rules of Objects.
 func (e *Engine) State(ctx context.Context, req v1alpha1.StateRequest) (*v1alpha1.StateList, error) {
-	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, IncludeStatus: true})
+	list, err := e.Objects(ctx, v1alpha1.ObjectsRequest{Name: req.Name, Generation: req.Generation, IncludeStatus: true, Readable: req.Readable})
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,10 @@ func (e *Engine) State(ctx context.Context, req v1alpha1.StateRequest) (*v1alpha
 	}
 	out := &v1alpha1.StateList{
 		TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindStateList},
-		Target:   req.Name, Generation: list.Generation, Items: list.Items,
+		Target:   req.Name, Generation: list.Generation, Items: list.Items, Summary: list.Summary,
+	}
+	if out.Summary != nil {
+		out.Summary.All = "lemano state pull " + req.Name + " --all"
 	}
 	if g.Observation != nil && len(g.Observation.Facts) > 0 {
 		facts, err := generationFacts(g)
@@ -93,6 +96,13 @@ func (e *Engine) State(ctx context.Context, req v1alpha1.StateRequest) (*v1alpha
 			return nil, err
 		}
 		out.Facts = apiFacts(facts)
+		if req.Readable && out.Facts != nil && out.Facts.SSH != nil {
+			// The full effective sshd settings are the longest part of
+			// the facts; what defines the server is in the files.
+			ssh := *out.Facts.SSH
+			ssh.Effective = nil
+			out.Facts.SSH = &ssh
+		}
 	}
 	return out, nil
 }
