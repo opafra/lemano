@@ -84,6 +84,7 @@ type Kind struct {
 
 	schema *jsonschema.Schema
 	status fieldType
+	spec   []SpecField
 }
 
 // Adapter is what a kind needs on one family.
@@ -263,6 +264,10 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 	if err != nil {
 		return nil, err
 	}
+	spec, err := readSpecFields(schemaText)
+	if err != nil {
+		return nil, fmt.Errorf("schema.json: %w", err)
+	}
 	for _, v := range d.Fields.Volatile {
 		if _, ok := status.props[v]; !ok {
 			return nil, fmt.Errorf("volatile field %s is not a status field of schema.json", v)
@@ -295,7 +300,7 @@ func loadKind(fsys fs.FS, dir string, declSchema *jsonschema.Schema) (*Kind, err
 		Name: d.Kind, Version: d.Version, Family: d.Family, Description: d.Description,
 		Identity: d.Identity, Volatile: d.Fields.Volatile, Sensitive: d.Fields.Sensitive, KeyedIdentity: d.Keyed, EffectiveRead: d.Effective,
 		ReadFrom: d.ReadFrom, Safety: d.Safety, Conditions: conditions, Notes: notes, ReadScript: string(script), Dir: dir,
-		Adapters: map[string]Adapter{}, schema: sch, status: status,
+		Adapters: map[string]Adapter{}, schema: sch, status: status, spec: spec,
 	}
 	for name, a := range d.Adapters {
 		ad := Adapter{Settings: map[string]any{}}

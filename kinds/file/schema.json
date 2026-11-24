@@ -16,9 +16,24 @@
           "enum": ["present", "absent"],
           "default": "present"
         },
+        "type": {
+          "description": "file, dir or symlink: what is at the path.",
+          "enum": ["file", "dir", "symlink"],
+          "default": "file"
+        },
         "content": {
           "description": "The file's whole content.",
           "type": "string"
+        },
+        "source": {
+          "description": "A file beside the declaration that holds the content, as a path relative to it, instead of content.",
+          "type": "string",
+          "minLength": 1
+        },
+        "target": {
+          "description": "Where a symbolic link points, as written in the link.",
+          "type": "string",
+          "minLength": 1
         },
         "owner": { "description": "The owning user.", "type": "string", "minLength": 1 },
         "group": { "description": "The owning group.", "type": "string", "minLength": 1 },

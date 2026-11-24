@@ -6,6 +6,33 @@
   "type": "object",
   "additionalProperties": false,
   "properties": {
+    "spec": {
+      "description": "The declared state of the checkout.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ensure": {
+          "description": "present keeps the checkout; absent removes it.",
+          "enum": ["present", "absent"],
+          "default": "present"
+        },
+        "vcs": {
+          "description": "The version-control system.",
+          "enum": ["git", "hg", "svn"],
+          "default": "git"
+        },
+        "remote": {
+          "description": "The URL of the remote the checkout comes from, without any user or password.",
+          "type": "string",
+          "minLength": 1
+        },
+        "branch": {
+          "description": "The branch to keep checked out.",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "status": {
       "description": "The checkout as read on the host, from its metadata files.",
       "type": "object",
