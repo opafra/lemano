@@ -95,6 +95,9 @@ type Connector struct {
 	// ProxyCommand is spec.connector.proxyCommand as written; empty when
 	// the file does not say. It runs on the operator's machine.
 	ProxyCommand string
+	// HostKey is spec.connector.hostKey as written, one entry per key
+	// (see [connector.ParseHostKeys]); empty when the file does not say.
+	HostKey []string
 	// Defaulted names the settings the file leaves out ([SettingPort],
 	// [SettingUser], [SettingCredential]): Port, User and Credential then
 	// hold Lemano's default, which the user's ssh configuration may
@@ -234,6 +237,7 @@ func (t Target) ToConnector() connector.Target {
 
 		ProxyJump:    t.Connector.ProxyJump,
 		ProxyCommand: t.Connector.ProxyCommand,
+		HostKeys:     slices.Clone(t.Connector.HostKey),
 	}
 	if t.Connector.IsDefaulted(SettingPort) {
 		c.Port = 0

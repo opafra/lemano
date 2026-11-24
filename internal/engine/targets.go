@@ -45,6 +45,7 @@ func apiTarget(t targets.Target) v1alpha1.Target {
 	out.Spec.Connector.Password = refKind(c.Password)
 	out.Spec.Connector.SudoPassword = refKind(c.SudoPassword)
 	out.Spec.Connector.ProxyJump = c.ProxyJump
+	out.Spec.Connector.HostKey = slices.Clone(c.HostKey)
 	if cmd := strings.TrimSpace(c.ProxyCommand); cmd != "" && cmd != connector.NoProxy {
 		out.Spec.Connector.ProxyCommand = true
 		out.Spec.Connector.ProxyCommandLine = c.ProxyCommand
@@ -84,7 +85,8 @@ func acceptAPI(in []targets.AcceptNotRead) []v1alpha1.AcceptNotRead {
 func connectorTarget(t v1alpha1.Target) (connector.Target, error) {
 	c := t.Spec.Connector
 	out := connector.Target{Name: t.Metadata.Name, Host: c.Host, Port: c.Port, User: c.User, Credential: c.Credential,
-		SSHConfig: c.SSHConfig == nil || *c.SSHConfig, ProxyJump: c.ProxyJump, ProxyCommand: c.ProxyCommandLine}
+		SSHConfig: c.SSHConfig == nil || *c.SSHConfig, ProxyJump: c.ProxyJump, ProxyCommand: c.ProxyCommandLine,
+		HostKeys: slices.Clone(c.HostKey)}
 	if c.ProxyCommand && c.ProxyCommandLine == "" {
 		// A stored copy: the command was never stored.
 		return connector.Target{}, fmt.Errorf("%w: target %s is reached through the proxy command of its target file, which Lemano does not store: give the file with -f", ErrInvalid, t.Metadata.Name)

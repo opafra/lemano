@@ -8,6 +8,8 @@ package e2e
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"os"
 	"strings"
 	"testing"
@@ -124,5 +126,69 @@ func TestChangedHostKeyRefused(t *testing.T) {
 	again := e.discover(0, h.name)
 	if again.Result != "unchanged" || again.HostKey == nil || again.HostKey.Fingerprint != hostFP {
 		t.Errorf("discover after the rekey: result = %q, host key = %+v; want unchanged with %s", again.Result, again.HostKey, hostFP)
+	}
+}
+
+// TestExpectedHostKey checks spec.connector.hostKey: a host that presents
+// another key than the one named is refused before anything is read or
+// pinned (exit 4, both fingerprints), the right key connects on the first
+// run without --accept-new-host-key and is pinned, and a pinned key that
+// the setting does not name is refused.
+func TestExpectedHostKey(t *testing.T) {
+	t.Parallel()
+	h := pickHost(t, false, "debian-12")
+	lease(t, h.name)
+
+	// The host's own key, learned in a home of its own.
+	probe := newEnv(t)
+	probe.initStore()
+	probe.addHost(h)
+	hostFP := probe.discover(0, h.name, "--accept-new-host-key").HostKey.Fingerprint
+
+	sum := sha256.Sum256([]byte("not the host's key"))
+	wrongFP := "SHA256:" + base64.RawStdEncoding.EncodeToString(sum[:])
+
+	e := newEnv(t)
+	e.initStore()
+	spec := specOf(h)
+	spec.hostKeys = []string{wrongFP}
+	e.writeTarget(spec)
+
+	res := e.discover(4, h.name)
+	if res.Error == nil || res.Error.Reason != "HostKeyUnexpected" || res.Error.HostKey == nil || res.Error.HostKey.Fingerprint != hostFP {
+		t.Fatalf("error = %+v, want reason HostKeyUnexpected with the key the host presented", res.Error)
+	}
+	if res.Generation != nil {
+		t.Errorf("a refused host key still wrote generation %d", *res.Generation)
+	}
+	if _, err := os.Stat(e.knownHostsPath()); err == nil {
+		t.Errorf("a refused host key was pinned anyway:\n%s", readFile(t, e.knownHostsPath()))
+	}
+	// accept-new does not override the setting, and the message shows both.
+	human := e.expect(4, "discover", h.name, "-f", e.targetsDir, "--accept-new-host-key")
+	for _, want := range []string{hostFP, wrongFP} {
+		if !strings.Contains(human.Stderr, want) {
+			t.Errorf("stderr should contain %q:\n%s", want, human.Stderr)
+		}
+	}
+	if _, err := os.Stat(e.knownHostsPath()); err == nil {
+		t.Error("--accept-new-host-key pinned a key the setting does not name")
+	}
+
+	// The right key, alongside another, connects and is pinned, with no flag.
+	spec.hostKeys = []string{wrongFP, hostFP}
+	e.writeTarget(spec)
+	ok := e.discover(0, h.name)
+	if ok.HostKey == nil || ok.HostKey.Fingerprint != hostFP || !ok.HostKey.NewlyPinned {
+		t.Errorf("accepted key = %+v, want %s newly pinned", ok.HostKey, hostFP)
+	}
+
+	// A pinned key the setting does not name is refused, though the host
+	// presents it.
+	spec.hostKeys = []string{wrongFP}
+	e.writeTarget(spec)
+	res = e.discover(4, h.name)
+	if res.Error == nil || res.Error.Reason != "HostKeyUnexpected" || len(res.Error.PinnedKeys) != 1 || res.Error.PinnedKeys[0].Fingerprint != hostFP {
+		t.Fatalf("error = %+v, want HostKeyUnexpected naming the pinned key", res.Error)
 	}
 }

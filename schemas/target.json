@@ -223,6 +223,18 @@
               "minLength": 1,
               "maxLength": 4096
             },
+            "hostKey": {
+              "description": "The host key or keys the target must present, each an OpenSSH public key line (ssh-ed25519 AAAA...) or a SHA256: fingerprint; a host has one key per key type, so several may be given. When set, the first connection accepts only a key listed here, before anything is read, and pins it; a key that does not match is refused with both fingerprints, and so is a pinned key that is not listed. It stands for accepting the key, so no --accept-new-host-key is needed. Jump hosts are not covered, and a certificate authority is not accepted.",
+              "oneOf": [
+                { "type": "string", "minLength": 1, "maxLength": 8192 },
+                {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 8192 }
+                }
+              ]
+            },
             "timeouts": {
               "description": "Limits on the work on this target. Each takes a duration; one left out takes its default.",
               "type": "object",

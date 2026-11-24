@@ -332,6 +332,10 @@ func (c *converter) build(file, dir string, inst any, line int) (*Target, []issu
 
 	t.Connector.ProxyJump = stringField(conn, "proxyJump")
 	t.Connector.ProxyCommand = stringField(conn, "proxyCommand")
+	t.Connector.HostKey = stringOrList(conn, "hostKey")
+	if _, err := connector.ParseHostKeys(t.Connector.HostKey); err != nil {
+		issues = append(issues, issue{pos: c.keyOrValue(base + "/hostKey"), msg: err.Error()})
+	}
 	if t.Connector.ProxyJump != "" {
 		if _, err := ParseProxyJump(t.Connector.ProxyJump); err != nil {
 			issues = append(issues, issue{pos: c.keyOrValue(base + "/proxyJump"), msg: err.Error()})
@@ -480,6 +484,14 @@ func stringList(m map[string]any, name string) []string {
 		}
 	}
 	return out
+}
+
+// stringOrList reads a setting that is one string or a list of them.
+func stringOrList(m map[string]any, name string) []string {
+	if s, ok := m[name].(string); ok {
+		return []string{s}
+	}
+	return stringList(m, name)
 }
 
 func stringField(m map[string]any, name string) string {

@@ -587,6 +587,8 @@ func passFailure(target string, e *v1alpha1.Error) (reason, fix string) {
 			reason += " (key " + e.HostKey.Fingerprint + ")"
 		}
 		return "host key not pinned: " + reason, exitcode.Hint(e)
+	case e.Reason == v1alpha1.ReasonHostKeyUnexpected:
+		return "host key not as expected: " + reason, exitcode.Hint(e)
 	case e.Reason == v1alpha1.ReasonLockHeld:
 		return "busy: another command still holds the target's lock", "run the playbook again, or see lemano unlock " + target
 	case strings.Contains(strings.ToLower(e.Message), "host key") && strings.Contains(strings.ToLower(e.Message), "changed"),
@@ -784,6 +786,9 @@ func storedTargetDoc(t v1alpha1.Target) (map[string]any, error) {
 	}
 	if c.ProxyJump != "" {
 		conn["proxyJump"] = c.ProxyJump
+	}
+	if len(c.HostKey) > 0 {
+		conn["hostKey"] = c.HostKey
 	}
 	var uf map[string]any
 	if t.Spec.Discovery != nil {

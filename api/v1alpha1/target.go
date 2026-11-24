@@ -142,6 +142,10 @@ type ConnectorSpec struct {
 	// ProxyCommandLine is the target file's proxy command, carried in
 	// memory from a loaded file to the connector and never encoded.
 	ProxyCommandLine string `json:"-"`
+	// HostKey lists the host keys the target file says the target must
+	// present, as written there: public key lines or SHA256 fingerprints.
+	// Empty when the file names none.
+	HostKey []string `json:"hostKey,omitempty"`
 }
 
 // The states of [Connection.SSHConfig].

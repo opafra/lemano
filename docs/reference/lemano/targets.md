@@ -52,6 +52,7 @@ spec:
 | `sshConfig` | `true` | Read the settings this file leaves out from your ssh configuration, through `ssh -G`. `false` uses this file's settings only. |
 | `proxyJump` | | Jump hosts in OpenSSH's syntax: `[user@]host[:port]`, separated by commas, reached in order. Each one's key is pinned. See [proxyJump](#proxyjump). |
 | `proxyCommand` | | A command run on your machine, through your shell, whose standard input and output carry the connection; `%h`, `%n`, `%p`, `%r` and `%%` are replaced. It cannot be combined with a `proxyJump` other than `none`. See [proxyCommand](#proxycommand). |
+| `hostKey` | | The host key or keys the target must present: an OpenSSH public key line or a `SHA256:` fingerprint, or a list of them (a host has one key per key type). See [hostKey](#hostkey). |
 | `timeouts.connect` | `10s` | To connect and authenticate, for the target and for each jump host. |
 | `timeouts.command` | `1m` | For one command. |
 | `timeouts.pass` | `10m` | For a whole pass, jump hosts included. |
@@ -66,6 +67,35 @@ that a jump host from your ssh configuration would otherwise be applied to.
 An error names the hop that is wrong. Each hop's host key is pinned like the
 target's own, and a changed key is refused; `lemano target rekey NAME --jump
 HOST:PORT` re-pins one.
+
+### hostKey
+
+`hostKey` says in advance which key the target must present, so the first
+connection does not rely on trusting whatever answers. Each entry is an
+OpenSSH public key line (`ssh-ed25519 AAAA...`, a trailing comment is
+allowed) or a SHA-256 fingerprint as `ssh-keygen -lf` prints it
+(`SHA256:...`); give a list when the host has several key types.
+
+```yaml
+spec:
+  connector:
+    host: web-07.example.com
+    hostKey:
+      - SHA256:mKqU+0K8OhKmA8bBQi9Rz0Q5l7/g160hIP+rJYSTNj4
+      - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8g
+```
+
+- On the first connection only a key named here is accepted, before
+  anything is read, and it is pinned: the setting stands for accepting the
+  key, so `--accept-new-host-key` is not needed. Any other key is refused
+  (exit code 4, reason `HostKeyUnexpected`) with its fingerprint and the
+  ones expected, and nothing is read or pinned, whatever flags are given.
+- When a key is already pinned for the host and the setting does not name
+  it, the connection is refused and says so, even though the host presents
+  the pinned key: the setting and the pin disagree. Fix the setting, or
+  replace the pin with `lemano target rekey`.
+- The setting covers the target, not its jump hosts. A host certificate or
+  a certificate authority is not accepted as a value.
 
 ### proxyCommand
 

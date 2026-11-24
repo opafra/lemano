@@ -31,6 +31,11 @@ const (
 	// ReasonHostKeyChanged: the target presented a host key other than
 	// the pinned one.
 	ReasonHostKeyChanged Reason = "HostKeyChanged"
+	// ReasonHostKeyUnexpected: the target's host key, or the key pinned
+	// for it, is not one its hostKey setting names. HostKey is the key it
+	// presented, when it got that far, and PinnedKeys the pinned keys the
+	// setting does not name.
+	ReasonHostKeyUnexpected Reason = "HostKeyUnexpected"
 	// ReasonFingerprintMismatch: rekey found no host key with the given
 	// fingerprint.
 	ReasonFingerprintMismatch Reason = "FingerprintMismatch"

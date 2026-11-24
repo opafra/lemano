@@ -55,6 +55,7 @@ func APIError(err error) *v1alpha1.Error {
 		held      *LockHeldError
 		unknown   *connector.UnknownHostKeyError
 		changed   *connector.ChangedHostKeyError
+		unexpect  *connector.UnexpectedHostKeyError
 		loadErrs  targets.Errors
 		identity  *identityChangedError
 		schemaErr *store.SchemaError
@@ -76,6 +77,14 @@ func APIError(err error) *v1alpha1.Error {
 		e.Reason = v1alpha1.ReasonHostKeyChanged
 		e.HostKey = apiHostKey(changed.Presented)
 		for _, k := range changed.Pinned {
+			e.PinnedKeys = append(e.PinnedKeys, *apiHostKey(k))
+		}
+	case errors.As(err, &unexpect):
+		e.Reason = v1alpha1.ReasonHostKeyUnexpected
+		if unexpect.Presented.Fingerprint != "" {
+			e.HostKey = apiHostKey(unexpect.Presented)
+		}
+		for _, k := range unexpect.Pinned {
 			e.PinnedKeys = append(e.PinnedKeys, *apiHostKey(k))
 		}
 	case errors.Is(err, ssh.ErrFingerprintMismatch):

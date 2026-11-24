@@ -12,7 +12,7 @@ see [scripting](../../guides/servers/scripting.md).
 | 1 | Any failure without a code of its own; also a `revert` that was cancelled, or a trial that was not kept. |
 | 2 | Usage: an unknown command or flag, a missing argument, an invalid selector. See [`lemano ansible`](#lemano-ansible) for its extra cases. |
 | 3 | Connection: a target could not be reached (network, authentication, credential, connect timeout); also the fresh login after a `revert` trial's write. |
-| 4 | Host identity: an unknown or changed host key, a fingerprint mismatch, or a changed machine identity. |
+| 4 | Host identity: an unknown, changed or unexpected host key (one the target's `hostKey` setting does not name), a fingerprint mismatch, or a changed machine identity. |
 | 5 | Lock held: another command holds a target's lock. |
 | 6 | Integrity: the recorded history does not verify, or is corrupt; also sealed data in the store (a file's content, a secret) that does not open whole. |
 | 7 | Partial: a pass completed but could not read everything. On a target declared with `privilege: user`, what it cannot read for lack of privilege is skipped (needs root) and does not count; neither does a gap the target file accepts with `acceptNotRead`, a file that vanished between listing and reading, or a kernel parameter of the host (see [What a pass does not read](targets.md#what-a-pass-does-not-read)). Also `revert`, when at least one change was not applied (a file changed since the preview, a failed check). |

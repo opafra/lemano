@@ -263,6 +263,8 @@ type targetSpec struct {
 	// interval is spec.discovery.interval, for example "30m"; empty leaves
 	// it out.
 	interval string
+	// hostKeys is spec.connector.hostKey; empty leaves it out.
+	hostKeys []string
 }
 
 // specOf describes how to reach a lab host, under its own name, as its
@@ -294,6 +296,12 @@ func (e *env) writeTarget(s targetSpec) {
 	}
 	if s.connect != "" {
 		fmt.Fprintf(&b, "    timeouts:\n      connect: %s\n", strconv.Quote(s.connect))
+	}
+	if len(s.hostKeys) > 0 {
+		b.WriteString("    hostKey:\n")
+		for _, k := range s.hostKeys {
+			fmt.Fprintf(&b, "      - %s\n", strconv.Quote(k))
+		}
 	}
 	if s.interval != "" {
 		fmt.Fprintf(&b, "  discovery:\n    interval: %s\n", s.interval)

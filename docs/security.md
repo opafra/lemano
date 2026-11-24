@@ -26,6 +26,11 @@ What you may be looking for:
   changed key is always refused, and is replaced only by
   `lemano target rekey`, given the exact new fingerprint (with `--jump` for
   a jump host).
+- A target can name the key to expect, `hostKey` in its file, as a public
+  key line or a fingerprint. The first connection then accepts only a key
+  it names, before anything is read, and pins it; any other key is refused
+  with both fingerprints, and so is a pinned key the setting does not name.
+  Jump hosts and certificate authorities are not covered.
 - Your ssh configuration cannot weaken this. Lemano only asks the ssh client
   to print its settings, and never reads `StrictHostKeyChecking`,
   `UserKnownHostsFile`, `GlobalKnownHostsFile`, `HostKeyAlias`,

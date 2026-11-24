@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	gossh "golang.org/x/crypto/ssh"
@@ -150,6 +151,25 @@ func (c *Connector) pinnedKeys(address string) ([]connector.HostKey, error) {
 	return pinned, nil
 }
 
+// refuseUnexpectedPins refuses an endpoint whose settings name host keys
+// when a key pinned for it is not one of them: the settings and the pin
+// disagree, and neither is to be trusted over the other silently.
+func refuseUnexpectedPins(ep endpoint, address string, pinned []connector.HostKey, knownHosts string) error {
+	if len(ep.expected) == 0 {
+		return nil
+	}
+	var odd []connector.HostKey
+	for _, k := range pinned {
+		if !slices.Contains(ep.expected, k.Fingerprint) {
+			odd = append(odd, k)
+		}
+	}
+	if len(odd) == 0 {
+		return nil
+	}
+	return &connector.UnexpectedHostKeyError{Address: address, Expected: ep.expected, Pinned: odd, KnownHosts: knownHosts}
+}
+
 func describeKey(key gossh.PublicKey) connector.HostKey {
 	return connector.HostKey{Type: key.Type(), Fingerprint: gossh.FingerprintSHA256(key)}
 }
@@ -157,8 +177,11 @@ func describeKey(key gossh.PublicKey) connector.HostKey {
 // hostKeyCheck verifies the key presented during one handshake and keeps
 // the outcome, which x/crypto would otherwise only return as text.
 type hostKeyCheck struct {
-	c         *Connector
-	address   string
+	c       *Connector
+	address string
+	// expected are the fingerprints the target's settings name; empty for
+	// a jump host and for a target that names none.
+	expected  []string
 	presented connector.HostKey
 	pinned    bool // the key was newly pinned
 	err       error
@@ -166,14 +189,19 @@ type hostKeyCheck struct {
 
 func (h *hostKeyCheck) callback(_ string, remote net.Addr, key gossh.PublicKey) error {
 	h.presented = describeKey(key)
-	h.pinned, h.err = h.c.checkHostKey(h.address, remote, key)
+	if len(h.expected) > 0 && !slices.Contains(h.expected, h.presented.Fingerprint) {
+		h.err = &connector.UnexpectedHostKeyError{Address: h.address, Expected: h.expected,
+			Presented: h.presented, KnownHosts: h.c.knownHosts}
+		return h.err
+	}
+	h.pinned, h.err = h.c.checkHostKey(h.address, remote, key, len(h.expected) > 0)
 	return h.err
 }
 
 // checkHostKey accepts a pinned key, pins an unknown key when accept-new
-// is set, and refuses everything else. It reports whether it pinned the
-// key.
-func (c *Connector) checkHostKey(address string, remote net.Addr, key gossh.PublicKey) (bool, error) {
+// is set or the key is one the target's settings name (named), and
+// refuses everything else. It reports whether it pinned the key.
+func (c *Connector) checkHostKey(address string, remote net.Addr, key gossh.PublicKey, named bool) (bool, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	cb, raw, err := c.loadKnownHosts()
@@ -197,7 +225,7 @@ func (c *Connector) checkHostKey(address string, remote net.Addr, key gossh.Publ
 		}
 		return false, &connector.ChangedHostKeyError{Address: address, Pinned: pinned, Presented: presented, KnownHosts: c.knownHosts}
 	case errors.As(err, &keyErr):
-		if !c.acceptNew {
+		if !c.acceptNew && !named {
 			return false, &connector.UnknownHostKeyError{Address: address, Presented: presented, KnownHosts: c.knownHosts}
 		}
 		if err := c.appendKnownHost(raw, address, key); err != nil {

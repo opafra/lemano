@@ -58,7 +58,7 @@ func ForReason(r v1alpha1.Reason) int {
 		return Usage
 	case v1alpha1.ReasonUnreachable:
 		return Connection
-	case v1alpha1.ReasonHostKeyUnknown, v1alpha1.ReasonHostKeyChanged,
+	case v1alpha1.ReasonHostKeyUnknown, v1alpha1.ReasonHostKeyChanged, v1alpha1.ReasonHostKeyUnexpected,
 		v1alpha1.ReasonFingerprintMismatch, v1alpha1.ReasonIdentityChanged:
 		return Identity
 	case v1alpha1.ReasonLockHeld:
@@ -96,6 +96,8 @@ func Hint(e *v1alpha1.Error) string {
 			return fmt.Sprintf("if the change is expected, pin the new key: lemano target rekey %s --fingerprint %s", e.Target, e.HostKey.Fingerprint)
 		}
 		return "if the change is expected, pin the new key with: lemano target rekey <name> --fingerprint SHA256:..."
+	case v1alpha1.ReasonHostKeyUnexpected:
+		return "check the host's key with its administrator, then correct spec.connector.hostKey in the target file; if a key pinned earlier is wrong, replace it with: lemano target rekey <name> --fingerprint SHA256:..."
 	case v1alpha1.ReasonLockHeld:
 		if e.Target != "" {
 			return fmt.Sprintf("if that command is no longer running, release the lock: lemano unlock %s --force", e.Target)

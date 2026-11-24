@@ -19,6 +19,9 @@ var (
 	// ErrHostKeyChanged means the target presented a key other than the
 	// pinned one.
 	ErrHostKeyChanged = errors.New("host key changed")
+	// ErrHostKeyUnexpected means a host key is not one the target's
+	// settings say to expect.
+	ErrHostKeyUnexpected = errors.New("host key not expected")
 	// ErrAuth means the target refused every credential offered.
 	ErrAuth = errors.New("authentication failed")
 	// ErrCredential means the credential reference could not be turned
@@ -94,6 +97,42 @@ func (e *ChangedHostKeyError) Error() string {
 
 // Is reports whether target is [ErrHostKeyChanged].
 func (e *ChangedHostKeyError) Is(target error) bool { return target == ErrHostKeyChanged }
+
+// UnexpectedHostKeyError reports a host key that the target's hostKey
+// setting does not name: the key the target presented, or the key pinned
+// for it. It is always refused, before anything is read or pinned. It
+// matches [ErrHostKeyUnexpected].
+type UnexpectedHostKeyError struct {
+	// Address is the target's host:port.
+	Address string
+	// Expected are the fingerprints the setting names.
+	Expected []string
+	// Presented is the key the target presented; the zero value when the
+	// refusal came before the connection, from a pinned key.
+	Presented HostKey
+	// Pinned are the keys pinned for the address that the setting does
+	// not name; empty when the presented key is the one refused.
+	Pinned []HostKey
+	// KnownHosts is the known hosts file that holds the pinned keys.
+	KnownHosts string
+}
+
+func (e *UnexpectedHostKeyError) Error() string {
+	expected := strings.Join(e.Expected, ", ")
+	if len(e.Pinned) > 0 {
+		pinned := make([]string, len(e.Pinned))
+		for i, k := range e.Pinned {
+			pinned[i] = k.String()
+		}
+		return fmt.Sprintf("host key pinned for %s in %s (%s) is not one the target's hostKey setting names (%s); refusing to connect",
+			e.Address, e.KnownHosts, strings.Join(pinned, ", "), expected)
+	}
+	return fmt.Sprintf("host key presented by %s (%s) is not one the target's hostKey setting names (%s); nothing was read or pinned",
+		e.Address, e.Presented, expected)
+}
+
+// Is reports whether target is [ErrHostKeyUnexpected].
+func (e *UnexpectedHostKeyError) Is(target error) bool { return target == ErrHostKeyUnexpected }
 
 // AuthError reports that the target refused the credential. It matches
 // [ErrAuth].

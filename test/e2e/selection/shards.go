@@ -100,6 +100,7 @@ var Shards = []Shard{
 			"TestSummaryWebhookRecipe",
 			"TestSysctlHandChange",
 			"TestUnknownHostKeyRefused",
+			"TestExpectedHostKey",
 		},
 	},
 	{

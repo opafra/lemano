@@ -82,7 +82,7 @@ var (
 	// The command line itself, before anything touches a store or a host.
 	commandLine = []string{"internal/cli/{root,exit,output,version,doc}.go", "internal/exitcode/**", "cmd/lemano/**"}
 	// Host keys.
-	hostKeys = []string{"internal/connector/ssh/**", "internal/connector/errors.go", "internal/cli/{connection,target_rekey}.go", "internal/store/targets.go"}
+	hostKeys = []string{"internal/connector/ssh/**", "internal/connector/{errors,hostkey}.go", "internal/cli/{connection,target_rekey}.go", "internal/store/targets.go"}
 	// Logins with a password, the secret store, and the credential helper.
 	logins = []string{"internal/connector/{credential,secret}.go", "internal/sibling/credential.go", "internal/cli/secret.go", "internal/engine/secrets.go", "internal/store/{secrets,keyring}.go", "internal/store/migrations/0003_*.sql", "client/credential.go", "api/**/secret.go"}
 	// How a target is reached: the ssh configuration, jump hosts, proxy commands.
@@ -138,6 +138,7 @@ var Table = []Test{
 	{"TestUnknownTarget", "usage_e2e_test.go", Smoke, commandLine},
 	{"TestUnknownHostKeyRefused", "hostkey_e2e_test.go", Smoke, hostKeys},
 	{"TestChangedHostKeyRefused", "hostkey_e2e_test.go", Smoke, hostKeys},
+	{"TestExpectedHostKey", "hostkey_e2e_test.go", 0, cat(hostKeys, []string{"internal/targets/{parse,target}.go", "internal/engine/targets.go", "schemas/target.json"})},
 	{"TestSecondWriterRefused", "lock_e2e_test.go", Smoke, []string{"internal/lock/**", "internal/store/locks.go", "internal/engine/lock.go", "internal/cli/unlock.go", "client/locker.go"}},
 	{"TestUnreachableTarget", "unreachable_e2e_test.go", Smoke, []string{"internal/connector/**", "internal/engine/{discover,connection}.go", "internal/store/passes.go"}},
 	{"TestPackageAndFileKinds", "files_e2e_test.go", Smoke, readKinds},

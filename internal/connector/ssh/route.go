@@ -38,6 +38,9 @@ type endpoint struct {
 	// password, for the target, offers its login password after the
 	// keys; nil for keys only.
 	password *passwordAuth
+	// expected, for the target, are the fingerprints of the host keys its
+	// settings name; empty accepts any key under the pinning rules.
+	expected []string
 }
 
 // isJump reports whether the endpoint is a jump host.
@@ -78,7 +81,11 @@ func endpoints(t connector.Target, cred connector.Credential, timeouts connector
 	if original == "" {
 		original = t.Host
 	}
-	eps = append(eps, endpoint{hop: t.Hop(), cred: cred, original: original, connect: timeouts.Connect, count: len(hops)})
+	expected, err := connector.ParseHostKeys(t.HostKeys)
+	if err != nil {
+		return nil, fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	eps = append(eps, endpoint{hop: t.Hop(), cred: cred, original: original, connect: timeouts.Connect, count: len(hops), expected: expected})
 	return eps, nil
 }
 
@@ -176,6 +183,9 @@ func (c *Connector) connectOne(ctx context.Context, r *route, eps []endpoint, i 
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := refuseUnexpectedPins(ep, address, pinned, c.knownHosts); err != nil {
+		return nil, nil, err
+	}
 	conn, err := c.rawConn(ctx, r, eps, i)
 	if err != nil {
 		return nil, nil, err
@@ -183,7 +193,7 @@ func (c *Connector) connectOne(ctx context.Context, r *route, eps []endpoint, i 
 	if p, ok := conn.(*proxyConn); ok {
 		r.proxy = p
 	}
-	check := &hostKeyCheck{c: c, address: address}
+	check := &hostKeyCheck{c: c, address: address, expected: ep.expected}
 	var auth []gossh.AuthMethod
 	if len(plan.signers) > 0 {
 		auth = append(auth, gossh.PublicKeys(plan.signers...))

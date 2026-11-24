@@ -142,6 +142,14 @@ type Target struct {
 	// references were read from; a credential helper reads the relative
 	// paths of a reference against it. Empty when there is no file.
 	ReferenceDir string
+
+	// HostKeys are the host keys the target is expected to present, each
+	// an OpenSSH public key line or a SHA256: fingerprint (see
+	// [ParseHostKeys]); empty means any key is accepted under the usual
+	// pinning rules. When set, the target's key must be one of them
+	// before it is pinned or anything is read, and a pinned key that is
+	// not one of them is refused. The jump hosts are not covered.
+	HostKeys []string
 }
 
 // AuthReporter is implemented by sessions that can say which passwords
@@ -191,6 +199,9 @@ func (t Target) Validate() error {
 		return fmt.Errorf("target %s: %w", t.Name, err)
 	}
 	if err := t.validateRoute(); err != nil {
+		return fmt.Errorf("target %s: %w", t.Name, err)
+	}
+	if _, err := ParseHostKeys(t.HostKeys); err != nil {
 		return fmt.Errorf("target %s: %w", t.Name, err)
 	}
 	for _, ref := range []string{t.Password, t.SudoPassword} {

@@ -38,7 +38,7 @@ none of the `error:` and `hint:` lines:
 
 | Field | Meaning |
 |---|---|
-| `reason` | what failed, as a word to test: `Invalid` (a wrong command line), `NotFound`, `Unreachable`, `HostKeyUnknown`, `HostKeyChanged`, `IdentityChanged`, `LockHeld`, `Integrity`, `Partial`, `ConfirmationRequired`, `Canceled`, `Internal`, and the others of the API |
+| `reason` | what failed, as a word to test: `Invalid` (a wrong command line), `NotFound`, `Unreachable`, `HostKeyUnknown`, `HostKeyChanged`, `HostKeyUnexpected`, `IdentityChanged`, `LockHeld`, `Integrity`, `Partial`, `ConfirmationRequired`, `Canceled`, `Internal`, and the others of the API |
 | `exitCode` | the exit code of the command |
 | `message` | the explanation, for people; never a secret |
 | `hint` | what to do next, when there is something; left out otherwise |
