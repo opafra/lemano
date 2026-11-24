@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -364,5 +365,44 @@ func TestEveryDocumentCarriesFormatVersion(t *testing.T) {
 				t.Errorf("%v: yaml has no formatVersion first:\n%.200s", args, out)
 			}
 		}
+	}
+}
+
+// The facts behind a reason travel in the error object as data, and a
+// reason without any leaves the field out.
+func TestJSONErrorCarriesDetails(t *testing.T) {
+	gen, ends := int64(3), time.Date(2026, 11, 24, 10, 5, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		err  *v1alpha1.Error
+		code int
+		want string
+	}{
+		{"pending", &v1alpha1.Error{Reason: v1alpha1.ReasonTrialPending, Message: "m", Target: "web1",
+			Details: &v1alpha1.ErrorDetails{Generation: &gen, EndsAt: &ends}}, ExitUsage,
+			`"details":{"generation":3,"endsAt":"2026-11-24T10:05:00Z"}`},
+		{"unfinished", &v1alpha1.Error{Reason: v1alpha1.ReasonUnfinishedTrial, Message: "m", Target: "web1",
+			Details: &v1alpha1.ErrorDetails{Trials: []string{"a1", "b2"}}}, ExitUsage, `"details":{"trials":["a1","b2"]}`},
+		{"none", &v1alpha1.Error{Reason: v1alpha1.ReasonNoUnfinishedTrial, Message: "m", Target: "web1"}, ExitUsage, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fc := &fakeClient{t: t, target: func(v1alpha1.GetTargetRequest) (*v1alpha1.Target, error) { return nil, tt.err }}
+			code, _, stderr := run(t, fc, "get", "target", "web1", "-o", "json")
+			if code != tt.code {
+				t.Fatalf("exit %d, want %d", code, tt.code)
+			}
+			d := parseErrorDoc(t, stderr)
+			if d.Error.Reason != string(tt.err.Reason) {
+				t.Errorf("reason = %q", d.Error.Reason)
+			}
+			if tt.want == "" {
+				if strings.Contains(stderr, "details") {
+					t.Errorf("a reason without details prints them: %s", stderr)
+				}
+			} else if !strings.Contains(stderr, tt.want) {
+				t.Errorf("stderr lacks %s:\n%s", tt.want, stderr)
+			}
+		})
 	}
 }

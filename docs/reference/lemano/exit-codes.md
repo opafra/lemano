@@ -10,7 +10,7 @@ see [scripting](../../guides/servers/scripting.md).
 |---|---|
 | 0 | Success: the command did what it was asked. |
 | 1 | Any failure without a code of its own; also a `revert` that was cancelled, or a trial that was not kept. |
-| 2 | Usage: an unknown command or flag, a missing argument, an invalid selector. See [`lemano ansible`](#lemano-ansible) for its extra cases. |
+| 2 | Usage: an unknown command or flag, a missing argument, an invalid selector; also a `revert` or `target end-trial` refused for a trial (reasons `TrialPending`, `UnfinishedTrial`, `NoUnfinishedTrial`). See [`lemano ansible`](#lemano-ansible) for its extra cases. |
 | 3 | Connection: a target could not be reached (network, authentication, credential, connect timeout); also the fresh login after a `revert` trial's write. |
 | 4 | Host identity: an unknown, changed or unexpected host key (one the target's `hostKey` setting does not name), a fingerprint mismatch, or a changed machine identity. |
 | 5 | Lock held: another command holds a target's lock. |

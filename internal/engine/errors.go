@@ -61,6 +61,7 @@ func APIError(err error) *v1alpha1.Error {
 		schemaErr *store.SchemaError
 	)
 	switch {
+	case trialAPIError(err, e):
 	case errors.Is(err, context.Canceled):
 		e.Reason = v1alpha1.ReasonCanceled
 	case errors.As(err, &held):

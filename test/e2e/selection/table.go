@@ -97,7 +97,7 @@ var (
 	diffPaths = []string{"internal/cli/{diff,diff_content,get_objects}.go", "internal/linediff/**", "internal/engine/{content,contents,attribution}.go"}
 	// Reverting a host: the plan, the write step, the trial.
 	revertPaths = []string{
-		"internal/writestep/**", "internal/engine/revert*.go", "internal/cli/{revert,target_end_trial}.go", "client/{writestep,locker}.go",
+		"internal/writestep/**", "internal/engine/{revert*,trialerrors}.go", "internal/cli/{revert,target_end_trial}.go", "client/{writestep,locker}.go",
 		"api/**/revert.go", "internal/store/migrations/0004_*.sql", "internal/files/**", "kinds/{file,sysctl,service,sshauthorizedkey}/**", "kinds/helpers.sh",
 	}
 	// What the Ansible tests share: the program, the inventory, the runs.

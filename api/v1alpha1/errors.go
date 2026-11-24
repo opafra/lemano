@@ -3,7 +3,10 @@
 
 package v1alpha1
 
-import "errors"
+import (
+	"errors"
+	"time"
+)
 
 // Reason classifies an [Error]. Callers
 // test the reason, never the message.
@@ -49,6 +52,17 @@ const (
 	ReasonIntegrity Reason = "Integrity"
 	// ReasonCanceled: the request was interrupted.
 	ReasonCanceled Reason = "Canceled"
+	// ReasonTrialPending: a revert was refused because a trial on the
+	// target is not confirmed and its window is still open; Details holds
+	// the generation and when the host undoes it.
+	ReasonTrialPending Reason = "TrialPending"
+	// ReasonUnfinishedTrial: a revert, or an end-trial that names no
+	// trial, was refused because trials are left on the host with nothing
+	// to finish them; Details lists their IDs.
+	ReasonUnfinishedTrial Reason = "UnfinishedTrial"
+	// ReasonNoUnfinishedTrial: end-trial was refused because the target
+	// has no unfinished trial.
+	ReasonNoUnfinishedTrial Reason = "NoUnfinishedTrial"
 	// ReasonConfirmationRequired: the command would write on a server,
 	// there is nobody to approve it, and it showed what it would do
 	// without writing anything.
@@ -79,6 +93,23 @@ type Error struct {
 	// there rather than at the target: HostKey and PinnedKeys are then
 	// that hop's.
 	JumpHost string `json:"jumpHost,omitempty"`
+	// Details are the facts behind some reasons, as data: a script reads
+	// them instead of the message. Nil for the others.
+	Details *ErrorDetails `json:"details,omitempty"`
+}
+
+// ErrorDetails are the facts behind an [Error]. Which are set depends on
+// the reason.
+type ErrorDetails struct {
+	// Generation is the generation of the trial a revert waits for, for
+	// ReasonTrialPending.
+	Generation *int64 `json:"generation,omitempty"`
+	// EndsAt is when the host undoes that trial, for ReasonTrialPending:
+	// after it, discover the target and revert again.
+	EndsAt *time.Time `json:"endsAt,omitempty"`
+	// Trials are the IDs of the unfinished trials, for
+	// ReasonUnfinishedTrial.
+	Trials []string `json:"trials,omitempty"`
 }
 
 // Error returns the message.

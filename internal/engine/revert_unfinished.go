@@ -79,7 +79,7 @@ func (e *Engine) EndTrial(ctx context.Context, in EndTrialInput) (*v1alpha1.EndT
 	}
 	c, had := findCondition(conds, v1alpha1.ConditionUnfinishedTrial)
 	if !had {
-		return nil, invalidf("target %s has no unfinished trial; discover it first if one was left on the host", t.Name)
+		return nil, &noUnfinishedTrialError{target: t.Name}
 	}
 	ids := strings.Fields(c.Observed)
 	id := req.ID
@@ -87,7 +87,7 @@ func (e *Engine) EndTrial(ctx context.Context, in EndTrialInput) (*v1alpha1.EndT
 	case id == "" && len(ids) == 1:
 		id = ids[0]
 	case id == "":
-		return nil, invalidf("target %s has several unfinished trials (%s): name one with --trial", t.Name, c.Observed)
+		return nil, &unfinishedTrialError{target: t.Name, ids: ids, endTrial: true}
 	case !slices.Contains(ids, id):
 		return nil, invalidf("target %s has no unfinished trial %s; it has %s", t.Name, id, c.Observed)
 	}

@@ -370,6 +370,11 @@ func TestRevertTrialUndoneByTheHost(t *testing.T) {
 	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "not confirmed") {
 		t.Errorf("revert during the window: %v, want refused", err)
 	}
+	ae := APIError(err)
+	if ae.Reason != v1alpha1.ReasonTrialPending || ae.Target != "web-07" || ae.Details == nil ||
+		ae.Details.Generation == nil || *ae.Details.Generation != 2 || ae.Details.EndsAt == nil || !ae.Details.EndsAt.After(clock.t) {
+		t.Errorf("revert during the window: error = %+v, details %+v; want TrialPending with the generation and when it ends", ae, ae.Details)
+	}
 	// The window ends, the host undoes, the next pass records it.
 	host.fireTimer()
 	clock.t = clock.t.Add(5*time.Minute + trialMargin + time.Second)

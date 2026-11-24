@@ -54,7 +54,8 @@ func ForReason(r v1alpha1.Reason) int {
 	switch r {
 	case "":
 		return OK
-	case v1alpha1.ReasonInvalid:
+	case v1alpha1.ReasonInvalid, v1alpha1.ReasonTrialPending, v1alpha1.ReasonUnfinishedTrial,
+		v1alpha1.ReasonNoUnfinishedTrial:
 		return Usage
 	case v1alpha1.ReasonUnreachable:
 		return Connection

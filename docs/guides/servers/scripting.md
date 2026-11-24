@@ -38,11 +38,26 @@ none of the `error:` and `hint:` lines:
 
 | Field | Meaning |
 |---|---|
-| `reason` | what failed, as a word to test: `Invalid` (a wrong command line), `NotFound`, `Unreachable`, `HostKeyUnknown`, `HostKeyChanged`, `HostKeyUnexpected`, `IdentityChanged`, `LockHeld`, `Integrity`, `Partial`, `ConfirmationRequired`, `Canceled`, `Internal`, and the others of the API |
+| `reason` | what failed, as a word to test: `Invalid` (a wrong command line), `TrialPending`, `UnfinishedTrial`, `NoUnfinishedTrial`, `NotFound`, `Unreachable`, `HostKeyUnknown`, `HostKeyChanged`, `HostKeyUnexpected`, `IdentityChanged`, `LockHeld`, `Integrity`, `Partial`, `ConfirmationRequired`, `Canceled`, `Internal`, and the others of the API |
 | `exitCode` | the exit code of the command |
 | `message` | the explanation, for people; never a secret |
 | `hint` | what to do next, when there is something; left out otherwise |
 | `target` | the target concerned, when there is one; left out otherwise |
+| `details` | the facts behind some reasons, as data, so a script never parses the message; left out otherwise (see below) |
+
+A `revert` or `target end-trial` that is refused for a trial says why in
+the reason, with its facts in `details`, and exits 2 like any request it
+cannot accept:
+
+| `reason` | `details` |
+|---|---|
+| `TrialPending` | `generation` of the trial and `endsAt`, when the host undoes it: discover the target after that, then revert again |
+| `UnfinishedTrial` | `trials`, the IDs of the trials left on the host: finish one with `lemano target end-trial NAME --undo` or `--keep` (`--trial ID` when there are several) |
+| `NoUnfinishedTrial` | none: `end-trial` found nothing to finish |
+
+```json
+{"formatVersion":"1.0","error":{"reason":"UnfinishedTrial","exitCode":2,"message":"invalid request: an unfinished trial is on web-07 (3f9a...); finish it first with: lemano target end-trial web-07 --undo or --keep","target":"web-07","details":{"trials":["3f9a..."]}}}
+```
 
 A wrong command line is an error object too, even when it fails before the
 command runs (an unknown flag):

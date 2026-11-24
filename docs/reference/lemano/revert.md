@@ -230,7 +230,12 @@ example) cancels its trial at once.
 
 Either removes the folder, and a pass follows, which clears the
 condition. A revert is refused while an unfinished trial is on the
-server, and while a trial waits for its window to end.
+server, and while a trial waits for its window to end. The refusals are
+reasons of their own, with their facts in the error's `details`
+([scripting](../../guides/servers/scripting.md#errors)): `UnfinishedTrial`
+lists the trial IDs, `TrialPending` gives the trial's generation and when
+the host undoes it, and `NoUnfinishedTrial` is `end-trial` finding nothing
+to finish. All three exit with code 2, as the same refusals did before.
 
 ## History
 

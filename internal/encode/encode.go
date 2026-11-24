@@ -92,6 +92,9 @@ type ErrorBody struct {
 	Hint string `json:"hint,omitempty"`
 	// Target is the target concerned.
 	Target string `json:"target,omitempty"`
+	// Details are the facts behind some reasons, as an object; nil for
+	// the others.
+	Details any `json:"details,omitempty"`
 }
 
 // WriteError writes the error object of -o json to w, as one line:

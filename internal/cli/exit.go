@@ -129,6 +129,9 @@ func errorBody(err error, code int) encode.ErrorBody {
 	}
 	if errors.As(err, &ae) {
 		b.Target = ae.Target
+		if ae.Details != nil {
+			b.Details = ae.Details
+		}
 	}
 	if ee != nil && ee.target != "" {
 		b.Target = ee.target

@@ -150,8 +150,7 @@ func (e *Engine) Revert(ctx context.Context, in RevertInput, ui RevertPrompter) 
 		return nil, err
 	}
 	if pending != nil && e.now().Before(pending.Trial.ExpiresAt.Add(trialMargin)) {
-		return nil, invalidf("a trial on %s (generation %d) is not confirmed; the host undoes it at %s. Run lemano discover %s after that, then revert again",
-			t.Name, pending.Seq, pending.Trial.ExpiresAt.Add(trialMargin).UTC().Format(time.RFC3339), t.Name)
+		return nil, &trialPendingError{target: t.Name, generation: pending.Seq, endsAt: pending.Trial.ExpiresAt.Add(trialMargin)}
 	}
 
 	run := newID("run")
@@ -166,8 +165,7 @@ func (e *Engine) Revert(ctx context.Context, in RevertInput, ui RevertPrompter) 
 	}
 	if ids := before.doc.Facts.UnfinishedTrials; len(ids) > 0 {
 		// Its undo script would put back files this revert writes.
-		return resp, invalidf("an unfinished trial is on %s (%s); finish it first with: lemano target end-trial %s --undo or --keep",
-			t.Name, strings.Join(ids, " "), t.Name)
+		return resp, &unfinishedTrialError{target: t.Name, ids: ids}
 	}
 	skipSysctl, err := unreadKinds(before, req)
 	if err != nil {

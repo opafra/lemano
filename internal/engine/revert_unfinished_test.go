@@ -5,6 +5,7 @@ package engine
 
 import (
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,6 +54,9 @@ func TestUnfinishedTrialIsReportedAndEnded(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "unfinished trial") {
 		t.Errorf("revert with an unfinished trial: %v, want refused", err)
 	}
+	if ae := APIError(err); ae.Reason != v1alpha1.ReasonUnfinishedTrial || ae.Details == nil || !slices.Equal(ae.Details.Trials, []string{id}) {
+		t.Errorf("revert with an unfinished trial: error = %+v, want UnfinishedTrial naming %s", ae, id)
+	}
 
 	resp, err := h.eng.EndTrial(t.Context(), EndTrialInput{Targets: []targets.Target{revertTarget()}, Request: v1alpha1.EndTrialRequest{Name: "web-07", Undo: true}})
 	if err != nil {
@@ -69,7 +73,11 @@ func TestUnfinishedTrialIsReportedAndEnded(t *testing.T) {
 	if c, ok := unfinishedCondition(t, h); ok {
 		t.Errorf("the condition stays: %+v", c)
 	}
-	if _, err := h.eng.EndTrial(t.Context(), EndTrialInput{Targets: []targets.Target{revertTarget()}, Request: v1alpha1.EndTrialRequest{Name: "web-07", Keep: true}}); err == nil {
-		t.Error("end-trial without an unfinished trial was accepted")
+	_, err = h.eng.EndTrial(t.Context(), EndTrialInput{Targets: []targets.Target{revertTarget()}, Request: v1alpha1.EndTrialRequest{Name: "web-07", Keep: true}})
+	if err == nil {
+		t.Fatal("end-trial without an unfinished trial was accepted")
+	}
+	if ae := APIError(err); ae.Reason != v1alpha1.ReasonNoUnfinishedTrial || ae.Target != "web-07" || ae.Details != nil {
+		t.Errorf("end-trial without an unfinished trial: error = %+v, want NoUnfinishedTrial", ae)
 	}
 }
