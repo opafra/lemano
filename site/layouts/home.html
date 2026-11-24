@@ -29,6 +29,20 @@ web-01: changed, generation 4 -> 5
   Package htop installed by alice (apt-get)
   next: lemano diff web-01 4 5
 
+$ lemano state show web-01 File//etc/nginx/nginx.conf
+# File//etc/nginx/nginx.conf: generation 5 of web-01
+# baseline (generation 4): changed
+~ File "/etc/nginx/nginx.conf" {
+      group     = "root"
+      mode      = "0644"
+      owner     = "root"
+      ownership = "package"
+~     sha256Mac = "hmac-sha256:9c1f2b7e…"
+~     size      = 1425
+      type      = "file"
+~ }
+# content: not printed here; lemano diff shows how it changed
+
 $ lemano diff web-01 4 5
 web-01: generation 4 -> 5
 ...
@@ -106,7 +120,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         </p>
       </div>
       <div class="lm-hero-shot">
-        {{ partial "terminal.html" (dict "title" "web-01: a change made by hand, and putting it back" "text" $session "phoneCommands" 2 "shortCommands" 3) }}
+        {{ partial "terminal.html" (dict "title" "web-01: its state, a change made by hand, and putting it back" "text" $session "phoneCommands" 2 "shortCommands" 3) }}
       </div>
     </div>
   </section>
