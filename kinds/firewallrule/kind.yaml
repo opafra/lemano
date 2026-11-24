@@ -15,6 +15,10 @@ description: A firewall rule, or the default policy of a base chain, as nftables
 # chain, ending in "/" ("inet/filter/input/").
 identity: [comment]
 
+# What most rules are in a declaration, written once for the group.
+groupDefaults:
+  backend: nftables
+
 fields:
   # A rule's handle changes whenever the ruleset is loaded; the counters
   # change with the traffic.

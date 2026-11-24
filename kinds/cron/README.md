@@ -49,6 +49,13 @@ may show it; a crontab's content is also kept encrypted as a `File`.
 The last runs of a command are not read, and the kind has no volatile
 field. `anacron`'s own table and systemd timers are not read.
 
+## What a declaration says
+
+The five schedule fields default to `*`, which is never written. A script
+of a periodic folder sets its `period` and none of the schedule fields,
+`special` or `location`: the system gives it its time, and the schema
+refuses the two together.
+
 ## Where it reads
 
 The crontabs are read as files, not through `crontab -l -u`: no command is

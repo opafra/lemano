@@ -26,11 +26,11 @@
           "type": "string",
           "minLength": 1
         },
-        "minute": { "type": "string", "minLength": 1 },
-        "hour": { "type": "string", "minLength": 1 },
-        "day": { "type": "string", "minLength": 1 },
-        "month": { "type": "string", "minLength": 1 },
-        "weekday": { "type": "string", "minLength": 1 },
+        "minute": { "description": "The minute field of the schedule.", "type": "string", "minLength": 1, "default": "*" },
+        "hour": { "description": "The hour field of the schedule.", "type": "string", "minLength": 1, "default": "*" },
+        "day": { "description": "The day-of-month field of the schedule.", "type": "string", "minLength": 1, "default": "*" },
+        "month": { "description": "The month field of the schedule.", "type": "string", "minLength": 1, "default": "*" },
+        "weekday": { "description": "The day-of-week field of the schedule.", "type": "string", "minLength": 1, "default": "*" },
         "special": {
           "description": "A schedule written @daily, @reboot and so on, instead of the five fields.",
           "enum": ["@reboot", "@yearly", "@annually", "@monthly", "@weekly", "@daily", "@midnight", "@hourly"]
@@ -49,6 +49,26 @@
           "description": "Where the entry is kept: the user's crontab or a file in /etc/cron.d.",
           "enum": ["usercrontab", "cron.d"],
           "default": "usercrontab"
+        },
+        "period": {
+          "description": "A script of /etc/cron.<period> that the system runs once in the period, instead of a schedule and a location.",
+          "enum": ["hourly", "daily", "weekly", "monthly", "yearly"]
+        }
+      },
+      "dependentSchemas": {
+        "period": {
+          "description": "A periodic script has its time from the system, so it sets none of the schedule fields, the special form or a location.",
+          "not": {
+            "anyOf": [
+              { "required": ["minute"] },
+              { "required": ["hour"] },
+              { "required": ["day"] },
+              { "required": ["month"] },
+              { "required": ["weekday"] },
+              { "required": ["special"] },
+              { "required": ["location"] }
+            ]
+          }
         }
       }
     },

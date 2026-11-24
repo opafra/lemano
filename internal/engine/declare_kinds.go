@@ -357,7 +357,7 @@ func declareCron(c *declareContext, _ string, st map[string]any) (map[string]any
 	case "crontab":
 		notes = append(notes, "location not written: the entry is in /etc/crontab, which a declaration cannot place")
 	case "periodic":
-		notes = append(notes, "schedule not written: a script of the "+str(st, "period")+" folder, run by the system")
+		setIf(spec, "period", str(st, "period"))
 	}
 	if sched := str(st, "schedule"); strings.HasPrefix(sched, "@") {
 		spec["special"] = sched

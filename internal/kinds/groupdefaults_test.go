@@ -39,7 +39,9 @@ func TestBuiltinGroupDefaults(t *testing.T) {
 	want := map[string][]GroupDefault{
 		"File":    {{"owner", "root"}, {"group", "root"}, {"mode", "0644"}},
 		"Service": {{"state", "running"}},
-		"Cron":    {{"user", "root"}, {"minute", "*"}, {"hour", "*"}, {"day", "*"}, {"month", "*"}, {"weekday", "*"}},
+		"Cron":    {{"user", "root"}},
+
+		"FirewallRule": {{"backend", "nftables"}},
 	}
 	for _, k := range set.All() {
 		if diff := cmp.Diff(want[k.Name], k.GroupDefaults()); diff != "" {

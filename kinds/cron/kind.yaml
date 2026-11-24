@@ -3,7 +3,7 @@
 
 format: 1
 kind: Cron
-version: 1.0.0
+version: 1.1.0
 family: linux
 description: A scheduled command in a crontab, or a script in a periodic cron directory
 
@@ -23,11 +23,6 @@ readFrom: file
 # What most entries are in a declaration, written once for the group.
 groupDefaults:
   user: root
-  minute: "*"
-  hour: "*"
-  day: "*"
-  month: "*"
-  weekday: "*"
 
 fields:
   # Nothing the step reads changes without the entry changing. The last

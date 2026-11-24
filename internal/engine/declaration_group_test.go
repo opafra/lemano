@@ -206,8 +206,8 @@ func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
 		if g.Kind != "FirewallRule" {
 			continue
 		}
-		if len(g.Items)+len(g.Names) != 2 || g.Defaults != nil {
-			t.Errorf("firewall group = %+v, want the two rules and no defaults: the kind fixes none", g)
+		if len(g.Items)+len(g.Names) != 2 || len(g.Defaults) != 1 || g.Defaults["backend"] != "nftables" {
+			t.Errorf("firewall group = %+v, want the two rules and backend nftables as the default", g)
 		}
 		for _, it := range g.Items {
 			for f, v := range it.Spec {
