@@ -37,6 +37,7 @@ default is a table or text for people. `summary` also takes `-o text` and
 | `lemano get targets [-l SELECTOR] [-o json]` | Targets and their last pass. |
 | `lemano get target NAME [-o json]` | One target, with conditions and schedule. |
 | `lemano get objects NAME [--kind KIND] [--generation N] [--flagged] [-o json]` | The objects of a generation. |
+| `lemano get objects -A [-l SELECTOR] [--kind KIND] [--flagged] [-o json]` | The objects of the latest generation of every target, each with its target. |
 | `lemano baseline NAME --show` | Show the baseline without changing it. |
 | `lemano verify NAME [-o json]` | Walk the hash chain. Exit 6 on a break. |
 | `lemano version [-o json]` | Versions of Lemano and its formats. |

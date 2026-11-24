@@ -71,6 +71,65 @@ func (a *app) getObjects(cmd *cobra.Command, name, output string, f objectFlags)
 	return nil
 }
 
+// getAllObjects lists the objects of the latest generation of every
+// target the selector keeps, in the order of the targets.
+func (a *app) getAllObjects(cmd *cobra.Command, selector, output string, f objectFlags) error {
+	c, err := a.getClient()
+	if err != nil {
+		return err
+	}
+	targets, err := c.GetTargets(cmd.Context(), v1alpha1.GetTargetsRequest{Selector: selector})
+	if err != nil {
+		return err
+	}
+	all := v1alpha1.AllObjectList{Items: []v1alpha1.ObjectItem{}}
+	for _, t := range targets.Items {
+		if t.Status == nil || t.Status.LatestGeneration == nil {
+			continue
+		}
+		list, err := c.GetObjects(cmd.Context(), v1alpha1.ObjectsRequest{
+			Name: t.Metadata.Name, Kind: f.kind, Flagged: f.flagged, IncludeStatus: output != outputTable})
+		if err != nil {
+			return err
+		}
+		for _, it := range list.Items {
+			gen := list.Generation
+			it.Target, it.Generation = list.Target, &gen
+			all.Items = append(all.Items, it)
+		}
+	}
+	out := cmd.OutOrStdout()
+	if output != outputTable {
+		return printObject(out, output, all)
+	}
+	if len(all.Items) == 0 {
+		what := "no objects"
+		if f.flagged {
+			what = "no object has a condition or a note"
+		}
+		_, err := fmt.Fprintf(out, "%s in the latest generation of any target\n", what)
+		return err
+	}
+	t := newTable(out, "TARGET", "KIND", "IDENTITY", "CONDITIONS", "NOTES")
+	for _, it := range all.Items {
+		t.row(it.Target, it.Kind, it.ID, conditionNames(it.Conditions), orDash(strings.Join(it.Notes, "; ")))
+	}
+	if err := t.flush(); err != nil {
+		return err
+	}
+	for _, it := range all.Items {
+		for _, c := range it.Conditions {
+			if c.Status != v1alpha1.ConditionTrue {
+				_, _ = fmt.Fprintf(out, "cannot judge %s on %s/%s of %s: %s: %s\n", c.Type, it.Kind, it.ID, it.Target, c.Reason, c.Message)
+			}
+		}
+		for _, p := range it.Problems {
+			_, _ = fmt.Fprintf(out, "cannot compute a note of %s/%s of %s: %s\n", it.Kind, it.ID, it.Target, p)
+		}
+	}
+	return nil
+}
+
 // conditionNames lists conditions for a table cell; one that could not be
 // judged ends with a question mark. "-" when there are none.
 func conditionNames(conds []v1alpha1.ObjectCondition) string {

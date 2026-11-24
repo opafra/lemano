@@ -25,12 +25,23 @@ type ObjectList struct {
 	Items      []ObjectItem `json:"items"`
 }
 
+// AllObjectList is the objects of the latest generation of every target
+// that has one, each item naming its target.
+type AllObjectList struct {
+	Items []ObjectItem `json:"items"`
+}
+
 // ObjectItem is one object of a generation: what was observed, and what
 // its kind's conditions and notes say about it. Conditions and notes are
 // computed from the status when they are asked for and never stored, so
 // the same generation can be shown again with newer expressions.
 type ObjectItem struct {
-	Kind string `json:"kind"`
+	// Target and Generation say where the object is, in a list of the
+	// objects of several targets (AllObjectList); left out when the list
+	// is of one generation of one target.
+	Target     string `json:"target,omitempty"`
+	Generation *int64 `json:"generation,omitempty"`
+	Kind       string `json:"kind"`
 	// ID is the object's identity within its kind.
 	ID string `json:"id"`
 	// Conditions are the object's conditions that hold or could not be

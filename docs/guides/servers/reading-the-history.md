@@ -96,8 +96,10 @@ Package   nginx      Held         -
 `--generation` names another, with the conditions and notes their kind
 declares (`Held`, a package pinned against upgrades). `--kind` keeps one
 kind, and `--flagged` keeps the objects that have a condition or a note,
-which is a short list of what deserves a look. The kinds, their
-identities and their conditions are in the [kinds reference](../../reference/lemano/kinds.md#conditions).
+which is a short list of what deserves a look. `lemano get objects -A`
+lists the objects of the latest generation of every target, with a TARGET
+column (`-l` keeps some targets); it takes no name and no `--generation`.
+The kinds, their identities and their conditions are in the [kinds reference](../../reference/lemano/kinds.md#conditions).
 
 ## What changed between two generations
 

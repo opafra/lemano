@@ -15,6 +15,11 @@ from discovered facts (os, os.version, family, arch).
 latest, or the one --generation names) with the conditions and notes their
 kinds declare. They are computed when shown from what was recorded, never
 stored. With -o, each object carries its stored status.
+
+"get objects -A" lists the objects of the latest generation of every
+target, or of those -l selects, with a TARGET column; with -o, each object
+names its target. It takes no name and no --generation. Targets that have
+no generation yet are left out.
 ```
 
 ## Synopsis
@@ -27,16 +32,18 @@ lemano get targets|target|objects [NAME] [-l SELECTOR] [-o json|yaml]
 
 ```sh
 lemano get targets
-lemano get targets -l family=debian
 lemano get target web-07 -o yaml
 lemano get objects web-07 --flagged
 lemano get objects web-07 --kind Sysctl --generation 3
+lemano get objects -A --flagged
+lemano get objects -A -l env=prod --kind Package -o json
 ```
 
 ## Flags
 
 | Flag | Type | Default | Description |
 |---|---|---|---|
+| `-A`, `--all-targets` |  |  | get objects: list the objects of every target's latest generation (with -l, of the targets it selects) |
 | `--flagged` |  |  | get objects: keep only the objects that have a condition or a note |
 | `-g`, `--generation` | int64 | `-1` | get objects: the generation to show (default: the latest) |
 | `-k`, `--kind` | string |  | get objects: keep only the objects of this kind |

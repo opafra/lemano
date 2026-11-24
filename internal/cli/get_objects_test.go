@@ -125,3 +125,123 @@ func TestGetTargetShowsObjectConditions(t *testing.T) {
 		}
 	}
 }
+
+// allObjectsClient serves two targets with objects, and a third that has
+// no generation yet.
+func allObjectsClient(t *testing.T, sel *string, reqs *[]v1alpha1.ObjectsRequest) *fakeClient {
+	t.Helper()
+	target := func(name string, gen *v1alpha1.GenerationRef) v1alpha1.Target {
+		return v1alpha1.Target{
+			TypeMeta: v1alpha1.TypeMeta{APIVersion: v1alpha1.APIVersion, Kind: v1alpha1.KindTarget},
+			Metadata: v1alpha1.ObjectMeta{Name: name},
+			Status:   &v1alpha1.TargetStatus{LatestGeneration: gen},
+		}
+	}
+	return &fakeClient{t: t,
+		targets: func(r v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
+			*sel = r.Selector
+			return &v1alpha1.TargetList{Items: []v1alpha1.Target{
+				target("db-01", &v1alpha1.GenerationRef{Seq: 7}),
+				target("fresh", nil),
+				target("web-07", &v1alpha1.GenerationRef{Seq: 3}),
+			}}, nil
+		},
+		objects: func(r v1alpha1.ObjectsRequest) (*v1alpha1.ObjectList, error) {
+			*reqs = append(*reqs, r)
+			if r.Name == "db-01" {
+				return &v1alpha1.ObjectList{Target: "db-01", Generation: 7, Items: []v1alpha1.ObjectItem{
+					{Kind: "Package", ID: "postgresql", Conditions: []v1alpha1.ObjectCondition{}},
+				}}, nil
+			}
+			l := sampleObjects()
+			l.Items = l.Items[:1]
+			return l, nil
+		},
+	}
+}
+
+func TestGetObjectsAllTargetsTable(t *testing.T) {
+	var (
+		sel  string
+		reqs []v1alpha1.ObjectsRequest
+	)
+	code, out, stderr := run(t, allObjectsClient(t, &sel, &reqs), "get", "objects", "-A", "-l", "env=prod", "--kind", "Package", "--flagged")
+	if code != ExitOK {
+		t.Fatalf("exit code %d; stderr: %s", code, stderr)
+	}
+	if sel != "env=prod" {
+		t.Errorf("selector = %q, want env=prod", sel)
+	}
+	if len(reqs) != 2 || reqs[0].Name != "db-01" || reqs[1].Name != "web-07" ||
+		reqs[0].Kind != "Package" || !reqs[0].Flagged || reqs[0].Generation != nil || reqs[1].IncludeStatus {
+		t.Errorf("requests = %+v, want the latest generation of the two targets that have one, with the filters", reqs)
+	}
+	for _, want := range []string{"TARGET", "KIND", "IDENTITY", "db-01", "postgresql", "web-07", "net.ipv4.ip_forward",
+		"cannot judge SetElsewhere on Sysctl/net.ipv4.ip_forward of web-07"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("output lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "fresh") {
+		t.Errorf("a target with no generation is listed:\n%s", out)
+	}
+	if line := lineWith(out, "postgresql"); !strings.HasPrefix(line, "db-01") {
+		t.Errorf("the row of postgresql starts with %q, want its target", line)
+	}
+}
+
+func TestGetObjectsAllTargetsJSON(t *testing.T) {
+	var (
+		sel  string
+		reqs []v1alpha1.ObjectsRequest
+	)
+	code, out, stderr := run(t, allObjectsClient(t, &sel, &reqs), "get", "objects", "-A", "-o", "json")
+	if code != ExitOK {
+		t.Fatalf("exit code %d; stderr: %s", code, stderr)
+	}
+	if !reqs[0].IncludeStatus {
+		t.Errorf("request = %+v, want the status with -o json", reqs[0])
+	}
+	var back v1alpha1.AllObjectList
+	if err := json.Unmarshal([]byte(out), &back); err != nil {
+		t.Fatalf("output is not JSON: %v\n%s", err, out)
+	}
+	if len(back.Items) != 2 || back.Items[0].Target != "db-01" || back.Items[1].Target != "web-07" ||
+		back.Items[0].Generation == nil || *back.Items[0].Generation != 7 || *back.Items[1].Generation != 3 {
+		t.Errorf("items = %+v, want one per target, each naming its target and generation", back.Items)
+	}
+}
+
+func TestGetObjectsAllTargetsEmpty(t *testing.T) {
+	fc := &fakeClient{t: t, targets: func(v1alpha1.GetTargetsRequest) (*v1alpha1.TargetList, error) {
+		return &v1alpha1.TargetList{}, nil
+	}}
+	if code, out, _ := run(t, fc, "get", "objects", "-A"); code != ExitOK || !strings.Contains(out, "no objects in the latest generation of any target") {
+		t.Errorf("exit code %d, output %q", code, out)
+	}
+	if _, out, _ := run(t, fc, "get", "objects", "-A", "-o", "json"); !strings.Contains(out, `"items": []`) {
+		t.Errorf("an empty list must print an empty array: %q", out)
+	}
+}
+
+func TestGetObjectsAllTargetsRefusals(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"get", "objects"}, "-A"},
+		{[]string{"get", "objects", "web-07", "-A"}, "not both"},
+		{[]string{"get", "objects", "-A", "--generation", "3"}, "--generation"},
+		{[]string{"get", "objects", "-A", "-g", "0"}, "--generation"},
+	} {
+		code, _, stderr := run(t, &fakeClient{t: t}, tc.args...)
+		if code != ExitUsage || !strings.Contains(stderr, tc.want) {
+			t.Errorf("%v: exit code %d, stderr %q; want a usage error naming %q", tc.args, code, stderr, tc.want)
+		}
+	}
+	// The usage line of the missing name names both forms.
+	_, _, stderr := run(t, &fakeClient{t: t}, "get", "objects")
+	if !strings.Contains(stderr, "lemano get objects NAME") || !strings.Contains(stderr, "lemano get objects -A") {
+		t.Errorf("usage line = %q, want both forms", stderr)
+	}
+}
