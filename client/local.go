@@ -464,6 +464,15 @@ func (l *local) GetState(ctx context.Context, req v1alpha1.StateRequest) (*v1alp
 	return resp, apiErr(err)
 }
 
+func (l *local) GetDeclaration(ctx context.Context, req v1alpha1.DeclarationRequest) (*v1alpha1.Declaration, error) {
+	eng, err := l.engine(ctx)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := eng.Declaration(ctx, req)
+	return resp, apiErr(err)
+}
+
 func (l *local) GetContents(ctx context.Context, req v1alpha1.ContentsRequest) (*v1alpha1.Contents, error) {
 	eng, err := l.engine(ctx)
 	if err != nil {

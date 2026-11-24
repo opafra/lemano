@@ -311,6 +311,8 @@ func ContentReasonText(reason string) string {
 		return "content not stored (oversize or not read)"
 	case ContentNotShownCredentials:
 		return "it holds credentials, which Lemano never reads or keeps: move or replace it by hand"
+	case ContentNotShownTooLarge:
+		return "larger than the limit for content in a declaration"
 	}
 	return reason
 }

@@ -50,6 +50,10 @@ type Interface interface {
 	// GetState returns the whole recorded state of a generation of a
 	// target: its facts and every object with its status.
 	GetState(ctx context.Context, req v1alpha1.StateRequest) (*v1alpha1.StateList, error)
+	// GetDeclaration returns the declaration of a server as a generation
+	// of its target recorded it: the resources that define it, with the
+	// fields of their kinds a declaration sets.
+	GetDeclaration(ctx context.Context, req v1alpha1.DeclarationRequest) (*v1alpha1.Declaration, error)
 	// GetContents returns the stored content of files of a generation of
 	// a target, with the rules of a diff's content.
 	GetContents(ctx context.Context, req v1alpha1.ContentsRequest) (*v1alpha1.Contents, error)
