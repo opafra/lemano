@@ -12,6 +12,8 @@ inventory, playbooks and roles. New to Lemano? Start with
   ssh already does.
 - [Reading the history](servers/reading-the-history.md): what Lemano
   knows, and what changed when.
+- [From a server to its declaration](servers/declaration.md): what
+  defines a server, written down as one document.
 - [Seeing what changed every day](servers/daily-summary.md): what changed
   since yesterday, and who did it.
 - [Running discovery on a schedule](servers/scheduling.md): read every

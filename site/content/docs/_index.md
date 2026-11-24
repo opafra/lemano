@@ -25,6 +25,8 @@ read [llms.txt](../llms.txt) for the list.
 
 - [Reading the history](guides/servers/reading-the-history/)\
   What Lemano knows, and what changed when.
+- [Server declaration](guides/servers/declaration/)\
+  What defines a server, written down as one document.
 - [Daily summary](guides/servers/daily-summary/)\
   What changed since yesterday, and who did it.
 - [Running on a schedule](guides/servers/scheduling/)\

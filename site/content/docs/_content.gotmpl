@@ -64,6 +64,7 @@ page not listed comes after the listed ones, by title.
 {{- $order := slice
   "guides/servers/ssh-config"
   "guides/servers/reading-the-history"
+  "guides/servers/declaration"
   "guides/servers/daily-summary"
   "guides/servers/scheduling"
   "guides/servers/secrets"
@@ -93,6 +94,7 @@ page not listed comes after the listed ones, by title.
 {{- /* Shorter names for the sidebar, where a long title wraps. Inside the
 Ansible reference, a command is named without "lemano ansible". */ -}}
 {{- $short := dict
+  "guides/servers/declaration" "Server declaration"
   "guides/servers/daily-summary" "Daily summary"
   "guides/servers/scheduling" "Running on a schedule"
   "guides/servers/secrets" "Passwords and keys"
