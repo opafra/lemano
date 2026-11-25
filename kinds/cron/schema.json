@@ -46,8 +46,8 @@
           "additionalProperties": { "type": "string" }
         },
         "location": {
-          "description": "Where the entry is kept: the user's crontab or a file in /etc/cron.d.",
-          "enum": ["usercrontab", "cron.d"],
+          "description": "Where the entry is kept: the user's crontab, the system crontab /etc/crontab or a file in /etc/cron.d. The system crontab and the files of /etc/cron.d have a user column; the user's crontab runs as its owner.",
+          "enum": ["usercrontab", "crontab", "cron.d"],
           "default": "usercrontab"
         },
         "period": {

@@ -138,3 +138,33 @@ func TestDeclarationCronSchedulesAndPeriods(t *testing.T) {
 		t.Errorf("%d cron resources, want 4: %v", len(found), found)
 	}
 }
+
+// An entry of the system crontab declares its location, with its user.
+func TestDeclarationCronSystemCrontab(t *testing.T) {
+	h := newBuiltinHarness(t)
+	h.host("web-08", inventory(
+		fileWithMode("/etc/crontab", "0644", []byte("x\n")),
+		testutil.Object{Kind: "Cron", ID: "/etc/crontab/" + strings.Repeat("c", 64), Fields: [][2]string{
+			{"source", "crontab"}, {"user", "www-data"}, {"file", "/etc/crontab"}, {"schedule", "17 * * * *"}, {"command", "cd / && run-parts /etc/cron.hourly"},
+		}},
+	), contentResponse(testutil.Content{Path: "/etc/crontab", Data: []byte("x\n")}))
+	h.discoverFull(t, target("web-08", nil))
+	d, err := h.eng.Declaration(t.Context(), v1alpha1.DeclarationRequest{Name: "web-08"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range resources(d) {
+		if r.Kind != "Cron" {
+			continue
+		}
+		want := map[string]any{"user": "www-data", "minute": "17", "location": "crontab", "command": "cd / && run-parts /etc/cron.hourly"}
+		if diff := cmp.Diff(want, r.Spec); diff != "" {
+			t.Errorf("%s (-want +got):\n%s", r.Name, diff)
+		}
+		if len(r.Comments) != 0 {
+			t.Errorf("%s: comments = %v", r.Name, r.Comments)
+		}
+		return
+	}
+	t.Error("the entry of /etc/crontab is not declared")
+}

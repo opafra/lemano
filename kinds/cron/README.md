@@ -56,6 +56,11 @@ of a periodic folder sets its `period` and none of the schedule fields,
 `special` or `location`: the system gives it its time, and the schema
 refuses the two together.
 
+`location` says where the entry is kept: `usercrontab` (the default, not
+written), `crontab` for the system crontab `/etc/crontab`, or `cron.d`.
+The system crontab and the files of `/etc/cron.d` have a user column, so
+their entries set `user`.
+
 ## Where it reads
 
 The crontabs are read as files, not through `crontab -l -u`: no command is

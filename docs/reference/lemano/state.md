@@ -250,8 +250,6 @@ units) is not part of it.
   are rarely readable by every user, and the commands are what the file
   grants. The same holds for the forced command and the environment
   settings of an authorized key.
-- **What a spec cannot say** is a comment too: a cron entry of
-  `/etc/crontab`.
 - **Nothing declarable.** An object whose kind's shape cannot express it at
   all is not written as an item with an empty spec. It is counted at the
   head, with its reason: the default policies of firewall chains,
@@ -300,7 +298,7 @@ host, and the head counts it.
 | Sysctl | `value` (the live one), `persist: false` when no file sets it |
 | SshAuthorizedKey | `user`, `key` (type and text), `comment`, `options` in order, with a forced command and an environment setting written back unless they look like a secret |
 | SudoRule | for a file with one plain rule, `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands`; for any other file its content: `defaults`, `aliases`, `rules` (`users`, `hosts`, `runAs`, `options`, `tags`, `commands`) and `includes`, in the order of the file |
-| Cron | `user`, the schedule fields (a field that is `*` is not written) or `special`, `command` (when its file is readable by every user), `env`, `location`; for a script of `/etc/cron.hourly`, `daily`, `weekly`, `monthly` or `yearly`, its `period` instead of a schedule and a location |
+| Cron | `user`, the schedule fields (a field that is `*` is not written) or `special`, `command` (when its file is readable by every user), `env`, `location` (`usercrontab`, `crontab` for `/etc/crontab`, `cron.d`); for a script of `/etc/cron.hourly`, `daily`, `weekly`, `monthly` or `yearly`, its `period` instead of a schedule and a location |
 | FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy or a rule of a container engine |
 | Mount | `device`, `fstype`, `options` without a password (for a mount of `/etc/fstab`, when the file is readable by every user), `dump`, `pass`, `ensure: unmounted` |
 | Swap | `options`, `sizeBytes` of a swap file, `ensure: present` for a swap that is not in use |

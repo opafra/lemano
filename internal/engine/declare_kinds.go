@@ -307,7 +307,7 @@ func declareCron(c *declareContext, _ string, st map[string]any) (map[string]any
 	case "cron.d":
 		spec["location"] = "cron.d"
 	case "crontab":
-		notes = append(notes, "location not written: the entry is in /etc/crontab, which a declaration cannot place")
+		spec["location"] = "crontab"
 	case "periodic":
 		setIf(spec, "period", str(st, "period"))
 	}
