@@ -12,7 +12,7 @@ state is kept as a numbered generation in a local, encrypted,
 hash-chained store, so you can see what changed, who changed it, and put
 it back.
 
-![A terminal session on web-01: lemano discover lists the servers, state list shows the resources that define web-01, diff shows a new root key, a new firewall port and nginx.conf changed by alice, and revert puts nginx.conf back after a typed yes.](docs/demo/lemano.gif)
+![A terminal session on web-01: lemano discover lists the servers, state list shows the resources that define web-01, diff shows a new root key, a new firewall port and nginx.conf changed by alice, and revert puts all three back as a trial, kept after a fresh login.](docs/demo/lemano.gif)
 
 ```sh
 lemano discover web-01                             # every resource under management
@@ -31,9 +31,10 @@ Use Lemano to:
 - Accept a state as the baseline, whole or change by change, and see every
   drift from it
 - Know who changed what: each change attributed to the Ansible run that
-  made it, or shown as made by hand
+  made it, the package manager, or the person through sudo with their
+  command
 - Put files and kernel parameters back, from a plan you approve, with a
-  trial that undoes itself if you lose access
+  trial that undoes itself if you lose access or the server reboots
 - Ask across all your servers at once: which ones run a package version,
   where a setting differs
 - Write down what defines a server as one declaration you can keep in Git
@@ -368,9 +369,9 @@ to paste, and questions to start with.
   `dnf -C` run as an ordinary account, which keeps a small folder of its
   own in `/var/tmp` (about 13 KB, plus under 1 KB of log per pass). Only
   `lemano revert` writes: the files and kernel parameters it reverts, and
-  for a trial a root-only folder under `/var/lib/lemano` that is removed
-  when the trial ends (`lemano target end-trial` finishes one that a
-  reboot left).
+  for a trial a root-only folder under `/var/lib/lemano` and, with
+  systemd, a unit that undoes the trial at boot before SSH starts; both
+  are removed when the trial ends.
 - **Host keys are pinned.** An unknown key is refused unless you accept it
   with `--accept-new-host-key`; a changed key is always refused and flagged
   on the target until you re-pin it with `lemano target rekey`.

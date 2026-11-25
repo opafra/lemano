@@ -408,7 +408,7 @@ Persistent=true</code></pre>
       <div class="lm-faq">
         <details>
           <summary>What does it write on my servers?</summary>
-          <p>Reading a server changes nothing in its configuration; only <code>lemano revert</code> writes, and only the files and kernel parameters you revert. On Red Hat family servers, pending updates are counted with <code>dnf -C</code> run as an ordinary account, which keeps a small folder of its own in <code>/var/tmp</code>.</p>
+          <p>Reading a server changes nothing in its configuration; only <code>lemano revert</code> writes: the files and kernel parameters you revert, and for a trial a root-only folder and, with systemd, a unit that undoes the trial at boot, both removed when the trial ends. A revert of ufw's rule files reloads ufw so the rules take effect. On Red Hat family servers, pending updates are counted with <code>dnf -C</code> run as an ordinary account, which keeps a small folder of its own in <code>/var/tmp</code>.</p>
         </details>
         <details>
           <summary>Where does the data live, and what about secrets?</summary>
