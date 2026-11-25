@@ -97,9 +97,11 @@ set -- $places
 IFS=$saved_ifs
 set +f
 
-# url_without_login URL: the URL with any user and password removed.
+# url_without_login URL: the URL with any user and password removed (all
+# up to the last "@" of the authority, as a password may hold one) and
+# without its query and fragment, which can carry tokens.
 url_without_login() {
-	printf '%s\n' "$1" | sed 's#^\([A-Za-z][A-Za-z0-9+.-]*://\)[^/@]*@#\1#'
+	printf '%s\n' "$1" | sed -e 's/[?#].*$//' -e 's#^\([A-Za-z][A-Za-z0-9+.-]*://\)[^/]*@#\1#'
 }
 
 # git_ref META REF: the commit REF names, from its file or packed-refs.
