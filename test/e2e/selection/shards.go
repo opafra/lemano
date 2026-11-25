@@ -84,6 +84,7 @@ var Shards = []Shard{
 		Hosts:     []string{"debian-12", "debian-12-nosudo"},
 		Iterating: true,
 		Tests: []string{
+			"TestAttributionPlain",
 			"TestBlindWindow",
 			"TestCronNoSudoHost",
 			"TestDebugLogsKeepSecrets",

@@ -89,17 +89,62 @@ func TestAttribution(t *testing.T) {
 			}
 		}
 		text := e.expect(0, "diff", h.name, "0", "1").Stdout
-		if !strings.Contains(text, "Attribution:") || !strings.Contains(text, "File/"+path+": evidence") {
+		if !strings.Contains(text, "Attribution:") || !strings.Contains(text, "File "+path+": added by "+h.conn.User+" (sudo)") {
 			t.Errorf("diff text has no attribution:\n%s", text)
 		}
-		if !strings.Contains(text, "(command (sensitive value))") || strings.Contains(text, "command hmac-sha256:") {
-			t.Errorf("diff text does not hide the sudo command line behind (sensitive value):\n%s", text)
+		// The command line holds a token: it is left out, as a cron
+		// command with a secret is.
+		if strings.Contains(text, "sudo /usr/bin/env") || strings.Contains(text, "hmac-sha256:") {
+			t.Errorf("diff text shows the sudo command line that holds a token:\n%s", text)
 		}
-		if hist := e.expect(0, "history", h.name).Stdout; !strings.Contains(hist, "attributed:") {
+		if hist := e.expect(0, "history", h.name).Stdout; !strings.Contains(hist, "who changed it:") {
 			t.Errorf("history does not count the attributions:\n%s", hist)
 		}
 		s := secrets{"the sudo command's marker": marker}
 		e.scanOutput(s)
 		e.scanFiles(s, []string{e.keyPath()}, e.home, e.configHome, e.dataHome)
 	})
+}
+
+// TestAttributionPlain checks what a person reads: a file changed with
+// sudo sed, and a firewall rule added with sudo nft, are said to be
+// changed by the user who ran them, with the command below, and the
+// text names no pass and no confidence.
+func TestAttributionPlain(t *testing.T) {
+	slowScenario(t)
+	t.Parallel()
+	h := pickHost(t, true, "debian-12")
+	leaseExclusive(t, h.name)
+	const path = "/etc/lemano-e2e-plain.conf"
+	r := newRemote(t, h)
+	r.restore(t, "rm -f "+path+"; nft delete table inet lemano_e2e_plain 2>/dev/null || true")
+	r.must(t, "printf 'level=1\\n' > "+path, true)
+	e := firstPass(t, h).env(t)
+
+	r.must(t, "sudo -n /usr/bin/sed -i s/1/2/ "+path, false)
+	r.must(t, "sudo -n nft add table inet lemano_e2e_plain && "+
+		"sudo -n nft add chain inet lemano_e2e_plain input '{ type filter hook input priority 0 ; policy accept ; }' && "+
+		"sudo -n nft add rule inet lemano_e2e_plain input tcp dport 8080 accept comment '\"lemano-e2e-plain\"'", false)
+	res := e.discover(0, h.name)
+	if res.Generation == nil || *res.Generation != 1 {
+		t.Fatalf("pass = %+v, want generation 1", res)
+	}
+	text := e.expect(0, "diff", h.name, "0", "1").Stdout
+	t.Logf("lemano diff:\n%s", text)
+	user := h.conn.User
+	for _, want := range []string{
+		"File " + path + ": changed by " + user + " (sudo) at ",
+		"    sudo /usr/bin/sed -i s/1/2/ " + path,
+		"FirewallRule lemano-e2e-plain: added by " + user + " (sudo) at ",
+		"    sudo /usr/sbin/nft add rule inet lemano_e2e_plain input tcp dport 8080 accept comment",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the diff text lacks %q", want)
+		}
+	}
+	for _, word := range []string{"evidence", res.PassID, "hmac-sha256", "(sensitive value)"} {
+		if strings.Contains(text, word) {
+			t.Errorf("the diff text holds %q", word)
+		}
+	}
 }

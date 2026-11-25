@@ -172,6 +172,7 @@ var Table = []Test{
 	{"TestDnfManual", "dnf_e2e_test.go", 0, dnfPaths},
 	{"TestDnfPendingUpdates", "dnf_e2e_test.go", Exclusive | Disruptive, dnfPaths},
 	{"TestAttribution", "attribution_e2e_test.go", 0, []string{"internal/attribution/**", "internal/engine/attribution.go", "internal/cli/attribution.go", "api/**/attribution.go", "kinds/package/**"}},
+	{"TestAttributionPlain", "attribution_e2e_test.go", Exclusive | Disruptive, []string{"internal/attribution/**", "internal/engine/attribution.go", "internal/cli/attribution.go", "internal/cli/summary.go", "api/**/attribution.go"}},
 	{"TestSensitiveFieldsNeverStored", "sensitive_e2e_test.go", Exclusive | Disruptive, []string{"kinds/{cron,sudorule,sshauthorizedkey}/**", "internal/kinds/sensitive.go", "internal/engine/{fields,secrets}.go", "internal/files/**"}},
 	{"TestContentDiff", "content_diff_e2e_test.go", Exclusive | Disruptive, cat(diffPaths, secretRules, []string{"kinds/file/**"})},
 	{"TestContentExcludePaths", "files_e2e_test.go", 0, []string{"internal/files/exclude.go", "internal/engine/{content,contents}.go", "internal/discovery/content.go", "internal/targets/{target,parse,validate}.go", "kinds/file/**"}},
