@@ -266,29 +266,51 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
           <p><a class="lm-more" href="{{ relURL "docs/reference/lemano/revert/" }}">How a revert works</a></p>
         </div>
         <figure class="lm-plan">
-          <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 4 /etc/nginx/nginx.conf --reload nginx</figcaption>
+          <figcaption class="lm-plan-cmd"><span aria-hidden="true">$ </span>lemano revert web-01 --to 4 --reload nginx /etc/nginx/nginx.conf /root/.ssh/authorized_keys /etc/ufw/user.rules /etc/ufw/user6.rules</figcaption>
           <p class="lm-plan-head">web-01: revert to generation 4 (live state read just now, generation 5)<span>Only the paths and keys you named are considered.</span></p>
           <div class="lm-plan-cols">
             <div class="lm-plan-before">
               <div class="lm-plan-file">
                 <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/nginx/nginx.conf <span>content changes</span></p>
-                <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/nginx/nginx.conf (live)</span><span class="lm-dim">+++ /etc/nginx/nginx.conf (generation 4)</span><span class="lm-dim">@@ -38,7 +38,7 @@</span><span> 	# Logging Settings</span><span> 	##</span><span> </span><span class="lm-del">-	access_log off;</span><span class="lm-add">+	access_log /var/log/nginx/access.log;</span><span> </span><span> 	##</span><span> 	# Gzip Settings</span></code></pre>
+                <pre class="lm-plan-diff"><code><span class="lm-dim">--- /etc/nginx/nginx.conf (live)</span><span class="lm-dim">+++ /etc/nginx/nginx.conf (generation 4)</span><span class="lm-dim">@@ -17,3 +17,3 @@</span><span> 	types_hash_max_size 2048;</span><span class="lm-del">-	server_tokens on;</span><span class="lm-add">+	server_tokens off;</span><span> 	# server_names_hash_bucket_size 64;</span></code></pre>
               </div>
-              <p class="lm-plan-reload">Reloads, after a successful write:<br><span class="lm-chg-mark" aria-hidden="true">~</span> nginx.service (reload)</p>
-              <p class="lm-plan-sum">Plan: 2 to revert, 0 not reverted, as root.</p>
+              <div class="lm-plan-file">
+                <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/ufw/user.rules <span>content changes (not shown: the file may hold secrets, it is not world-readable)</span></p>
+              </div>
+              <div class="lm-plan-file">
+                <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /etc/ufw/user6.rules <span>content changes (not shown: the file may hold secrets, it is not world-readable)</span></p>
+              </div>
+              <div class="lm-plan-file">
+                <p class="lm-plan-path"><span class="lm-chg-mark" aria-hidden="true">~</span> /root/.ssh/authorized_keys <span>content changes (not shown: the file may hold secrets, it is not world-readable)</span></p>
+              </div>
+              <p class="lm-plan-reload">Reloads, after a successful write:<br><span class="lm-chg-mark" aria-hidden="true">~</span> nginx.service (reload)<br><span class="lm-chg-mark" aria-hidden="true">~</span> ufw (ufw reload)</p>
+              <p class="lm-plan-reload">Trial (it writes a file that controls access to the host): the host undoes the changes after 5m0s unless you keep them after a fresh login. If the host reboots during the window it undoes them at boot (before SSH starts with systemd; once atd runs with at).</p>
+              <p class="lm-plan-sum">Plan: 6 to revert, 0 not reverted, as root.</p>
             </div>
             <div class="lm-plan-after">
               <div class="lm-plan-ask lm-plan-results">
-                <pre><code>Results:
+                <pre><code>Do you want to revert these changes?
+  Enter a value: yes
+
+The fresh login worked.
+
+Keep these changes?
+  Enter a value: yes
+
+Results:
   applied  /etc/nginx/nginx.conf
-  applied  nginx.service (reload)</code></pre>
+  applied  /etc/ufw/user.rules
+  applied  /etc/ufw/user6.rules
+  applied  /root/.ssh/authorized_keys
+  applied  nginx.service (reload)
+  applied  ufw (ufw reload)</code></pre>
               </div>
               <ol class="lm-plan-gens" aria-label="Generations of web-01">
                 <li><span>4</span></li>
                 <li><span>5</span> live state</li>
                 <li class="lm-plan-new"><span>6</span> reverted to 4</li>
               </ol>
-              <p class="lm-plan-done">Recorded as generation 6 (complete): reverted to 4.<br>Approved: yes typed at a terminal.</p>
+              <p class="lm-plan-done">Recorded as generation 6 (complete): reverted to 4.<br>Approved: yes typed at a terminal.<br>Trial confirmed (yes typed at a terminal): the host keeps the changes.</p>
             </div>
           </div>
         </figure>

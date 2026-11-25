@@ -1,0 +1,17 @@
+web-01: generation 4 -> 5
+
+[1mObjects:[0m
+[32m  + FirewallRule/in/tcp/8080/[0m
+[32m  + SshAuthorizedKey/root/SHA256:acVsM21I0oI5KtQg2LJaoBAYqtF32+HK4gY1xmea8jk[0m
+[33m  ~ File//etc/nginx/nginx.conf[0m
+      [33m~ content changed[0m
+        [31m-	server_tokens off;[0m
+        [32m+	server_tokens on;[0m
+  ...
+
+[1mAttribution:[0m
+  FirewallRule in/tcp/8080/: added by [1malice[0m (sudo) at 23:42:24
+    sudo /usr/sbin/ufw allow 8080/tcp
+  SshAuthorizedKey root/SHA256:acVsM21I0oI5KtQg2LJaoBAYqtF32+HK4gY1xmea8jk: no record of who changed it
+  File /etc/nginx/nginx.conf: changed by [1malice[0m (sudo) at 23:42:24
+    sudo /usr/bin/sed -i s/server_tokens off/server_tokens on/ /etc/nginx/nginx.conf

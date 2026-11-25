@@ -1,0 +1,13 @@
+
+[1mResults:[0m
+  [32mapplied[0m  /etc/nginx/nginx.conf
+  [32mapplied[0m  /etc/ufw/user.rules
+  [32mapplied[0m  /etc/ufw/user6.rules
+  [32mapplied[0m  /root/.ssh/authorized_keys
+  [32mapplied[0m  nginx.service (reload)
+  [32mapplied[0m  ufw (ufw reload)
+
+Recorded as generation 6 (complete): reverted to 4.
+Approved: yes typed at a terminal.
+Trial confirmed (yes typed at a terminal): the host keeps the changes.
+The pass after it recorded generation 7.

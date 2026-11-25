@@ -12,6 +12,8 @@ state is kept as a numbered generation in a local, encrypted,
 hash-chained store, so you can see what changed, who changed it, and put
 it back.
 
+![A terminal session on web-01: lemano discover lists the servers, state list shows the resources that define web-01, diff shows a new root key, a new firewall port and nginx.conf changed by alice, and revert puts nginx.conf back after a typed yes.](docs/demo/lemano.gif)
+
 ```sh
 lemano discover web-01                             # every resource under management
 lemano diff web-01 --baseline                      # what drifted from what you accepted

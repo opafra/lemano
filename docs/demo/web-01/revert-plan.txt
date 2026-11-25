@@ -1,0 +1,32 @@
+web-01: revert to generation 4 (live state read just now, generation 5)
+Only the paths and keys you named are considered.
+
+[1mFiles:[0m
+[33m  ~ /etc/nginx/nginx.conf[0m
+      [33m~ content changes[0m
+        [1m--- /etc/nginx/nginx.conf (live)[0m
+        [1m+++ /etc/nginx/nginx.conf (generation 4)[0m
+        [2m@@ -17,3 +17,3 @@[0m
+         	types_hash_max_size 2048;
+        [31m-	server_tokens on;[0m
+        [32m+	server_tokens off;[0m
+         	# server_names_hash_bucket_size 64;
+[33m  ~ /etc/ufw/user.rules[0m
+      [33m~ content changes (not shown: the file may hold secrets, it is not world-readable)[0m
+[33m  ~ /etc/ufw/user6.rules[0m
+      [33m~ content changes (not shown: the file may hold secrets, it is not world-readable)[0m
+[33m  ~ /root/.ssh/authorized_keys[0m
+      [33m~ content changes (not shown: the file may hold secrets, it is not world-readable)[0m
+
+[1mReloads, after a successful write:[0m
+[33m  ~ nginx.service (reload)[0m
+[33m  ~ ufw (ufw reload)[0m
+
+Trial (it writes a file that controls access to the host): the host undoes the changes after 5m0s unless
+you keep them after a fresh login. If the host reboots during the window it undoes them at boot (before
+SSH starts with systemd; once atd runs with at).
+
+[1mPlan:[0m 6 to revert, 0 not reverted, as root.
+Plan digest: hmac-sha256:a37974dfa5084948ce5d50cd77184de26ef7c8ba577445117a1646f4afeb72da
+
+[1mDo you want to revert these changes? Only 'yes' will be accepted.[0m

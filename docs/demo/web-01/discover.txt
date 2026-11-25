@@ -1,0 +1,4 @@
+TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
+app-01   [2munchanged[0m   -            root        -
+db-01    [2munchanged[0m   -            root        -
+web-01   [33mchanged[0m     5            root        objects: 6 added, 0 removed, 6 changed

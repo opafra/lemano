@@ -1,0 +1,12 @@
+KIND           IDENTITY                CONDITIONS                 NOTES
+Package        htop                    -                          -
+Package        nginx                   -                          -
+Service        nginx                   -                          -
+User           alice                   -                          -
+FirewallRule   in/tcp/22/              -                          -
+FirewallRule   in/tcp/443/             -                          -
+FirewallRule   in/tcp/80/              -                          -
+File           /etc/nginx/nginx.conf   [33mModifiedConffile[0m           differs from the copy in the package nginx-common
+Sysctl         net.core.somaxconn      [33mLiveDiffersFromPersisted[0m   -
+listed 371 of 1812 objects; 1441 counted (--all lists them):
+  Package   94   installed with the system, or only as dependencies of others
