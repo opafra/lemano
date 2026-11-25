@@ -119,7 +119,13 @@ func TestAttributionPlain(t *testing.T) {
 	r := newRemote(t, h)
 	r.restore(t, "rm -f "+path+"; nft delete table inet lemano_e2e_plain 2>/dev/null || true")
 	r.must(t, "printf 'level=1\\n' > "+path, true)
-	e := firstPass(t, h).env(t)
+	// The file belongs to this test's starting point, not to the shared
+	// first discovery other tests start from, so the test reads the host
+	// itself.
+	e := newEnv(t)
+	e.initStore()
+	e.addHost(h)
+	e.discover(0, h.name, "--accept-new-host-key")
 
 	r.must(t, "sudo -n /usr/bin/sed -i s/1/2/ "+path, false)
 	r.must(t, "sudo -n nft add table inet lemano_e2e_plain && "+
