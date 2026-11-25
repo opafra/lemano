@@ -2,6 +2,10 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: AGPL-3.0-only
 
-The site's own icon, in place of the theme's.
+The site's own icons, in place of the theme's: an ICO for browsers that
+ask for /favicon.ico, the SVG, the Apple touch icon and the manifest.
 */ -}}
+<link rel="icon" href="{{ "favicon.ico" | relURL }}" sizes="32x32" />
 <link rel="icon" href="{{ "favicon.svg" | relURL }}" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="{{ "apple-touch-icon.png" | relURL }}" />
+<link rel="manifest" href="{{ "site.webmanifest" | relURL }}" />
