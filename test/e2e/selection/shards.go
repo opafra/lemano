@@ -68,7 +68,7 @@ var EveryHost = []string{
 // in, to keep others off while they change what every host shares (the
 // kernel's firewall settings), but that use only the hosts they name.
 // They are not in EveryHost.
-var leaseOnly = []string{"TestAnsibleExportFreshMachine", "TestAnsibleExportUfw", "TestUfwEnabled"}
+var leaseOnly = []string{"TestAnsibleExportFreshMachine", "TestAnsibleExportUfw", "TestRevertUfwReload", "TestUfwEnabled"}
 
 // Shards partitions the suite. The unit test of this package keeps it
 // honest: every test of the table is in a shard (or in EveryHost), no test
@@ -215,6 +215,7 @@ var Shards = []Shard{
 			"TestRevertCLISSHSocketDropIn",
 			"TestRevertRocky",
 			"TestRevertUbuntu",
+			"TestRevertUfwReload",
 			"TestStatePullDeclaresAccessAndFirewall",
 		},
 	},
