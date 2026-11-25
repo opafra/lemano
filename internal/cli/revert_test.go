@@ -363,6 +363,17 @@ func TestRevertPlanTextFilteredHeader(t *testing.T) {
 	}
 }
 
+// The trial notice says what a reboot during the window does.
+func TestRevertPlanTrialNoticeRebootUndo(t *testing.T) {
+	var b strings.Builder
+	printRevertPlan(&b, &v1alpha1.RevertPlan{Target: "web-07", To: 3, Live: 5, Privilege: "root",
+		Trial: &v1alpha1.TrialPlan{Window: "5m0s"}, Changes: []v1alpha1.RevertChange{}})
+	out := b.String()
+	if !strings.Contains(out, "it undoes them at boot") || strings.Contains(out, "keeps them") {
+		t.Errorf("the trial notice does not describe the undo at boot:\n%s", out)
+	}
+}
+
 // What is printed after a failed fresh login matches what happened on the
 // host.
 func TestRevertTrialMessagesMatchTheHost(t *testing.T) {

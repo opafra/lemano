@@ -125,9 +125,12 @@ it asks "` + keepQuestion + `"
 drops the timer and the copies. On any other answer, or when the fresh
 login fails, the change is undone at once, through the fresh connection or
 the one that wrote; the host's timer is the fallback. The timer does not
-survive a reboot: a host that reboots during the window keeps the new
-files, and the next discover reports the condition UnfinishedTrial, to be
-finished with lemano target end-trial. --no-trial writes without a trial.
+survive a reboot, so with systemd the host also has a unit that undoes the
+trial at boot, before SSH starts; without systemd the undo is an at job,
+which runs once atd starts after the boot. When nothing undid it (no atd,
+or the boot undo failed) the next discover reports the condition
+UnfinishedTrial, to be finished with lemano target end-trial.
+--no-trial writes without a trial.
 
 The revert is recorded as a new generation, "reverted to SEQ" in lemano
 history, with how it was approved (typed yes, or --auto-approve; for a
@@ -546,7 +549,7 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 		if p.Trial.Asked {
 			why = "asked with --trial"
 		}
-		_, _ = fmt.Fprintf(out, "\nTrial (%s): the host undoes the changes after %s unless you keep them after a fresh login. A reboot during the window keeps them.\n", why, p.Trial.Window)
+		_, _ = fmt.Fprintf(out, "\nTrial (%s): the host undoes the changes after %s unless you keep them after a fresh login. If the host reboots during the window it undoes them at boot (before SSH starts with systemd; once atd runs with at).\n", why, p.Trial.Window)
 	}
 	skipped := len(p.Changes) - p.Pending()
 	_, _ = fmt.Fprintf(out, "\nPlan: %d to revert, %d not reverted, as %s.\n", p.Pending(), skipped, p.Privilege)

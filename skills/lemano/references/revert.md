@@ -128,8 +128,10 @@ changes once the fresh login worked, and the fresh login failing still
 undoes them. Never add `--no-trial`, which removes the safety net, unless
 the human asks for it by name.
 
-A host that reboots during the window keeps the new files. The next
-`discover` then reports the condition `UnfinishedTrial` (also visible in
+A host that reboots during the window undoes the trial at boot: with
+systemd before SSH starts, with `at` once `atd` runs. If nothing did (no
+`atd`, or the boot undo failed), the next
+`discover` reports the condition `UnfinishedTrial` (also visible in
 `lemano summary`). Finish it with `lemano target end-trial NAME --undo` or
 `--keep`, after asking the human which.
 
