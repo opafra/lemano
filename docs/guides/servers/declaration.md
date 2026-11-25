@@ -138,10 +138,9 @@ another.
 Its head is a comment that counts what was left out and why, the same
 counts as `state list`, so the data below stays a declaration. It lists 83
 objects where `state list` lists 93: the others are listed but cannot be
-written as a resource. The default policies of firewall chains, the rules a
-container engine creates for its own networks and a sudoers file with
-aliases or several rules are counted at the head instead, each with its
-reason.
+written as a resource. The rules a container engine creates for its own
+networks and a sudoers file with nothing in it but comments are counted at
+the head instead, each with its reason.
 
 ### Groups, defaults and names
 
@@ -287,9 +286,9 @@ nothing else. `--out` and `--out-dir` exclude each other.
 
 ## Commands
 
-A cron entry's command and a sudo rule's commands are kept in the store,
-encrypted, and written when the file that holds them is readable by every
-user and the text does not look like it holds a secret:
+A cron entry's command is kept in the store, encrypted, and written when the
+file that holds it is readable by every user and the text does not look like
+it holds a secret:
 
 ```yaml
     - kind: Cron
@@ -313,10 +312,174 @@ entry above runs at 03:10 every day. A script in `/etc/cron.daily` or its
 siblings has no schedule of its own, since the system runs it, so its `period`
 names the folder instead.
 
-A user's crontab and most sudoers files are not readable by every user, so
-their commands are left out, and the comment on the resource says so. It
-names the rule that matched, never the text. A pass made before Lemano kept
-commands has none to write: read the server again.
+A user's crontab is not readable by every user, so its commands are left
+out, and the comment on the resource says so. It names the rule that
+matched, never the text. A pass made before Lemano kept commands has none to
+write: read the server again.
+
+The system crontab is declared with `location: crontab`, as above with
+`cron.d`, and its entries keep their user.
+
+## Who can get in, and what is exposed
+
+A declaration says first what readers of a server check first: the keys
+that let someone in, who may run what as root, and what the firewall lets
+through.
+
+An authorized key is written whole, with its comment and its options in
+the order of the line. The forced command and the environment settings are
+written back into their options unless their text looks like it holds a
+secret, as the second key below, whose option is left out and named:
+
+```yaml
+    - kind: SshAuthorizedKey
+      items:
+        - name: deploy/SHA256:Wf9WDjPVTSf6x8iZqfyqUaRLn3mPwiiDNTk3CwZviA8
+          spec:
+            user: deploy
+            key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBcTErgpQZz4CA6r/Ng0lc7twxoYLQYRp+hK1O1H3hzJ
+            comment: ci@build
+            options:
+              - from="10.0.0.0/8"
+              - no-pty
+              - command="/usr/local/bin/deploy-release --flag"
+              - environment="TZ=UTC"
+        # option command left out: it looks like it holds a secret: credential assignment
+        - name: deploy/SHA256:tWAYh2uaKkbUUfrH3kb1tuJJdSn8D8e9hQBdh04hwDs
+          spec:
+            user: deploy
+            key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIASjvKM4M4ES8WHzYjKNEU37Tx+CMnV/2pF28lOOnVmw
+            comment: backup
+```
+
+A sudoers file that holds one plain rule is written by the fields of a
+rule: `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands`. Any
+other file is written as its content, in the order of the file: its
+`Defaults` lines, its aliases, its rules and its includes. The commands are
+written unless they look like a secret, whoever can read the file; one that
+does is left out of its rule or alias, which stays, and a comment names it:
+
+```yaml
+    - kind: SudoRule
+      items:
+        - name: /etc/sudoers
+          spec:
+            defaults:
+              - Defaults env_reset
+              - Defaults use_pty
+            rules:
+              - users: [root]
+                runAs: ALL:ALL
+                commands: [ALL]
+              - users: ['%sudo']
+                runAs: ALL:ALL
+                commands: [ALL]
+            includes:
+              - '@includedir /etc/sudoers.d'
+        # alias PUSH: 1 command left out: it looks like it holds a secret: GitHub token
+        - name: /etc/sudoers.d/ops
+          spec:
+            aliases:
+              - type: User_Alias
+                name: ADMINS
+                members: [alice, root]
+              - type: Cmnd_Alias
+                name: PUSH
+            rules:
+              - users: [ADMINS]
+                runAs: root
+                tags: [NOPASSWD]
+                commands: [/usr/bin/systemctl restart ssh]
+              - users: ['%deploy']
+                runAs: ALL:ALL
+                tags: [SETENV]
+                commands: [/usr/bin/journalctl, PUSH]
+```
+
+`runAs` is the run-as list as sudoers writes it, and absent for root.
+
+A default policy is a resource of its own, with the `direction` it applies
+to: for a chain of nftables, the one of its hook; for ufw, its incoming,
+outgoing or routed traffic; for firewalld, a `zone`. A ufw rule is written
+by the fields of ufw's own command (`direction` and `interface`, or `route`
+with `interfaceIn` and `interfaceOut`; `application`, or `protocol` and
+`port`; `source`, `destination`, `log`, `action`). An nftables rule that its
+direction, protocol, port and source say whole is written by them and its
+`action`; any other (a connection state, a jump to another chain, a NAT
+statement) is written by its `action` and the normalised `expression` the
+record holds, so that what it matches is not lost:
+
+```yaml
+    - kind: FirewallRule
+      defaults:
+        backend: nftables
+      items:
+        - name: in/tcp/22/
+          spec:
+            direction: in
+            protocol: tcp
+            port: "22"
+            action: accept
+        - name: inet/filter/forward/
+          spec:
+            direction: forward
+            policy: drop
+        - name: inet/filter/input/80686e46aa79
+          spec:
+            action: accept
+            expression: ct state in {established,related} accept
+        - name: ufw/incoming/
+          spec:
+            direction: in
+            policy: reject
+            backend: ufw
+        - name: ufw/rules/85c39ac11f63
+          spec:
+            direction: in
+            interface: lo
+            action: accept
+            backend: ufw
+        - name: in/tcp/2222/
+          spec:
+            direction: in
+            protocol: tcp
+            port: "2222"
+            action: limit
+            backend: ufw
+```
+
+Some of what a firewall holds is not what its administrator set, and is
+counted at the head instead, with its reason: the accept policy of a nat or
+route chain, which is the default of the chain (a filter chain keeps its
+policy, since an accept on an input chain is what `NoDefaultDropPolicy`
+flags); the rules and chains firewalld writes into its own nftables table;
+and the zones as firewalld ships them. A firewalld zone is declared when it
+is the default zone, is bound to an interface or a source, or has a file
+under `/etc/firewalld/zones`. On a Rocky Linux host the zones in use are
+all there is of firewalld:
+
+```yaml
+    - kind: FirewallRule
+      items:
+        - name: firewalld/public/
+          spec:
+            policy: default
+            zone: public
+            backend: firewalld
+        - name: firewalld/public/0f751af1ebd9
+          spec:
+            action: accept
+            expression: service ssh
+            backend: firewalld
+        - name: firewalld/public/66934db6d203
+          spec:
+            action: accept
+            expression: service cockpit
+            backend: firewalld
+```
+
+The order of the rules in their chain, which a first-match firewall
+follows, is not part of the declaration.
 
 ## Keeping it in Git
 

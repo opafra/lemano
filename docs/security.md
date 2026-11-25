@@ -231,13 +231,20 @@ then says `not shown: it looks like it holds secrets: <rule>`; `export`
 and `codify` write the content as an undefined variable with a hint, or
 encrypted with Ansible Vault under `--with-secrets`.
 
-The command of a cron entry and the commands of a sudo rule follow the same
-rule in `state pull`: Lemano keeps their text in the store, encrypted under
-the store's keys, and writes it when the file that holds it is readable by
-every user and the text does not look like it holds a secret. A user's
-crontab and a sudoers file are normally not readable by every user, so
-their commands are left out, with the reason. The same holds for the
-options of a mount in `/etc/fstab`.
+The command of a cron entry follows the same rule in `state pull`: Lemano
+keeps its text in the store, encrypted under the store's keys, and writes
+it when the file that holds it is readable by every user and the text does
+not look like it holds a secret. A user's crontab is normally not readable
+by every user, so its commands are left out, with the reason. The same
+holds for the options of a mount in `/etc/fstab`.
+
+The commands of a sudo rule, and the forced command and the environment
+settings of an authorized key, are what those files grant, and the files
+are rarely readable by every user. `state pull` writes their text, kept
+the same way, unless the text looks like it holds a secret, whoever can
+read the file: the command is then left out and the declaration says which
+one and why, never quoting it. The public key of an authorized key is not a
+secret: the store holds it as it is, with the fingerprint that names it.
 
 A sudo command line that attributes a change (`lemano diff`) follows the
 text rule of a cron command: Lemano keeps its text in the store, encrypted
