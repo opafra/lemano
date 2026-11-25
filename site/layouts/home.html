@@ -22,24 +22,25 @@ db-01    unchanged   -            root        -
 web-01   changed     5            root        objects: 1 added, 0 removed, 1 changed
 
 $ lemano state list web-01
-KIND           IDENTITY                     CONDITIONS          NOTES
-Package        openssh-server               -                   -
+KIND           IDENTITY                CONDITIONS   NOTES
+Package        htop                    -            -
+Package        nginx                   -            -
+Package        openssh-server          -            -
 ...
-Service        cron                         -                   -
-Service        kmod                         NeedsDaemonReload   -
+Service        nginx                   -            -
+Service        ssh                     -            -
 ...
-User           lemano                       -                   -
-User           root                         -                   -
+User           alice                   -            -
 ...
-FirewallRule   ip/nat/OUTPUT/03a930ae6e84   -                   -
+FirewallRule   in/tcp/22/              -            -
+FirewallRule   in/tcp/443/             -            -
+FirewallRule   in/tcp/80/              -            -
 ...
-File           /etc/hostname                -                   -
-File           /etc/ssh/sshd_config         -                   -
+File           /etc/nginx/nginx.conf   -            -
+File           /etc/ssh/sshd_config    -            -
 ...
-listed 93 of 1520 objects; 1427 counted, not listed (lemano state list web-01 --all lists every object):
-  Package   138   installed with the system, or only as dependencies of others
-  User      19    system accounts with no login shell and no password
-  ...
+listed 371 of 1812 objects; 1441 counted (--all lists them):
+  Package   94    installed with the system, or only as dependencies of others
 
 $ lemano diff web-01 4 5
 web-01: generation 4 -> 5
