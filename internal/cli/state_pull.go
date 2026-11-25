@@ -41,9 +41,10 @@ in which generation it changed and by whom, as recorded. The objects
 that are counted and not listed are summed up, with the rule, in
 comments at the head of the document. A value that is sensitive is never
 written: the field is left out and a comment says so. A command of a
-cron entry or a sudo rule is written when the file that holds it is
-readable by every user and it looks like no secret. Nothing reads the
-document back yet; it does not change a server.
+cron entry is written when the file that holds it is readable by every
+user and it looks like no secret. A command of a sudo rule is written
+unless it looks like a secret, whoever can read the file. Nothing reads
+the document back yet; it does not change a server.
 
 The content of a small text file that holds no secret is part of the
 document, as a block. A file that may hold a secret, is binary, or is
