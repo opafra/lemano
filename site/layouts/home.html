@@ -80,8 +80,6 @@ Attribution:
 # server.
 # The others are counted, not listed:
 #   Package 94: installed with the system, or only as dependencies of others
-#   Service 124: static, disabled or idle units that are not running, not failed
-#     and defined by the vendor
 ...
 spec:
   resources:
@@ -89,29 +87,15 @@ spec:
       defaults:
         state: running
       names:
-        - dbus
         - nginx
-        - systemd-journald
-        - systemd-logind
+        - ssh
         ...
-      items:
-        - name: cron
-          spec:
-            enabled: true
-        - name: console-getty
-          spec:
-            state: stopped
-            masked: true
     - kind: File
       defaults:
         owner: root
         group: root
         mode: "0644"
       items:
-        - name: /etc/hostname
-          spec:
-            content: |
-              web-01
         - name: /etc/nginx/nginx.conf
           spec:
             content: |
