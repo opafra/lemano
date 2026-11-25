@@ -35,7 +35,9 @@ pass and never stored.
   and its sizes in KiB;
 - `/etc/fstab` as a file, its lines of type `swap`;
 - `systemctl list-units --type=swap --all` and `systemctl show` for the
-  swap units, when systemd runs.
+  swap units, when systemd runs;
+- `systemd-detect-virt --container`, when there is one, to know whether
+  the system read is a container.
 
 A name is resolved before the sources are joined: `UUID=`, `LABEL=`,
 `PARTUUID=` and `PARTLABEL=` through `/dev/disk/by-*`, and every path
@@ -58,10 +60,12 @@ file, recorded by the `File` kind; `vm.swappiness` is a `Sysctl`.
 ## Limits
 
 - The kernel lists every swap it uses, those of other mount namespaces
-  too: seen from a container, the host's. A swap whose path exists
-  nowhere in the system read, and that neither fstab nor a unit names, is
-  left out as another system's. A swap file deleted while in use is left
-  out the same way.
+  too: seen from a container, the host's. A swap that neither fstab nor a
+  unit names is left out as another system's when the system read is a
+  container (`systemd-detect-virt --container`, else the file a container
+  engine leaves), even if its device node shows in `/dev`, and when its
+  path exists nowhere in the system. A swap file deleted while in use is
+  left out the same way.
 - A container cannot turn a swap on. The kind is marked `needsVM`.
 - A swap unit systemd has not loaded is not read.
 - A name that cannot be resolved (a `UUID=` with no link under

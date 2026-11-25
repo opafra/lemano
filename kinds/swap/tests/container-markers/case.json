@@ -1,0 +1,11 @@
+{
+  "description": "A container without systemd-detect-virt, marked by the file its engine leaves: the host's swap is left out the same way",
+  "tools": {},
+  "modes": {
+    "swapfile": "0600"
+  },
+  "normalize": [
+    "file.owner",
+    "file.group"
+  ]
+}

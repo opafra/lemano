@@ -1,0 +1,16 @@
+{
+  "description": "Not a container: a swap only the kernel lists, its device present, is read, as turned on by hand",
+  "tools": {
+    "systemd-detect-virt": {
+      "stdout": "none.txt",
+      "exit": 1
+    }
+  },
+  "modes": {
+    "swapfile": "0600"
+  },
+  "normalize": [
+    "file.owner",
+    "file.group"
+  ]
+}

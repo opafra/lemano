@@ -27,6 +27,18 @@ if [ -e "$fstab" ] && [ ! -r "$fstab" ]; then
 	lemano_emit_denied Swap /etc/fstab
 fi
 
+# Whether this is a container: the kernel then lists the host's swaps too.
+# systemd's own detection answers where there is one; without it, the marks
+# a container engine leaves.
+in_container=0
+if command -v systemd-detect-virt >/dev/null 2>&1; then
+	if systemd-detect-virt --container --quiet >/dev/null 2>&1; then
+		in_container=1
+	fi
+elif [ -e "$root/.dockerenv" ] || [ -e "$root/run/.containerenv" ]; then
+	in_container=1
+fi
+
 # The swap units, when systemd runs.
 units=
 if command -v systemctl >/dev/null 2>&1 && [ -d "$root/run/systemd/system" ]; then
@@ -54,7 +66,7 @@ fi
 	if [ -n "$units" ]; then
 		printf '%s\n' "$units" | awk '{ print "U\t" $0 }'
 	fi
-} | LEMANO_ROOT=$root awk "$lemano_awk"'
+} | LEMANO_ROOT=$root LEMANO_IN_CONTAINER=$in_container awk "$lemano_awk"'
 	function shq(s,   out, i) {
 		out = ""
 		while ((i = index(s, "\047")) > 0) {
@@ -108,6 +120,7 @@ fi
 	}
 	BEGIN {
 		root = ENVIRON["LEMANO_ROOT"]
+		incontainer = (ENVIRON["LEMANO_IN_CONTAINER"] == "1")
 		realroot = (root == "") ? "" : run("readlink -f -- " shq(root) " 2>/dev/null")
 	}
 	/^P\t/ {
@@ -149,9 +162,11 @@ fi
 		for (i = 1; i <= nk; i++) {
 			r = resolve(korder[i])
 			if (r in byPath) { kof[byPath[r]] = korder[i]; continue }
-			# A path that exists nowhere here is the swap of another
-			# mount namespace: the kernel lists them all.
-			if (!(r in named) && system("test -e " shq(root r)) != 0) continue
+			# The kernel lists the swaps of every mount namespace. What
+			# nothing here names belongs to another system: in a container
+			# to the host, whatever its device node shows here; elsewhere
+			# it is a path that exists nowhere here.
+			if (!(r in named) && (incontainer || system("test -e " shq(root r)) != 0)) continue
 			add(korder[i], r); kof[korder[i]] = korder[i]
 		}
 		for (i = 1; i <= nu; i++) {

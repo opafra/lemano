@@ -1,0 +1,49 @@
+{
+  "objects": [
+    {
+      "id": "/dev/zram0",
+      "status": {
+        "active": true,
+        "inFstab": false,
+        "live": {
+          "device": "/dev/zram0",
+          "priority": 100,
+          "sizeBytes": 4294963200
+        },
+        "origin": "kernel",
+        "type": "partition",
+        "usage": {
+          "usedBytes": 0
+        }
+      }
+    },
+    {
+      "id": "/swapfile",
+      "status": {
+        "active": true,
+        "file": {
+          "group": "*",
+          "mode": "0600",
+          "owner": "*",
+          "sizeBytes": 1
+        },
+        "fstab": {
+          "device": "/swapfile",
+          "options": "sw"
+        },
+        "inFstab": true,
+        "live": {
+          "device": "/swapfile",
+          "priority": -2,
+          "sizeBytes": 1073737728
+        },
+        "origin": "fstab",
+        "type": "file",
+        "usage": {
+          "usedBytes": 0
+        }
+      }
+    }
+  ],
+  "errors": []
+}

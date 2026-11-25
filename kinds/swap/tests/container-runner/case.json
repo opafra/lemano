@@ -1,0 +1,16 @@
+{
+  "description": "A container on a runner whose host uses compressed swap in memory: the device node is visible here, but nothing in the container names the swap, so it is left out; the swap file its fstab names stays",
+  "tools": {
+    "systemd-detect-virt": {
+      "stdout": "container.txt",
+      "exit": 0
+    }
+  },
+  "modes": {
+    "swapfile": "0600"
+  },
+  "normalize": [
+    "file.owner",
+    "file.group"
+  ]
+}

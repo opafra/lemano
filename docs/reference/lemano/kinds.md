@@ -354,9 +354,10 @@ turns on.
 - **Root:** an unreadable `/etc/fstab` or `/proc/swaps` is reported as
   permission denied.
 - **Volatile:** `usage` (the bytes in use).
-- **Limits:** a swap whose path exists nowhere in the system read, and that
-  nothing in it names, belongs to another mount namespace (the host, seen
-  from a container) and is left out. `vm.swappiness` is a Sysctl.
+- **Limits:** a swap that nothing in the system read names belongs to
+  another mount namespace (the host, seen from a container) and is left
+  out when the system is a container, or when its path exists nowhere in
+  it. `vm.swappiness` is a Sysctl.
 
 ## ContainerMount
 
