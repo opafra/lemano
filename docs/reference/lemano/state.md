@@ -233,8 +233,9 @@ units) is not part of it.
   Only Docker's tables and chains, the names its documentation gives, are
   known so far; the rules of other engines are declared like any other.
 - **Sensitive values** are never written. The field is left out and a
-  comment on the item says which: a password option of a mount, the
-  forced command of an authorized key.
+  comment on the item says which: a password option of a mount, a
+  forced command or an environment setting of an authorized key that looks
+  like it holds a secret.
 - **Commands** follow the rule of a file's content. The text of a cron
   entry's command or of a sudo rule's commands is kept in the store,
   encrypted, and written when the file that holds it is readable by every
@@ -246,8 +247,8 @@ units) is not part of it.
   text), or the text was not kept because the generation was read before
   texts were kept (reading the server again keeps it). The options of a
   mount in `/etc/fstab` follow the same rule.
-- **What a spec cannot say** is a comment too: the key of an authorized
-  key (only its fingerprint is recorded), a cron entry of `/etc/crontab`.
+- **What a spec cannot say** is a comment too: a cron entry of
+  `/etc/crontab`.
 - **Nothing declarable.** An object whose kind's shape cannot express it at
   all is not written as an item with an empty spec. It is counted at the
   head, with its reason: the default policies of firewall chains,
@@ -295,7 +296,7 @@ host, and the head counts it.
 | User | `uid`, `group` (the name of the primary group, from the generation's groups), `groups`, `shell`, `home`, `system`, `locked` |
 | Group | `gid`, `system`, `members` |
 | Sysctl | `value` (the live one), `persist: false` when no file sets it |
-| SshAuthorizedKey | `user`, `options` without the forced command |
+| SshAuthorizedKey | `user`, `key` (type and text), `comment`, `options` in order, with a forced command and an environment setting written back unless they look like a secret |
 | SudoRule | `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands` (when the file is readable by every user), for a file with one rule |
 | Cron | `user`, the schedule fields (a field that is `*` is not written) or `special`, `command` (when its file is readable by every user), `env`, `location`; for a script of `/etc/cron.hourly`, `daily`, `weekly`, `monthly` or `yearly`, its `period` instead of a schedule and a location |
 | FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy or a rule of a container engine |

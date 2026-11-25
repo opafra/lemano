@@ -6,7 +6,8 @@
         "bits": 256,
         "comment": "alice@laptop",
         "file": "/home/alice/.ssh/authorized_keys",
-        "type": "ssh-ed25519"
+        "type": "ssh-ed25519",
+        "key": "AAAAC3NzaC1lZDI1NTE5AAAAIE2Ufxi4PwYrkTaMMs9TfqYl8nYcTKKVXbTADAK8Fzr+"
       }
     },
     {
@@ -15,7 +16,8 @@
         "bits": 256,
         "comment": "alice@laptop again",
         "file": "/home/alice/.ssh/authorized_keys",
-        "type": "ssh-ed25519"
+        "type": "ssh-ed25519",
+        "key": "AAAAC3NzaC1lZDI1NTE5AAAAIE2Ufxi4PwYrkTaMMs9TfqYl8nYcTKKVXbTADAK8Fzr+"
       }
     },
     {
@@ -29,9 +31,15 @@
           "no-pty",
           "from=\"10.0.0.0/8,192.168.1.1\"",
           "command",
-          "environment=\"TOKEN\""
+          "environment=\"TOKEN\"",
+          "environment=\"LANG\""
         ],
-        "type": "ssh-rsa"
+        "type": "ssh-rsa",
+        "key": "AAAAB3NzaC1yc2EAAAADAQABAAABgQC2vWAp8Ci3/gOc+y1QXPJTBj6o+vYId0Q0zhWmEyq1OHfON3m4lB9VItqOxLlk3HcpLlunPlOhRaAFbzxF34i63CFv9ff77QVq90o3JuKeq8b7wWAhIQJCj9ek1f1IfiEKLhhyIn46helJzg5pgBef18/CfbE59GOZKZrYBehJ+0b+FWT/HRgscRDPmOBWXocIOaBwh4E05nNzT9SOLSnHquMrwyd9RrdAYXag5X0caikGsg6l06lDxZYdQSYEpzv07FAjqoUAtesUTkagc80OnprtW+DSfDjaIgBqKLu7E0vPBiEgVVAqBIxg6nctIKcs+F7fF2FNEvJnRAC0tNL3bLRS0//+xXMuBA+Op76qDOEtR1HLcqFD6GBdc270fU6Spu2Xqm4a+rooNBi511AosS4EIZGOhlXma7UwPPWP7jQfYLF6IPbHNQDnNCpP+MEcd1ONQWHUKC4xCAdk3MU1L46BDNro9XeUtUbro7OUmAIJVE5IaJztzj59jzIEGWE=",
+        "environment": [
+          "TOKEN=not-recorded",
+          "LANG=C"
+        ]
       }
     },
     {
@@ -44,7 +52,8 @@
           "restrict",
           "command"
         ],
-        "type": "ssh-ed25519"
+        "type": "ssh-ed25519",
+        "key": "AAAAC3NzaC1lZDI1NTE5AAAAIL3b/i/0KA3tnfAROFsA9bgjirwnT3naUWbXe2ofFMt9"
       }
     },
     {
@@ -53,7 +62,8 @@
         "bits": 1024,
         "comment": "old",
         "file": "/home/bob/.ssh/authorized_keys",
-        "type": "ssh-rsa"
+        "type": "ssh-rsa",
+        "key": "AAAAB3NzaC1yc2EAAAADAQABAAAAgQDbfo2/ThptGHF9USRaipacc0ZsAHFN388CvgsPM+J9wnnqPLegQ1QdS7RS5CRpT9EqtJym3YPoY0XYs77fHgXmBf5p/B72J8GcuW8SxD+q3EOqhKEfTlM97HP5xXMXgTQsbwjfFeQsRW9xUtYJz2y3Ks7Qj4lgkmXACIlHkm9u2w=="
       }
     },
     {
@@ -65,7 +75,8 @@
         "options": [
           "from=\"192.0.2.0/24\""
         ],
-        "type": "ssh-ed25519"
+        "type": "ssh-ed25519",
+        "key": "AAAAC3NzaC1lZDI1NTE5AAAAIL3b/i/0KA3tnfAROFsA9bgjirwnT3naUWbXe2ofFMt9"
       }
     },
     {
@@ -74,7 +85,8 @@
         "bits": 256,
         "comment": "svc",
         "file": "/etc/ssh/keys/svc",
-        "type": "ecdsa-sha2-nistp256"
+        "type": "ecdsa-sha2-nistp256",
+        "key": "AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBB6/LP9yDGqRSPhOAZJHhrVonADA1ITJGrXTcoQOqr+oAFkw5WdT7MEVSgZpQuNH6m3+0kZPc/zoB4XROQMHXp4="
       }
     }
   ],

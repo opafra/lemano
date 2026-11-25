@@ -17,9 +17,10 @@
           "default": "present"
         },
         "user": { "description": "The account the key logs in as.", "type": "string", "minLength": 1 },
-        "key": { "description": "The public key: its type and its base64 text.", "type": "string", "minLength": 1 },
+        "key": { "description": "The public key: its type and its base64 text, as on the line of the file (\"ssh-ed25519 AAAA...\"), without the comment.", "type": "string", "minLength": 1 },
+        "comment": { "description": "The comment at the end of the key's line.", "type": "string", "minLength": 1 },
         "options": {
-          "description": "The key's options, as written in authorized_keys (no-pty, from=\"...\", command=\"...\").",
+          "description": "The key's options, in order, as written in authorized_keys (no-pty, from=\"...\", command=\"...\", environment=\"NAME=value\").",
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
         },
@@ -43,12 +44,19 @@
         },
         "bits": { "description": "The key size in bits, as ssh-keygen reports it.", "type": "integer", "minimum": 0 },
         "options": {
-          "description": "The line's options, in order, as written; for environment=\"NAME=value\" only the name is recorded (environment=\"NAME\"), and command=\"...\" is recorded as command, its command being the field command. Absent when the line has none.",
+          "description": "The line's options, in order, as written; for environment=\"NAME=value\" only the name is listed (environment=\"NAME\"), its text being in the field environment, and command=\"...\" is listed as command, its command being the field command. Absent when the line has none.",
           "type": "array",
           "minItems": 1,
           "items": { "type": "string", "minLength": 1 }
         },
         "comment": { "description": "The comment at the end of the line. Absent when the line has none.", "type": "string", "minLength": 1 },
+        "key": { "description": "The key's base64 text, as on the line. A public key is not a secret. Absent from a record read before the kind recorded it.", "type": "string", "minLength": 1 },
+        "environment": {
+          "description": "The text NAME=value of each environment=\"...\" option, in the order of the options. Sensitive: a value can hold a credential, so the engine stores the keyed hash of each (hmac-sha256:...), never the text, which is kept apart, encrypted. Absent when the line has no such option.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
         "command": { "description": "The command of the line's command=\"...\" option, which sshd runs in place of the one the client asks for, unquoted as sshd reads it. Sensitive: a command line can hold a credential, so the engine stores the keyed hash of it (hmac-sha256:...), never the text, which stays in the file's encrypted content. Absent when the line has no such option.", "type": "string" },
         "file": { "description": "The file that holds the line.", "type": "string", "minLength": 1 }
       }

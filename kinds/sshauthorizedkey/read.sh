@@ -23,10 +23,12 @@
 # form ssh-keygen prints). A key listed twice for one account is reported
 # once more for each repetition, with "#2", "#3"... after the fingerprint;
 # sshd uses the first. The options and the comment are taken from the line
-# itself. The value of an environment="NAME=value" option is not recorded,
-# only the name: such values can hold credentials. The command of a
-# command="..." option is sent as a field of its own, which the engine
-# keeps as a keyed hash; the option stays in the list as "command".
+# itself. The setting of an environment="NAME=value" option stays in the
+# list as environment="NAME", and its text NAME=value is sent as a field
+# of its own, in the order of the options. The command of a command="..."
+# option is sent the same way and the option stays in the list as
+# "command". The engine keeps both fields as keyed hashes: such texts can
+# hold credentials.
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library
@@ -79,8 +81,9 @@ expand() {
 
 # parse FILE SHOWN USER: one P record per key line of FILE, in order:
 # P, user, file, line number, key type, key, options and comment in
-# base64, and the command of a command="..." option as "=" and its
-# base64 (empty without one). Lines that hold no key give an E record.
+# base64, the command of a command="..." option as "=" and its base64
+# (empty without one), and the texts of the environment options, one to a
+# line, in base64. Lines that hold no key give an E record.
 parse() {
 	LEMANO_SHOWN=$2 LEMANO_USER=$3 awk "$lemano_awk"'
 		BEGIN { shown = ENVIRON["LEMANO_SHOWN"]; user = ENVIRON["LEMANO_USER"] }
@@ -126,6 +129,7 @@ parse() {
 			# Split the options at commas outside double quotes.
 			list = ""
 			command = ""
+			envs = ""
 			hascommand = 0
 			n = length(opts)
 			q = 0
@@ -136,6 +140,9 @@ parse() {
 				if (c == "\"") q = !q
 				if (c == "," && !q) {
 					if (tolower(substr(cur, 1, 13)) == "environment=\"") {
+						inner = substr(cur, 14)
+						sub(/"$/, "", inner)
+						envs = envs "\n" inner
 						eq = index(substr(cur, 14), "=")
 						if (eq > 0) cur = substr(cur, 1, 13 + eq - 1) "\""
 					}
@@ -157,8 +164,8 @@ parse() {
 				}
 				cur = cur c
 			}
-			printf "P\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", lemano_b64(user), lemano_b64(shown), NR, type, blob,
-				lemano_b64(substr(list, 2)), lemano_b64(comment), hascommand ? "=" lemano_b64(command) : ""
+			printf "P\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", lemano_b64(user), lemano_b64(shown), NR, type, blob,
+				lemano_b64(substr(list, 2)), lemano_b64(comment), hascommand ? "=" lemano_b64(command) : "", lemano_b64(substr(envs, 2))
 		}
 	' "$1"
 }
@@ -267,6 +274,7 @@ awk -F : '$1 != "" && $1 !~ /^[#+-]/ && $3 ~ /^[0-9]+$/ && !seen[$1]++ { printf 
 				if (c > 1) id = id "#" c
 				lemano_o("SshAuthorizedKey", id, "type", r[5])
 				lemano_o("SshAuthorizedKey", id, "bits", bits[r[2], r[3], r[4]])
+				lemano_o("SshAuthorizedKey", id, "key", r[6])
 				lemano_o("SshAuthorizedKey", id, "file", file)
 				if (r[7] != "") {
 					k = split(d64(r[7]), o, "\n")
@@ -274,6 +282,10 @@ awk -F : '$1 != "" && $1 !~ /^[#+-]/ && $3 ~ /^[0-9]+$/ && !seen[$1]++ { printf 
 				}
 				if (r[8] != "") lemano_o("SshAuthorizedKey", id, "comment", d64(r[8]))
 				if (r[9] != "") lemano_o("SshAuthorizedKey", id, "command", d64(substr(r[9], 2)))
+				if (r[10] != "") {
+					k = split(d64(r[10]), o, "\n")
+					for (j = 1; j <= k; j++) lemano_o("SshAuthorizedKey", id, "environment." (j - 1), o[j])
+				}
 			}
 		}
 	'

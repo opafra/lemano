@@ -172,7 +172,7 @@ func TestSensitiveBuiltin(t *testing.T) {
 	want := map[string][]string{
 		"Cron":             {"command"},
 		"SudoRule":         {"rules.*.commands.*", "aliases.*.commands.*"},
-		"SshAuthorizedKey": {"command"},
+		"SshAuthorizedKey": {"command", "environment.*"},
 		"Mount":            {"live.password", "live.password2", "fstab.password", "fstab.password2"},
 	}
 	for _, k := range set.All() {

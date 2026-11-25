@@ -6,7 +6,8 @@
         "bits": 1024,
         "comment": "old",
         "file": "/home/bob/.ssh/authorized_keys",
-        "type": "ssh-rsa"
+        "type": "ssh-rsa",
+        "key": "AAAAB3NzaC1yc2EAAAADAQABAAAAgQDbfo2/ThptGHF9USRaipacc0ZsAHFN388CvgsPM+J9wnnqPLegQ1QdS7RS5CRpT9EqtJym3YPoY0XYs77fHgXmBf5p/B72J8GcuW8SxD+q3EOqhKEfTlM97HP5xXMXgTQsbwjfFeQsRW9xUtYJz2y3Ks7Qj4lgkmXACIlHkm9u2w=="
       }
     }
   ],

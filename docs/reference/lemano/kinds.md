@@ -38,11 +38,12 @@ the tests.
   unchanged value writes no generation and a changed value shows as a
   change; the hash cannot be checked against a guess without the store's
   key. An identity never holds such a value, nor a plain hash of one. The
-  text of a cron command and of a sudo rule's commands is also kept in the
-  store, encrypted under the store's keys and named by that hash, so that
-  `state pull` can write it when the file that holds it is readable by
-  every user and the text does not look like it holds a secret; it is in
-  no record, generation or output otherwise. It is kept again at each
+  text of a cron command, of the commands of a sudo rule and of the
+  options of an authorized key that hold one is also kept in the store,
+  encrypted under the store's keys and named by that hash, so that
+  `state pull` can write it unless the text looks like it holds a secret
+  (a cron command also needs the file that holds it to be readable by every
+  user); it is in no record, generation or output otherwise. It is kept again at each
   pass, so a record read before texts were kept has its text after the
   next read.
 - **What needs root.** Each kind reads what an ordinary account can read
@@ -414,9 +415,11 @@ someone log in as a local account: one key line of a file sshd reads.
   and size.
 - **Identity:** the account and the key's SHA-256 fingerprint
   (`deploy/SHA256:...`).
-- **Hidden:** the command of a `command="..."` option is a sensitive field,
-  stored as a keyed hash. The value of an `environment="NAME=value"` option
-  is not recorded, only its name. The content of the files is a `File`.
+- **Hidden:** the command of a `command="..."` option and the text of an
+  `environment="NAME=value"` option are sensitive fields, stored as keyed
+  hashes; their text is kept encrypted for a declaration that may show it.
+  The public key itself is stored as it is. The content of the files is a
+  `File`.
 - **Root:** the whole kind (`sshd -T` reads the host keys).
 - **Limits:** keys returned by `AuthorizedKeysCommand` are not read (the
   command is not run; the fact `ssh.effective` shows when it is set);

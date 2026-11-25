@@ -16,10 +16,12 @@ for one account gives one object per line, the later ones with `#2`,
 | Field | Meaning |
 |---|---|
 | `type` | The key type as written on the line (`ssh-ed25519`, `ssh-rsa`, `ecdsa-sha2-nistp256`, `sk-ssh-ed25519@openssh.com`...). |
+| `key` | The key's base64 text, as on the line. A public key is not a secret, so it is stored as it is. |
 | `bits` | The key size, as `ssh-keygen -l` reports it. |
-| `options` | The line's options, in order, as written (`no-pty`, `from="10.0.0.0/8"`); `command="..."` appears as `command`. Absent when the line has none. |
+| `options` | The line's options, in order, as written (`no-pty`, `from="10.0.0.0/8"`); `command="..."` appears as `command` and `environment="NAME=value"` as `environment="NAME"`. Absent when the line has none. |
 | `comment` | The comment at the end of the line. Absent when there is none. |
 | `command` | The command of a `command="..."` option, unquoted as sshd reads it. Sensitive: stored as its keyed hash (see below). Absent when the line has none. |
+| `environment` | The text `NAME=value` of each `environment="..."` option, in the order of the options. Sensitive: stored as keyed hashes (see below). Absent when the line has none. |
 | `file` | The file that holds the line. |
 
 For each account in `/etc/passwd`, the files are those sshd uses:
@@ -36,19 +38,29 @@ The kind has no volatile field.
 
 ## Sensitive fields
 
-The command a `command="..."` option forces can hold a credential (a
-backup script given a password or a token). It is a sensitive field: the
-engine stores the keyed hash of the command (`hmac-sha256:...`, under the
-store's key) in place of its text, and the option stays in `options` as
-`command`, so the other options stay readable. The same command gives
-the same hash in one store, and a changed command changes the object; the
-text stays in the file's content, kept encrypted.
+The command a `command="..."` option forces and the value of an
+`environment="NAME=value"` option can hold a credential (a backup script
+given a password or a token). `command` and `environment` are sensitive
+fields: the engine stores the keyed hash of each (`hmac-sha256:...`, under
+the store's key) in place of its text, and the option stays in `options`
+as `command` or `environment="NAME"`, so the other options stay readable.
+The same text gives the same hash in one store, and a changed text
+changes the object. The text is kept too, encrypted under the store's
+keys and named by that hash (`fields.kept` in `kind.yaml`), for a
+declaration that may show it; the file's content is also kept encrypted.
+
+## What a declaration says
+
+The key is declared whole: `user`, `key` (its type and its base64 text, as
+`ssh-ed25519 AAAA...`), `comment` and `options` in the order of the line.
+A forced command and an environment setting are written back into their
+options (`command="..."`, `environment="NAME=value"`) unless their text
+looks like it holds a secret, by the rule of a file's content; the option
+is then left out and the declaration says why. A record read before the key
+was recorded has no key to write, and says so.
 
 ## What is left out
 
-- The value of an `environment="NAME=value"` option is not recorded, only
-  `environment="NAME"`: such values can hold credentials. The file's
-  content, kept encrypted, still shows a change of value.
 - Keys that `AuthorizedKeysCommand` returns are not read: the command is
   not run. When it is set, the keys found in files may not be the whole
   set. The fact `ssh.effective` shows that the setting is in use; the

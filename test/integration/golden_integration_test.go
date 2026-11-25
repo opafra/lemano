@@ -74,7 +74,7 @@ const labKeyPlaceholder = "<lab key>"
 //     the kernel and on what the container runtime allows, not on the image.
 //     Its unit file, load state and the rest are kept.
 //   - The fingerprint of the lab's own key is masked in the identity of the
-//     key's SshAuthorizedKey object.
+//     key's SshAuthorizedKey object, and so is its text.
 //   - The size of the files Docker mounts into a container (hosts,
 //     resolv.conf, hostname) is left out: it follows the network's
 //     addresses. So is the size of the private host keys, which depends on
@@ -119,6 +119,9 @@ var kindNormalisers = map[string]func(o *fixtureObject, labKey string) bool{
 	},
 	"SshAuthorizedKey": func(o *fixtureObject, labKey string) bool {
 		o.ID = strings.ReplaceAll(o.ID, labKey, labKeyPlaceholder)
+		if strings.Contains(o.ID, labKeyPlaceholder) {
+			o.Status["key"] = labKeyPlaceholder
+		}
 		return true
 	},
 	"File": func(o *fixtureObject, _ string) bool {

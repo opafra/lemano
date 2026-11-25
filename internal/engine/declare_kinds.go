@@ -90,13 +90,9 @@ func (c *declareContext) shownText(src, sealed string) (text, why string) {
 	if why := c.readableBy(src); why != "" {
 		return "", why
 	}
-	data, err := c.e.store.Kept(c.ctx, sealed)
-	if errors.Is(err, store.ErrNotFound) {
-		return "", "its text was not kept when this generation was read"
-	}
-	if err != nil {
-		c.fail(err)
-		return "", "its text could not be read"
+	data, why := c.keptText(sealed)
+	if why != "" {
+		return "", why
 	}
 	defer clear(data)
 	if r := files.Secret(src, data); r != "" {
@@ -105,9 +101,38 @@ func (c *declareContext) shownText(src, sealed string) (text, why string) {
 	return string(data), ""
 }
 
-// sensitive reports whether the field at path holds a keyed hash in place
-// of its value, by the kind's declaration.
-func (c *declareContext) sensitive(path ...string) bool { return c.kind.IsSensitive(path) }
+// shownOrdinary gives the text a record holds only as the keyed hash
+// sealed, when it does not look like a secret, whoever can read the file
+// that holds it: the rule that shows a sudo command in the cause of a
+// change. Otherwise it returns why it is left out, in words.
+func (c *declareContext) shownOrdinary(sealed string) (text, why string) {
+	if sealed == "" {
+		return "", "the record holds no text"
+	}
+	data, why := c.keptText(sealed)
+	if why != "" {
+		return "", why
+	}
+	defer clear(data)
+	if r := files.SecretContent(data); r != "" {
+		return "", "it looks like it holds a secret: " + r
+	}
+	return string(data), ""
+}
+
+// keptText returns the text kept under the keyed hash sealed, or why it
+// cannot be given.
+func (c *declareContext) keptText(sealed string) ([]byte, string) {
+	data, err := c.e.store.Kept(c.ctx, sealed)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil, "its text was not kept when this generation was read"
+	}
+	if err != nil {
+		c.fail(err)
+		return nil, "its text could not be read"
+	}
+	return data, ""
+}
 
 // declarers holds the declarer of each kind. A kind without one declares
 // no field.
@@ -270,27 +295,6 @@ func declareGroup(_ *declareContext, _ string, st map[string]any) (map[string]an
 	}
 	setIf(spec, "members", strList(st["members"]))
 	return spec, nil
-}
-
-// declareSSHKey writes the account. The record keeps the key's
-// fingerprint and not the key, and the command of a forced command is
-// sealed.
-func declareSSHKey(c *declareContext, id string, st map[string]any) (map[string]any, []string) {
-	spec := map[string]any{}
-	notes := []string{"key not written: the record holds its fingerprint, not the key"}
-	if user, _, ok := strings.Cut(id, "/"); ok {
-		setIf(spec, "user", user)
-	}
-	var options []any
-	for _, o := range strList(st["options"]) {
-		if o == "command" && c.sensitive("command") {
-			notes = append(notes, "option command left out: the command is sensitive")
-			continue
-		}
-		options = append(options, o)
-	}
-	setIf(spec, "options", options)
-	return spec, notes
 }
 
 // declareSudoRule declares a file that holds one rule. A file with
