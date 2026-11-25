@@ -8,8 +8,8 @@ documentation (the README's quick start, the guides to scheduling, to the
 daily summary, to the declaration and to recording Ansible runs, the kinds
 reference, the ansible check reference) or, for the hero's session, the summary file,
 the revert's plan and the Ansible commands, written line by line in the
-formats the command-line tools print (internal/cli: discover, summary,
-diff, revert; internal/integrations/ansible: check, codify, export), with
+formats the command-line tools print (internal/cli: discover,
+state list, diff, summary, revert; internal/integrations/ansible: check, codify, export), with
 nothing they would not print. Attribution names the login
 account the server's logs record, never a person. Where a part is left
 out, the page says so with "...".
@@ -21,28 +21,25 @@ app-01   unchanged   -            root        -
 db-01    unchanged   -            root        -
 web-01   changed     5            root        objects: 1 added, 0 removed, 1 changed
 
-$ lemano summary
-3 servers since yesterday 09:15: 1 changed, 2 unchanged.
-
-web-01: changed, generation 4 -> 5
-  File /etc/nginx/nginx.conf changed by alice (sudo)
-  Package htop installed by alice (apt-get)
-  next: lemano diff web-01 4 5
-
-$ lemano state show web-01 File//etc/nginx/nginx.conf
-# File//etc/nginx/nginx.conf: generation 5 of web-01
-# baseline (generation 4): changed
-~ File "/etc/nginx/nginx.conf" {
-      ...
-      group       = "root"
-      mode        = "0644"
-      owner       = "root"
-      ownership   = "package"
-~     sha256Mac   = "hmac-sha256:9c1f2b7e…"
-~     size        = 1425
-      type        = "file"
-~ }
-# content: not printed here; lemano diff shows how it changed
+$ lemano state list web-01
+KIND           IDENTITY                     CONDITIONS          NOTES
+Package        openssh-server               -                   -
+...
+Service        cron                         -                   -
+Service        kmod                         NeedsDaemonReload   -
+...
+User           lemano                       -                   -
+User           root                         -                   -
+...
+FirewallRule   ip/nat/OUTPUT/03a930ae6e84   -                   -
+...
+File           /etc/hostname                -                   -
+File           /etc/ssh/sshd_config         -                   -
+...
+listed 93 of 1520 objects; 1427 counted, not listed (lemano state list web-01 --all lists every object):
+  Package   138   installed with the system, or only as dependencies of others
+  User      19    system accounts with no login shell and no password
+  ...
 
 $ lemano diff web-01 4 5
 web-01: generation 4 -> 5
@@ -55,38 +52,28 @@ Objects:
         ...
         -	access_log /var/log/nginx/access.log;
         +	access_log off;
-        ...
-
-$ lemano revert web-01 --to 4 /etc/nginx/nginx.conf --reload nginx
-web-01: revert to generation 4 (live state read just now, generation 5)
-...
-Plan: 2 to revert, 0 not reverted, as root.
-...
-Do you want to revert these changes? Only 'yes' will be accepted.
-  Enter a value: yes
-...
-Recorded as generation 6 (complete): reverted to 4.` -}}
+        ...` -}}
 {{- $history := slice
   (dict "seq" "0" "created" "2026-10-28T23:07:27Z" "trigger" "discover" "status" "complete" "summary" "first discovery")
   (dict "seq" "1" "created" "2026-10-28T23:07:53Z" "trigger" "run" "status" "complete" "summary" "ansible run site.yml by root: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them")
-  (dict "seq" "2" "created" "2026-10-28T23:08:20Z" "trigger" "discover" "status" "complete" "summary" "no fact changed; objects: 1 added, 0 removed, 0 changed; attributed: 0 package, 0 evidence, 1 unknown")
+  (dict "seq" "2" "created" "2026-10-28T23:08:20Z" "trigger" "discover" "status" "complete" "summary" "no fact changed; objects: 1 added, 0 removed, 0 changed; ...")
   (dict "seq" "-" "created" "2026-10-28T23:08:31Z" "trigger" "run" "status" "unchanged" "summary" "ansible run site.yml by root: nothing changed")
 -}}
 {{- $kinds := slice
   (dict "name" "Package" "what" "A package installed by the system's package manager.")
-  (dict "name" "File" "what" "A file, directory or symbolic link in the configuration locations, and in the users' own files a target names, with its content stored encrypted.")
-  (dict "name" "Checkout" "what" "A version-control checkout in the configuration locations, such as an application deployed as a git clone: one object, not one per file.")
   (dict "name" "Service" "what" "A systemd service unit.")
-  (dict "name" "Cron" "what" "One scheduled command: a line of a crontab, or a script run from /etc/cron.daily and its siblings.")
-  (dict "name" "Mount" "what" "A filesystem mounted at a path, or listed in /etc/fstab, or both.")
-  (dict "name" "Swap" "what" "A swap file or partition, as the kernel, /etc/fstab and systemd know it.")
-  (dict "name" "ContainerMount" "what" "A bind mount of a container: the host folder or file a container uses, and where it sees it.")
   (dict "name" "User" "what" "A local user account.")
   (dict "name" "Group" "what" "A local group.")
   (dict "name" "SshAuthorizedKey" "what" "A public key that lets someone log in as a local account: one key line of a file sshd reads.")
   (dict "name" "SudoRule" "what" "A sudoers file that sudo reads, with its rules, aliases, Defaults lines and includes parsed.")
   (dict "name" "FirewallRule" "what" "A firewall rule, and the default policy of a base chain.")
+  (dict "name" "File" "what" "A file, directory or symbolic link in the configuration locations, and in the users' own files a target names, with its content stored encrypted.")
+  (dict "name" "Cron" "what" "One scheduled command: a line of a crontab, or a script run from /etc/cron.daily and its siblings.")
+  (dict "name" "Mount" "what" "A filesystem mounted at a path, or listed in /etc/fstab, or both.")
+  (dict "name" "Swap" "what" "A swap file or partition, as the kernel, /etc/fstab and systemd know it.")
+  (dict "name" "Checkout" "what" "A version-control checkout in the configuration locations, such as an application deployed as a git clone: one object, not one per file.")
   (dict "name" "Sysctl" "what" "A kernel parameter, with its live value and the value the configuration files set at boot.")
+  (dict "name" "ContainerMount" "what" "A bind mount of a container: the host folder or file a container uses, and where it sees it.")
 -}}
 {{- $declaration := `$ lemano state pull debian-12
 # Declaration of the 83 of the 1520 objects read on debian-12 that define the
@@ -163,7 +150,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         </p>
       </div>
       <div class="lm-hero-shot">
-        {{ partial "terminal.html" (dict "title" "web-01: its state, a change made by hand, and putting it back" "text" $session "phoneCommands" 2 "shortCommands" 3) }}
+        {{ partial "terminal.html" (dict "title" "web-01: what defines it, and a change made by hand" "text" $session "phoneCommands" 2 "shortCommands" 3) }}
       </div>
     </div>
   </section>
