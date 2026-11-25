@@ -63,7 +63,7 @@ func (a *app) stateListOne(cmd *cobra.Command, name, output string, f objectFlag
 			return err
 		}
 	}
-	printCounted(out, list.Summary, "lemano state list "+name+" --all")
+	printCounted(out, list.Summary)
 	// What could not be judged is said, never left out.
 	for _, it := range list.Items {
 		for _, c := range it.Conditions {
@@ -131,7 +131,7 @@ func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f object
 			return err
 		}
 	}
-	printCounted(out, all.Summary, "lemano state list -A --all")
+	printCounted(out, all.Summary)
 	for _, it := range all.Items {
 		for _, c := range it.Conditions {
 			if c.Status != v1alpha1.ConditionTrue {
@@ -148,7 +148,7 @@ func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f object
 // printCounted says below a list what it leaves out: how many objects
 // are listed, and for each kind how many are only counted and by which
 // rule. Nothing is printed when every object is listed.
-func printCounted(out io.Writer, s *v1alpha1.StateSummary, allCommand string) {
+func printCounted(out io.Writer, s *v1alpha1.StateSummary) {
 	if s == nil {
 		return
 	}
@@ -161,7 +161,7 @@ func printCounted(out io.Writer, s *v1alpha1.StateSummary, allCommand string) {
 		return
 	}
 	if counted > 0 {
-		_, _ = fmt.Fprintf(out, "listed %d of %d objects; %d counted, not listed (%s lists every object):\n", listed, listed+counted, counted, allCommand)
+		_, _ = fmt.Fprintf(out, "listed %d of %d objects; %d counted (--all lists them):\n", listed, listed+counted, counted)
 		tw := tabwriter.NewWriter(out, 6, 4, 3, ' ', 0)
 		for _, k := range s.Kinds {
 			if k.Counted > 0 {

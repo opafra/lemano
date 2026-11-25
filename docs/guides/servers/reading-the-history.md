@@ -88,7 +88,7 @@ KIND      IDENTITY         CONDITIONS   NOTES
 Package   htop             -            -
 Package   nginx            Held         -
 Package   openssh-server   -            -
-listed 3 of 141 objects; 138 counted, not listed (lemano state list web-01 --all lists every object):
+listed 3 of 141 objects; 138 counted (--all lists them):
   Package   138   installed with the system, or only as dependencies of others
 ```
 

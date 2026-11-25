@@ -42,7 +42,7 @@ File               /etc/ssh/sshd_config      -                   -
 ...
 Cron               /etc/cron.daily/dpkg      -                   -
 ...
-listed 93 of 1520 objects; 1427 counted, not listed (lemano state list debian-12 --all lists every object):
+listed 93 of 1520 objects; 1427 counted (--all lists them):
   Package   138   installed with the system, or only as dependencies of others
   User      19    system accounts with no login shell and no password
   Group     43    system groups without members

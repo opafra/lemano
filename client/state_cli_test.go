@@ -34,7 +34,7 @@ func TestStateCommands(t *testing.T) {
 	w.must(cli.ExitOK, "discover", "-f", w.targets)
 
 	stdout, _ := w.must(cli.ExitOK, "state", "list", "web-07")
-	contains(t, "state list", stdout, "KIND", "Sysctl", "vm.swappiness", "listed 1 of 2 objects; 1 counted, not listed", "no file under /etc")
+	contains(t, "state list", stdout, "KIND", "Sysctl", "vm.swappiness", "listed 1 of 2 objects; 1 counted (--all lists them)", "no file under /etc")
 	if strings.Contains(stdout, "vm.max_map_count") {
 		t.Errorf("state list names a parameter no file sets and nothing changed:\n%s", stdout)
 	}

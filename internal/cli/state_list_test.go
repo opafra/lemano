@@ -277,7 +277,7 @@ func TestStateListReadable(t *testing.T) {
 		t.Fatalf("exit code %d, request %+v; stderr: %s", code, req, stderr)
 	}
 	for _, want := range []string{
-		"listed 5 of 1020 objects; 1015 counted, not listed (lemano state list web-07 --all lists every object):",
+		"listed 5 of 1020 objects; 1015 counted (--all lists them):",
 		"Package", "131", "installed with the system, or only as dependencies of others",
 		"Sysctl", "884", "no file sets them",
 		"2 objects of the baseline are missing",
@@ -312,7 +312,7 @@ func TestStateListAllTargetsReadable(t *testing.T) {
 	if code != ExitOK || !reqs[0].Readable {
 		t.Fatalf("exit code %d, request %+v; stderr: %s", code, reqs, stderr)
 	}
-	if want := "listed 4 of 24 objects; 20 counted, not listed (lemano state list -A --all lists every object):"; !strings.Contains(out, want) {
+	if want := "listed 4 of 24 objects; 20 counted (--all lists them):"; !strings.Contains(out, want) {
 		t.Errorf("output lacks %q:\n%s", want, out)
 	}
 	if code, _, _ := run(t, fc, "state", "list", "-A", "--all"); code != ExitOK || reqs[len(reqs)-1].Readable {
