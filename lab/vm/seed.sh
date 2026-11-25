@@ -7,10 +7,10 @@
 # It writes into lab/.state/vm/:
 #
 #   id_ed25519, id_ed25519.pub   a throwaway SSH key pair
-#   user-data, meta-data         cloud-init NoCloud data for a Debian 12
-#                                generic cloud image: the lemano account
-#                                and the same SSH settings as the
-#                                container hosts
+#   user-data, meta-data         cloud-init NoCloud data for a generic
+#                                cloud image (Debian 12 or Rocky Linux 9):
+#                                the lemano account and the same SSH
+#                                settings as the container hosts
 #   lab-vm.yaml                  a Lemano target file for the VM
 #
 # Then make a NoCloud seed image from user-data and meta-data (for example
@@ -21,7 +21,9 @@
 # with LEMANO_LAB_STATE=lab/.state/vm. Host keys are not pre-seeded: the
 # tests exercise the pinning.
 #
-# Usage: sh lab/vm/seed.sh [PORT]    PORT defaults to 2222.
+# Usage: sh lab/vm/seed.sh [PORT [debian-12|rocky-9]]
+# PORT defaults to 2222; the second argument names the image the VM boots
+# (default debian-12) and only labels the target.
 # It needs a POSIX shell and ssh-keygen, or a POSIX shell and docker once
 # lab/up.sh has built the lab images.
 set -eu
@@ -31,6 +33,12 @@ export MSYS_NO_PATHCONV
 port=${1:-2222}
 case "$port" in
 '' | *[!0-9]*) echo "lab/vm/seed.sh: PORT must be a number, got '$port'" >&2; exit 2 ;;
+esac
+
+flavor=${2:-debian-12}
+case "$flavor" in
+debian-12 | rocky-9) ;;
+*) echo "lab/vm/seed.sh: the image must be debian-12 or rocky-9, got '$flavor'" >&2; exit 2 ;;
 esac
 
 cd "$(dirname "$0")/.."
@@ -110,7 +118,7 @@ metadata:
   name: lab-vm
   labels:
     lab: "true"
-    platform: debian-12-vm
+    platform: $flavor-vm
 spec:
   connector:
     type: ssh
