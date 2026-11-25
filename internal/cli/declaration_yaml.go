@@ -145,7 +145,16 @@ func valueNode(v any) *yaml.Node {
 		return scalar(fmt.Sprint(v))
 	}
 	tidyItems(&n, false)
+	quoteAll(&n)
 	return &n
+}
+
+// quoteAll applies quoteAmbiguous to every node under n.
+func quoteAll(n *yaml.Node) {
+	quoteAmbiguous(n)
+	for _, c := range n.Content {
+		quoteAll(c)
+	}
 }
 
 // itemKeyOrder is the order of the keys of an object inside a list of a
@@ -218,7 +227,21 @@ func shortScalarList(seq *yaml.Node) bool {
 // read as another type.
 func scalar(s string) *yaml.Node {
 	n := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s}
+	quoteAmbiguous(n)
 	return n
+}
+
+// quoteAmbiguous double-quotes a string that a YAML 1.1 reader takes for
+// a boolean or a null (yes, no, on, off, y, n, true, false, null, ~, in
+// any case), so that it reads back as the string it is.
+func quoteAmbiguous(n *yaml.Node) {
+	if n.Kind != yaml.ScalarNode || n.Tag != "!!str" || n.Style != 0 {
+		return
+	}
+	switch strings.ToLower(n.Value) {
+	case "y", "yes", "n", "no", "on", "off", "true", "false", "null", "~":
+		n.Style = yaml.DoubleQuotedStyle
+	}
 }
 
 // flowSeq is a sequence of strings in flow style.
