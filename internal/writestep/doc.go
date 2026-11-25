@@ -20,7 +20,8 @@
 //   - [Delete]: removes a regular file that still has the expected SHA-256.
 //   - [Sysctl]: sets a live kernel value with sysctl -w.
 //   - [Reload]: reloads a service unit once something was changed; sshd
-//     only after sshd -t passes on the configuration as it is then.
+//     only after sshd -t passes on the configuration as it is then; ufw,
+//     whose unit has no reload action, with ufw reload.
 //   - [Trial]: before anything is written, leaves in a root-only folder the
 //     current version of every file the requests touch, an undo script and
 //     a timer that runs it after the window, so that a change that cuts

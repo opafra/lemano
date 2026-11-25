@@ -167,6 +167,11 @@ while read -r lemano_undo_unit; do
 		lemano_undo_ok=0
 		lemano_wf_restart_ssh "$lemano_undo_unit" </dev/null || lemano_undo_ok=1
 		;;
+	ufw.service)
+		# Not enabled (2) leaves nothing to load.
+		lemano_undo_ok=0
+		lemano_wf_ufw_reload || [ $? = 2 ] || lemano_undo_ok=1
+		;;
 	*)
 		lemano_undo_ok=0
 		systemctl reload -- "$lemano_undo_unit" </dev/null >/dev/null || lemano_undo_ok=1

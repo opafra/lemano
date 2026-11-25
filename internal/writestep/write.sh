@@ -34,7 +34,8 @@
 #   D PATH EXPECT                     delete a file that has this SHA-256
 #   S KEY VALUE                       sysctl -w KEY=VALUE
 #   R UNIT [PORT [ADDRESS]]           systemctl reload UNIT, once something
-#                                     was changed
+#                                     was changed (ufw.service: ufw reload,
+#                                     as its unit has no reload action)
 #
 # Answers on standard output, one per request, in the order of the requests
 # (T first), between a header and a footer:
@@ -511,6 +512,16 @@ lemano_w_listen_fields() {
 lemano_w_reload() {
 	if [ "$2" = 0 ]; then
 		lemano_w_answer R "$1" skipped "" "nothing was changed, so there is nothing to reload"
+		return 0
+	fi
+	if [ "$1" = ufw.service ]; then
+		lemano_wr_rc=0
+		lemano_wf_ufw_reload || lemano_wr_rc=$?
+		case $lemano_wr_rc in
+		0) lemano_w_answer R "$1" applied "" "" ;;
+		2) lemano_w_answer R "$1" applied "" "ufw is not enabled: its rules apply when it is" ;;
+		*) lemano_w_answer R "$1" failed "" "ufw reload failed" ;;
+		esac
 		return 0
 	fi
 	if ! command -v systemctl >/dev/null 2>&1; then

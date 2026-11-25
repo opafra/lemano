@@ -68,7 +68,8 @@ Writing needs root through `sudo -n`. On a target declared with
      revert will not touch;
    - `access: true` entries and `trial`: see below;
    - `usedBy` services, which are not restarted unless `--reload NAME`
-     is given.
+     is given. Reverting ufw's files while ufw is enabled adds a reload
+     of ufw (`Service/ufw`) by itself: the files only count once loaded.
 
    Content may be left out for a file that only some users can read or
    that may hold secrets (the plan says why). Do not work around that:

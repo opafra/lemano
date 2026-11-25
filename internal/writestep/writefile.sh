@@ -463,6 +463,19 @@ lemano_wf_restart_ssh() {
 	return 0
 }
 
+# lemano_wf_ufw_reload: makes ufw load its files again. ufw's unit has no
+# reload action: ufw's own command does it, and does nothing when ufw is not
+# enabled in its configuration. It returns 0 when the files were loaded, 2
+# when ufw is not enabled and 1 when it failed.
+lemano_wf_ufw_reload() {
+	command -v ufw >/dev/null 2>&1 || return 1
+	lemano_wf_ufw_out=$(lemano_with_timeout 60 ufw reload </dev/null 2>&1) || return 1
+	case $lemano_wf_ufw_out in
+	*'not enabled'*) return 2 ;;
+	esac
+	return 0
+}
+
 # lemano_wf_boot_unit_add ID DIR: makes the unit that undoes trial ID at boot
 # when the trial was not confirmed: lemano-trial-boot-ID.service in
 # lemano_unit_dir, enabled into sysinit.target with the link systemctl enable

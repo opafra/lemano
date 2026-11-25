@@ -43,6 +43,8 @@ type simHost struct {
 	persisted map[string]string
 	services  map[string]string // name -> fragmentPath
 	privilege connector.Privilege
+	// ufwOn makes the host read a ufw enabled in its configuration.
+	ufwOn bool
 
 	// beforeWrite runs when the write step starts, before any record.
 	beforeWrite func(h *simHost)
@@ -152,6 +154,11 @@ func (h *simHost) objects() []testutil.Object {
 	for _, s := range slices.Sorted(maps.Keys(h.services)) {
 		out = append(out, testutil.Object{Kind: "Service", ID: s, Fields: [][2]string{
 			{"loadState", "loaded"}, {"activeState", "active"}, {"fragmentPath", h.services[s]},
+		}})
+	}
+	if h.ufwOn {
+		out = append(out, testutil.Object{Kind: "FirewallRule", ID: "ufw/incoming/", Fields: [][2]string{
+			{"backend", "ufw"}, {"entry", "policy"}, {"chain", "incoming"}, {"policy", "drop"}, {"active", "true"}, {"enabled", "true"},
 		}})
 	}
 	return out

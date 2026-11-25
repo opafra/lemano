@@ -363,6 +363,22 @@ func TestRevertPlanTextFilteredHeader(t *testing.T) {
 	}
 }
 
+// The reload of ufw is named as the command that does it, and a ufw file
+// written while ufw is off says when its rules apply.
+func TestRevertPlanNamesTheUfwReload(t *testing.T) {
+	var b strings.Builder
+	printRevertPlan(&b, &v1alpha1.RevertPlan{Target: "web-07", To: 3, Live: 5, Privilege: "root", Changes: []v1alpha1.RevertChange{
+		{ID: "File//etc/ufw/user.rules", Op: v1alpha1.OpUpdate, Note: "ufw is not enabled: these rules apply when it is enabled"},
+		{ID: "Service/ufw", Op: v1alpha1.OpReload},
+		{ID: "Service/nginx", Op: v1alpha1.OpReload},
+	}})
+	for _, want := range []string{"  ~ ufw (ufw reload)\n", "  ~ nginx.service (reload)\n", "      ufw is not enabled: these rules apply when it is enabled\n"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("the plan lacks %q:\n%s", want, b.String())
+		}
+	}
+}
+
 // The trial notice says what a reboot during the window does.
 func TestRevertPlanTrialNoticeRebootUndo(t *testing.T) {
 	var b strings.Builder

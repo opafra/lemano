@@ -172,6 +172,16 @@ unit the server has, from the fresh pass: `--reload sshd` reloads
 family. A name the server does not have stops the revert before anything
 is written.
 
+ufw is the exception. It reads its files only when it loads them, and its
+unit has no reload action, so a revert that writes one of its files
+(`/etc/ufw/*.rules`, `ufw.conf`, `sysctl.conf`, `before.init`,
+`after.init`, `/etc/default/ufw`) while ufw is enabled runs `ufw reload`
+after the writes; the preview lists it as `ufw (ufw reload)`. The undo of
+a trial does the same after it puts the files back. While ufw is not
+enabled nothing is loaded: the plan says the rules apply when it is
+enabled. Reverting `ufw.conf` to a disabled state does not unload rules
+that are already loaded.
+
 ## Trials
 
 A revert that writes a file controlling access to the server runs as a

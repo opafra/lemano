@@ -122,7 +122,7 @@ type Sysctl struct {
 // Reload asks systemd to reload a service unit, once at least one file or
 // key was changed in the same run. Reloading sshd (ssh.service or
 // sshd.service) happens only after sshd -t passes on the configuration as
-// it then is.
+// it then is. ufw.service has no reload action: the step runs ufw reload.
 type Reload struct {
 	// Unit is the unit's name with its .service suffix.
 	Unit string

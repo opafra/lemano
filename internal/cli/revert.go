@@ -443,6 +443,9 @@ func changeName(c v1alpha1.RevertChange) string {
 	kind, id, _ := strings.Cut(c.ID, "/")
 	switch kind {
 	case "Service":
+		if id == "ufw" {
+			return "ufw (ufw reload)"
+		}
 		return id + ".service (reload)"
 	case "Sysctl":
 		return id + " (sysctl -w)"
@@ -496,6 +499,9 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 		}
 		if len(c.UsedBy) > 0 {
 			_, _ = fmt.Fprintf(out, "%sprobably read by: %s (not reloaded unless --reload is given)\n", indent, strings.Join(c.UsedBy, ", "))
+		}
+		if c.Note != "" {
+			_, _ = fmt.Fprintf(out, "%s%s\n", indent, escapeControl(c.Note))
 		}
 	}
 	if len(sysctls) > 0 {

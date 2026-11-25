@@ -163,6 +163,9 @@ func (e *Engine) planRevert(ctx context.Context, in planInput) (*revertPlan, err
 		return nil, err
 	}
 	pl.listenRestart()
+	if err := pl.ufwReload(ctx); err != nil {
+		return nil, err
+	}
 	if err := pl.usedBy(ctx); err != nil {
 		return nil, err
 	}
