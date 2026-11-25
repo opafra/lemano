@@ -350,7 +350,7 @@ func (u *revertUI) ask(question string) (string, error) {
 	if !u.tty {
 		return "", errNoAnswer
 	}
-	_, _ = fmt.Fprintf(u.out, "\n%s\n  Enter a value: ", question)
+	_, _ = fmt.Fprintf(u.out, "\n%s\n  Enter a value: ", styleOf(u.out).Bold(question))
 	line, err := u.in.ReadString('\n')
 	if err != nil && !errors.Is(err, io.EOF) {
 		return "", err
@@ -384,12 +384,22 @@ func (u *revertUI) finish(resp *v1alpha1.RevertResponse, dryRun bool) {
 	if !resp.Written {
 		return
 	}
-	_, _ = fmt.Fprintln(u.out, "\nResults:")
+	st := styleOf(u.out)
+	_, _ = fmt.Fprintln(u.out, "\n"+st.Bold("Results:"))
 	for _, c := range resp.Plan.Changes {
 		if c.Result == "" {
 			continue
 		}
-		line := fmt.Sprintf("  %-8s %s", c.Result, changeName(c))
+		result := c.Result
+		switch result {
+		case v1alpha1.ResultApplied:
+			result = st.Green(result)
+		case v1alpha1.ResultFailed:
+			result = st.Red(result)
+		case v1alpha1.ResultSkipped:
+			result = st.Yellow(result)
+		}
+		line := fmt.Sprintf("  %s%s %s", result, strings.Repeat(" ", max(0, 8-len(c.Result))), changeName(c))
 		switch {
 		case c.Skip != "":
 			line += ": " + v1alpha1.SkipText(c.Skip)
@@ -472,8 +482,9 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 		}
 	}
 	const indent = "      "
+	st := styleOf(out)
 	if len(fileChanges) > 0 {
-		_, _ = fmt.Fprintln(out, "\nFiles:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Files:"))
 	}
 	for _, c := range fileChanges {
 		path := escapeControl(strings.TrimPrefix(c.ID, "File/"))
@@ -488,7 +499,7 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 			_, _ = fmt.Fprintf(out, "  ! %s: not reverted: %s\n", path, v1alpha1.SkipText(c.Skip))
 			continue
 		}
-		_, _ = fmt.Fprintf(out, "  %s %s%s\n", sign, path, what)
+		_, _ = fmt.Fprintln(out, st.Marker(sign, fmt.Sprintf("  %s %s%s", sign, path, what)))
 		printFields(out, indent, c.Fields)
 		printRevertContent(out, indent, path, p.To, c)
 		if len(c.SetsSysctl) > 0 {
@@ -505,16 +516,16 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 		}
 	}
 	if len(sysctls) > 0 {
-		_, _ = fmt.Fprintln(out, "\nKernel parameters:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Kernel parameters:"))
 	}
 	for _, c := range sysctls {
 		key := escapeControl(strings.TrimPrefix(c.ID, "Sysctl/"))
-		_, _ = fmt.Fprintf(out, "  ~ %s\n", key)
+		_, _ = fmt.Fprintln(out, st.Yellow("  ~ "+key))
 		if c.Live != nil {
 			if c.Skip != "" {
 				_, _ = fmt.Fprintf(out, "%s! live: %s -> %s: not set: %s\n", indent, valueText(c.Live.From), valueText(c.Live.To), v1alpha1.SkipText(c.Skip))
 			} else {
-				_, _ = fmt.Fprintf(out, "%s~ live: %s -> %s (set with sysctl -w)\n", indent, valueText(c.Live.From), valueText(c.Live.To))
+				_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow(fmt.Sprintf("~ live: %s -> %s (set with sysctl -w)", valueText(c.Live.From), valueText(c.Live.To))))
 			}
 		}
 		if c.Persisted != nil {
@@ -522,27 +533,27 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 			if len(c.Sources) == 0 {
 				how = "no file Lemano keeps sets it"
 			}
-			_, _ = fmt.Fprintf(out, "%s~ at boot: %s -> %s (%s)\n", indent, valueText(c.Persisted.From), valueText(c.Persisted.To), escapeControl(how))
+			_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow(fmt.Sprintf("~ at boot: %s -> %s (%s)", valueText(c.Persisted.From), valueText(c.Persisted.To), escapeControl(how))))
 		}
 		if len(c.SourcesNotKept) > 0 {
 			_, _ = fmt.Fprintf(out, "%s! also set in %s, which Lemano does not keep: not reverted\n", indent, escapeControl(strings.Join(c.SourcesNotKept, ", ")))
 		}
 	}
 	if len(reloads) > 0 {
-		_, _ = fmt.Fprintln(out, "\nReloads, after a successful write:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Reloads, after a successful write:"))
 		for _, c := range reloads {
 			if c.Skip != "" {
 				_, _ = fmt.Fprintf(out, "  ! %s: %s\n", changeName(c), v1alpha1.SkipText(c.Skip))
 				continue
 			}
-			_, _ = fmt.Fprintf(out, "  ~ %s\n", changeName(c))
+			_, _ = fmt.Fprintln(out, st.Yellow("  ~ "+changeName(c)))
 			if c.Note != "" {
 				_, _ = fmt.Fprintf(out, "%s%s\n", indent, escapeControl(c.Note))
 			}
 		}
 	}
 	if len(p.NotReverted) > 0 || len(p.KindsNotRead) > 0 {
-		_, _ = fmt.Fprintln(out, "\nOther kinds that differ, not reverted by this command:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Other kinds that differ, not reverted by this command:"))
 		for _, k := range p.NotReverted {
 			_, _ = fmt.Fprintf(out, "  %s: %d added, %d removed, %d changed since generation %d\n", k.Kind, k.Added, k.Removed, k.Changed, p.To)
 		}
@@ -558,7 +569,7 @@ func printRevertPlan(out io.Writer, p *v1alpha1.RevertPlan) {
 		_, _ = fmt.Fprintf(out, "\nTrial (%s): the host undoes the changes after %s unless you keep them after a fresh login. If the host reboots during the window it undoes them at boot (before SSH starts with systemd; once atd runs with at).\n", why, p.Trial.Window)
 	}
 	skipped := len(p.Changes) - p.Pending()
-	_, _ = fmt.Fprintf(out, "\nPlan: %d to revert, %d not reverted, as %s.\n", p.Pending(), skipped, p.Privilege)
+	_, _ = fmt.Fprintf(out, "\n%s %d to revert, %d not reverted, as %s.\n", st.Bold("Plan:"), p.Pending(), skipped, p.Privilege)
 	if p.PlanDigest != "" {
 		_, _ = fmt.Fprintf(out, "Plan digest: %s\n", p.PlanDigest)
 	}
@@ -571,17 +582,18 @@ func printRevertContent(out io.Writer, indent, path string, to int64, c v1alpha1
 		return
 	}
 	cc := c.Content
+	st := styleOf(out)
 	switch {
 	case cc == nil:
-		_, _ = fmt.Fprintf(out, "%s~ content changes\n", indent)
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow("~ content changes"))
 	case cc.Reason != "":
-		_, _ = fmt.Fprintf(out, "%s~ content changes (not shown: %s)\n", indent, v1alpha1.ContentNotShownText(cc.Reason, cc.SecretRule))
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow("~ content changes (not shown: "+v1alpha1.ContentNotShownText(cc.Reason, cc.SecretRule)+")"))
 	default:
-		_, _ = fmt.Fprintf(out, "%s~ content changes\n", indent)
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow("~ content changes"))
 		in := indent + "  "
-		_, _ = fmt.Fprintf(out, "%s--- %s (live)\n%s+++ %s (generation %d)\n", in, path, in, path, to)
+		_, _ = fmt.Fprintf(out, "%s%s\n%s%s\n", in, st.Bold(fmt.Sprintf("--- %s (live)", path)), in, st.Bold(fmt.Sprintf("+++ %s (generation %d)", path, to)))
 		for line := range strings.SplitSeq(strings.TrimSuffix(cc.Unified, "\n"), "\n") {
-			_, _ = fmt.Fprintf(out, "%s%s\n", in, escapeControl(line))
+			_, _ = fmt.Fprintf(out, "%s%s\n", in, unifiedLine(st, escapeControl(line)))
 		}
 		if cc.OmittedLines > 0 {
 			_, _ = fmt.Fprintf(out, "%s... %d more lines not shown (%d added, %d removed in all)\n", in, cc.OmittedLines, cc.Added, cc.Removed)

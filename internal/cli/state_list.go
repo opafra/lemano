@@ -6,12 +6,13 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
-	"text/tabwriter"
 
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/cli/style"
 )
 
 // objectFlags are the options of state list.
@@ -57,7 +58,7 @@ func (a *app) stateListOne(cmd *cobra.Command, name, output string, f objectFlag
 	} else {
 		t := newTable(out, "KIND", "IDENTITY", "CONDITIONS", "NOTES")
 		for _, it := range list.Items {
-			t.row(it.Kind, it.ID, conditionNames(it.Conditions), orDash(strings.Join(it.Notes, "; ")))
+			t.row(it.Kind, it.ID, conditionNames(styleOf(out), it.Conditions), orDash(strings.Join(it.Notes, "; ")))
 		}
 		if err := t.flush(); err != nil {
 			return err
@@ -125,7 +126,7 @@ func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f object
 	} else {
 		t := newTable(out, "TARGET", "KIND", "IDENTITY", "CONDITIONS", "NOTES")
 		for _, it := range all.Items {
-			t.row(it.Target, it.Kind, it.ID, conditionNames(it.Conditions), orDash(strings.Join(it.Notes, "; ")))
+			t.row(it.Target, it.Kind, it.ID, conditionNames(styleOf(out), it.Conditions), orDash(strings.Join(it.Notes, "; ")))
 		}
 		if err := t.flush(); err != nil {
 			return err
@@ -162,13 +163,13 @@ func printCounted(out io.Writer, s *v1alpha1.StateSummary) {
 	}
 	if counted > 0 {
 		_, _ = fmt.Fprintf(out, "listed %d of %d objects; %d counted (--all lists them):\n", listed, listed+counted, counted)
-		tw := tabwriter.NewWriter(out, 6, 4, 3, ' ', 0)
+		t := &table{w: out}
 		for _, k := range s.Kinds {
 			if k.Counted > 0 {
-				_, _ = fmt.Fprintf(tw, "  %s\t%d\t%s\n", k.Kind, k.Counted, k.Rule)
+				t.row("  "+k.Kind, strconv.Itoa(k.Counted), k.Rule)
 			}
 		}
-		_ = tw.Flush()
+		_ = t.flush()
 	}
 	if s.MissingFromBaseline > 0 {
 		_, _ = fmt.Fprintf(out, "%d objects of the baseline are missing from the generation and cannot be listed (lemano diff NAME --baseline names them)\n", s.MissingFromBaseline)
@@ -177,13 +178,13 @@ func printCounted(out io.Writer, s *v1alpha1.StateSummary) {
 
 // conditionNames lists conditions for a table cell; one that could not be
 // judged ends with a question mark. "-" when there are none.
-func conditionNames(conds []v1alpha1.ObjectCondition) string {
+func conditionNames(st style.Style, conds []v1alpha1.ObjectCondition) string {
 	var names []string
 	for _, c := range conds {
 		if c.Status == v1alpha1.ConditionTrue {
-			names = append(names, c.Type)
+			names = append(names, conditionText(st, c.Type))
 		} else {
-			names = append(names, c.Type+"?")
+			names = append(names, conditionText(st, c.Type+"?"))
 		}
 	}
 	return orDash(strings.Join(names, ","))

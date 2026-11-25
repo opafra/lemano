@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/cli/style"
 )
 
 // printAttribution says, for each object a diff lists, who changed it, in
@@ -51,9 +52,10 @@ func printAttribution(out io.Writer, list []v1alpha1.Attribution, d v1alpha1.Obj
 	if !same {
 		layout = "2006-01-02 15:04:05"
 	}
-	_, _ = fmt.Fprintln(out, "\nAttribution:")
+	st := styleOf(out)
+	_, _ = fmt.Fprintln(out, "\n"+st.Bold("Attribution:"))
 	for _, l := range lines {
-		head := l.head
+		head := boldWho(st, l.head)
 		if !l.at.IsZero() {
 			head += " at " + l.at.UTC().Format(layout)
 		}
@@ -62,6 +64,20 @@ func printAttribution(out io.Writer, list []v1alpha1.Attribution, d v1alpha1.Obj
 			_, _ = fmt.Fprintf(out, "    %s\n", d)
 		}
 	}
+}
+
+// boldWho makes the name after " by " bold, up to the detail in
+// parentheses.
+func boldWho(st style.Style, head string) string {
+	before, rest, ok := strings.Cut(head, " by ")
+	if !ok {
+		return head
+	}
+	who, detail, _ := strings.Cut(rest, " (")
+	if detail != "" {
+		detail = " (" + detail
+	}
+	return before + " by " + st.Bold(who) + detail
 }
 
 func sameDay(a, b time.Time) bool {

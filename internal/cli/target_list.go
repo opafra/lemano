@@ -97,6 +97,7 @@ with -o.`,
 }
 
 func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
+	st := styleOf(cmd.OutOrStdout())
 	t := newTable(cmd.OutOrStdout(), "NAME", "HOST", "FAMILY", "LAST PASS", "NEXT PASS", "RESULT", "GENERATION", "CONDITIONS", "NOTE")
 	now := time.Now()
 	for _, tg := range items {
@@ -116,7 +117,7 @@ func printTargets(cmd *cobra.Command, items []v1alpha1.Target) error {
 			}
 			var names []string
 			for _, c := range s.Conditions {
-				names = append(names, c.Type)
+				names = append(names, conditionText(st, c.Type))
 			}
 			if len(names) > 0 {
 				conds = strings.Join(names, ",")

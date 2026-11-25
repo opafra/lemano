@@ -80,8 +80,8 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		root.Long += a.siblingsHelp()
 	}
 	root.SetArgs(args)
-	root.SetOut(opts.Stdout)
-	root.SetErr(opts.Stderr)
+	root.SetOut(streamWriter{opts.Stdout, a})
+	root.SetErr(streamWriter{opts.Stderr, a})
 	err := root.ExecuteContext(ctx)
 	if a.client != nil {
 		if cerr := a.client.Close(); cerr != nil && err == nil {
@@ -107,9 +107,10 @@ func Run(ctx context.Context, args []string, opts Options) int {
 		// "error:" and "hint:".
 		_ = encode.WriteError(opts.Stderr, errorBody(err, code))
 	default:
-		printError(opts.Stderr, "", err)
+		stderr := streamWriter{opts.Stderr, a}
+		printError(stderr, "", err)
 		if code == ExitUsage {
-			_, _ = fmt.Fprintln(opts.Stderr, "Run 'lemano --help' for usage.")
+			_, _ = fmt.Fprintln(stderr, "Run 'lemano --help' for usage.")
 		}
 	}
 	return code
@@ -139,6 +140,8 @@ type app struct {
 	// passwordPrompt and sudoPasswordPrompt ask for the passwords of
 	// targets whose files name none.
 	passwordPrompt, sudoPasswordPrompt bool
+	// noColor is --no-color.
+	noColor bool
 	// args are the command line, as given.
 	args []string
 	// started is set once a command's own code runs.
@@ -201,6 +204,7 @@ treat any code not listed here as a failure.`,
 	pf.StringVar(&a.logLevel, "log-level", "warn", "log level on standard error: debug, info, warn or error")
 	pf.BoolVar(&a.passwordPrompt, "password-prompt", false, "ask on the terminal for the login password of each target whose file names none")
 	pf.BoolVar(&a.sudoPasswordPrompt, "sudo-password-prompt", false, "ask on the terminal for the sudo password of each target whose file names none")
+	pf.BoolVar(&a.noColor, "no-color", false, "never colour the text (colour is also off when $NO_COLOR is set, when $TERM is dumb and when the output is not a terminal; $FORCE_COLOR turns it on, over $NO_COLOR)")
 	pf.StringVar(&a.sshConfig, "ssh-config", "", "ssh configuration file that targets' connection settings are read from, or none to read none (default $"+client.EnvSSHConfig+", else the files ssh reads)")
 
 	root.AddCommand(

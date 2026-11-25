@@ -14,5 +14,6 @@ own commands report and return. Every command's flags are in the
   recorded, and writing the declaration of a server.
 - [Summary](summary.md): the report, its periods and its formats.
 - [Exit codes](exit-codes.md): what each code means to a script.
+- [Colour](colour.md): what is coloured and when it is off.
 - [Credential helpers](credential-helpers.md): programs that give
   passwords on demand.

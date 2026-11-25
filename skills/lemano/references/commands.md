@@ -21,6 +21,7 @@ which takes its own flags after `ansible`.
 | `--log-level LEVEL` | `debug`, `info`, `warn` (default) or `error`, on stderr. |
 | `--ssh-config FILE` | The ssh configuration to read settings from, or `none`. |
 | `--password-prompt`, `--sudo-password-prompt` | Ask on a terminal. Do not use without a terminal. |
+| `--no-color` | Never colour the text. Colour is only written to a terminal, so a script, an agent or a pipe never gets it; `NO_COLOR` does the same, and `-o json`, `-o yaml` and files written with `--out` never hold any. |
 
 `-o json` (or `-o yaml`) is on every command that prints a document. The
 default is a table or text for people. `summary` also takes `-o text` and

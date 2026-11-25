@@ -192,6 +192,7 @@ func parseSeq(s string) (int64, error) {
 
 func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	out := cmd.OutOrStdout()
+	st := styleOf(out)
 	if d.Baseline != nil {
 		_, _ = fmt.Fprintf(out, "%s: baseline (generation %d) -> generation %d\n", d.Target, d.From, d.To)
 		printAccepted(out, d.Baseline.Accepted)
@@ -205,7 +206,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	if len(d.Facts) == 0 {
 		_, _ = fmt.Fprintln(out, "\nFacts: no change")
 	} else {
-		_, _ = fmt.Fprintln(out, "\nFacts:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Facts:"))
 		for _, f := range d.Facts {
 			switch {
 			case f.Sensitive:
@@ -215,13 +216,13 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 				if sign == "" {
 					sign = "~"
 				}
-				_, _ = fmt.Fprintf(out, "  %s %s: %s\n", sign, f.Name, sensitiveText)
+				_, _ = fmt.Fprintln(out, st.Marker(sign, fmt.Sprintf("  %s %s: %s", sign, f.Name, sensitiveText)))
 			case len(f.Old) == 0:
-				_, _ = fmt.Fprintf(out, "  + %s: %s\n", f.Name, jsonText(f.New))
+				_, _ = fmt.Fprintln(out, st.Green(fmt.Sprintf("  + %s: %s", f.Name, jsonText(f.New))))
 			case len(f.New) == 0:
-				_, _ = fmt.Fprintf(out, "  - %s: %s\n", f.Name, jsonText(f.Old))
+				_, _ = fmt.Fprintln(out, st.Red(fmt.Sprintf("  - %s: %s", f.Name, jsonText(f.Old))))
 			default:
-				_, _ = fmt.Fprintf(out, "  ~ %s: %s -> %s\n", f.Name, jsonText(f.Old), jsonText(f.New))
+				_, _ = fmt.Fprintln(out, st.Yellow(fmt.Sprintf("  ~ %s: %s -> %s", f.Name, jsonText(f.Old), jsonText(f.New))))
 			}
 		}
 	}
@@ -229,7 +230,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 		// A kind that one generation did not read holds no objects there:
 		// its objects are not compared, so they never show as added or
 		// removed without a change on the host.
-		_, _ = fmt.Fprintln(out, "\nKinds not compared:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Kinds not compared:"))
 		for _, k := range d.Kinds {
 			_, _ = fmt.Fprintf(out, "  %s: %s in generation %d, %s in generation %d\n",
 				k.Kind, v1alpha1.KindStateText(k.From), d.From, v1alpha1.KindStateText(k.To), d.To)
@@ -238,14 +239,14 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 	if f := d.Objects.FirstPackageCheck; f != nil {
 		// What the first full package check found was there before it
 		// could be checked: the starting point, not changes.
-		_, _ = fmt.Fprintln(out, "\nFirst package check (the starting point, not changes):")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("First package check (the starting point, not changes):"))
 		_, _ = fmt.Fprintf(out, "  %s\n", v1alpha1.FirstPackageCheckText(f))
 	}
 	printDiffNotRead(out, d)
 	if len(d.Objects.KindUpdated) > 0 {
 		// A new version of a kind writes its records again. That is the
 		// kind's change, said once, not a change of each object.
-		_, _ = fmt.Fprintln(out, "\nKinds updated:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Kinds updated:"))
 		for _, u := range d.Objects.KindUpdated {
 			_, _ = fmt.Fprintf(out, "  %s\n", v1alpha1.KindUpdateText(u))
 		}
@@ -261,23 +262,23 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 				inSync++
 			}
 		}
-		_, _ = fmt.Fprintf(out, "\nObjects against the baseline: %d in sync, %d changed, %d added, %d missing\n",
+		_, _ = fmt.Fprintf(out, "\n%s %d in sync, %d changed, %d added, %d missing\n", st.Bold("Objects against the baseline:"),
 			inSync, len(o.Changed), len(o.Added), len(o.Removed))
 		added, removed, changed = " (added)", " (missing)", " (changed)"
 	} else if len(o.Added)+len(o.Removed)+len(o.Changed) == 0 {
-		_, err := fmt.Fprintln(out, "\nObjects: no change")
+		_, err := fmt.Fprintln(out, "\n"+st.Bold("Objects:")+" no change")
 		return err
 	} else {
-		_, _ = fmt.Fprintln(out, "\nObjects:")
+		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Objects:"))
 	}
 	for _, id := range o.Added {
-		_, _ = fmt.Fprintf(out, "  + %s%s\n", id, added)
+		_, _ = fmt.Fprintln(out, st.Green(fmt.Sprintf("  + %s%s", id, added)))
 	}
 	for _, id := range o.Removed {
-		_, _ = fmt.Fprintf(out, "  - %s%s\n", id, removed)
+		_, _ = fmt.Fprintln(out, st.Red(fmt.Sprintf("  - %s%s", id, removed)))
 	}
 	for _, id := range o.Changed {
-		_, _ = fmt.Fprintf(out, "  ~ %s%s\n", id, changed)
+		_, _ = fmt.Fprintln(out, st.Yellow(fmt.Sprintf("  ~ %s%s", id, changed)))
 		printChangedObject(out, d, id)
 	}
 	printAttribution(out, d.Attribution, o)
@@ -288,6 +289,7 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 // "~ status.port: "22" -> "2222"", "+ status.env.MAILTO: "root"". A
 // sensitive field shows as "(sensitive value)", never with a value.
 func printFields(out io.Writer, indent string, fields []v1alpha1.FieldChange) {
+	st := styleOf(out)
 	for _, f := range fields {
 		sign, from, to := "~", jsonText(f.From), jsonText(f.To)
 		if f.Sensitive {
@@ -305,7 +307,7 @@ func printFields(out io.Writer, indent string, fields []v1alpha1.FieldChange) {
 				value = sensitiveText
 			}
 		}
-		_, _ = fmt.Fprintf(out, "%s%s %s: %s\n", indent, sign, dottedPath(f.Path), value)
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Marker(sign, sign+" "+dottedPath(f.Path)+": "+value))
 	}
 }
 

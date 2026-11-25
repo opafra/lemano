@@ -106,9 +106,10 @@ func hintOf(err error) string {
 
 // printError writes an error to w, with a hint when there is one.
 func printError(w io.Writer, prefix string, err error) {
-	_, _ = fmt.Fprintf(w, "error: %s%s\n", prefix, err)
+	st := styleOf(w)
+	_, _ = fmt.Fprintf(w, "%s %s%s\n", st.Red("error:"), prefix, err)
 	if h := hintOf(err); h != "" {
-		_, _ = fmt.Fprintf(w, "hint: %s\n", h)
+		_, _ = fmt.Fprintf(w, "%s %s\n", st.Bold("hint:"), h)
 	}
 }
 

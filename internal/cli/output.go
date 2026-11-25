@@ -5,15 +5,14 @@ package cli
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/opafra/lemano/internal/cli/style"
 	"github.com/opafra/lemano/internal/encode"
 )
 
@@ -42,23 +41,72 @@ func printObject(w io.Writer, format string, v any) error {
 	return encode.Object(w, format, v)
 }
 
-// table writes aligned columns.
+// Column padding of a table: a column is at least columnMin wide and is
+// followed by columnGap spaces.
+const (
+	columnMin = 6
+	columnGap = 3
+)
+
+// table writes aligned columns. A cell may hold colour codes: columns are
+// padded by the width a cell shows, not by its length in bytes. The last
+// cell of a row is not padded, and a column's width is that of the run of
+// rows that have a cell after it.
 type table struct {
-	tw *tabwriter.Writer
+	w    io.Writer
+	rows [][]string
 }
 
 func newTable(w io.Writer, headers ...string) *table {
-	t := &table{tw: tabwriter.NewWriter(w, 6, 4, 3, ' ', 0)}
+	t := &table{w: w}
 	t.row(headers...)
 	return t
 }
 
 func (t *table) row(cells ...string) {
-	_, _ = fmt.Fprintln(t.tw, strings.Join(cells, "\t"))
+	t.rows = append(t.rows, cells)
 }
 
 func (t *table) flush() error {
-	return t.tw.Flush()
+	// widths[i][c] is the width of column c in row i.
+	widths := make([][]int, len(t.rows))
+	for i, r := range t.rows {
+		widths[i] = make([]int, len(r))
+	}
+	for c := 0; ; c++ {
+		more := false
+		for i := 0; i < len(t.rows); {
+			if len(t.rows[i])-1 <= c {
+				i++
+				continue
+			}
+			more = true
+			end, w := i, columnMin
+			for ; end < len(t.rows) && len(t.rows[end])-1 > c; end++ {
+				w = max(w, style.Width(t.rows[end][c])+columnGap)
+			}
+			for j := i; j < end; j++ {
+				widths[j][c] = w
+			}
+			i = end
+		}
+		if !more {
+			break
+		}
+	}
+	var b strings.Builder
+	for i, r := range t.rows {
+		for c, cell := range r {
+			b.WriteString(cell)
+			if c < len(r)-1 {
+				b.WriteString(strings.Repeat(" ", widths[i][c]-style.Width(cell)))
+			}
+		}
+		b.WriteByte('\n')
+	}
+	t.rows = nil
+	_, err := io.WriteString(t.w, b.String())
+	return err
 }
 
 // age writes how long ago t was, in a short form (45s,

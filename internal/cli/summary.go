@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/cli/style"
 )
 
 // outputText and outputPrometheus are the formats only summary has
@@ -116,7 +117,12 @@ code.`,
 			var buf bytes.Buffer
 			switch output {
 			case outputText:
-				printSummary(&buf, s)
+				// A file never holds colour.
+				st := style.Plain
+				if outFile == "" {
+					st = styleOf(cmd.OutOrStdout())
+				}
+				printSummary(styled{&buf, st}, s)
 			case outputPrometheus:
 				printPrometheus(&buf, s)
 			default:
@@ -210,7 +216,7 @@ func printTargetSummary(w io.Writer, s *v1alpha1.Summary, t v1alpha1.TargetSumma
 		// The whole message: it names the exact command (the fingerprint
 		// to pin, a jump host, the trial), where the next line can only
 		// give the command of the condition's type.
-		line("%s for %s: %s", c.Type, summaryAge(c.LastTransitionTime, s.Until), c.Message)
+		line("%s for %s: %s", conditionText(styleOf(w), c.Type), summaryAge(c.LastTransitionTime, s.Until), c.Message)
 	}
 	for _, r := range t.NotRead {
 		line("%s", notReadText(r, s.Until))

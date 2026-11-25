@@ -58,6 +58,7 @@ lemano state list -A -l env=prod --kind Package -o json
 | Flag | Type | Default | Description |
 |---|---|---|---|
 | `--log-level` | string | `warn` | log level on standard error: debug, info, warn or error |
+| `--no-color` |  |  | never colour the text (colour is also off when $NO_COLOR is set, when $TERM is dumb and when the output is not a terminal; $FORCE_COLOR turns it on, over $NO_COLOR) |
 | `--password-prompt` |  |  | ask on the terminal for the login password of each target whose file names none |
 | `--ssh-config` | string |  | ssh configuration file that targets' connection settings are read from, or none to read none (default $LEMANO_SSH_CONFIG, else the files ssh reads) |
 | `--store` | string |  | path of the store (default $LEMANO_STORE, else $XDG_DATA_HOME/lemano/lemano.db) |

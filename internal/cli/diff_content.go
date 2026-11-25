@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/opafra/lemano/api/v1alpha1"
+	"github.com/opafra/lemano/internal/cli/style"
 )
 
 // contentField reports whether path is one of the fields of a File record
@@ -28,6 +29,7 @@ func contentField(path string) bool {
 // changed when the diff carries them.
 func printChangedObject(out io.Writer, d *v1alpha1.Diff, id string) {
 	const indent = "      "
+	st := styleOf(out)
 	fields := d.Objects.Fields[id]
 	path, isFile := strings.CutPrefix(id, "File/")
 	contentChanged := false
@@ -52,16 +54,16 @@ func printChangedObject(out io.Writer, d *v1alpha1.Diff, id string) {
 	c, carried := d.Objects.Content[id]
 	switch {
 	case !carried:
-		_, _ = fmt.Fprintf(out, "%s~ content changed\n", indent)
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow("~ content changed"))
 	case c.Reason != "":
-		_, _ = fmt.Fprintf(out, "%s~ content changed (not shown: %s)\n", indent, v1alpha1.ContentNotShownText(c.Reason, c.SecretRule))
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow("~ content changed (not shown: "+v1alpha1.ContentNotShownText(c.Reason, c.SecretRule)+")"))
 	default:
-		_, _ = fmt.Fprintf(out, "%s~ content changed\n", indent)
+		_, _ = fmt.Fprintf(out, "%s%s\n", indent, st.Yellow("~ content changed"))
 		in := indent + "  "
 		name := escapeControl(path)
-		_, _ = fmt.Fprintf(out, "%s--- %s (generation %d)\n%s+++ %s (generation %d)\n", in, name, d.From, in, name, d.To)
+		_, _ = fmt.Fprintf(out, "%s%s\n%s%s\n", in, st.Bold(fmt.Sprintf("--- %s (generation %d)", name, d.From)), in, st.Bold(fmt.Sprintf("+++ %s (generation %d)", name, d.To)))
 		for line := range strings.SplitSeq(strings.TrimSuffix(c.Unified, "\n"), "\n") {
-			_, _ = fmt.Fprintf(out, "%s%s\n", in, escapeControl(line))
+			_, _ = fmt.Fprintf(out, "%s%s\n", in, unifiedLine(st, escapeControl(line)))
 		}
 		if c.OmittedLines > 0 {
 			_, _ = fmt.Fprintf(out, "%s... %d more lines not shown (%d added, %d removed in all)\n",
@@ -106,4 +108,18 @@ func isControl(r rune) bool {
 		return true
 	}
 	return false
+}
+
+// unifiedLine colours a line of a unified diff by its first character:
+// added green, removed red, a hunk header dim.
+func unifiedLine(st style.Style, line string) string {
+	switch {
+	case strings.HasPrefix(line, "+"):
+		return st.Green(line)
+	case strings.HasPrefix(line, "-"):
+		return st.Red(line)
+	case strings.HasPrefix(line, "@@"):
+		return st.Dim(line)
+	}
+	return line
 }

@@ -114,11 +114,21 @@ interval.`,
 }
 
 func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
-	t := newTable(cmd.OutOrStdout(), "TARGET", "RESULT", "GENERATION", "PRIVILEGE", "NOTE")
+	out := cmd.OutOrStdout()
+	st := styleOf(out)
+	t := newTable(out, "TARGET", "RESULT", "GENERATION", "PRIVILEGE", "NOTE")
 	for _, r := range resp.Results {
 		result := string(r.Result)
 		if result == "" {
 			result = "not run"
+		}
+		switch {
+		case r.Error != nil || r.Result == v1alpha1.PassUnreachable:
+			result = st.Red(result)
+		case r.Result == v1alpha1.PassChanged || r.Result == v1alpha1.PassPartial:
+			result = st.Yellow(result)
+		case r.Result == v1alpha1.PassUnchanged:
+			result = st.Dim(result)
 		}
 		t.row(r.Target, result, seqOrDash(r.Generation), orDash(r.Privilege), discoverNote(r))
 	}
@@ -128,7 +138,6 @@ func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 	printSSHConfigNotes(cmd.ErrOrStderr(), resp.Results)
 	// What was skipped because it needs root is information, not a
 	// failure: it goes with the results, never to standard error.
-	out := cmd.OutOrStdout()
 	for _, r := range resp.Results {
 		for _, e := range r.Errors {
 			switch {
