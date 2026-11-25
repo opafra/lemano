@@ -134,6 +134,9 @@ type Facts struct {
 	// timer, no confirmation (a reboot during the window). Volatile: it
 	// is reported with the pass and turned into a condition of the target.
 	UnfinishedTrials []string `json:"unfinishedTrials,omitempty"`
+	// FailedUndos lists those of them whose undo began and did not end.
+	// Volatile, like UnfinishedTrials.
+	FailedUndos []string `json:"failedUndos,omitempty"`
 }
 
 // Containers summarises the running containers of a host: no names, IDs,

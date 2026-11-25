@@ -669,6 +669,10 @@ lemano_w_confirm_one() {
 	# stopped after taking it (the boot unit could not be removed) is
 	# finished by the next one.
 	if [ ! -f "$lc_dir/confirmed" ] && ! mv -- "$lc_dir/pending" "$lc_dir/confirmed"; then
+		if [ -f "$lc_dir/failed" ]; then
+			lemano_w_answer C "$lc_id" skipped "" "the undo of the trial did not finish; run it again to finish it"
+			return 0
+		fi
 		lemano_w_answer C "$lc_id" skipped "" "the undo of the trial has begun"
 		return 0
 	fi
@@ -699,6 +703,12 @@ lemano_w_undo_one() {
 	if ! lemano_w_id "$lu_id"; then
 		printf 'E\t%s\n' "$(lemano_b64 "malformed trial request")"
 		return 0
+	fi
+	# An undo that began and did not finish (failed, or running when its
+	# host went down) is taken up again: the files it left are put back by
+	# the same script.
+	if [ ! -f "$lu_dir/pending" ] && { [ -f "$lu_dir/failed" ] || [ -f "$lu_dir/running" ]; }; then
+		mv -- "$lu_dir/failed" "$lu_dir/pending" 2>/dev/null || mv -- "$lu_dir/running" "$lu_dir/pending" 2>/dev/null || :
 	fi
 	if [ ! -f "$lu_dir/pending" ]; then
 		lemano_w_answer U "$lu_id" skipped "" "there is no pending trial with this ID"

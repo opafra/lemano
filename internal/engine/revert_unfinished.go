@@ -17,27 +17,33 @@ import (
 )
 
 // unfinishedTrialCondition sets or clears the UnfinishedTrial condition
-// from the trial folders a pass found with nothing left to finish them.
-// While the same trials are found, the condition keeps its first time.
-func unfinishedTrialCondition(conds []condition, ids []string, name string, now time.Time) []condition {
+// from the trial folders a pass found with nothing left to finish them;
+// failed names those whose undo began and did not end. While the same
+// trials are found in the same state, the condition keeps its first time.
+func unfinishedTrialCondition(conds []condition, ids, failed []string, name string, now time.Time) []condition {
 	if len(ids) == 0 {
 		return removeCondition(conds, v1alpha1.ConditionUnfinishedTrial)
 	}
 	observed := strings.Join(ids, " ")
-	if c, had := findCondition(conds, v1alpha1.ConditionUnfinishedTrial); had && c.Observed == observed {
-		return conds
-	}
 	which := ""
 	if len(ids) > 1 {
 		which = " --trial ID"
 	}
+	msg := fmt.Sprintf("an unfinished trial was found on the host (%s, in /var/lib/lemano/trial): its timer is gone and "+
+		"nothing undid it at boot, so its files may be the unconfirmed ones; put the files back with: lemano target end-trial %s --undo%s, "+
+		"or keep the current files with: lemano target end-trial %s --keep%s", observed, name, which, name, which)
+	if len(failed) > 0 {
+		msg = fmt.Sprintf("the undo of a trial did not finish on the host (%s, in /var/lib/lemano/trial): some files may be the unconfirmed ones "+
+			"and others restored; run the undo again with: lemano target end-trial %s --undo%s", strings.Join(failed, " "), name, which)
+	}
+	if c, had := findCondition(conds, v1alpha1.ConditionUnfinishedTrial); had && c.Observed == observed && c.Message == msg {
+		return conds
+	}
 	return setCondition(conds, condition{
-		Type:   v1alpha1.ConditionUnfinishedTrial,
-		Status: "True",
-		Reason: "TrialNotFinished",
-		Message: fmt.Sprintf("an unfinished trial was found on the host (%s, in /var/lib/lemano/trial): its timer is gone and "+
-			"nothing undid it at boot, so its files may be the unconfirmed ones; put the files back with: lemano target end-trial %s --undo%s, "+
-			"or keep the current files with: lemano target end-trial %s --keep%s", observed, name, which, name, which),
+		Type:               v1alpha1.ConditionUnfinishedTrial,
+		Status:             "True",
+		Reason:             "TrialNotFinished",
+		Message:            msg,
 		LastTransitionTime: now.UTC(),
 		Observed:           observed,
 	})

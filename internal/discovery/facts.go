@@ -49,6 +49,9 @@ const (
 	FactContainers = "containers"
 	// FactUnfinishedTrials is sent only when there is such a trial.
 	FactUnfinishedTrials = "lemano.unfinishedTrials"
+	// FactFailedUndos names the unfinished trials whose undo began and did
+	// not end; sent only when there is one.
+	FactFailedUndos = "lemano.failedUndos"
 )
 
 // unknownValue is what the facts step sends for a fact it could not
@@ -140,7 +143,7 @@ func CountedFacts() []string {
 // with each pass, never a reason for a generation; a changed boot
 // ID tells the engine the host rebooted.
 func VolatileFacts() []string {
-	return []string{FactBootAppID, FactUptimeSeconds, FactLoadAverage, FactCPULimit, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials,
+	return []string{FactBootAppID, FactUptimeSeconds, FactLoadAverage, FactCPULimit, FactRebootRequired, FactUpdatesPending, FactUpdatesSecurity, FactUnfinishedTrials, FactFailedUndos,
 		FactFirstBoot, FactFirstBootSource, FactContainers}
 }
 
@@ -160,6 +163,7 @@ func (f Facts) Counted() Facts {
 	c.RebootRequired = nil
 	c.Updates = nil
 	c.UnfinishedTrials = nil
+	c.FailedUndos = nil
 	c.FirstBoot = nil
 	c.Containers = nil
 	if f.OS != nil {

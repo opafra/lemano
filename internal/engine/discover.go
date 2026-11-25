@@ -721,7 +721,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if p.rec.Privilege == store.PrivilegeRoot {
 		// Only root can see the trial folders: without it, nothing is
 		// known either way.
-		conds = unfinishedTrialCondition(conds, facts.UnfinishedTrials, name, e.now())
+		conds = unfinishedTrialCondition(conds, facts.UnfinishedTrials, facts.FailedUndos, name, e.now())
 	}
 
 	latest, prev, hasGen, err := e.latestFacts(ctx, name)

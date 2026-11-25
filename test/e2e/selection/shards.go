@@ -189,6 +189,7 @@ var Shards = []Shard{
 			"TestPassTimeLimitKeepsWhatWasRead",
 			"TestPathsWithSpaces",
 			"TestRevertCLIUserFolder",
+			"TestRevertFailedUndo",
 			"TestRevertDebian",
 			"TestRevertTerminal",
 		},

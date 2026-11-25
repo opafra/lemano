@@ -509,18 +509,26 @@ fi
 
 # lemano.unfinishedTrials: the trials of a revert that nothing will
 # finish: the folder still has its pending marker and no timer is left to
-# undo it, as after a reboot during the window. Only root can see the
-# folder; the fact is sent only when there is such a trial, and nothing is
-# changed.
+# undo it, as after a reboot during the window; or its undo began and did
+# not end (marker failed, or running for more than five minutes). The
+# second kind is also named in lemano.failedUndos. Only root can see the
+# folder; the facts are sent only when there is such a trial, and nothing
+# is changed.
 trial_ids=
+trial_failed=
 if [ "$(id -u)" -eq 0 ] && [ -d /var/lib/lemano/trial ]; then
 	for trial_dir in /var/lib/lemano/trial/*/; do
-		[ -f "${trial_dir}pending" ] || continue
 		trial_id=${trial_dir%/}
 		trial_id=${trial_id##*/}
 		case $trial_id in
 		'' | *[!a-z0-9]*) continue ;;
 		esac
+		if [ -f "${trial_dir}failed" ] || { [ -f "${trial_dir}running" ] && [ -n "$(find "${trial_dir}running" -cmin +5 2>/dev/null)" ]; }; then
+			trial_ids="$trial_ids $trial_id"
+			trial_failed="$trial_failed $trial_id"
+			continue
+		fi
+		[ -f "${trial_dir}pending" ] || continue
 		trial_how=$(cat "${trial_dir}how" 2>/dev/null) || trial_how=
 		case $trial_how in
 		systemd)
@@ -540,4 +548,7 @@ if [ "$(id -u)" -eq 0 ] && [ -d /var/lib/lemano/trial ]; then
 fi
 if [ -n "$trial_ids" ]; then
 	fact lemano.unfinishedTrials "${trial_ids# }"
+fi
+if [ -n "$trial_failed" ]; then
+	fact lemano.failedUndos "${trial_failed# }"
 fi

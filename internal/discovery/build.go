@@ -470,15 +470,21 @@ func (b *builder) fact(name string, value []byte) {
 			}
 		}
 		f.Containers = c
-	case FactUnfinishedTrials:
+	case FactUnfinishedTrials, FactFailedUndos:
+		var ids []string
 		for _, id := range strings.Fields(string(value)) {
 			if len(id) < 8 || len(id) > 32 || strings.ContainsFunc(id, func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') }) {
 				b.addError("fact", name, "not a list of trial IDs")
 				return
 			}
-			f.UnfinishedTrials = append(f.UnfinishedTrials, id)
+			ids = append(ids, id)
 		}
-		slices.Sort(f.UnfinishedTrials)
+		slices.Sort(ids)
+		if name == FactFailedUndos {
+			f.FailedUndos = ids
+		} else {
+			f.UnfinishedTrials = ids
+		}
 	case FactRebootRequired:
 		switch string(value) {
 		case "true", "false":

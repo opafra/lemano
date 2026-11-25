@@ -185,6 +185,12 @@
           "minItems": 1,
           "items": { "type": "string", "pattern": "^[a-z0-9]{8,32}$" }
         },
+        "failedUndos": {
+          "description": "The IDs of those unfinished trials whose undo began and did not end (their folder holds a failed marker). Volatile. Absent when there is none.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string", "pattern": "^[a-z0-9]{8,32}$" }
+        },
         "ssh": {
           "description": "Facts from sshd's effective configuration.",
           "type": "object",

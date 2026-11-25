@@ -19,7 +19,8 @@
 # person to read, and the failures go to standard error (the journal, under
 # systemd).
 #
-# The first thing it does is to take the pending marker. A confirmation
+# The first thing it does is to take the pending marker (it ends as
+# running; failed when the undo did not finish, which a later undo takes up). A confirmation
 # takes the marker first when it wins, and then this script stops at once;
 # when this script wins, the confirmation finds the marker gone and says so.
 # Then it removes the trial's boot unit, so that it runs at most once.
@@ -187,5 +188,8 @@ if [ "$lemano_undo_failed" = 0 ]; then
 	lemano_undo_tidy
 	exit 0
 fi
+# The marker says the undo ended without finishing: a later pass reports
+# the trial, and an undo run again takes it up.
+mv -- "$lemano_undo_dir/running" "$lemano_undo_dir/failed" 2>/dev/null || :
 lemano_undo_log "not everything could be undone; the trial folder $lemano_undo_dir was kept"
 exit 1

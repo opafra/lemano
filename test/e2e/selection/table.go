@@ -244,6 +244,7 @@ var Table = []Test{
 	{"TestRevertCLISSHUnitDropIn", "revert_cli_e2e_test.go", Exclusive, revertPaths},
 	{"TestRevertCLISSHSocketDropIn", "revert_cli_e2e_test.go", Exclusive, revertPaths},
 	{"TestRevertCLITrialAt", "revert_at_e2e_test.go", Exclusive | Slow, revertPaths},
+	{"TestRevertFailedUndo", "revert_failedundo_e2e_test.go", Exclusive | Slow, revertPaths},
 	{"TestRevertSELinux", "revert_selinux_e2e_test.go", Exclusive | Disruptive | VM, revertPaths},
 	{"TestRevertTrialReboot", "revert_reboot_e2e_test.go", Exclusive | Disruptive | VM, revertPaths},
 	{"TestRevertTerminal", "revert_terminal_e2e_test.go", Exclusive, cat(revertPaths, []string{"internal/term/**"})},

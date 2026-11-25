@@ -236,9 +236,11 @@ example) cancels its trial at once.
 > the SSH server.
 >
 > A trial whose folder is still on the host after a restart (the undo at
-> boot failed, or the host has no systemd and no `atd`) is reported on the
-> target as the condition `UnfinishedTrial` (`lemano target show NAME`),
-> with the command that finishes it:
+> boot failed, or the host has no systemd and no `atd`), or whose undo
+> began and did not finish (a file could not be put back), is reported on
+> the target as the condition `UnfinishedTrial` (see it with
+> `lemano target show NAME`), with the command that finishes it; `--undo`
+> takes up an undo that did not finish:
 >
 > ```sh
 > lemano target end-trial NAME --undo    # put the saved files back

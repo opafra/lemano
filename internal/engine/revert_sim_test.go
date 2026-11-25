@@ -61,6 +61,8 @@ type simHost struct {
 	undone    int
 	// unfinished is the trial IDs the facts step reports as unfinished.
 	unfinished string
+	// failed is the part of them whose undo began and did not end.
+	failed string
 	// noTimer makes the trial record fail, as on a host with neither
 	// systemd-run nor at.
 	noTimer bool
@@ -381,6 +383,9 @@ func (s *simSession) Run(_ context.Context, req connector.Request) (connector.Re
 		facts := testutil.DebianFacts("web-07")
 		if h.unfinished != "" {
 			facts = testutil.SetFact(facts, "lemano.unfinishedTrials", h.unfinished)
+		}
+		if h.failed != "" {
+			facts = testutil.SetFact(facts, "lemano.failedUndos", h.failed)
 		}
 		out = testutil.Stream{Facts: facts, Objects: h.objects()}.Bytes()
 	}
