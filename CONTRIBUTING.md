@@ -115,6 +115,43 @@ docker run --rm --network lemano-lab -v "$PWD:/src" -w /src \
   golang:1.27.4 make test-integration
 ```
 
+#### Moving the lab's package snapshots
+
+The hosts' packages are fixed, so that the golden documents in
+`test/integration/testdata/golden/` describe the same hosts on every machine
+and in CI, whatever the distributions publish later. Each base image is
+pinned by digest, and the packages installed on top of it come from the
+archive as it was on the base image's date:
+
+| Image | Pin | Where it is set |
+|-------|-----|-----------------|
+| Debian 12 and 13 | `APT_SNAPSHOT`, a time on `snapshot.debian.org` | `ARG` in the image's `Dockerfile` |
+| Ubuntu 24.04 and 26.04 | `APT_SNAPSHOT`, a time on `snapshot.ubuntu.com` | `ARG` in the image's `Dockerfile` |
+| Rocky Linux 9 | `ROCKY_MINOR`, the minor release whose `vault` tree is used | `ARG` in `rocky-9/Dockerfile` |
+
+`lab/images/common/apt-snapshot.sh` installs from the snapshot without
+changing the image's own apt configuration. Rocky publishes no dated
+snapshots, but moves a minor release to its vault once the next one is out,
+and that tree no longer changes; `rocky-9/vault.repo` points dnf at it for the
+build only. A snapshot or a vault tree that is missing fails the build.
+
+To move a host forward, change its base image (tag and digest) and its pin in
+one commit, rebuild the lab (`make lab-up` builds the images again), record the
+golden documents again and commit them in the same change:
+
+```sh
+make lab-up
+go test -count=1 -tags integration -run TestGoldenDocuments ./test/integration/ -update
+git diff test/integration/testdata/golden/
+```
+
+For a Debian or Ubuntu image, `APT_SNAPSHOT` is the day of the base image's
+tag as `YYYYMMDDT000000Z`. For Rocky, take the newest minor release already
+listed under `https://dl.rockylinux.org/vault/rocky/`, together with the base
+image of that minor. The diff of the golden documents should hold only what the
+new package versions explain; CI builds the same images from the same pins, so
+it sees the same documents as the local lab.
+
 `lab/vm/seed.sh` writes the cloud-init data, a throwaway key and a target file
 for a Debian 12 or a Rocky Linux 9 virtual machine into `lab/.state/vm/`
 (`sh lab/vm/seed.sh 2222 rocky-9`), for the tests that containers cannot do:
