@@ -19,23 +19,19 @@ out, the page says so with "...".
 TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
 app-01   unchanged   -            root        -
 db-01    unchanged   -            root        -
-web-01   changed     5            root        objects: 1 added, 0 removed, 1 changed
+web-01   changed     5            root        objects: 6 added, 0 removed, 6 changed
 
 $ lemano state list web-01
 KIND           IDENTITY                CONDITIONS   NOTES
 Package        htop                    -            -
 Package        nginx                   -            -
 Package        openssh-server          -            -
-...
 Service        nginx                   -            -
 Service        ssh                     -            -
-...
 User           alice                   -            -
-...
 FirewallRule   in/tcp/22/              -            -
 FirewallRule   in/tcp/443/             -            -
 FirewallRule   in/tcp/80/              -            -
-...
 File           /etc/nginx/nginx.conf   -            -
 File           /etc/ssh/sshd_config    -            -
 ...
@@ -46,14 +42,18 @@ $ lemano diff web-01 4 5
 web-01: generation 4 -> 5
 ...
 Objects:
-  + Package/htop
+  + FirewallRule/in/tcp/8080/
+  + SshAuthorizedKey/root/SHA256:o8hB+DyhwJn12U90fJSFBrnPc3FIScMGGMmpBqn0Rdo
   ~ File//etc/nginx/nginx.conf
-      ~ status.size: 1447 -> 1425
+      ~ status.size: 138 -> 137
       ~ content changed
         ...
-        -	access_log /var/log/nginx/access.log;
-        +	access_log off;
-        ...` -}}
+        -	server_tokens off;
+        +	server_tokens on;
+  ...
+Attribution:
+  File//etc/nginx/nginx.conf: evidence (pass-01a20fd7-ffe1-72fc-814c-662874eb4217)
+    2026-11-24T23:15:43Z  sudo  alice as root ran /usr/bin/sed (command (sensitive value))` -}}
 {{- $history := slice
   (dict "seq" "0" "created" "2026-10-28T23:07:27Z" "trigger" "discover" "status" "complete" "summary" "first discovery")
   (dict "seq" "1" "created" "2026-10-28T23:07:53Z" "trigger" "run" "status" "complete" "summary" "ansible run site.yml by root: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them")
@@ -144,7 +144,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
     <div class="lm-wrap lm-hero-grid">
       <div class="lm-hero-text">
         <h1>Every server resource, under management.</h1>
-        <p class="lm-lead">Lemano reads your Linux servers over SSH and brings everything it finds under management, with nothing to declare first: every change versioned, attributed, and put back when you choose. With Ansible, your playbooks and roles come under the same management and control.</p>
+        <p class="lm-lead">Lemano reads your Linux servers over SSH and keeps every resource on them under management: known, written down as a declaration, every change versioned and attributed, checked against your Ansible playbooks, and put back when you choose. Nothing to declare first.</p>
         <p class="lm-actions">
           <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
           <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
@@ -176,12 +176,13 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       {{ partial "rule.html" 1 }}
       <div class="lm-split lm-split-wide">
         <div class="lm-split-text">
-          <h2>See every change, and who made it</h2>
-          <p>Every pass keeps what it found as a numbered generation, written only when something changed. Each change is attributed: to the Ansible run and the task that made it, to a package, or shown as made by hand.</p>
-          <p>Here, one server's first generations: its first discovery, an Ansible run, a file added by hand between two runs, and a second run that changed nothing.</p>
-          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/reading-the-history/" }}">Reading the history</a> <a class="lm-more" href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">Recording Ansible runs</a></p>
+          <h2>The server, written down</h2>
+          <p>Most servers were never written down. <code>lemano state pull</code> writes one as a declaration: what defines it, grouped by kind, with the values most resources share said once.</p>
+          <p>There is nothing to write first and nothing to change on the server. What is only counted is counted at the head of the document, with the rule that left it out, and a file's text is written only when it is safe to show.</p>
+          <p>Keep the document in Git and the history of a server becomes a diff you can review. It is read-only today: nothing reads the declaration back yet.</p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/declaration/" }}">From a server to its declaration</a> <a class="lm-more" href="{{ relURL "docs/reference/lemano/state/" }}">State</a></p>
         </div>
-        {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
+        {{ partial "terminal.html" (dict "title" "debian-12: its declaration, in part" "text" $declaration "plain" true "phoneCommands" 1) }}
       </div>
     </div>
   </section>
@@ -191,13 +192,12 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       {{ partial "rule.html" 2 }}
       <div class="lm-split lm-split-wide">
         <div class="lm-split-text">
-          <h2>The server, written down</h2>
-          <p>Most servers were never written down. <code>lemano state pull</code> writes one as a declaration: what defines it, grouped by kind, with the values most resources share said once.</p>
-          <p>There is nothing to write first and nothing to change on the server. What is only counted is counted at the head of the document, with the rule that left it out, and a file's text is written only when it is safe to show.</p>
-          <p>Keep the document in Git and the history of a server becomes a diff you can review. It is read-only today: nothing reads the declaration back yet.</p>
-          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/declaration/" }}">From a server to its declaration</a> <a class="lm-more" href="{{ relURL "docs/reference/lemano/state/" }}">State</a></p>
+          <h2>See every change, and who made it</h2>
+          <p>Every pass keeps what it found as a numbered generation, written only when something changed. Each change is attributed: to the Ansible run and the task that made it, to a package, or shown as made by hand.</p>
+          <p>Here, one server's first generations: its first discovery, an Ansible run, a file added by hand between two runs, and a second run that changed nothing.</p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/reading-the-history/" }}">Reading the history</a> <a class="lm-more" href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">Recording Ansible runs</a></p>
         </div>
-        {{ partial "terminal.html" (dict "title" "debian-12: its declaration, in part" "text" $declaration "plain" true "phoneCommands" 1) }}
+        {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
       </div>
     </div>
   </section>
