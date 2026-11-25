@@ -24,11 +24,11 @@
 # once more for each repetition, with "#2", "#3"... after the fingerprint;
 # sshd uses the first. The options and the comment are taken from the line
 # itself. The setting of an environment="NAME=value" option stays in the
-# list as environment="NAME", and its text NAME=value is sent as a field
-# of its own, in the order of the options. The command of a command="..."
-# option is sent the same way and the option stays in the list as
-# "command". The engine keeps both fields as keyed hashes: such texts can
-# hold credentials.
+# list as environment="NAME", and its text NAME=value, unquoted as sshd
+# reads it, is sent as a field of its own, in the order of the options.
+# The command of a command="..." option is sent the same way and the
+# option stays in the list as "command". The engine keeps both fields as
+# keyed hashes: such texts can hold credentials.
 #
 # The helper library is defined before this step runs.
 # shellcheck disable=SC2154 # lemano_awk comes from the helper library
@@ -142,6 +142,7 @@ parse() {
 					if (tolower(substr(cur, 1, 13)) == "environment=\"") {
 						inner = substr(cur, 14)
 						sub(/"$/, "", inner)
+						gsub(/\\"/, "\"", inner)
 						envs = envs "\n" inner
 						eq = index(substr(cur, 14), "=")
 						if (eq > 0) cur = substr(cur, 1, 13 + eq - 1) "\""
