@@ -83,7 +83,7 @@ func TestDeclarationShowsCommandsOfReadableFiles(t *testing.T) {
 	if _, ok := leaky.Spec["command"]; ok {
 		t.Errorf("a command that looks like a secret is written: %v", leaky.Spec)
 	}
-	if got := strings.Join(leaky.Comments, "\n"); !strings.Contains(got, "command left out: it looks like it holds a secret: ") || strings.Contains(got, "hunter2") {
+	if got := strings.Join(leaky.Comments, "\n"); !strings.Contains(got, "command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)") || strings.Contains(got, "hunter2") {
 		t.Errorf("comments of the leaky cron = %q", got)
 	}
 	b, _ := json.Marshal(d)
@@ -131,7 +131,7 @@ func TestDeclarationShowsSudoCommands(t *testing.T) {
 	if _, ok := leaky.Spec["commands"]; ok {
 		t.Errorf("a command that looks like a secret is written: %v", leaky.Spec)
 	}
-	if got := strings.Join(leaky.Comments, "\n"); !strings.Contains(got, "commands left out: it looks like it holds a secret: ") || strings.Contains(got, "hunter2") {
+	if got := strings.Join(leaky.Comments, "\n"); !strings.Contains(got, "commands left out: its text was not kept (too long, looks like a secret, or read before texts were kept)") || strings.Contains(got, "hunter2") {
 		t.Errorf("comments = %q", got)
 	}
 }
@@ -154,7 +154,7 @@ func TestDeclarationCommandNotKept(t *testing.T) {
 	if _, ok := long.Spec["command"]; ok {
 		t.Errorf("a command without its kept text is written")
 	}
-	if got := strings.Join(long.Comments, "\n"); !strings.Contains(got, "command left out: its text was not kept when this generation was read") {
+	if got := strings.Join(long.Comments, "\n"); !strings.Contains(got, "command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)") {
 		t.Errorf("comments = %q", got)
 	}
 }

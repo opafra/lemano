@@ -70,7 +70,7 @@ func TestDeclarationLeavesOutSecretOptions(t *testing.T) {
 		t.Errorf("options (-want +got):\n%s", diff)
 	}
 	notes := strings.Join(got.Comments, "\n")
-	for _, want := range []string{"option command left out: it looks like it holds a secret: credential assignment", "option environment left out: it looks like it holds a secret: credential assignment"} {
+	for _, want := range []string{"option command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)", "option environment left out: its text was not kept (too long, looks like a secret, or read before texts were kept)"} {
 		if !strings.Contains(notes, want) {
 			t.Errorf("comments lack %q:\n%s", want, notes)
 		}

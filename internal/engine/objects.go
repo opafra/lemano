@@ -47,9 +47,12 @@ func (e *Engine) seal(value []byte) string {
 }
 
 // keep stores the text of a sensitive field its kind keeps, under the keyed
-// hash a record holds in its place. A text too long to keep is not kept: a
-// reader then says it was not.
+// hash a record holds in its place. A text too long to keep, or one that
+// looks like a secret, is not kept: a reader then says it was not.
 func (e *Engine) keep(ctx context.Context, sealed string, text []byte) error {
+	if files.SecretCommand(string(text)) != "" {
+		return nil
+	}
 	if err := e.store.PutKept(ctx, sealed, text); err != nil && !errors.Is(err, store.ErrInvalid) {
 		return err
 	}

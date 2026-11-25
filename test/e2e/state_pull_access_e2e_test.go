@@ -140,7 +140,7 @@ func TestStatePullDeclaresAccessAndFirewall(t *testing.T) {
 	} else if opts, _ := res.Spec["options"].([]any); len(opts) != 0 {
 		t.Errorf("second key options = %v, want its secret command left out", opts)
 	}
-	if !strings.Contains(doc, "option command left out: it looks like it holds a secret: credential assignment") {
+	if !strings.Contains(doc, "option command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)") {
 		t.Error("no comment names the forced command that was left out")
 	}
 
@@ -155,7 +155,7 @@ func TestStatePullDeclaresAccessAndFirewall(t *testing.T) {
 			t.Errorf("sudoers file = %v, want 1 Defaults line, 3 aliases and 2 rules", res.Spec)
 		}
 	}
-	if !strings.Contains(doc, "alias DECLPUSH: 1 command left out: it looks like it holds a secret: GitHub token") {
+	if !strings.Contains(doc, "alias DECLPUSH: 1 command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)") {
 		t.Error("no comment names the command that was left out of the alias")
 	}
 

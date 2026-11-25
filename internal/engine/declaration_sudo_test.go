@@ -65,8 +65,8 @@ func TestDeclarationWritesASudoersFile(t *testing.T) {
 	}
 	notes := strings.Join(got.Comments, "\n")
 	for _, w := range []string{
-		"alias SERVICES: 1 command left out: it looks like it holds a secret: credential assignment",
-		"rule 2: 1 command left out: it looks like it holds a secret: credential assignment",
+		"alias SERVICES: 1 command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)",
+		"rule 2: 1 command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)",
 	} {
 		if !strings.Contains(notes, w) {
 			t.Errorf("comments lack %q:\n%s", w, notes)

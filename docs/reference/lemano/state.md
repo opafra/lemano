@@ -243,9 +243,9 @@ units) is not part of it.
   pattern](../../security.md#secrets-by-pattern)); otherwise it is left out
   and the comment says why: the file is not readable by every user (user
   crontabs are not), the file is not recorded, the text looks like a secret
-  (the rule is named, never the text), or the text was not kept because the
-  generation was read before texts were kept (reading the server again
-  keeps it). The options of a mount in `/etc/fstab` follow the same rule.
+  (the rule is named, never the text; a text that looks like a secret is not
+  kept at all), or the text was not kept because the generation was read
+  before texts were kept (reading the server again keeps it). The options of a mount in `/etc/fstab` follow the same rule.
   A sudo command is written unless it looks like a secret: sudoers files
   are rarely readable by every user, and the commands are what the file
   grants. The same holds for the forced command and the environment

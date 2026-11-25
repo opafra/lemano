@@ -132,7 +132,7 @@ func (c *declareContext) shownOrdinary(sealed string) (text, why string) {
 func (c *declareContext) keptText(sealed string) ([]byte, string) {
 	data, err := c.e.store.Kept(c.ctx, sealed)
 	if errors.Is(err, store.ErrNotFound) {
-		return nil, "its text was not kept when this generation was read"
+		return nil, "its text was not kept (too long, looks like a secret, or read before texts were kept)"
 	}
 	if err != nil {
 		c.fail(err)
