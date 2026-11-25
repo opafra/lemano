@@ -3,7 +3,7 @@
 
 format: 1
 kind: SudoRule
-version: 1.0.0
+version: 1.1.0
 family: linux
 description: A sudoers file sudo reads, with its rules parsed
 
@@ -19,9 +19,9 @@ fields:
   # Commands with their arguments can hold a credential: each is stored
   # as its keyed hash, never as written, in rules and in command aliases.
   sensitive: [rules.*.commands.*, aliases.*.commands.*]
-  # The text of a rule's commands is kept too, encrypted, for a declaration
-  # that may show it.
-  kept: [rules.*.commands.*]
+  # The text of the commands is kept too, encrypted, for a declaration that
+  # may show it.
+  kept: [rules.*.commands.*, aliases.*.commands.*]
 
 adapters:
   any:

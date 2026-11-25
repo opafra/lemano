@@ -5,9 +5,25 @@
   "description": "A sudoers file sudo reads, identified by its path (/etc/sudoers.d/deploy), with its rules parsed.",
   "type": "object",
   "additionalProperties": false,
+  "$defs": {
+    "notSingleRule": {
+      "description": "A file written as its content sets none of the fields of a single rule.",
+      "not": {
+        "anyOf": [
+          { "required": ["users"] },
+          { "required": ["group"] },
+          { "required": ["hosts"] },
+          { "required": ["runAs"] },
+          { "required": ["commands"] },
+          { "required": ["nopasswd"] },
+          { "required": ["raw"] }
+        ]
+      }
+    }
+  },
   "properties": {
     "spec": {
-      "description": "The declared rule, written to a file under /etc/sudoers.d.",
+      "description": "The declared rule, written to a file under /etc/sudoers.d; or, with defaults, aliases, rules or includes, the content of a file.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -22,7 +38,53 @@
         "runAs": { "description": "Whom the commands may run as.", "type": "string", "default": "ALL" },
         "commands": { "description": "The commands allowed.", "type": "array", "items": { "type": "string", "minLength": 1 }, "default": ["ALL"] },
         "nopasswd": { "description": "Allow the commands without a password.", "type": "boolean", "default": false },
-        "raw": { "description": "A full sudoers line, for rules the fields above do not cover.", "type": "string", "minLength": 1 }
+        "raw": { "description": "A full sudoers line, for rules the fields above do not cover.", "type": "string", "minLength": 1 },
+        "defaults": {
+          "description": "The Defaults lines of a file written as its content, in order, as written in sudoers.",
+          "type": "array", "items": { "type": "string", "minLength": 1 }
+        },
+        "aliases": {
+          "description": "The aliases of a file written as its content, in order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "name"],
+            "properties": {
+              "type": { "enum": ["User_Alias", "Runas_Alias", "Host_Alias", "Cmnd_Alias"] },
+              "name": { "type": "string", "minLength": 1 },
+              "members": { "description": "The members of a user, run-as or host alias, as written.", "type": "array", "items": { "type": "string", "minLength": 1 } },
+              "commands": { "description": "The commands of a command alias, as written.", "type": "array", "items": { "type": "string", "minLength": 1 } }
+            }
+          }
+        },
+        "rules": {
+          "description": "The user specifications of a file written as its content, in order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["users"],
+            "properties": {
+              "users": { "description": "Users, %groups, #IDs and aliases, as written in sudoers.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "hosts": { "description": "Hosts and host aliases, as written.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 }, "default": ["ALL"] },
+              "runAs": { "description": "The run-as list as written in sudoers, without its parentheses (\"ALL:ALL\", \"root\", \":wheel\"). Absent means root.", "type": "string" },
+              "options": { "description": "Options such as CWD=, CHROOT=, TIMEOUT=, as written.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "tags": { "description": "The tags in effect: NOPASSWD, SETENV, NOEXEC...", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+              "commands": { "description": "Commands and command aliases with their arguments, as written; a leading ! denies.", "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+            }
+          }
+        },
+        "includes": {
+          "description": "The include directives of a file written as its content, in order, as written (@includedir /etc/sudoers.d).",
+          "type": "array", "items": { "type": "string", "minLength": 1 }
+        }
+      },
+      "dependentSchemas": {
+        "defaults": { "$ref": "#/$defs/notSingleRule" },
+        "aliases": { "$ref": "#/$defs/notSingleRule" },
+        "rules": { "$ref": "#/$defs/notSingleRule" },
+        "includes": { "$ref": "#/$defs/notSingleRule" }
       }
     },
     "status": {

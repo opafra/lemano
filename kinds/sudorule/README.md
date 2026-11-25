@@ -48,11 +48,29 @@ and of each command alias (`aliases.*.commands`) are sensitive fields:
 the engine stores the keyed hash of each command (`hmac-sha256:...`,
 under the store's key) in place of its text. Their number and order stay
 visible, the same command gives the same hash in one store, and a changed
-command changes the object. The text of a rule's commands is kept too,
+command changes the object. The text of the commands is kept too,
 encrypted under the store's keys and named by that hash (`fields.kept` in
 `kind.yaml`), for a declaration that may show it; the file's content is
-also kept encrypted as a `File`. Users, hosts, run-as lists, options, tags and `Defaults`
-lines are recorded as written.
+also kept encrypted as a `File`. Users, hosts, run-as lists, options, tags
+and `Defaults` lines are recorded as written.
+
+## What a declaration says
+
+A file that holds one plain rule (no alias, `Defaults` line or include, no
+option, no tag but `NOPASSWD`) is declared by the fields of one rule:
+`users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands`. Any other
+file is declared as its content, in the order of the file, with `defaults`
+(the `Defaults` lines as written), `aliases` (`type`, `name` and `members`
+or `commands`), `rules` (`users`, `hosts` when not `ALL`, `runAs`
+as written, absent for root, `options`, `tags` and `commands`) and
+`includes` (the directives as written). The two forms exclude each other.
+
+A command is written unless its text looks like it holds a secret, by the
+rule of a file's content; whoever can read the file is not asked, since
+sudoers files are rarely readable by every user. The command is then left
+out of its rule or alias, which stays, and the declaration says which
+command and why. A `Defaults` line that looks like a secret is left out the
+same way. A file with no entry, only comments, has nothing to declare.
 
 ## What is not parsed
 

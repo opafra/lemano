@@ -297,58 +297,6 @@ func declareGroup(_ *declareContext, _ string, st map[string]any) (map[string]an
 	return spec, nil
 }
 
-// declareSudoRule declares a file that holds one rule. A file with
-// several rules, aliases or Defaults lines is more than the spec of a
-// rule says: it is declared by its File resource.
-func declareSudoRule(c *declareContext, id string, st map[string]any) (map[string]any, []string) {
-	spec := map[string]any{}
-	rules, _ := st["rules"].([]any)
-	aliases, _ := st["aliases"].([]any)
-	defaults, _ := st["defaults"].([]any)
-	includes, _ := st["includes"].([]any)
-	if len(rules) != 1 || len(aliases)+len(defaults)+len(includes) > 0 {
-		return spec, []string{fmt.Sprintf("rules not written: the file holds %d rules, %d aliases, %d Defaults lines and %d includes, more than one rule declares",
-			len(rules), len(aliases), len(defaults), len(includes))}
-	}
-	rule, _ := rules[0].(map[string]any)
-	var users []any
-	for _, u := range strList(rule["users"]) {
-		name, _ := u.(string)
-		if g, ok := strings.CutPrefix(name, "%"); ok && len(strList(rule["users"])) == 1 {
-			spec["group"] = g
-			continue
-		}
-		users = append(users, u)
-	}
-	setIf(spec, "users", users)
-	setIf(spec, "hosts", strList(rule["hosts"]))
-	if run, ok := rule["runAs"].(string); ok {
-		setIf(spec, "runAs", run)
-	} else {
-		spec["runAs"] = "root"
-	}
-	if no, ok := flag(rule, "nopasswd"); ok {
-		spec["nopasswd"] = no
-	}
-	var notes []string
-	var commands []any
-	why := ""
-	for _, sealed := range strList(rule["commands"]) {
-		text, w := c.shownText(id, fmt.Sprint(sealed))
-		if w != "" {
-			why = w
-			break
-		}
-		commands = append(commands, text)
-	}
-	if why != "" {
-		notes = append(notes, "commands left out: "+why)
-	} else {
-		setIf(spec, "commands", commands)
-	}
-	return spec, notes
-}
-
 func declareCron(c *declareContext, _ string, st map[string]any) (map[string]any, []string) {
 	spec := map[string]any{}
 	var notes []string

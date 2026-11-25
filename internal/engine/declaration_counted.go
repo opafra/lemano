@@ -63,12 +63,8 @@ func undeclarableReason(kind string, status map[string]any) string {
 			return "default policies of chains, directions and zones, which a rule does not declare"
 		}
 	case "SudoRule":
-		rules, _ := status["rules"].([]any)
-		aliases, _ := status["aliases"].([]any)
-		defaults, _ := status["defaults"].([]any)
-		includes, _ := status["includes"].([]any)
-		if len(rules) != 1 || len(aliases)+len(defaults)+len(includes) > 0 {
-			return "sudoers files with more than one rule, or with aliases, Defaults lines or includes, which one rule does not declare"
+		if sudoersOf(status).empty() {
+			return "sudoers files with no entry, only comments, which have nothing to declare"
 		}
 	}
 	return ""

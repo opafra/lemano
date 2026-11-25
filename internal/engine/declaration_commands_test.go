@@ -98,23 +98,40 @@ func TestDeclarationShowsCommandsOfReadableFiles(t *testing.T) {
 	}
 }
 
-// The commands of a sudo rule follow the same rule: sudoers files are
-// not usually readable by every user, so they stay out.
-func TestDeclarationShowsSudoCommandsOfReadableFiles(t *testing.T) {
+// The commands of a sudo rule are written whoever can read the file that
+// holds them, as the commands of a change's cause are shown, unless they
+// look like a secret.
+func TestDeclarationShowsSudoCommands(t *testing.T) {
 	h := commandsHarness(t)
 	d, err := h.eng.Declaration(t.Context(), v1alpha1.DeclarationRequest{Name: "web-07"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	readable := resourceOf(t, d, "SudoRule", "/etc/sudoers.d/readable")
-	if got, _ := readable.Spec["commands"].([]any); len(got) != 1 || got[0] != "/usr/bin/systemctl restart nginx" {
-		t.Errorf("commands of a readable file = %v", readable.Spec)
+	for file, want := range map[string]string{
+		"/etc/sudoers.d/readable": "/usr/bin/systemctl restart nginx",
+		"/etc/sudoers.d/ops":      "/usr/bin/systemctl restart app",
+	} {
+		r := resourceOf(t, d, "SudoRule", file)
+		if got, _ := r.Spec["commands"].([]any); len(got) != 1 || got[0] != want {
+			t.Errorf("%s: commands = %v", file, r.Spec)
+		}
+		if len(r.Comments) != 0 {
+			t.Errorf("%s: comments = %v", file, r.Comments)
+		}
 	}
-	ops := resourceOf(t, d, "SudoRule", "/etc/sudoers.d/ops")
-	if _, ok := ops.Spec["commands"]; ok {
-		t.Errorf("commands of a 0440 file are written: %v", ops.Spec)
+	// A command that looks like a secret is left out with the reason.
+	h = newBuiltinHarness(t)
+	h.host("web-07", inventory(sudoRuleIn("/etc/sudoers.d/leaky", "/usr/local/bin/sync --password=hunter2-value")))
+	h.discoverFull(t, target("web-07", nil))
+	d, err = h.eng.Declaration(t.Context(), v1alpha1.DeclarationRequest{Name: "web-07"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got := strings.Join(ops.Comments, "\n"); !strings.Contains(got, "commands left out: /etc/sudoers.d/ops is not readable by every user") {
+	leaky := resourceOf(t, d, "SudoRule", "/etc/sudoers.d/leaky")
+	if _, ok := leaky.Spec["commands"]; ok {
+		t.Errorf("a command that looks like a secret is written: %v", leaky.Spec)
+	}
+	if got := strings.Join(leaky.Comments, "\n"); !strings.Contains(got, "commands left out: it looks like it holds a secret: ") || strings.Contains(got, "hunter2") {
 		t.Errorf("comments = %q", got)
 	}
 }

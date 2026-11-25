@@ -436,9 +436,10 @@ with its rules, aliases, `Defaults` lines and includes parsed.
 - **Identity:** the file's path.
 - **Hidden:** the commands of each rule and of each command alias are
   sensitive fields, stored as keyed hashes; their number and order stay
-  visible. The text of a rule's commands is kept encrypted for a
-  declaration that may show it, as for a cron command. Users, hosts, run-as lists, options, tags and `Defaults` are
-  recorded as written. The content of the files is a `File`.
+  visible. The text of the commands is kept encrypted for a declaration
+  that may show it, as for a cron command. Users, hosts, run-as lists,
+  options, tags and `Defaults` are recorded as written. The content of the
+  files is a `File`.
 - **Root:** the whole kind.
 - **Limits:** aliases are recorded, not expanded; effective rights
   (`sudo -l`) and policies kept in a directory service are not read; a line

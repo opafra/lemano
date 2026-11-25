@@ -187,10 +187,7 @@ func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
 		fwRule("input", "tcp dport 22", "ssh"),
 		fwRule("input", "tcp dport 80", "http"),
 		policy("input"), policy("forward"), policy("output"),
-		testutil.Object{Kind: "SudoRule", ID: "/etc/sudoers", Fields: [][2]string{
-			{"entries", "2"}, {"rules.0.users.0", "root"}, {"rules.0.hosts.0", "ALL"}, {"rules.0.nopasswd", "false"}, {"rules.0.commands.0", "ALL"},
-			{"rules.1.users.0", "alice"}, {"rules.1.hosts.0", "ALL"}, {"rules.1.nopasswd", "false"}, {"rules.1.commands.0", "ALL"},
-		}},
+		testutil.Object{Kind: "SudoRule", ID: "/etc/sudoers.d/empty", Fields: [][2]string{{"entries", "0"}}},
 	))
 	h.discoverFull(t, target("web-07", nil))
 	d, err := h.eng.Declaration(t.Context(), v1alpha1.DeclarationRequest{Name: "web-07"})
@@ -221,7 +218,7 @@ func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
 	for _, want := range []string{
 		"Declaration of the 2 of the 6 objects",
 		"FirewallRule 3: default policies of chains, directions and zones, which a rule does not declare",
-		"SudoRule 1: sudoers files with more than one rule",
+		"SudoRule 1: sudoers files with no entry",
 	} {
 		if !strings.Contains(head, want) {
 			t.Errorf("head lacks %q:\n%s", want, head)

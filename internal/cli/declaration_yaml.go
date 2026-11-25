@@ -144,7 +144,74 @@ func valueNode(v any) *yaml.Node {
 	if err := n.Encode(v); err != nil {
 		return scalar(fmt.Sprint(v))
 	}
+	tidyItems(&n, false)
 	return &n
+}
+
+// itemKeyOrder is the order of the keys of an object inside a list of a
+// spec (the rules and aliases of a sudoers file): what it applies to first,
+// what it allows last. The other keys follow, sorted.
+var itemKeyOrder = []string{"type", "name", "users", "hosts", "runAs", "options", "tags", "members", "commands"}
+
+// shortListWidth is the longest a list of plain values nested in an object
+// of a list may be to be written on one line.
+const shortListWidth = 60
+
+// tidyItems makes the objects of a list readable: their keys in the order
+// of itemKeyOrder, and their short lists of plain values on one line. A
+// value outside such an object keeps the encoder's form.
+func tidyItems(n *yaml.Node, inItem bool) {
+	switch n.Kind {
+	case yaml.MappingNode:
+		if inItem {
+			orderKeys(n)
+		}
+		for i := 1; i < len(n.Content); i += 2 {
+			v := n.Content[i]
+			if inItem && v.Kind == yaml.SequenceNode && shortScalarList(v) {
+				v.Style = yaml.FlowStyle
+			}
+			tidyItems(v, inItem)
+		}
+	case yaml.SequenceNode:
+		for _, c := range n.Content {
+			tidyItems(c, c.Kind == yaml.MappingNode)
+		}
+	}
+}
+
+// orderKeys sorts the key and value pairs of a mapping by itemKeyOrder,
+// keeping the order of the other keys.
+func orderKeys(n *yaml.Node) {
+	rank := func(key string) int {
+		if i := slices.Index(itemKeyOrder, key); i >= 0 {
+			return i
+		}
+		return len(itemKeyOrder)
+	}
+	type pair struct{ k, v *yaml.Node }
+	pairs := make([]pair, 0, len(n.Content)/2)
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		pairs = append(pairs, pair{n.Content[i], n.Content[i+1]})
+	}
+	slices.SortStableFunc(pairs, func(a, b pair) int { return rank(a.k.Value) - rank(b.k.Value) })
+	n.Content = n.Content[:0]
+	for _, p := range pairs {
+		n.Content = append(n.Content, p.k, p.v)
+	}
+}
+
+// shortScalarList reports whether the sequence holds plain values only and
+// is short enough to be written on one line.
+func shortScalarList(seq *yaml.Node) bool {
+	width := 0
+	for _, c := range seq.Content {
+		if c.Kind != yaml.ScalarNode || strings.Contains(c.Value, "\n") {
+			return false
+		}
+		width += len(c.Value) + 2
+	}
+	return len(seq.Content) > 0 && width <= shortListWidth
 }
 
 // scalar is a string scalar; the encoder quotes it where plain text would

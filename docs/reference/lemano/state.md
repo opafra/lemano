@@ -236,26 +236,28 @@ units) is not part of it.
   comment on the item says which: a password option of a mount, a
   forced command or an environment setting of an authorized key that looks
   like it holds a secret.
-- **Commands** follow the rule of a file's content. The text of a cron
-  entry's command or of a sudo rule's commands is kept in the store,
-  encrypted, and written when the file that holds it is readable by every
-  user and the text does not look like it holds a secret (see [Secrets by
-  pattern](../../security.md#secrets-by-pattern)). Otherwise the command
-  is left out and the comment says why: the file is not readable by every
-  user (user crontabs and most sudoers files are not), the file is not
-  recorded, the text looks like a secret (the rule is named, never the
-  text), or the text was not kept because the generation was read before
-  texts were kept (reading the server again keeps it). The options of a
-  mount in `/etc/fstab` follow the same rule.
+- **Commands.** The text of a cron entry's command or of a sudo rule's
+  commands is kept in the store, encrypted. A cron command is written when
+  the file that holds it is readable by every user and the text does not
+  look like it holds a secret (see [Secrets by
+  pattern](../../security.md#secrets-by-pattern)); otherwise it is left out
+  and the comment says why: the file is not readable by every user (user
+  crontabs are not), the file is not recorded, the text looks like a secret
+  (the rule is named, never the text), or the text was not kept because the
+  generation was read before texts were kept (reading the server again
+  keeps it). The options of a mount in `/etc/fstab` follow the same rule.
+  A sudo command is written unless it looks like a secret: sudoers files
+  are rarely readable by every user, and the commands are what the file
+  grants. The same holds for the forced command and the environment
+  settings of an authorized key.
 - **What a spec cannot say** is a comment too: a cron entry of
   `/etc/crontab`.
 - **Nothing declarable.** An object whose kind's shape cannot express it at
   all is not written as an item with an empty spec. It is counted at the
   head, with its reason: the default policies of firewall chains,
   directions and zones, which a rule does not declare, and a sudoers file
-  with more than one rule, aliases, `Defaults` lines or includes, which one
-  rule does not declare. A resource that is counted does not take part in
-  the group's defaults.
+  with no entry, which has nothing to declare. A resource that is counted
+  does not take part in the group's defaults.
 - **The version.** The document carries no `formatVersion`: its
   `apiVersion` is its version, as in every file the engine reads.
 
@@ -297,7 +299,7 @@ host, and the head counts it.
 | Group | `gid`, `system`, `members` |
 | Sysctl | `value` (the live one), `persist: false` when no file sets it |
 | SshAuthorizedKey | `user`, `key` (type and text), `comment`, `options` in order, with a forced command and an environment setting written back unless they look like a secret |
-| SudoRule | `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands` (when the file is readable by every user), for a file with one rule |
+| SudoRule | for a file with one plain rule, `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands`; for any other file its content: `defaults`, `aliases`, `rules` (`users`, `hosts`, `runAs`, `options`, `tags`, `commands`) and `includes`, in the order of the file |
 | Cron | `user`, the schedule fields (a field that is `*` is not written) or `special`, `command` (when its file is readable by every user), `env`, `location`; for a script of `/etc/cron.hourly`, `daily`, `weekly`, `monthly` or `yearly`, its `period` instead of a schedule and a location |
 | FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy or a rule of a container engine |
 | Mount | `device`, `fstype`, `options` without a password (for a mount of `/etc/fstab`, when the file is readable by every user), `dump`, `pass`, `ensure: unmounted` |
