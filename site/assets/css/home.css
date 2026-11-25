@@ -39,6 +39,9 @@
    A phone keeps the sideways scroll: 84 characters cannot be read there. */
 @media (min-width: 1100px) {
   .lm-hero-shot .lm-term-body { font-size: clamp(0.7rem, calc((100cqi - 3rem) / 52), 0.85rem); }
+  /* The two long lines of the session wrap here, as in a terminal; on a
+     narrower screen they scroll, so that the tables keep their columns. */
+  .lm-hero-shot .lm-term-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 /* A wide screen too short for the hero's whole session (a laptop, or a
    display scaled up) shows its first commands only; the revert has its

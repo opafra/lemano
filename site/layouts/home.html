@@ -22,38 +22,37 @@ db-01    unchanged   -            root        -
 web-01   changed     5            root        objects: 6 added, 0 removed, 6 changed
 
 $ lemano state list web-01
-KIND           IDENTITY                CONDITIONS   NOTES
-Package        htop                    -            -
-Package        nginx                   -            -
-Package        openssh-server          -            -
-Service        nginx                   -            -
-Service        ssh                     -            -
-User           alice                   -            -
-FirewallRule   in/tcp/22/              -            -
-FirewallRule   in/tcp/443/             -            -
-FirewallRule   in/tcp/80/              -            -
-File           /etc/nginx/nginx.conf   -            -
-File           /etc/ssh/sshd_config    -            -
-...
+KIND           IDENTITY                CONDITIONS                 NOTES
+Package        htop                    -                          -
+Package        nginx                   -                          -
+Service        nginx                   -                          -
+User           alice                   -                          -
+FirewallRule   in/tcp/22/              -                          -
+FirewallRule   in/tcp/443/             -                          -
+FirewallRule   in/tcp/80/              -                          -
+File           /etc/nginx/nginx.conf   ModifiedConffile           differs from the copy in the package nginx-common
+Sysctl         net.core.somaxconn      LiveDiffersFromPersisted   -
 listed 371 of 1812 objects; 1441 counted (--all lists them):
   Package   94    installed with the system, or only as dependencies of others
 
 $ lemano diff web-01 4 5
 web-01: generation 4 -> 5
-...
+
 Objects:
   + FirewallRule/in/tcp/8080/
-  + SshAuthorizedKey/root/SHA256:o8hB+DyhwJn12U90fJSFBrnPc3FIScMGGMmpBqn0Rdo
+  + SshAuthorizedKey/root/SHA256:acVsM21I0oI5KtQg2LJaoBAYqtF32+HK4gY1xmea8jk
   ~ File//etc/nginx/nginx.conf
-      ~ status.size: 138 -> 137
       ~ content changed
-        ...
         -	server_tokens off;
         +	server_tokens on;
   ...
+
 Attribution:
-  File//etc/nginx/nginx.conf: evidence (pass-01a20fd7-ffe1-72fc-814c-662874eb4217)
-    2026-11-24T23:15:43Z  sudo  alice as root ran /usr/bin/sed (command (sensitive value))` -}}
+  FirewallRule in/tcp/8080/: added by alice (sudo) at 23:42:24
+    sudo /usr/sbin/ufw allow 8080/tcp
+  SshAuthorizedKey root/SHA256:acVsM21I0oI5KtQg2LJaoBAYqtF32+HK4gY1xmea8jk: no record of who changed it
+  File /etc/nginx/nginx.conf: changed by alice (sudo) at 23:42:24
+    sudo /usr/bin/sed -i s/server_tokens off/server_tokens on/ /etc/nginx/nginx.conf` -}}
 {{- $history := slice
   (dict "seq" "0" "created" "2026-10-28T23:07:27Z" "trigger" "discover" "status" "complete" "summary" "first discovery")
   (dict "seq" "1" "created" "2026-10-28T23:07:53Z" "trigger" "run" "status" "complete" "summary" "ansible run site.yml by root: 2 added, 3 changed; all 5 by the run, 4 matched to the task that made them")
@@ -76,8 +75,8 @@ Attribution:
   (dict "name" "Sysctl" "what" "A kernel parameter, with its live value and the value the configuration files set at boot.")
   (dict "name" "ContainerMount" "what" "A bind mount of a container: the host folder or file a container uses, and where it sees it.")
 -}}
-{{- $declaration := `$ lemano state pull debian-12
-# Declaration of the 83 of the 1520 objects read on debian-12 that define the
+{{- $declaration := `$ lemano state pull web-01
+# Declaration of the 83 of the 1520 objects read on web-01 that define the
 # server.
 # The others are counted, not listed:
 #   Package 138: installed with the system, or only as dependencies of others
@@ -91,6 +90,7 @@ spec:
         state: running
       names:
         - dbus
+        - nginx
         - systemd-journald
         - systemd-logind
         ...
@@ -111,7 +111,13 @@ spec:
         - name: /etc/hostname
           spec:
             content: |
-              debian-12
+              web-01
+        - name: /etc/nginx/nginx.conf
+          spec:
+            content: |
+              user www-data;
+              worker_processes auto;
+              ...
         # content not written: the file may hold secrets, it is not world-readable
         - name: /etc/shadow
           spec:
@@ -120,17 +126,17 @@ spec:
         ...` -}}
 {{- $ansible := `$ ansible-playbook -i inventory.yml site.yml
 ...
-lemano: recorded rec (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved)
+lemano: recorded web-01 (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved)
 $ lemano ansible check site.yml -i inventory.yml
 ...
-rec: 3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)
+web-01: 3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)
 $ lemano ansible codify site.yml -i inventory.yml
 ...
 nothing written: add --out FILE to write a patch, or --write to edit the files
-$ lemano ansible export -i inventory.yml --out ansible-rec
-lemano ansible: exported 1 host into ansible-rec
+$ lemano ansible export -i inventory.yml --out ansible-web-01
+lemano ansible: exported 1 host into ansible-web-01
 ...
-next: ansible-playbook -i ansible-rec/inventory.yml ansible-rec/site.yml --check` -}}
+next: ansible-playbook -i ansible-web-01/inventory.yml ansible-web-01/site.yml --check` -}}
 {{- $build := `$ git clone https://github.com/opafra/lemano.git
 $ cd lemano
 $ make build
@@ -177,12 +183,12 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
       <div class="lm-split lm-split-wide">
         <div class="lm-split-text">
           <h2>The server, written down</h2>
-          <p>Most servers were never written down. <code>lemano state pull</code> writes one as a declaration: what defines it, grouped by kind, with the values most resources share said once.</p>
+          <p>Most servers were never written down. <code>lemano state pull</code> writes one as a declaration: what defines it, grouped by kind, with the usual values of each kind said once.</p>
           <p>There is nothing to write first and nothing to change on the server. What is only counted is counted at the head of the document, with the rule that left it out, and a file's text is written only when it is safe to show.</p>
           <p>Keep the document in Git and the history of a server becomes a diff you can review. It is read-only today: nothing reads the declaration back yet.</p>
           <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/declaration/" }}">From a server to its declaration</a> <a class="lm-more" href="{{ relURL "docs/reference/lemano/state/" }}">State</a></p>
         </div>
-        {{ partial "terminal.html" (dict "title" "debian-12: its declaration, in part" "text" $declaration "plain" true "phoneCommands" 1) }}
+        {{ partial "terminal.html" (dict "title" "web-01: its declaration, in part" "text" $declaration "plain" true "phoneCommands" 1) }}
       </div>
     </div>
   </section>
@@ -197,7 +203,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
           <p>Here, one server's first generations: its first discovery, an Ansible run, a file added by hand between two runs, and a second run that changed nothing.</p>
           <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/servers/reading-the-history/" }}">Reading the history</a> <a class="lm-more" href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">Recording Ansible runs</a></p>
         </div>
-        {{ partial "generations.html" (dict "command" "lemano history rec" "rows" $history) }}
+        {{ partial "generations.html" (dict "command" "lemano history web-01" "rows" $history) }}
       </div>
     </div>
   </section>
@@ -222,7 +228,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         <div class="lm-check-col">
           <figure class="lm-check">
             <figcaption class="lm-check-head">
-              <span class="lm-check-host">rec</span>
+              <span class="lm-check-host">web-01</span>
               <span class="lm-check-counts">3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked</span>
               <span class="lm-check-cov">coverage 42%</span>
             </figcaption>
@@ -231,13 +237,13 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
               <tbody>
                 <tr>
                   <td><span class="lm-state lm-state-drifted">drifted</span></td>
-                  <td><code>File//etc/app/app.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 4 -&gt; 8</span></td>
-                  <td>role base, task "Deploy the app config" <span class="lm-check-place">roles/base/tasks/main.yml:9</span><span class="lm-check-who">changed by alice 2 hours ago (sudo)</span></td>
+                  <td><code>File//etc/nginx/nginx.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 4 -&gt; 8</span></td>
+                  <td>role web, task "Deploy nginx.conf" <span class="lm-check-place">roles/web/tasks/main.yml:9</span><span class="lm-check-who">changed by alice 2 hours ago (sudo)</span></td>
                 </tr>
                 <tr>
                   <td><span class="lm-state lm-state-missing">missing</span></td>
-                  <td><code>File//etc/app/extra.conf</code></td>
-                  <td>role base, task "Deploy the extra config" <span class="lm-check-place">roles/base/tasks/main.yml:14</span></td>
+                  <td><code>File//etc/nginx/conf.d/status.conf</code></td>
+                  <td>role web, task "Deploy the status page" <span class="lm-check-place">roles/web/tasks/main.yml:14</span></td>
                 </tr>
                 <tr>
                   <td><span class="lm-state lm-state-forgotten">forgotten</span></td>
@@ -252,13 +258,13 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
                 <tr>
                   <td><span class="lm-state lm-state-untracked">not tracked</span></td>
                   <td></td>
-                  <td>role base, task "Reload the app" <span class="lm-check-place">roles/base/tasks/main.yml:25</span><span class="lm-check-who">shell or command</span></td>
+                  <td>role web, task "Reload nginx" <span class="lm-check-place">roles/web/tasks/main.yml:25</span><span class="lm-check-who">shell or command</span></td>
                 </tr>
               </tbody>
             </table>
-            <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role base: 5 of 6 tasks map to objects (83%)</p>
+            <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role web: 5 of 6 tasks map to objects (83%)</p>
           </figure>
-          {{ partial "terminal.html" (dict "title" "rec: a recorded run, then check, codify and export" "text" $ansible "phoneCommands" 2 "wrap" true) }}
+          {{ partial "terminal.html" (dict "title" "web-01: a recorded run, then check, codify and export" "text" $ansible "phoneCommands" 2 "wrap" true) }}
         </div>
       </div>
     </div>
