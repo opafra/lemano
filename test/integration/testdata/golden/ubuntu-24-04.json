@@ -23,14 +23,14 @@
   "errors": [
     {
       "kind": "File",
-      "scope": "/etc/ssh/ssh_host_ed25519_key",
+      "scope": "/etc/ssh/ssh_host_ecdsa_key",
       "message": "not read: a file that holds credentials",
       "reason": "credentials",
       "accepted": true
     },
     {
       "kind": "File",
-      "scope": "/etc/ssh/ssh_host_ecdsa_key",
+      "scope": "/etc/ssh/ssh_host_ed25519_key",
       "message": "not read: a file that holds credentials",
       "reason": "credentials",
       "accepted": true
@@ -1013,7 +1013,7 @@
     {"kind":"Service","id":"systemd-repart","status":{"activeState":"<varies>","after":["modprobe@dm_mod.service","modprobe@loop.service"],"before":["systemd-growfs-root.service","systemd-volatile-root.service"],"fragmentPath":"/usr/lib/systemd/system/systemd-repart.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"oneshot","unitFileState":"static"}},
     {"kind":"Service","id":"systemd-rfkill","status":{"activeState":"<varies>","after":["systemd-hibernate-resume.service","systemd-remount-fs.service","systemd-tmpfiles-setup-dev.service"],"fragmentPath":"/usr/lib/systemd/system/systemd-rfkill.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"notify","unitFileState":"static"}},
     {"kind":"Service","id":"systemd-soft-reboot","status":{"activeState":"<varies>","fragmentPath":"/usr/lib/systemd/system/systemd-soft-reboot.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"oneshot","unitFileState":"static"}},
-    {"kind":"Service","id":"systemd-storagetm","status":{"activeState":"<varies>","fragmentPath":"/usr/lib/systemd/system/systemd-storagetm.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"notify","unitFileState":"static"}},
+    {"kind":"Service","id":"systemd-storagetm","status":{"activeState":"<varies>","after":["modprobe@configfs.service"],"fragmentPath":"/usr/lib/systemd/system/systemd-storagetm.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"notify","unitFileState":"static"}},
     {"kind":"Service","id":"systemd-suspend","status":{"activeState":"<varies>","fragmentPath":"/usr/lib/systemd/system/systemd-suspend.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"oneshot","unitFileState":"static"}},
     {"kind":"Service","id":"systemd-suspend-then-hibernate","status":{"activeState":"<varies>","fragmentPath":"/usr/lib/systemd/system/systemd-suspend-then-hibernate.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"oneshot","unitFileState":"static"}},
     {"kind":"Service","id":"systemd-sysctl","status":{"activeState":"<varies>","after":["systemd-modules-load.service"],"before":["systemd-networkd.service"],"fragmentPath":"/usr/lib/systemd/system/systemd-sysctl.service","loadState":"loaded","needsDaemonReload":false,"restart":"no","type":"oneshot","unitFileState":"static"}},
