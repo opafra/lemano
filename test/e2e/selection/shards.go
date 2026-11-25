@@ -215,6 +215,7 @@ var Shards = []Shard{
 			"TestRevertCLISSHSocketDropIn",
 			"TestRevertRocky",
 			"TestRevertUbuntu",
+			"TestStatePullDeclaresAccessAndFirewall",
 		},
 	},
 	{

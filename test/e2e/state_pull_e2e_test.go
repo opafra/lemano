@@ -96,6 +96,7 @@ func TestStatePullDeclaration(t *testing.T) {
 		if !strings.Contains(doc, "kind: Spec\n") || !strings.HasPrefix(doc, "# Declaration of the ") || strings.Contains(doc, "formatVersion") {
 			t.Fatalf("the document is not a declaration with its head:\n%.600s", doc)
 		}
+		t.Logf("declaration, access and firewall (excerpt):\n%s", declExcerpt(doc))
 		var fromYAML declarationOutput
 		if err := yaml.Unmarshal([]byte(doc), &fromYAML); err != nil {
 			t.Fatalf("the document is not YAML: %v", err)
@@ -195,25 +196,54 @@ func TestStatePullDeclaration(t *testing.T) {
 				t.Errorf("%s has content in its declaration", r.Name)
 			}
 		}
-		// A command is written only from a file every user can read: the
-		// sudoers files of the lab hosts (mode 0440) stay out, a system
-		// crontab or a script of a periodic folder is written.
-		cronCommands, crons := 0, 0
+		// A cron command is written only from a file every user can read: a
+		// system crontab or a script of a periodic folder is written. A
+		// sudoers file is declared by its content, its commands included,
+		// and the system crontab by its location; the key of an authorized
+		// key is written whole.
+		cronCommands, crons, crontabs, sudoers, keys, keysWhole := 0, 0, 0, 0, 0, 0
 		for _, r := range asJSON.expand() {
 			switch r.Kind {
 			case "SudoRule":
-				if r.Spec["commands"] != nil {
-					t.Errorf("%s: commands written from a sudoers file", r.Name)
+				sudoers++
+				if r.Spec["users"] == nil && r.Spec["group"] == nil && r.Spec["rules"] == nil {
+					t.Errorf("%s: no rule is declared: %v", r.Name, r.Spec)
 				}
 			case "Cron":
 				crons++
 				if r.Spec["command"] != nil {
 					cronCommands++
 				}
+				if r.Spec["location"] == "crontab" {
+					crontabs++
+				}
+			case "SshAuthorizedKey":
+				keys++
+				if k, _ := r.Spec["key"].(string); strings.HasPrefix(k, "ssh-") || strings.HasPrefix(k, "ecdsa-") {
+					keysWhole++
+				}
+			case "FirewallRule":
+				if r.Spec["policy"] != nil && (r.Spec["action"] != nil || r.Spec["port"] != nil) {
+					t.Errorf("%s: a policy with the fields of a rule: %v", r.Name, r.Spec)
+				}
 			}
 		}
 		if crons > 0 && cronCommands == 0 {
 			t.Errorf("none of the %d cron entries has its command written", crons)
+		}
+		if h.hasSudo() && sudoers == 0 {
+			t.Error("no sudoers file is declared")
+		}
+		if keys > 0 && keysWhole != keys {
+			t.Errorf("%d of the %d authorized keys are written whole", keysWhole, keys)
+		}
+		if h.name != "rocky-9" && h.hasSudo() && crontabs == 0 {
+			t.Errorf("no entry of /etc/crontab is declared, with its location")
+		}
+		for _, bad := range []string{"cannot place", "which a rule does not declare", "holds its fingerprint, not the key"} {
+			if strings.Contains(all, bad) {
+				t.Errorf("the declaration still says %q", bad)
+			}
 		}
 		if b, err := json.Marshal(inDir); err != nil || len(b) == 0 {
 			t.Errorf("the document of the folder does not encode: %v", err)
