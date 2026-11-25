@@ -35,8 +35,8 @@ func unfinishedTrialCondition(conds []condition, ids []string, name string, now 
 		Type:   v1alpha1.ConditionUnfinishedTrial,
 		Status: "True",
 		Reason: "TrialNotFinished",
-		Message: fmt.Sprintf("an unfinished trial was found on the host (%s, in /var/lib/lemano/trial): no timer is left to undo it, "+
-			"as after a reboot during its window; put the files back with: lemano target end-trial %s --undo%s, "+
+		Message: fmt.Sprintf("an unfinished trial was found on the host (%s, in /var/lib/lemano/trial): its timer is gone and "+
+			"nothing undid it at boot, so its files may be the unconfirmed ones; put the files back with: lemano target end-trial %s --undo%s, "+
 			"or keep the current files with: lemano target end-trial %s --keep%s", observed, name, which, name, which),
 		LastTransitionTime: now.UTC(),
 		Observed:           observed,

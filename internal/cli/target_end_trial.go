@@ -17,8 +17,9 @@ func (a *app) targetEndTrialCommand() *cobra.Command {
 		Use:   "end-trial NAME --undo | --keep [--trial ID]",
 		Short: "Undo or keep a revert's trial that nothing finished on a target",
 		Long: `Finish a trial of lemano revert that a pass found on the host with nothing
-left to finish it: its folder is still in /var/lib/lemano/trial, and its
-timer is gone, as after a reboot during the window. The target then has
+left to finish it: its folder is still in /var/lib/lemano/trial, its
+timer is gone (a reboot during the window) and the undo the host runs at
+boot did not remove it, or the host has no systemd. The target then has
 the condition UnfinishedTrial.
 
 --undo runs the trial's own undo script: the files it saved are put back,

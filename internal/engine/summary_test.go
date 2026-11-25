@@ -428,7 +428,7 @@ func TestSummaryConditions(t *testing.T) {
 			Message: "the machine identity changed (reinstalled or replaced?); confirm with: lemano target confirm-identity b"},
 			[]string{"lemano target confirm-identity b"}},
 		{condition{Type: v1alpha1.ConditionUnfinishedTrial, Status: "True", LastTransitionTime: at,
-			Message: "an unfinished trial was found on the host (t1, in /var/lib/lemano/trial): no timer is left to undo it, as after a reboot during its window; put the files back with: lemano target end-trial c --undo, or keep the current files with: lemano target end-trial c --keep"},
+			Message: "an unfinished trial was found on the host (t1, in /var/lib/lemano/trial): its timer is gone and nothing undid it at boot, so its files may be the unconfirmed ones; put the files back with: lemano target end-trial c --undo, or keep the current files with: lemano target end-trial c --keep"},
 			[]string{"lemano target end-trial c --undo", "lemano target end-trial c --keep"}},
 	} {
 		name := strings.Fields(tc.want[0])[3]
