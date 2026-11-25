@@ -85,6 +85,7 @@ var Shards = []Shard{
 		Iterating: true,
 		Tests: []string{
 			"TestAttributionPlain",
+			"TestAttributionSpoofedSudo",
 			"TestBlindWindow",
 			"TestCronNoSudoHost",
 			"TestDebugLogsKeepSecrets",

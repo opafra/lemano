@@ -13,7 +13,9 @@
 #   apt-history[.1]   /var/log/apt/history.log, whole entries
 #   dpkg[.1]          /var/log/dpkg.log
 #   dnf-rpm[.1]       /var/log/dnf.rpm.log
-#   journal           sudo and sshd messages from the journal
+#   journal           sudo and sshd messages from the journal, only those
+#                     the programs themselves logged (a message another
+#                     program sent under their name is not read)
 #   audit             SYSCALL, CWD and PATH records of auditd's log, only
 #                     when auditd runs with rules already loaded; EXECVE and
 #                     PROCTITLE records, which hold command lines, never
@@ -67,9 +69,25 @@ if command -v journalctl >/dev/null 2>&1; then
 		# An ordinary user sees only part of the journal, if any.
 		lemano_emit_denied attribution journal
 	else
-		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" journalctl -q --no-pager -o short-unix \
-			--since "@$lemano_ev_since" -t sudo -t sshd -t sshd-session </dev/null 2>/dev/null |
-			lemano_text journal
+		# Only messages of the programs themselves: the identifier of a
+		# message is chosen by whoever sends it (logger -t sudo), the
+		# process and its executable are set by the journal. The paths are
+		# those of the installed programs, which an ordinary user cannot
+		# write.
+		set --
+		for lemano_ev_exe in /usr/bin/sudo /usr/sbin/sudo /usr/lib/cargo/bin/sudo /usr/sbin/sshd \
+			/usr/lib/openssh/sshd-session /usr/libexec/openssh/sshd-session /usr/sbin/sshd-session \
+			"$(command -v sudo 2>/dev/null)" "$(command -v sshd 2>/dev/null)"; do
+			[ -n "$lemano_ev_exe" ] || continue
+			lemano_ev_exe=$(readlink -f "$lemano_ev_exe" 2>/dev/null) || continue
+			[ -x "$lemano_ev_exe" ] || continue
+			set -- "$@" "_EXE=$lemano_ev_exe"
+		done
+		if [ "$#" -gt 0 ]; then
+			lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" journalctl -q --no-pager -o short-unix \
+				--since "@$lemano_ev_since" _COMM=sudo _COMM=sshd _COMM=sshd-session "$@" </dev/null 2>/dev/null |
+				lemano_text journal
+		fi
 	fi
 fi
 

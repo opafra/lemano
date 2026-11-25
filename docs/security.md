@@ -252,7 +252,12 @@ under the store's keys and tied to its keyed hash, and shows it as the server
 logged it unless it looks like it holds a secret, when the command is left
 out and the change is still attributed. The server's log is not a file of
 sealed text, so its readability does not decide. The keyed hash is never
-shown.
+shown. Lemano reads sudo's and sshd's messages from the journal only when
+the journal records that the program itself logged them (its process and
+executable, which the sender cannot choose), so a line another program
+writes under sudo's name, as `logger -t sudo` does, is not taken for
+sudo's. The server's own text logs (`auth.log`) are not read for this: they
+carry no such record, and a line in them cannot be told from a forged one.
 
 The rules by name:
 
