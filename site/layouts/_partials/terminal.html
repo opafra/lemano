@@ -15,12 +15,17 @@ output that is a document (YAML lists start with "-"). Output lines keep
 Lemano's markers: "~" changed, "+" added, "-" removed; "#" lines are
 comments.
 
+hang: each line is a block of its own, so that, where the stylesheet wraps
+long lines, a continuation lines up under the text of its line, not at
+the start of the next one.
+
 Each command has a copy button, an icon at the right edge of its line,
 away from the text so that it never reads as output.
 */ -}}
 {{- $keep := .phoneCommands | default 0 -}}
 {{- $short := .shortCommands | default 0 -}}
 {{- $plain := .plain -}}
+{{- $hang := .hang -}}
 {{- $n := 0 -}}
 <figure class="lm-term{{ if .wrap }} lm-term-wrap{{ end }}">
   <figcaption class="lm-term-bar">{{ .title }}</figcaption>
@@ -32,7 +37,8 @@ away from the text so that it never reads as output.
     {{- if and (gt $short 0) (gt $n $short) }}{{ $hide = $hide | append "lm-short-hide" }}{{ end -}}
     {{- $later := gt (len $hide) 0 -}}
     {{- if $later }}<span class="{{ delimit $hide " " }}">{{ end -}}
-    {{- if $i }}{{ "\n" }}{{ end -}}
+    {{- if and $i (not $hang) }}{{ "\n" }}{{ end -}}
+    {{- if $hang }}<span class="lm-ln" style="--ind: {{ sub (len $line) (len (strings.TrimLeft " " $line)) }}ch">{{ if not $line }}&#8203;{{ end }}{{ end -}}
     {{- $t := strings.TrimLeft " " $line -}}
     {{- if hasPrefix $line "$ " -}}
       {{- $cmd := strings.TrimPrefix "$ " $line -}}
@@ -52,6 +58,7 @@ away from the text so that it never reads as output.
     {{- else -}}
       {{- $line -}}
     {{- end -}}
+    {{- if $hang }}</span>{{ end -}}
     {{- if $later }}</span>{{ end -}}
   {{- end -}}
   </code></pre>

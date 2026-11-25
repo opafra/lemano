@@ -76,11 +76,11 @@ Attribution:
   (dict "name" "ContainerMount" "what" "A bind mount of a container: the host folder or file a container uses, and where it sees it.")
 -}}
 {{- $declaration := `$ lemano state pull web-01
-# Declaration of the 83 of the 1520 objects read on web-01 that define the
+# Declaration of the 365 of the 1812 objects read on web-01 that define the
 # server.
 # The others are counted, not listed:
-#   Package 138: installed with the system, or only as dependencies of others
-#   Service 80: static, disabled or idle units that are not running, not failed
+#   Package 94: installed with the system, or only as dependencies of others
+#   Service 124: static, disabled or idle units that are not running, not failed
 #     and defined by the vendor
 ...
 spec:
@@ -157,7 +157,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         </p>
       </div>
       <div class="lm-hero-shot">
-        {{ partial "terminal.html" (dict "title" "web-01: what defines it, and a change made by hand" "text" $session "phoneCommands" 2 "shortCommands" 3) }}
+        {{ partial "terminal.html" (dict "title" "web-01: what defines it, and a change made by hand" "text" $session "phoneCommands" 2 "shortCommands" 3 "hang" true) }}
       </div>
     </div>
   </section>
@@ -237,7 +237,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
               <tbody>
                 <tr>
                   <td><span class="lm-state lm-state-drifted">drifted</span></td>
-                  <td><code>File//etc/nginx/nginx.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 4 -&gt; 8</span></td>
+                  <td><code>File//etc/nginx/nginx.conf</code><span class="lm-check-fields">~ content changed<br>~ /status/size: 1447 -&gt; 1446</span></td>
                   <td>role web, task "Deploy nginx.conf" <span class="lm-check-place">roles/web/tasks/main.yml:9</span><span class="lm-check-who">changed by alice 2 hours ago (sudo)</span></td>
                 </tr>
                 <tr>

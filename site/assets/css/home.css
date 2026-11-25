@@ -42,6 +42,7 @@
   /* The two long lines of the session wrap here, as in a terminal; on a
      narrower screen they scroll, so that the tables keep their columns. */
   .lm-hero-shot .lm-term-body { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .lm-hero-shot .lm-ln { padding-left: calc(var(--ind) + 4ch); text-indent: calc(-1 * (var(--ind) + 4ch)); }
 }
 /* A wide screen too short for the hero's whole session (a laptop, or a
    display scaled up) shows its first commands only; the revert has its
@@ -194,6 +195,7 @@
   box-shadow: 13px 0 0 var(--lm-term-dim), 26px 0 0 var(--lm-yellow);
 }
 .lm-term-body { margin: 0; padding: 1.15rem 1.3rem 1.3rem; overflow-x: auto; white-space: pre; font-size: 0.9rem; line-height: 1.65; background: transparent; }
+.lm-ln { display: block; }
 .lm-term-wrap .lm-term-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 .lm-term-body code { font-size: inherit; background: none; padding: 0; color: inherit; border: 0; }
 .lm-cmd { color: #ffffff; font-weight: 600; }
