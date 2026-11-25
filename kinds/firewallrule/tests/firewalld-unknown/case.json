@@ -1,0 +1,26 @@
+{
+  "description": "firewalld running, but it cannot say which zone is the default or which are bound: no zone is marked in use",
+  "tools": {
+    "nft": {
+      "stdout": "nft.json",
+      "exit": 0
+    },
+    "firewall-cmd": {
+      "args": {
+        "--get-default-zone*": {
+          "exit": 1
+        },
+        "--get-active-zones*": {
+          "exit": 1
+        },
+        "--list-all-zones*": {
+          "stdout": "zones.txt"
+        }
+      }
+    },
+    "id": {
+      "stdout": "id-root.txt",
+      "exit": 0
+    }
+  }
+}

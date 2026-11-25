@@ -59,9 +59,7 @@ func (c countedObjects) of(kind string) []countedReason {
 func undeclarableReason(kind string, status map[string]any) string {
 	switch kind {
 	case "FirewallRule":
-		if str(status, "entry") == "policy" {
-			return "default policies of chains, directions and zones, which a rule does not declare"
-		}
+		return firewallCounted(status)
 	case "SudoRule":
 		if sudoersOf(status).empty() {
 			return "sudoers files with no entry, only comments, which have nothing to declare"

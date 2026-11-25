@@ -36,6 +36,9 @@ type declareContext struct {
 	ctx context.Context //nolint:containedctx // the context of one Declaration call
 	e   *Engine
 	gen store.Generation
+	// declareCounted is set for an object that differs from the baseline:
+	// a declarer that counts objects away declares it all the same.
+	declareCounted bool
 	// err is the first failure to read the store; Declaration returns it.
 	err error
 }
@@ -327,43 +330,6 @@ func declareCron(c *declareContext, _ string, st map[string]any) (map[string]any
 		spec["command"] = text
 	}
 	return spec, notes
-}
-
-func declareFirewallRule(_ *declareContext, _ string, st map[string]any) (map[string]any, []string) {
-	spec := map[string]any{}
-	if str(st, "entry") == "policy" {
-		return spec, []string{"default policy " + str(st, "policy") + " of " + policyScope(st) + ", which a rule does not declare"}
-	}
-	var notes []string
-	switch dir := str(st, "direction"); dir {
-	case "in", "out":
-		spec["direction"] = dir
-	}
-	setIf(spec, "protocol", str(st, "protocol"))
-	setIf(spec, "port", str(st, "port"))
-	setIf(spec, "source", str(st, "source"))
-	setIf(spec, "destination", str(st, "destination"))
-	switch act := str(st, "action"); act {
-	case "accept", "drop", "reject":
-		spec["action"] = act
-	case "":
-	default:
-		notes = append(notes, "action "+act+" not written: a rule declares accept, drop or reject")
-	}
-	setIf(spec, "comment", str(st, "comment"))
-	setIf(spec, "backend", str(st, "backend"))
-	return spec, notes
-}
-
-// policyScope names where a default policy applies.
-func policyScope(st map[string]any) string {
-	switch {
-	case str(st, "zone") != "":
-		return "zone " + str(st, "zone")
-	case str(st, "table") != "":
-		return "chain " + str(st, "table") + " " + str(st, "chain")
-	}
-	return str(st, "chain")
 }
 
 func declareSysctl(_ *declareContext, _ string, st map[string]any) (map[string]any, []string) {

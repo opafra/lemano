@@ -252,10 +252,9 @@ units) is not part of it.
   settings of an authorized key.
 - **Nothing declarable.** An object whose kind's shape cannot express it at
   all is not written as an item with an empty spec. It is counted at the
-  head, with its reason: the default policies of firewall chains,
-  directions and zones, which a rule does not declare, and a sudoers file
-  with no entry, which has nothing to declare. A resource that is counted
-  does not take part in the group's defaults.
+  head, with its reason: a sudoers file with no entry, only comments, which
+  has nothing to declare. A resource that is counted does not take part in
+  the group's defaults.
 - **The version.** The document carries no `formatVersion`: its
   `apiVersion` is its version, as in every file the engine reads.
 
@@ -299,7 +298,7 @@ host, and the head counts it.
 | SshAuthorizedKey | `user`, `key` (type and text), `comment`, `options` in order, with a forced command and an environment setting written back unless they look like a secret |
 | SudoRule | for a file with one plain rule, `users` or `group`, `hosts`, `runAs`, `nopasswd` and `commands`; for any other file its content: `defaults`, `aliases`, `rules` (`users`, `hosts`, `runAs`, `options`, `tags`, `commands`) and `includes`, in the order of the file |
 | Cron | `user`, the schedule fields (a field that is `*` is not written) or `special`, `command` (when its file is readable by every user), `env`, `location` (`usercrontab`, `crontab` for `/etc/crontab`, `cron.d`); for a script of `/etc/cron.hourly`, `daily`, `weekly`, `monthly` or `yearly`, its `period` instead of a schedule and a location |
-| FirewallRule | `direction`, `protocol`, `port`, `source`, `destination`, `action`, `comment`, `backend`; none for a default policy or a rule of a container engine |
+| FirewallRule | for a rule: `direction`, `protocol`, `port`, `source`, `destination`, `action` (accept, drop, reject, limit, jump, goto...), `comment`, `backend`, and its `expression` when the tuple does not say it whole; for a default policy: `policy`, `direction` (of a chain's hook, or a ufw direction), `zone` (firewalld), `backend`; nothing for a rule of a container engine |
 | Mount | `device`, `fstype`, `options` without a password (for a mount of `/etc/fstab`, when the file is readable by every user), `dump`, `pass`, `ensure: unmounted` |
 | Swap | `options`, `sizeBytes` of a swap file, `ensure: present` for a swap that is not in use |
 

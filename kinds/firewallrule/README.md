@@ -61,9 +61,60 @@ still recorded.
 | `action` | `accept`, `drop`, `reject`, `jump`, `goto`, `return`, a NAT statement; `limit` for a ufw limit rule. |
 | `comment` | The rule's comment, with control characters replaced by spaces. |
 | `direction`, `protocol`, `port`, `source`, `destination` | Set when the rule maps onto the tuple, and for ufw rules. |
+| `zoneInUse` | firewalld only: whether the zone is the default zone, is bound to an interface or a source (`firewall-cmd --get-default-zone` and `--get-active-zones`), or has a file under `/etc/firewalld/zones`. Absent when firewalld could not say. Counts. |
+| `interface`, `interfaceIn`, `interfaceOut`, `route`, `sourcePort`, `application`, `log` | ufw only: the interface of a rule of one direction, the interfaces of a routed rule and that it is routed, the source port, the application profile and whether the rule logs, read from the tuple ufw stores. |
 | `active`, `enabled` | ufw only: whether its rules are loaded in the kernel now (absent when no view of the live ruleset could be read), and whether it is enabled in `/etc/ufw/ufw.conf`, so that it loads them at boot. Both count. |
 
 Volatile, never stored in object records: `handle`, `packets`, `bytes`.
+
+## What a declaration says
+
+A **ufw rule** is declared by the fields of ufw's own command, never by the
+tuple text ufw stores: `direction` (`in` or `out`) with `interface` for a
+rule of one direction, or `route: true` with `interfaceIn` and
+`interfaceOut` for a routed rule; the `application` profile, or `protocol`
+and `port`; `sourcePort`; `source` and `destination`; `log`; and the
+`action` (`accept`, `drop`, `reject`, `limit`).
+
+An **nftables or firewalld rule** that maps onto the tuple is declared by
+`direction`, `protocol`, `port`, `source`, `destination` and its `action`.
+Any other rule (a match on an interface, a mark, a connection state or an
+address set; a jump or goto to another chain; a NAT statement; a firewalld
+service, source port or masquerade) is declared by its `action`, when it
+has one, and its `expression` in the normalised form above, so that what it
+matches is not lost. An expression that looks like it holds a secret, by
+the rule of a file's content, is left out and the declaration says so. The
+`comment` is written either way. An action is one of `accept`, `drop`,
+`reject`, `limit`, `return`, `continue`, `queue`, `jump`, `goto`, `dnat`,
+`snat`, `masquerade`, `redirect`, `tproxy` and `notrack`; the target of a
+jump or a NAT statement is in the expression.
+
+A **default policy** is a resource with a `policy` (`accept`, `drop`,
+`reject`; `default` for a firewalld zone that leaves the target to the
+zone), and none of the fields of a rule: for an nftables base chain, with
+the `direction` of its hook (`input` is `in`, `output` is `out`, `forward`
+is `forward`; the others have none); for ufw, with the `direction` it
+applies to (`incoming`, `outgoing`, `routed`); for a firewalld zone, with
+its `zone`. The `backend` says which.
+
+Three things are counted, not declared, each with its reason:
+
+- The policy `accept` of a base chain of type `nat` or `route`: accept is
+  the default of a chain, and the nat chains of a host with a container
+  engine belong to that engine. A filter chain keeps its policy declared,
+  since an accept on an input chain is what `NoDefaultDropPolicy` flags.
+- The policy and the entries of a firewalld zone that is not in use
+  (`zoneInUse: false`): firewalld keeps the configuration it ships under
+  `/usr/lib/firewalld/zones` and the configuration of the administrator
+  under `/etc/firewalld/zones`. A zone is in use when it is the default
+  zone, is bound to an interface or a source, or has a file of its own
+  under `/etc/firewalld/zones`. When firewalld cannot say which zones are
+  bound or which is the default, no zone is marked and all are declared.
+- The rules and chains of firewalld's own nftables table (`firewalld`):
+  firewalld writes them from its zones, which are declared instead.
+
+The order of the rules in their chain, which decides what a first-match
+firewall does, is not part of the declaration.
 
 ## What is not recorded
 

@@ -1,8 +1,26 @@
 {
-  "description": "firewalld running: each zone's target, services, ports, protocols, source ports, forward ports, ICMP blocks, masquerade and rich rules",
+  "description": "firewalld running: each zone's target, services, ports, protocols, source ports, forward ports, ICMP blocks, masquerade and rich rules; a zone is in use when it is the default zone, is bound to an interface or a source, or has a file under /etc/firewalld/zones",
   "tools": {
-    "nft": { "stdout": "nft.json", "exit": 0 },
-    "firewall-cmd": { "stdout": "zones.txt", "exit": 0 },
-    "id": { "stdout": "id-root.txt", "exit": 0 }
+    "nft": {
+      "stdout": "nft.json",
+      "exit": 0
+    },
+    "firewall-cmd": {
+      "args": {
+        "--get-default-zone*": {
+          "stdout": "default-zone.txt"
+        },
+        "--get-active-zones*": {
+          "stdout": "active-zones.txt"
+        },
+        "--list-all-zones*": {
+          "stdout": "zones.txt"
+        }
+      }
+    },
+    "id": {
+      "stdout": "id-root.txt",
+      "exit": 0
+    }
   }
 }

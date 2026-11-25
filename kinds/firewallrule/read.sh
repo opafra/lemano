@@ -39,6 +39,8 @@ esac
 lemano_need sha256sum || exit 0
 
 root=${LEMANO_ROOT:-}
+nl="
+"
 is_root=0
 if [ "$(id -u)" = 0 ]; then
 	is_root=1
@@ -387,7 +389,29 @@ index($0, "### tuple ### ") != 1 { next }
 	dirtok = t[n]
 	expr = t[1]
 	for (i = 2; i <= n; i++) expr = expr " " t[i]
-	act = (action == "allow") ? "accept" : (action == "deny") ? "drop" : action
+	# The action without its logging suffix, for the status; the identity
+	# still follows the action as stored.
+	bact = action
+	logged = 0
+	if (bact ~ /_log(-all)?$/) { logged = 1; sub(/_log(-all)?$/, "", bact) }
+	act = (bact == "allow") ? "accept" : (bact == "deny") ? "drop" : bact
+	# Interfaces: in_NAME or out_NAME for a rule of one direction; for a
+	# route, in_NAME!out_NAME with either part possibly bare.
+	iface = ""
+	ifin = ""
+	ifout = ""
+	if (route || index(dirtok, "!") > 0) {
+		np = split(dirtok, dparts, "!")
+		for (k = 1; k <= np; k++) {
+			if (substr(dparts[k], 1, 3) == "out") ifout = (substr(dparts[k], 4, 1) == "_") ? substr(dparts[k], 5) : ""
+			else if (substr(dparts[k], 1, 2) == "in") ifin = (substr(dparts[k], 3, 1) == "_") ? substr(dparts[k], 4) : ""
+		}
+	} else if (substr(dirtok, 1, 3) == "in_") iface = substr(dirtok, 4)
+	else if (substr(dirtok, 1, 4) == "out_") iface = substr(dirtok, 5)
+	sprt = sport
+	gsub(/:/, "-", sprt)
+	if (sprt == "any") sprt = ""
+	app = (n == 9 && t[7] != "-") ? t[7] : ""
 	dir = (route || index(dirtok, "!") > 0) ? "forward" : (dirtok == "in" || substr(dirtok, 1, 3) == "in_") ? "in" : (dirtok == "out" || substr(dirtok, 1, 4) == "out_") ? "out" : ""
 	anyaddr = (srcaddr == "0.0.0.0/0" || srcaddr == "::/0")
 	anydst = (dst == "0.0.0.0/0" || dst == "::/0")
@@ -400,9 +424,10 @@ index($0, "### tuple ### ") != 1 { next }
 	if (port == "any") port = ""
 	source = (anyaddr || srcaddr == "-") ? "" : srcaddr
 	dest = anydst ? "" : dst
-	printf "X\tufw\trule\tufw/rules\t%d\t%s\t\t\t\t\t\t\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\t\t\t%d\t\t%s\t%s\n",
+	printf "X\tufw\trule\tufw/rules\t%d\t%s\t\t\t\t\t\t\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t\t\t\t%d\t\t%s\t%s\t\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
 		pos, fam, expr, act, comment, dir, (proto == "any" && port == "") ? "" : proto, port, source, dest, clean ? 1 : 0,
-		ENVIRON["LEMANO_UFW_ACTIVE"], ENVIRON["LEMANO_UFW_ENABLED"]
+		ENVIRON["LEMANO_UFW_ACTIVE"], ENVIRON["LEMANO_UFW_ENABLED"],
+		iface, ifin, ifout, route ? "true" : "", sprt, app, logged ? "true" : ""
 }
 '
 
@@ -427,8 +452,14 @@ END { pol("incoming", inp); pol("outgoing", outp); pol("routed", fwd) }
 # The firewalld view: the zones of firewall-cmd --list-all-zones.
 # ---------------------------------------------------------------------
 fwd_awk='
+function inuse(z,   n, a, i) {
+	if (ENVIRON["LEMANO_FWD_KNOWN"] != "1") return ""
+	n = split(ENVIRON["LEMANO_FWD_INUSE"], a, "\n")
+	for (i = 1; i <= n; i++) if (a[i] == z) return "true"
+	return "false"
+}
 function entry(kind, expr, action, dir, proto, port, tuple) {
-	printf "X\tfirewalld\t%s\tfirewalld/%s\t\t\t\t\t\t\t\t\t%s\t%s\t\t%s\t%s\t%s\t\t\t\t\t\t%d\t%s\n", kind, zone, expr, action, dir, proto, port, tuple, zone
+	printf "X\tfirewalld\t%s\tfirewalld/%s\t\t\t\t\t\t\t\t\t%s\t%s\t\t%s\t%s\t%s\t\t\t\t\t\t%d\t%s\t\t\t%s\n", kind, zone, expr, action, dir, proto, port, tuple, zone, inuse(zone)
 }
 function words(val, kind,   n, w, i, port, proto) {
 	n = split(val, w, " ")
@@ -478,7 +509,7 @@ function line(val,   a) {
 		if (p == "%%REJECT%%") p = "reject"
 		else if (p == "ACCEPT") p = "accept"
 		else if (p == "DROP") p = "drop"
-		printf "X\tfirewalld\tpolicy\tfirewalld/%s\t\t\t\t\t\t\t\t%s\t\t\t\t\t\t\t\t\t\t\t\t0\t%s\n", zone, p, zone
+		printf "X\tfirewalld\tpolicy\tfirewalld/%s\t\t\t\t\t\t\t\t%s\t\t\t\t\t\t\t\t\t\t\t\t0\t%s\t\t\t%s\n", zone, p, zone, inuse(zone)
 	} else if (key == "services") words(val, "service")
 	else if (key == "ports") words(val, "port")
 	else if (key == "protocols") words(val, "protocol")
@@ -499,6 +530,9 @@ function line(val,   a) {
 #   17 protocol   18 port   19 source   20 destination   21 handle
 #   22 packets   23 bytes   24 maps onto the tuple (1 or 0)   25 zone
 #   26 ufw active (true, false or empty)   27 ufw enabled (true or false)
+#   28 firewalld zone in use (true, false or empty)
+#   29 interface   30 interface in   31 interface out   32 route
+#   33 source port   34 application   35 log (ufw rules)
 # ---------------------------------------------------------------------
 final_awk='
 function shq(s,   out, i, q) {
@@ -528,7 +562,7 @@ BEGIN { FS = "\t" }
 $1 != "X" { next }
 {
 	n++
-	for (i = 2; i <= 27; i++) f[n, i] = $i
+	for (i = 2; i <= 35; i++) f[n, i] = $i
 }
 END {
 	for (e = 1; e <= n; e++) {
@@ -567,6 +601,14 @@ END {
 		put(id, "destination", f[e, 20])
 		put(id, "active", f[e, 26])
 		put(id, "enabled", f[e, 27])
+		put(id, "zoneInUse", f[e, 28])
+		put(id, "interface", f[e, 29])
+		put(id, "interfaceIn", f[e, 30])
+		put(id, "interfaceOut", f[e, 31])
+		put(id, "route", f[e, 32])
+		put(id, "sourcePort", f[e, 33])
+		put(id, "application", f[e, 34])
+		put(id, "log", f[e, 35])
 		putint(id, "handle", f[e, 21])
 		putint(id, "packets", f[e, 22])
 		putint(id, "bytes", f[e, 23])
@@ -692,7 +734,24 @@ END {
 			rc=0
 			zones=$(lemano_with_timeout 30 firewall-cmd --list-all-zones 2>/dev/null) || rc=$?
 			case $rc in
-			0) printf '%s\n' "$zones" | awk "$fwd_awk" ;;
+			0)
+				# A zone is in use when it is the default zone, is bound to
+				# an interface or a source, or has a file of its own under
+				# /etc/firewalld/zones. When firewalld cannot say which are
+				# bound or which is the default, no zone is marked.
+				fwd_known=1
+				fwd_default=$(lemano_with_timeout 30 firewall-cmd --get-default-zone 2>/dev/null) || fwd_known=0
+				fwd_active=$(lemano_with_timeout 30 firewall-cmd --get-active-zones 2>/dev/null) || fwd_known=0
+				fwd_active=$(printf '%s\n' "$fwd_active" | awk '/^[^ \t]/ { print $1 }')
+				fwd_files=
+				for zf in "$root"/etc/firewalld/zones/*.xml; do
+					[ -e "$zf" ] || continue
+					zf=${zf##*/}
+					fwd_files=$fwd_files${zf%.xml}$nl
+				done
+				printf '%s\n' "$zones" |
+					LEMANO_FWD_KNOWN=$fwd_known LEMANO_FWD_INUSE=$fwd_default$nl$fwd_active$nl$fwd_files awk "$fwd_awk"
+				;;
 			252) ;;
 			124 | 137) lemano_emit_error FirewallRule firewalld "firewall-cmd did not finish in time" ;;
 			*) lemano_emit_error FirewallRule firewalld "firewall-cmd --list-all-zones failed" ;;

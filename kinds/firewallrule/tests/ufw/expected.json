@@ -285,7 +285,8 @@
         "entry": "rule",
         "expression": "allow any any 0.0.0.0/0 any 0.0.0.0/0 in_lo",
         "family": "ip",
-        "position": 9
+        "position": 9,
+        "interface": "lo"
       }
     },
     {
@@ -302,7 +303,10 @@
         "family": "ip",
         "port": "80",
         "position": 11,
-        "protocol": "tcp"
+        "protocol": "tcp",
+        "route": true,
+        "interfaceIn": "eth0",
+        "interfaceOut": "eth1"
       }
     },
     {
@@ -316,7 +320,8 @@
         "entry": "rule",
         "expression": "allow any any ::/0 any ::/0 in_lo",
         "family": "ip6",
-        "position": 20
+        "position": 20,
+        "interface": "lo"
       }
     },
     {
@@ -332,7 +337,8 @@
         "family": "ip6",
         "port": "22",
         "position": 15,
-        "protocol": "tcp"
+        "protocol": "tcp",
+        "application": "OpenSSH"
       }
     },
     {
@@ -348,7 +354,8 @@
         "family": "ip",
         "port": "22",
         "position": 4,
-        "protocol": "tcp"
+        "protocol": "tcp",
+        "application": "OpenSSH"
       }
     },
     {

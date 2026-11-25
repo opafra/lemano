@@ -16,10 +16,11 @@
           "default": "present"
         },
         "direction": {
-          "enum": ["in", "out"]
+          "description": "For a rule, the direction of the traffic it matches (in or out; a routed ufw rule has route instead); for a default policy, the direction it applies to (forward for routed traffic).",
+          "enum": ["in", "out", "forward"]
         },
         "protocol": {
-          "enum": ["tcp", "udp", "any"],
+          "enum": ["tcp", "udp", "any", "ah", "esp", "gre", "igmp", "ipv6"],
           "default": "any"
         },
         "port": {
@@ -31,12 +32,60 @@
           "description": "An address or a CIDR block.",
           "type": "string"
         },
+        "sourcePort": {
+          "description": "The source port, or a range written 6000-6010 (ufw).",
+          "type": "string",
+          "pattern": "^[0-9]{1,5}(-[0-9]{1,5})?$"
+        },
         "destination": {
           "description": "An address or a CIDR block.",
           "type": "string"
         },
+        "application": {
+          "description": "The application profile a ufw rule names instead of a protocol and a port (OpenSSH).",
+          "type": "string",
+          "minLength": 1
+        },
+        "interface": {
+          "description": "The network interface a rule of one direction is limited to (ufw: allow in on lo).",
+          "type": "string",
+          "minLength": 1
+        },
+        "route": {
+          "description": "A ufw rule for routed traffic: it passes between the interfaces named by interfaceIn and interfaceOut, when it has them.",
+          "type": "boolean"
+        },
+        "interfaceIn": {
+          "description": "The interface routed traffic comes in on.",
+          "type": "string",
+          "minLength": 1
+        },
+        "interfaceOut": {
+          "description": "The interface routed traffic goes out on.",
+          "type": "string",
+          "minLength": 1
+        },
+        "log": {
+          "description": "The rule logs the connections it matches (ufw).",
+          "type": "boolean"
+        },
         "action": {
-          "enum": ["accept", "drop", "reject"]
+          "description": "What the rule does: a verdict (accept, drop, reject, return, continue, queue), limit (ufw: allow, and refuse a source that makes too many connections), a jump or goto to another chain, or a NAT or proxy statement (dnat, snat, masquerade, redirect, tproxy, notrack). A jump and a NAT statement take their target from the expression.",
+          "enum": ["accept", "drop", "reject", "limit", "return", "continue", "queue", "jump", "goto", "dnat", "snat", "masquerade", "redirect", "tproxy", "notrack"]
+        },
+        "expression": {
+          "description": "A nftables rule that the fields above do not say whole (a match on an interface, a mark, a connection state, an address set), or a firewalld entry that has no field (a rich rule, masquerade), in the normalised form of its record: for nftables the matches as nft writes them, then the statements as name(key=value,...); for firewalld the entry of the zone. It describes the rule and is not a command. A ufw rule never has one.",
+          "type": "string",
+          "minLength": 1
+        },
+        "policy": {
+          "description": "The default policy of a base chain (nftables), a direction (ufw) or a zone (firewalld, where default leaves the target to the zone): what is done with the traffic no rule matches. A resource with a policy is the policy and sets none of the fields of a rule.",
+          "enum": ["accept", "drop", "reject", "default"]
+        },
+        "zone": {
+          "description": "The firewalld zone whose target the policy is.",
+          "type": "string",
+          "minLength": 1
         },
         "comment": {
           "description": "The rule's name: a comment on the rule.",
@@ -48,6 +97,53 @@
           "description": "Which of nftables, ufw and firewalld writes the rule; by default the front end that is active, else nftables.",
           "enum": ["nftables", "ufw", "firewalld"]
         }
+      },
+      "dependentSchemas": {
+        "policy": {
+          "description": "A default policy sets none of the fields of a rule.",
+          "not": {
+            "anyOf": [
+              { "required": ["protocol"] },
+              { "required": ["port"] },
+              { "required": ["sourcePort"] },
+              { "required": ["source"] },
+              { "required": ["destination"] },
+              { "required": ["application"] },
+              { "required": ["interface"] },
+              { "required": ["route"] },
+              { "required": ["interfaceIn"] },
+              { "required": ["interfaceOut"] },
+              { "required": ["log"] },
+              { "required": ["action"] },
+              { "required": ["expression"] },
+              { "required": ["comment"] }
+            ]
+          }
+        },
+        "route": {
+          "description": "A routed rule names its interfaces by interfaceIn and interfaceOut, and has no direction.",
+          "not": { "anyOf": [{ "required": ["direction"] }, { "required": ["interface"] }] }
+        },
+        "expression": {
+          "description": "A rule written by its expression sets none of the fields that say it by its tuple.",
+          "not": {
+            "anyOf": [
+              { "required": ["direction"] },
+              { "required": ["protocol"] },
+              { "required": ["port"] },
+              { "required": ["sourcePort"] },
+              { "required": ["source"] },
+              { "required": ["destination"] },
+              { "required": ["application"] },
+              { "required": ["interface"] },
+              { "required": ["route"] },
+              { "required": ["interfaceIn"] },
+              { "required": ["interfaceOut"] },
+              { "required": ["log"] }
+            ]
+          }
+        },
+        "zone": { "required": ["policy"] }
       }
     },
     "status": {
@@ -148,6 +244,43 @@
         },
         "active": {
           "description": "ufw only: whether ufw's rules are loaded in the kernel now, as ufw itself decides it: its ufw-user-input chain is in the live ruleset. false for a ufw enabled in its configuration whose rules are not loaded. Absent when the live ruleset could not be read.",
+          "type": "boolean"
+        },
+        "zoneInUse": {
+          "description": "firewalld only: whether the zone is the default zone, is bound to an interface or a source, or has a file of its own under /etc/firewalld/zones; false for a zone as firewalld ships it and nothing uses. Absent when firewalld could not say which zones are bound.",
+          "type": "boolean"
+        },
+        "interface": {
+          "description": "ufw only: the interface a rule of one direction is limited to.",
+          "type": "string",
+          "minLength": 1
+        },
+        "interfaceIn": {
+          "description": "ufw only: the interface a routed rule comes in on.",
+          "type": "string",
+          "minLength": 1
+        },
+        "interfaceOut": {
+          "description": "ufw only: the interface a routed rule goes out on.",
+          "type": "string",
+          "minLength": 1
+        },
+        "route": {
+          "description": "ufw only: true for a routed rule.",
+          "type": "boolean"
+        },
+        "sourcePort": {
+          "description": "ufw only: the source port, or a range written 6000-6010.",
+          "type": "string",
+          "pattern": "^[0-9]{1,5}(-[0-9]{1,5})?$"
+        },
+        "application": {
+          "description": "ufw only: the application profile the rule names.",
+          "type": "string",
+          "minLength": 1
+        },
+        "log": {
+          "description": "ufw only: true for a rule that logs the connections it matches.",
           "type": "boolean"
         },
         "enabled": {

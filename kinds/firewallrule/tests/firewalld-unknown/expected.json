@@ -1,0 +1,378 @@
+{
+  "objects": [
+    {
+      "id": "firewalld/block/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "reject",
+        "zone": "block"
+      }
+    },
+    {
+      "id": "firewalld/dmz/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "default",
+        "zone": "dmz"
+      }
+    },
+    {
+      "id": "firewalld/dmz/0f751af1ebd9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service ssh",
+        "zone": "dmz"
+      }
+    },
+    {
+      "id": "firewalld/dmz/5da6a6703306",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service https",
+        "zone": "dmz"
+      }
+    },
+    {
+      "id": "firewalld/drop/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "drop",
+        "zone": "drop"
+      }
+    },
+    {
+      "id": "firewalld/external/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "default",
+        "zone": "external"
+      }
+    },
+    {
+      "id": "firewalld/external/0f751af1ebd9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service ssh",
+        "zone": "external"
+      }
+    },
+    {
+      "id": "firewalld/external/ef21b5592240",
+      "status": {
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "masquerade",
+        "zone": "external"
+      }
+    },
+    {
+      "id": "firewalld/home/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "default",
+        "zone": "home"
+      }
+    },
+    {
+      "id": "firewalld/home/0f751af1ebd9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service ssh",
+        "zone": "home"
+      }
+    },
+    {
+      "id": "firewalld/home/66934db6d203",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service cockpit",
+        "zone": "home"
+      }
+    },
+    {
+      "id": "firewalld/home/b4e4c8e42b52",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service samba-client",
+        "zone": "home"
+      }
+    },
+    {
+      "id": "firewalld/home/cce007bd3b1f",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service dhcpv6-client",
+        "zone": "home"
+      }
+    },
+    {
+      "id": "firewalld/home/e23b45b90dd4",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service mdns",
+        "zone": "home"
+      }
+    },
+    {
+      "id": "firewalld/internal/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "default",
+        "zone": "internal"
+      }
+    },
+    {
+      "id": "firewalld/internal/0f751af1ebd9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service ssh",
+        "zone": "internal"
+      }
+    },
+    {
+      "id": "firewalld/internal/66934db6d203",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service cockpit",
+        "zone": "internal"
+      }
+    },
+    {
+      "id": "firewalld/internal/b4e4c8e42b52",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service samba-client",
+        "zone": "internal"
+      }
+    },
+    {
+      "id": "firewalld/internal/cce007bd3b1f",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service dhcpv6-client",
+        "zone": "internal"
+      }
+    },
+    {
+      "id": "firewalld/internal/e23b45b90dd4",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service mdns",
+        "zone": "internal"
+      }
+    },
+    {
+      "id": "firewalld/public/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "default",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/0f751af1ebd9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service ssh",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/32df165adb2d",
+      "status": {
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "forward-port port=80:proto=tcp:toport=8080:toaddr=",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/3644fdb7b0e9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "source-port 53/udp",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/54d88c31b91a",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "rich-rule rule family=\"ipv4\" source address=\"10.0.0.0/8\" port port=\"5432\" protocol=\"tcp\" accept",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/5b6b6f959850",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "protocol ospf",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/66934db6d203",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service cockpit",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/cce007bd3b1f",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service dhcpv6-client",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/d11f5c8161c5",
+      "status": {
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "icmp-block echo-request",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/d487ca1b23b8",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service http",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/public/ef21b5592240",
+      "status": {
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "masquerade",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "firewalld/trusted/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "accept",
+        "zone": "trusted"
+      }
+    },
+    {
+      "id": "firewalld/work/",
+      "status": {
+        "backend": "firewalld",
+        "entry": "policy",
+        "policy": "default",
+        "zone": "work"
+      }
+    },
+    {
+      "id": "firewalld/work/0f751af1ebd9",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service ssh",
+        "zone": "work"
+      }
+    },
+    {
+      "id": "firewalld/work/66934db6d203",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service cockpit",
+        "zone": "work"
+      }
+    },
+    {
+      "id": "firewalld/work/cce007bd3b1f",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "entry": "rule",
+        "expression": "service dhcpv6-client",
+        "zone": "work"
+      }
+    },
+    {
+      "id": "in/tcp/8080/",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "port 8080/tcp",
+        "port": "8080",
+        "protocol": "tcp",
+        "zone": "public"
+      }
+    },
+    {
+      "id": "in/udp/5000-5010/",
+      "status": {
+        "action": "accept",
+        "backend": "firewalld",
+        "direction": "in",
+        "entry": "rule",
+        "expression": "port 5000-5010/udp",
+        "port": "5000-5010",
+        "protocol": "udp",
+        "zone": "public"
+      }
+    }
+  ],
+  "errors": []
+}

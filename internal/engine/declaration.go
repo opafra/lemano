@@ -111,11 +111,15 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 		if err != nil {
 			return nil, err
 		}
-		if item.Kind == "FirewallRule" && ownedByContainerEngine(status) {
+		// An object that differs from the baseline is never counted away:
+		// it is declared with the comment that says when it changed.
+		_, changed := causes[key]
+		if item.Kind == "FirewallRule" && !changed && ownedByContainerEngine(status) {
 			counts.add(item.Kind, engineRule)
 			continue
 		}
 		dc.kind = k
+		dc.declareCounted = changed
 		res, err := e.declareResource(k, item.ID, status, dc)
 		if err != nil {
 			return nil, err
@@ -123,7 +127,7 @@ func (e *Engine) Declaration(ctx context.Context, req v1alpha1.DeclarationReques
 		if dc.err != nil {
 			return nil, dc.err
 		}
-		if why := undeclarableReason(item.Kind, status); why != "" && len(res.Spec) == 0 {
+		if why := undeclarableReason(item.Kind, status); why != "" && len(res.Spec) == 0 && !changed {
 			counts.add(item.Kind, why)
 			continue
 		}

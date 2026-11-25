@@ -6,7 +6,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "reject",
-        "zone": "block"
+        "zone": "block",
+        "zoneInUse": false
       }
     },
     {
@@ -15,7 +16,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "default",
-        "zone": "dmz"
+        "zone": "dmz",
+        "zoneInUse": true
       }
     },
     {
@@ -25,7 +27,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service ssh",
-        "zone": "dmz"
+        "zone": "dmz",
+        "zoneInUse": true
       }
     },
     {
@@ -35,7 +38,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service https",
-        "zone": "dmz"
+        "zone": "dmz",
+        "zoneInUse": true
       }
     },
     {
@@ -44,7 +48,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "drop",
-        "zone": "drop"
+        "zone": "drop",
+        "zoneInUse": false
       }
     },
     {
@@ -53,7 +58,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "default",
-        "zone": "external"
+        "zone": "external",
+        "zoneInUse": false
       }
     },
     {
@@ -63,7 +69,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service ssh",
-        "zone": "external"
+        "zone": "external",
+        "zoneInUse": false
       }
     },
     {
@@ -72,7 +79,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "masquerade",
-        "zone": "external"
+        "zone": "external",
+        "zoneInUse": false
       }
     },
     {
@@ -81,7 +89,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "default",
-        "zone": "home"
+        "zone": "home",
+        "zoneInUse": false
       }
     },
     {
@@ -91,7 +100,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service ssh",
-        "zone": "home"
+        "zone": "home",
+        "zoneInUse": false
       }
     },
     {
@@ -101,7 +111,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service cockpit",
-        "zone": "home"
+        "zone": "home",
+        "zoneInUse": false
       }
     },
     {
@@ -111,7 +122,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service samba-client",
-        "zone": "home"
+        "zone": "home",
+        "zoneInUse": false
       }
     },
     {
@@ -121,7 +133,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service dhcpv6-client",
-        "zone": "home"
+        "zone": "home",
+        "zoneInUse": false
       }
     },
     {
@@ -131,7 +144,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service mdns",
-        "zone": "home"
+        "zone": "home",
+        "zoneInUse": false
       }
     },
     {
@@ -140,7 +154,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "default",
-        "zone": "internal"
+        "zone": "internal",
+        "zoneInUse": false
       }
     },
     {
@@ -150,7 +165,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service ssh",
-        "zone": "internal"
+        "zone": "internal",
+        "zoneInUse": false
       }
     },
     {
@@ -160,7 +176,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service cockpit",
-        "zone": "internal"
+        "zone": "internal",
+        "zoneInUse": false
       }
     },
     {
@@ -170,7 +187,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service samba-client",
-        "zone": "internal"
+        "zone": "internal",
+        "zoneInUse": false
       }
     },
     {
@@ -180,7 +198,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service dhcpv6-client",
-        "zone": "internal"
+        "zone": "internal",
+        "zoneInUse": false
       }
     },
     {
@@ -190,7 +209,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service mdns",
-        "zone": "internal"
+        "zone": "internal",
+        "zoneInUse": false
       }
     },
     {
@@ -199,7 +219,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "default",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -209,7 +230,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service ssh",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -218,7 +240,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "forward-port port=80:proto=tcp:toport=8080:toaddr=",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -228,7 +251,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "source-port 53/udp",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -238,7 +262,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "rich-rule rule family=\"ipv4\" source address=\"10.0.0.0/8\" port port=\"5432\" protocol=\"tcp\" accept",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -248,7 +273,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "protocol ospf",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -258,7 +284,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service cockpit",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -268,7 +295,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service dhcpv6-client",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -277,7 +305,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "icmp-block echo-request",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -287,7 +316,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service http",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -296,7 +326,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "masquerade",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -305,7 +336,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "accept",
-        "zone": "trusted"
+        "zone": "trusted",
+        "zoneInUse": false
       }
     },
     {
@@ -314,7 +346,8 @@
         "backend": "firewalld",
         "entry": "policy",
         "policy": "default",
-        "zone": "work"
+        "zone": "work",
+        "zoneInUse": true
       }
     },
     {
@@ -324,7 +357,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service ssh",
-        "zone": "work"
+        "zone": "work",
+        "zoneInUse": true
       }
     },
     {
@@ -334,7 +368,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service cockpit",
-        "zone": "work"
+        "zone": "work",
+        "zoneInUse": true
       }
     },
     {
@@ -344,7 +379,8 @@
         "backend": "firewalld",
         "entry": "rule",
         "expression": "service dhcpv6-client",
-        "zone": "work"
+        "zone": "work",
+        "zoneInUse": true
       }
     },
     {
@@ -357,7 +393,8 @@
         "expression": "port 8080/tcp",
         "port": "8080",
         "protocol": "tcp",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     },
     {
@@ -370,7 +407,8 @@
         "expression": "port 5000-5010/udp",
         "port": "5000-5010",
         "protocol": "udp",
-        "zone": "public"
+        "zone": "public",
+        "zoneInUse": true
       }
     }
   ],

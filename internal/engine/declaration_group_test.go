@@ -166,27 +166,17 @@ func TestDeclarationIsGroupedByKind(t *testing.T) {
 	}
 }
 
-// An object whose kind cannot express it (a default policy, which a rule
-// does not declare; a sudoers file of several rules) is not written as an
-// item with an empty spec: it is counted in the head under its reason, and
-// the group has only the resources that remain.
+// An object whose kind has nothing to declare of it (a sudoers file with
+// only comments) is not written as an item with an empty spec: it is
+// counted in the head under its reason, and the group has only the
+// resources that remain.
 func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
-	fwRule := func(chain, expression, comment string) testutil.Object {
-		return testutil.Object{Kind: "FirewallRule", ID: comment, Fields: [][2]string{
-			{"backend", "nftables"}, {"entry", "rule"}, {"family", "ip"}, {"table", "filter"}, {"chain", chain},
-			{"expression", expression}, {"action", "accept"}, {"comment", comment},
-		}}
-	}
-	policy := func(chain string) testutil.Object {
-		return testutil.Object{Kind: "FirewallRule", ID: "ip/filter/" + chain + "/", Fields: [][2]string{
-			{"backend", "nftables"}, {"entry", "policy"}, {"family", "ip"}, {"table", "filter"}, {"chain", chain}, {"policy", "accept"},
-		}}
-	}
 	h := newBuiltinHarness(t)
 	h.host("web-07", inventory(
-		fwRule("input", "tcp dport 22", "ssh"),
-		fwRule("input", "tcp dport 80", "http"),
-		policy("input"), policy("forward"), policy("output"),
+		testutil.Object{Kind: "FirewallRule", ID: "ssh", Fields: [][2]string{
+			{"backend", "nftables"}, {"entry", "rule"}, {"family", "ip"}, {"table", "filter"}, {"chain", "input"},
+			{"expression", "tcp dport 22 accept"}, {"action", "accept"}, {"comment", "ssh"}, {"direction", "in"}, {"protocol", "tcp"}, {"port", "22"},
+		}},
 		testutil.Object{Kind: "SudoRule", ID: "/etc/sudoers.d/empty", Fields: [][2]string{{"entries", "0"}}},
 	))
 	h.discoverFull(t, target("web-07", nil))
@@ -195,36 +185,17 @@ func TestDeclarationCountsWhatItCannotDeclare(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, r := range resources(d) {
-		if r.Kind == "SudoRule" || strings.HasSuffix(r.Name, "/") {
+		if r.Kind == "SudoRule" {
 			t.Errorf("%s %s is written though it has nothing declarable", r.Kind, r.Name)
-		}
-	}
-	for _, g := range d.Spec.Resources {
-		if g.Kind != "FirewallRule" {
-			continue
-		}
-		if len(g.Items)+len(g.Names) != 2 || len(g.Defaults) != 1 || g.Defaults["backend"] != "nftables" {
-			t.Errorf("firewall group = %+v, want the two rules and backend nftables as the default", g)
-		}
-		for _, it := range g.Items {
-			for f, v := range it.Spec {
-				if v == nil {
-					t.Errorf("%s writes %s: null, for a resource that is not there", it.Name, f)
-				}
-			}
 		}
 	}
 	head := strings.Join(strings.Fields(strings.Join(d.Head, " ")), " ")
 	for _, want := range []string{
-		"Declaration of the 2 of the 6 objects",
-		"FirewallRule 3: default policies of chains, directions and zones, which a rule does not declare",
+		"Declaration of the 1 of the 2 objects",
 		"SudoRule 1: sudoers files with no entry",
 	} {
 		if !strings.Contains(head, want) {
 			t.Errorf("head lacks %q:\n%s", want, head)
 		}
-	}
-	if l := readableObjects(t, h, "FirewallRule"); len(l.Items) != 5 {
-		t.Errorf("state lists %d firewall objects, want all 5", len(l.Items))
 	}
 }
