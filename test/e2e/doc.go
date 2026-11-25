@@ -23,9 +23,10 @@
 //
 //   - LEMANO_BINARY: a binary to test instead of building one; the programs
 //     installed beside lemano (lemano-ansible) must be in its folder.
-//   - LEMANO_E2E_REBOOT=1: also run the test that reboots the virtual
-//     machine. Containers share the host kernel's boot ID and cannot
-//     reboot, so only the virtual machine tier can run it.
+//   - LEMANO_E2E_REBOOT=1: also run the tests that reboot the virtual
+//     machine or need its SELinux policy. Containers share the host
+//     kernel's boot ID and cannot reboot, and do not enforce SELinux, so
+//     only the virtual machine tier can run them.
 //
 // Every test runs the binary with its own home and XDG folders, so with its
 // own store, key and known_hosts file. What the tests share is the lab's

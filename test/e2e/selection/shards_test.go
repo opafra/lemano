@@ -41,7 +41,11 @@ func TestShardsCoverTheTable(t *testing.T) {
 		placed[name] = "every iterating shard"
 	}
 	for _, e := range Table {
-		if _, ok := placed[e.Name]; !ok {
+		_, ok := placed[e.Name]
+		switch {
+		case e.Labels&VM != 0 && ok:
+			t.Errorf("%s needs the virtual machine and is in the shard %s of the container lab", e.Name, placed[e.Name])
+		case e.Labels&VM == 0 && !ok:
 			t.Errorf("%s is in no shard: add it to test/e2e/selection/shards.go, in the shard that starts the hosts it names", e.Name)
 		}
 	}
@@ -92,11 +96,15 @@ func TestShardsStartTheHostsTheirTestsName(t *testing.T) {
 	// The tests that go over the lab's hosts are those in EveryHost, or
 	// take a lease on all of them and no more (leaseOnly).
 	for name, u := range use {
-		inTable := false
+		inTable, vm := false, false
 		for _, e := range Table {
-			inTable = inTable || e.Name == name
+			if e.Name == name {
+				inTable, vm = true, e.Labels&VM != 0
+			}
 		}
-		if !inTable {
+		// A test of the virtual machine's tier looks for its one host in
+		// the lab's target files and belongs to no shard.
+		if !inTable || vm {
 			continue
 		}
 		switch {

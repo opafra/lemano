@@ -191,6 +191,9 @@ func TestLabelsAreConsistent(t *testing.T) {
 		if e.Labels&Disruptive != 0 && e.Labels&Exclusive == 0 {
 			t.Errorf("%s changes a shared host and must be exclusive", e.Name)
 		}
+		if e.Labels&VM != 0 && e.Labels&Exclusive == 0 {
+			t.Errorf("%s changes the virtual machine and must be exclusive", e.Name)
+		}
 		if !strings.HasSuffix(e.File, "_e2e_test.go") {
 			t.Errorf("%s: %s is not a test file of test/e2e", e.Name, e.File)
 		}

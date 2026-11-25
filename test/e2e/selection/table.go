@@ -23,6 +23,10 @@ const (
 	// Disruptive marks a test that changes one of the lab's shared hosts
 	// (not a host made for the tests that write on it) and puts it back.
 	Disruptive
+	// VM marks a test that needs the virtual machine of the lab's second
+	// tier (a kernel of its own, SELinux): it belongs to no shard of the
+	// container lab and skips there.
+	VM
 )
 
 // Test is one top-level end-to-end test and what it exercises.
@@ -239,6 +243,8 @@ var Table = []Test{
 	{"TestRevertCLISSHUnitDropIn", "revert_cli_e2e_test.go", Exclusive, revertPaths},
 	{"TestRevertCLISSHSocketDropIn", "revert_cli_e2e_test.go", Exclusive, revertPaths},
 	{"TestRevertCLITrialAt", "revert_at_e2e_test.go", Exclusive | Slow, revertPaths},
+	{"TestRevertSELinux", "revert_selinux_e2e_test.go", Exclusive | Disruptive | VM, revertPaths},
+	{"TestRevertTrialReboot", "revert_reboot_e2e_test.go", Exclusive | Disruptive | VM, revertPaths},
 	{"TestRevertTerminal", "revert_terminal_e2e_test.go", Exclusive, cat(revertPaths, []string{"internal/term/**"})},
 	{"TestRevertCLIUserFolder", "revert_userfolder_e2e_test.go", Exclusive, revertPaths},
 
