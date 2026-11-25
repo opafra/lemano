@@ -184,6 +184,7 @@ var Shards = []Shard{
 		Hosts: []string{"revert-debian"},
 		Tests: []string{
 			"TestCheckoutKeptBlobIds",
+			"TestColourOnATerminal",
 			"TestNotReadUnsafeFolder",
 			"TestPassTimeLimitKeepsWhatWasRead",
 			"TestRevertCLIUserFolder",

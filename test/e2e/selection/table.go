@@ -248,6 +248,7 @@ var Table = []Test{
 	{"TestRevertTerminal", "revert_terminal_e2e_test.go", Exclusive, cat(revertPaths, []string{"internal/term/**"})},
 	{"TestRevertCLIUserFolder", "revert_userfolder_e2e_test.go", Exclusive, revertPaths},
 	{"TestRevertUfwReload", "revert_ufw_e2e_test.go", Exclusive | Disruptive | Slow, cat(revertPaths, []string{"kinds/firewallrule/**"})},
+	{"TestColourOnATerminal", "colour_e2e_test.go", Exclusive, []string{"internal/cli/**", "internal/term/**"}},
 
 	// Ansible: the inventory, passwords, vault.
 	{"TestAnsibleCallbackTrapFires", "ansible_e2e_test.go", 0, ansibleRecord},

@@ -122,6 +122,9 @@ func (e *env) command(ctx context.Context, args []string) *exec.Cmd {
 		"XDG_DATA_HOME=" + e.dataHome,
 		"PATH=" + os.Getenv("PATH"),
 		"LANG=C",
+		// The tests that read the text of a terminal run do not want its
+		// colour; the one that does sets it back.
+		"NO_COLOR=1",
 		ansibleKnownHosts,
 	}, e.vars...)
 	// A killed command may leave a child holding its output pipes; do not
