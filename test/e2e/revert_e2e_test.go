@@ -227,11 +227,12 @@ func (h *revertHost) noLeftovers(dir string) {
 }
 
 // trialLeftovers lists what a trial leaves on the host: the folder, the
-// timer and the service.
+// timer and the service, and the unit that undoes it at boot with its link.
 func (h *revertHost) trialLeftovers() string {
 	h.t.Helper()
 	return strings.TrimSpace(h.root(`if [ -e /var/lib/lemano ]; then echo "folder: $(ls -A /var/lib/lemano | tr '\n' ' ')"; fi
-systemctl list-units --all --plain --no-legend 'lemano-trial-*' | cat`))
+systemctl list-units --all --plain --no-legend 'lemano-trial-*' | cat
+ls /etc/systemd/system/lemano-trial-* /etc/systemd/system/*.wants/lemano-trial-* 2>/dev/null | cat`))
 }
 
 // TestRevertDebian, TestRevertRocky and TestRevertUbuntu run the same
@@ -264,6 +265,7 @@ func runRevertScenarios(t *testing.T, h *revertHost) {
 	t.Run("selinux", func(t *testing.T) { revertSELinux(t, h) })
 	t.Run("trial confirmed", func(t *testing.T) { revertTrialConfirmed(t, h) })
 	t.Run("trial undone by the timer", func(t *testing.T) { revertTrialUndone(t, h) })
+	t.Run("trial undone at boot", func(t *testing.T) { revertTrialBootUnit(t, h) })
 }
 
 // A world-readable file and a mode-600 file are put back with their owner,
@@ -453,6 +455,22 @@ func revertTrialConfirmed(t *testing.T, h *revertHost) {
 	}
 	if got := strings.TrimSpace(h.root("systemctl is-active lemano-trial-" + id + ".timer")); got != "active" {
 		t.Errorf("the timer is %q", got)
+	}
+	// And the unit that undoes it at boot, which a reboot does not remove.
+	boot := "lemano-trial-boot-" + id + ".service"
+	if got := strings.TrimSpace(h.root("systemctl is-enabled " + boot)); got != "enabled" {
+		t.Errorf("the boot unit is %q", got)
+	}
+	if got := strings.TrimSpace(h.root("stat -c '%U:%G %a' /etc/systemd/system/" + boot)); got != "root:root 644" {
+		t.Errorf("the boot unit file: %q", got)
+	}
+	before := h.root("systemctl show -p Before --value " + boot)
+	// Debian's sshd.service is an alias of ssh.service and shows under that name.
+	for _, u := range []string{"sysinit.target", "systemd-sysctl.service", h.unit, "ssh.socket", "sshd.socket",
+		"ufw.service", "nftables.service", "firewalld.service", "netfilter-persistent.service", "iptables.service", "ip6tables.service"} {
+		if !strings.Contains(" "+strings.TrimSpace(before)+" ", " "+u+" ") {
+			t.Errorf("the boot unit is not ordered before %s: %q", u, before)
+		}
 	}
 
 	s, err := h.open(t.Context())
@@ -712,4 +730,55 @@ func TestRevertTrialLockout(t *testing.T) {
 	if left := h.trialLeftovers(); left != "" {
 		t.Errorf("the undone trial left: %q", left)
 	}
+}
+
+// A trial whose machine restarted before the window ended is undone by its
+// boot unit. The lab cannot reboot, so the reboot is made by hand: the
+// transient timer goes (it does not survive one) and the unit is started
+// as systemd does at boot. The virtual machine suite does the real reboot.
+func revertTrialBootUnit(t *testing.T, h *revertHost) {
+	h = h.with(t)
+	old, created := revertDir+"/trial-boot.conf", revertDir+"/trial-boot-created.conf"
+	h.root("printf 'before\\n' >" + old + " && chmod 0640 " + old + " && chown daemon:daemon " + old)
+	id, err := writestep.NewTrialID()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Whatever happens, the unit and the folder do not outlive the test.
+	h.cleanup("systemctl stop lemano-trial-" + id + ".timer lemano-trial-boot-" + id + ".service 2>/dev/null || true; rm -f /etc/systemd/system/lemano-trial-boot-" + id + ".service /etc/systemd/system/*.wants/lemano-trial-boot-" + id + ".service; systemctl daemon-reload; rm -rf /var/lib/lemano/trial/" + id + "; rmdir /var/lib/lemano/trial /var/lib/lemano 2>/dev/null || true")
+	res := h.apply(writestep.Request{
+		Trial: &writestep.Trial{ID: id, Window: 30 * time.Minute},
+		Changes: []writestep.Change{
+			writestep.Write{Path: old, Content: []byte("after\n"), Mode: "0600", Owner: "root", Group: "root", Expect: h.sha(old)},
+			writestep.Write{Path: created, Content: []byte("new\n"), Mode: "0644", Owner: "root", Group: "root", Expect: writestep.Absent},
+		},
+	})
+	for i := range res.Answers {
+		expectAnswer(t, res, i, writestep.Applied, "")
+	}
+	boot := "lemano-trial-boot-" + id + ".service"
+	if got := h.content(old); got != "after\n" {
+		t.Fatalf("not written: %q", got)
+	}
+
+	// The reboot: nothing of /run is left, the units on disk are.
+	h.root("systemctl stop lemano-trial-" + id + ".timer")
+	h.root("systemctl start " + boot)
+	// The manager of a real boot starts without the unit, which the boot
+	// undo does not tell it about; here the running one is told.
+	h.root("systemctl daemon-reload")
+
+	if got := h.root(fmt.Sprintf("cat %s; test -e %s && echo created || echo absent", old, created)); got != "before\nabsent\n" {
+		t.Errorf("the boot unit did not undo the trial; the host has %q", got)
+	}
+	if got := h.stat(old); got != "daemon:daemon 640" {
+		t.Errorf("owner, group and mode after the undo: %s", got)
+	}
+	if left := h.trialLeftovers(); left != "" {
+		t.Errorf("a trial undone at boot left: %q", left)
+	}
+	if got := strings.TrimSpace(h.root("systemctl list-unit-files --no-legend 'lemano-trial-boot-*' | cat")); got != "" {
+		t.Errorf("the boot unit is still known to systemd: %q", got)
+	}
+	h.noLeftovers(revertDir)
 }

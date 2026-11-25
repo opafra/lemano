@@ -62,10 +62,12 @@ func (r remote) trialFolders(t *testing.T) []string {
 	return strings.Fields(r.must(t, "ls -A /var/lib/lemano/trial 2>/dev/null || true", true))
 }
 
-// trialUnits lists the host's transient trial units, timers and services.
+// trialUnits lists the host's trial units: the transient timer and service,
+// and the unit files that undo a trial at boot, with their links.
 func (r remote) trialUnits(t *testing.T) string {
 	t.Helper()
-	return strings.TrimSpace(r.must(t, "systemctl list-units --all --plain --no-legend 'lemano-trial-*' | cat", true))
+	return strings.TrimSpace(r.must(t, "systemctl list-units --all --plain --no-legend 'lemano-trial-*' | cat\n"+
+		"ls /etc/systemd/system/lemano-trial-* /etc/systemd/system/*.wants/lemano-trial-* 2>/dev/null | cat", true))
 }
 
 // loginKey makes a key pair no host knows: the reference to the private
