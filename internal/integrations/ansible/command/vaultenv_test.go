@@ -103,6 +103,9 @@ func TestWrappedVaultRefusals(t *testing.T) {
 		{[]string{"--vault-password-file", "/tmp/a,b"}, "comma"},
 		{[]string{"--vault-id", "x@/tmp/a,b"}, "comma"},
 		{[]string{"--vault-id", "prod@prompt"}, "--ask-vault-pass"},
+		{[]string{"--vault-id", "prod@prompt_ask_vault_pass"}, "--ask-vault-pass"},
+		{[]string{"--vault-id", "prompt_ask_vault_pass"}, "--ask-vault-pass"},
+		{[]string{"--vault-id", "prompt"}, "--ask-vault-pass"},
 	} {
 		var env []string
 		var q ansible.Query

@@ -51,7 +51,13 @@ type vaultStart struct {
 func (a *app) startVault(ctx context.Context, ids, files []string, ask bool) (vaultStart, error) {
 	none := vaultStart{files: files, stop: func() {}}
 	for _, id := range ids {
-		if _, source, ok := strings.Cut(id, "@"); (ok && source == "prompt") || id == "prompt" {
+		// Ansible asks on its own prompt for "prompt" and for the older
+		// "prompt_ask_vault_pass", with or without a label.
+		source := id
+		if _, after, ok := strings.Cut(id, "@"); ok {
+			source = after
+		}
+		if source == "prompt" || source == "prompt_ask_vault_pass" {
 			return none, usagef("--vault-id %s would ask on Ansible's own prompt, which lemano's commands cannot show: "+
 				"use --ask-vault-pass to be asked once, or --vault-password-file", id)
 		}
