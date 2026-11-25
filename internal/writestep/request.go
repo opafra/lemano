@@ -160,8 +160,8 @@ type Request struct {
 	// timeout.
 	Timeout time.Duration
 
-	// trialDir and systemdDir replace the host's folders in tests.
-	trialDir, systemdDir string
+	// trialDir, systemdDir and unitDir replace the host's folders in tests.
+	trialDir, systemdDir, unitDir string
 }
 
 // Op is the letter of a kind of request, and of the answer to it.
@@ -404,16 +404,20 @@ func (r Request) preamble(b *strings.Builder) error {
 			return fmt.Errorf("%s has carriage returns", name)
 		}
 	}
-	trialDir, systemdDir := r.trialDir, r.systemdDir
+	trialDir, systemdDir, unitDir := r.trialDir, r.systemdDir, r.unitDir
 	if trialDir == "" {
 		trialDir = TrialDir
 	}
 	if systemdDir == "" {
 		systemdDir = "/run/systemd/system"
 	}
+	if unitDir == "" {
+		unitDir = "/etc/systemd/system"
+	}
 	b.WriteString("LEMANO_WRITE_VERSION=" + Version + "\n")
 	b.WriteString("lemano_trial_dir=" + shellQuote(trialDir) + "\n")
 	b.WriteString("lemano_systemd_dir=" + shellQuote(systemdDir) + "\n")
+	b.WriteString("lemano_unit_dir=" + shellQuote(unitDir) + "\n")
 	b.WriteString("lemano_lib=" + shellQuote(helpers) + "\n")
 	b.WriteString("lemano_wlib=" + shellQuote(writeFileSh) + "\n")
 	b.WriteString("lemano_undo_body=" + shellQuote(undoSh) + "\n")

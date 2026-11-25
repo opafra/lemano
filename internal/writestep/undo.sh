@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 #
 # The undo script of a trial. The write step copies it, with the helper
-# library and the file helpers in front of it and two assignments (lemano_undo_dir, the trial
-# folder, and lemano_undo_id), to undo.sh in the trial folder, and a timer
-# runs it as root when the window ends:
+# library and the file helpers in front of it and three assignments
+# (lemano_undo_dir, the trial folder, lemano_undo_id and lemano_unit_dir,
+# the folder of persistent units), to undo.sh in the trial folder, and a
+# timer runs it as root when the window ends, or the trial's boot unit when
+# the machine restarted before it did:
 #
 #   /var/lib/lemano/trial/<id>/undo.sh
 #
@@ -20,7 +22,14 @@
 # The first thing it does is to take the pending marker. A confirmation
 # takes the marker first when it wins, and then this script stops at once;
 # when this script wins, the confirmation finds the marker gone and says so.
-# shellcheck disable=SC2154 # lemano_undo_dir, lemano_undo_id and the helper library come first
+# Then it removes the trial's boot unit, so that it runs at most once.
+#
+# Run with --boot, by the trial's boot unit, the script neither reloads a
+# unit, which would wait for a job on a unit ordered after it and stall the
+# boot, nor sets a sysctl key: the units start afterwards on the restored
+# files, and the boot unit is ordered before systemd-sysctl, which applies
+# the restored sysctl files.
+# shellcheck disable=SC2154 # lemano_undo_dir, lemano_undo_id, lemano_unit_dir and the helper library come first
 
 set -u
 LC_ALL=C
@@ -61,6 +70,12 @@ if ! mv -- "$lemano_undo_dir/pending" "$lemano_undo_dir/running"; then
 fi
 
 lemano_undo_failed=0
+lemano_undo_booting=0
+[ "${1:-}" = --boot ] && lemano_undo_booting=1
+if ! lemano_wf_boot_unit_remove "$lemano_undo_id" "$lemano_undo_booting"; then
+	lemano_undo_log "could not remove the unit that undoes the trial at boot"
+	lemano_undo_failed=1
+fi
 lemano_undo_sshd=0
 lemano_undo_sudoers=0
 
@@ -115,6 +130,7 @@ for lemano_undo_meta in "$lemano_undo_dir"/s*.meta; do
 	. "$lemano_undo_meta"
 	lemano_undo_value=$(printf '%s' "$lemano_m_value" | base64 -d && printf x) || lemano_undo_value=x
 	lemano_undo_value=${lemano_undo_value%x}
+	[ "$lemano_undo_booting" = 0 ] || continue
 	if ! sysctl -w "$lemano_m_key=$lemano_undo_value" </dev/null >/dev/null; then
 		lemano_undo_log "could not set a sysctl key back"
 		lemano_undo_failed=1
@@ -140,6 +156,7 @@ fi
 # Reloads.
 while read -r lemano_undo_unit; do
 	[ -n "$lemano_undo_unit" ] || continue
+	[ "$lemano_undo_booting" = 0 ] || continue
 	case $lemano_undo_unit in
 	ssh.service | sshd.service)
 		[ "$lemano_undo_sshd_ok" = 1 ] || continue

@@ -50,10 +50,15 @@
 // # What the step writes
 //
 // Only the paths named, the sysctl keys named and, for a trial, the
-// folder /var/lib/lemano/trial/<id>. A temporary file named
-// .lemano-<pid>-<n>.tmp exists beside a target while it is written and is
-// removed on every path out, including a dropped connection.
+// folder /var/lib/lemano/trial/<id> and the boot unit described below. A
+// temporary file named .lemano-<pid>-<n>.tmp exists beside a target while
+// it is written and is removed on every path out, including a dropped
+// connection.
 //
 // A trial's timer is transient (systemd-run, or at when systemd is not the
-// init system) and does not survive a reboot.
+// init system). Under systemd the trial also leaves
+// /etc/systemd/system/lemano-trial-boot-<id>.service, enabled into
+// sysinit.target and ordered before the SSH units, which runs the undo
+// script at boot when the trial was not confirmed; every way of ending a
+// trial removes it.
 package writestep

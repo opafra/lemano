@@ -4,8 +4,9 @@
 # The write step: the only script of Lemano that changes a host. The engine
 # sends it as one script on the session's standard input, made of a few
 # assignments (the trial folder, the folder whose existence says systemd runs
-# as init, the helper library in lemano_lib, the file helpers of
-# writefile.sh in lemano_wlib, the undo script in lemano_undo_body), this
+# as init, the folder of persistent units, the helper library in lemano_lib,
+# the file helpers of writefile.sh in lemano_wlib, the undo script in
+# lemano_undo_body), this
 # file, a function lemano_w_records that
 # prints the requests, and a last line that calls lemano_w_main,
 # lemano_w_confirm or lemano_w_undo:
@@ -55,7 +56,7 @@
 # keys named and the trial folder is written.
 #
 # The step is not run with set -e: every failure is looked at.
-# shellcheck disable=SC2154 # lemano_lib, lemano_wlib, lemano_undo_body, lemano_trial_dir and lemano_systemd_dir are set before this file
+# shellcheck disable=SC2154 # lemano_lib, lemano_wlib, lemano_undo_body, lemano_trial_dir, lemano_systemd_dir and lemano_unit_dir are set before this file
 
 set -u
 
@@ -208,6 +209,7 @@ lemano_w_check() {
 # and removes what was made of it.
 lemano_w_trial_fail() {
 	lemano_w_answer T "$1" failed "" "$2"
+	lemano_wf_boot_unit_remove "$1" || :
 	[ -d "$lemano_trial_dir/$1" ] && rm -rf -- "${lemano_trial_dir:?}/$1"
 	lemano_w_trial_tidy
 	return 1
@@ -330,7 +332,7 @@ lemano_w_trial_prepare() {
 	{
 		printf '%s\n' "$lemano_lib"
 		printf '%s\n' "$lemano_wlib"
-		printf 'lemano_undo_dir=%s\nlemano_undo_id=%s\n' "'$lt_dir'" "'$lt_id'"
+		printf 'lemano_undo_dir=%s\nlemano_undo_id=%s\nlemano_unit_dir=%s\n' "'$lt_dir'" "'$lt_id'" "'$lemano_unit_dir'"
 		printf '%s\n' "$lemano_undo_body"
 	} >"$lt_dir/undo.sh"
 	chmod 0700 "$lt_dir/undo.sh"
@@ -339,6 +341,12 @@ lemano_w_trial_prepare() {
 
 	case $lt_how in
 	systemd)
+		# The boot unit first: a trial that cannot be undone at boot is
+		# not armed.
+		if ! lemano_wf_boot_unit_add "$lt_id" "$lt_dir"; then
+			lemano_w_trial_fail "$lt_id" "could not make the unit that undoes the trial at boot"
+			return 1
+		fi
 		if ! systemd-run --quiet --on-active="${lt_secs}s" --unit="lemano-trial-$lt_id" --collect \
 			--description="Lemano trial $lt_id: undo" -- /bin/sh "$lt_dir/undo.sh" </dev/null; then
 			lemano_w_trial_fail "$lt_id" "systemd-run could not start the timer"
@@ -646,13 +654,19 @@ lemano_w_confirm_one() {
 		return 0
 	fi
 	# Taking the marker makes the undo script, if the timer fires now, stop
-	# at once; if the undo has taken it, this fails.
-	if ! mv -- "$lc_dir/pending" "$lc_dir/confirmed"; then
+	# at once; if the undo has taken it, this fails. A confirmation that
+	# stopped after taking it (the boot unit could not be removed) is
+	# finished by the next one.
+	if [ ! -f "$lc_dir/confirmed" ] && ! mv -- "$lc_dir/pending" "$lc_dir/confirmed"; then
 		lemano_w_answer C "$lc_id" skipped "" "the undo of the trial has begun"
 		return 0
 	fi
 	if ! lemano_w_stop_timer "$lc_id"; then
 		lemano_w_answer C "$lc_id" failed "" "the timer could not be stopped"
+		return 0
+	fi
+	if ! lemano_wf_boot_unit_remove "$lc_id"; then
+		lemano_w_answer C "$lc_id" failed "" "the unit that undoes the trial at boot could not be removed; the trial folder was kept"
 		return 0
 	fi
 	rm -rf -- "${lemano_trial_dir:?}/$lc_id"

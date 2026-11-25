@@ -10,6 +10,7 @@
 #                                       replace a file atomically
 #   lemano_delete_file PATH EXPECT      remove a file
 # shellcheck shell=sh
+# shellcheck disable=SC2154 # lemano_unit_dir is set before this file
 
 # lemano_fsync PATH...: asks the system to flush files or folders to disk
 # (sync with file arguments, coreutils 8.24 and later); where sync takes
@@ -458,6 +459,84 @@ lemano_wf_restart_ssh() {
 		lemano_with_timeout 30 systemctl restart -- "$lemano_wf_sock" </dev/null >/dev/null 2>&1 || return 1
 	else
 		lemano_with_timeout 30 systemctl restart -- "$1" </dev/null >/dev/null 2>&1 || return 1
+	fi
+	return 0
+}
+
+# lemano_wf_boot_unit_add ID DIR: makes the unit that undoes trial ID at boot
+# when the trial was not confirmed: lemano-trial-boot-ID.service in
+# lemano_unit_dir, enabled into sysinit.target with the link systemctl enable
+# makes, and read by systemd with a daemon-reload. The timer of the window is
+# a transient unit and is gone after a reboot; this one is not, and it runs
+# before the SSH server and everything else that lets a person in, and
+# before the units that read restored files at boot (sysctl keys, firewall
+# rules), so the server never boots into unconfirmed files. The names of
+# every SSH, firewall and sysctl unit of the supported families are listed:
+# a unit that does not exist on the host is not part of the boot and the
+# ordering names it in vain. The unit runs the undo script as a boot undo
+# (--boot) and only while the trial's pending marker exists. On any failure
+# it removes what it made and returns 1.
+lemano_wf_boot_unit_add() {
+	lemano_wb_name=lemano-trial-boot-$1.service
+	lemano_wb_file=$lemano_unit_dir/$lemano_wb_name
+	lemano_wb_wants=$lemano_unit_dir/sysinit.target.wants
+	lemano_wb_tmp=$lemano_unit_dir/.lemano-boot-$1.tmp
+	if [ -e "$lemano_wb_file" ] || [ -h "$lemano_wb_file" ]; then
+		return 1
+	fi
+	if ! mkdir -p -- "$lemano_wb_wants"; then
+		return 1
+	fi
+	if ! {
+		printf '[Unit]\n'
+		printf 'Description=Lemano trial %s: undo an unconfirmed change before the server starts\n' "$1"
+		printf 'DefaultDependencies=no\n'
+		printf 'After=local-fs.target\n'
+		printf 'Before=sysinit.target systemd-sysctl.service ssh.service ssh.socket sshd.service sshd.socket\n'
+		printf 'Before=ufw.service nftables.service firewalld.service netfilter-persistent.service iptables.service ip6tables.service\n'
+		printf 'ConditionPathExists=%s/pending\n\n' "$2"
+		printf '[Service]\nType=oneshot\n'
+		printf 'ExecStart=/bin/sh %s/undo.sh --boot\n\n' "$2"
+		printf '[Install]\nWantedBy=sysinit.target\n'
+	} >"$lemano_wb_tmp"; then
+		rm -f -- "$lemano_wb_tmp"
+		return 1
+	fi
+	if ! chmod 0644 -- "$lemano_wb_tmp" || ! lemano_wf_label "$lemano_wb_tmp" ||
+		! mv -f -- "$lemano_wb_tmp" "$lemano_wb_file"; then
+		rm -f -- "$lemano_wb_tmp"
+		return 1
+	fi
+	if ! ln -s -- "../$lemano_wb_name" "$lemano_wb_wants/$lemano_wb_name" ||
+		! lemano_wf_label "$lemano_wb_wants/$lemano_wb_name" ||
+		! lemano_with_timeout 30 systemctl daemon-reload </dev/null >/dev/null 2>&1; then
+		lemano_wf_boot_unit_remove "$1" || :
+		return 1
+	fi
+	lemano_fsync "$lemano_wb_file" "$lemano_wb_wants" "$lemano_unit_dir" 2>/dev/null || :
+	return 0
+}
+
+# lemano_wf_boot_unit_remove ID [BOOT]: removes the boot unit of trial ID and
+# its link and tells systemd, except with BOOT=1 (a boot undo): the manager
+# reads the disk at its next start, and a reload during the boot has no
+# purpose. It returns 0 when nothing is left of it and 1 when something could
+# not be removed.
+lemano_wf_boot_unit_remove() {
+	lemano_wb_name=lemano-trial-boot-$1.service
+	lemano_wb_file=$lemano_unit_dir/$lemano_wb_name
+	lemano_wb_link=$lemano_unit_dir/sysinit.target.wants/$lemano_wb_name
+	lemano_wb_had=0
+	for lemano_wb_p in "$lemano_wb_link" "$lemano_wb_file" "$lemano_unit_dir/.lemano-boot-$1.tmp"; do
+		if [ -e "$lemano_wb_p" ] || [ -h "$lemano_wb_p" ]; then
+			lemano_wb_had=1
+			rm -f -- "$lemano_wb_p" || return 1
+		fi
+	done
+	[ "$lemano_wb_had" = 1 ] || return 0
+	lemano_fsync "$lemano_unit_dir/sysinit.target.wants" "$lemano_unit_dir" 2>/dev/null || :
+	if [ "${2:-}" != 1 ]; then
+		lemano_with_timeout 30 systemctl daemon-reload </dev/null >/dev/null 2>&1 || return 1
 	fi
 	return 0
 }

@@ -115,7 +115,7 @@ func TestTrialArmsAndUndoRestores(t *testing.T) {
 		if h.read(stale) != "changed after the preview\n" {
 			t.Error("the undo touched a file the revert did not write")
 		}
-		wantCalls := "sysctl -w net.ipv4.ip_forward=0\nsshd -t\nsystemctl daemon-reload\nsystemctl is-active --quiet ssh.socket\nsystemctl restart -- ssh.service\n"
+		wantCalls := "systemctl daemon-reload\nsysctl -w net.ipv4.ip_forward=0\nsshd -t\nsystemctl daemon-reload\nsystemctl is-active --quiet ssh.socket\nsystemctl restart -- ssh.service\n"
 		if h.calls() != wantCalls {
 			t.Errorf("calls during the undo:\n%s\nwant:\n%s", h.calls(), wantCalls)
 		}
@@ -152,7 +152,7 @@ func TestUndoDoesNotReloadSSHDThatFailsItsCheck(t *testing.T) {
 	if err == nil {
 		t.Errorf("the undo reports success although the restored sshd configuration fails its check:\n%s", out)
 	}
-	if strings.Contains(h.calls(), "reload") {
+	if strings.Contains(h.calls(), "restart") || strings.Contains(h.calls(), "reload --") {
 		t.Errorf("sshd was reloaded:\n%s", h.calls())
 	}
 	if _, err := os.Stat(dir); err != nil {

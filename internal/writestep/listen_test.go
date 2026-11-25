@@ -109,6 +109,7 @@ func TestHostUndoesATrialWhenTheServerMoved(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(h.trialDir, testTrialID)); err == nil {
 			t.Error("the trial folder is still there")
 		}
+		h.wantNoBootUnit("after the host undid the trial")
 		restarts := strings.Count(h.calls(), "systemctl restart -- ssh.socket")
 		if restarts != 2 {
 			t.Errorf("the socket was restarted %d times, want 2 (the write and the undo):\n%s", restarts, h.calls())

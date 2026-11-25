@@ -26,6 +26,7 @@ type host struct {
 	root, bin, log string
 	trialDir       string
 	systemdDir     string
+	unitDir        string
 	env            []string
 	// asUser, when not zero, runs the step as that user, to see what it
 	// does without root.
@@ -74,6 +75,7 @@ func newHost(t *testing.T) *host {
 		t: t, root: root, bin: filepath.Join(root, "bin"), log: filepath.Join(root, "calls.log"),
 		trialDir:   filepath.Join(root, "var", "lib", "lemano", "trial"),
 		systemdDir: filepath.Join(root, "run-systemd"),
+		unitDir:    filepath.Join(root, "etc-systemd"),
 	}
 	for _, d := range []string{h.bin, filepath.Join(root, "etc")} {
 		if err := os.MkdirAll(d, 0o755); err != nil { //nolint:gosec // a test folder
@@ -162,7 +164,7 @@ func (h *host) leftovers() []string {
 }
 
 func (h *host) request(changes ...Change) Request {
-	return Request{Changes: changes, trialDir: h.trialDir, systemdDir: h.systemdDir}
+	return Request{Changes: changes, trialDir: h.trialDir, systemdDir: h.systemdDir, unitDir: h.unitDir}
 }
 
 // run sends a script to the shell, as the connector does, and returns the
@@ -206,7 +208,7 @@ func (h *host) apply(shell string, r Request) *Result {
 // entry runs the confirm or undo script of a trial.
 func (h *host) entry(shell, fn, id string) Answer {
 	h.t.Helper()
-	script, err := entryScript(Request{trialDir: h.trialDir, systemdDir: h.systemdDir}, id, fn)
+	script, err := entryScript(Request{trialDir: h.trialDir, systemdDir: h.systemdDir, unitDir: h.unitDir}, id, fn)
 	if err != nil {
 		h.t.Fatal(err)
 	}
