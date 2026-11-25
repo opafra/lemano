@@ -3,7 +3,7 @@
 
 format: 1
 kind: Mount
-version: 1.0.0
+version: 0.1.0
 family: linux
 description: A filesystem mounted at a path or listed in /etc/fstab, or both
 

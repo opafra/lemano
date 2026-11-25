@@ -27,7 +27,7 @@ func sysctlKindsAt(t *testing.T, version string) *kinds.Set {
 			t.Fatal(err)
 		}
 		if name == "sysctl/kind.yaml" {
-			b = bytes.Replace(b, []byte("version: 1.0.0"), []byte("version: "+version), 1)
+			b = bytes.Replace(b, []byte("version: 0.1.0"), []byte("version: "+version), 1)
 		}
 		m[name] = &fstest.MapFile{Data: b}
 	}
@@ -65,7 +65,7 @@ func TestKindUpdateIsNotAnObjectChange(t *testing.T) {
 	}
 	want := v1alpha1.ObjectDiff{
 		Added: []string{}, Removed: []string{}, Changed: []string{},
-		KindUpdated: []v1alpha1.KindUpdate{{Kind: "Sysctl", From: "1.0.0", To: "1.1.0", Objects: 2}},
+		KindUpdated: []v1alpha1.KindUpdate{{Kind: "Sysctl", From: "0.1.0", To: "1.1.0", Objects: 2}},
 	}
 	if second.Objects == nil || !cmp.Equal(*second.Objects, want) {
 		t.Errorf("second pass objects = %+v, want %+v", second.Objects, want)
@@ -92,7 +92,7 @@ func TestKindUpdateIsNotAnObjectChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := hist.Generations[1].Summary; s != "no fact changed; Sysctl kind updated 1.0.0 -> 1.1.0 (2 objects)" {
+	if s := hist.Generations[1].Summary; s != "no fact changed; Sysctl kind updated 0.1.0 -> 1.1.0 (2 objects)" {
 		t.Errorf("history summary = %q", s)
 	}
 	db, err := h.eng.DiffBaseline(t.Context(), "web-07", -1, DiffOptions{})

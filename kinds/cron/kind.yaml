@@ -3,7 +3,7 @@
 
 format: 1
 kind: Cron
-version: 1.2.0
+version: 0.1.0
 family: linux
 description: A scheduled command in a crontab, or a script in a periodic cron directory
 

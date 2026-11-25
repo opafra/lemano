@@ -3,7 +3,7 @@
 
 format: 1
 kind: Sysctl
-version: 1.0.0
+version: 0.1.0
 family: linux
 description: A kernel parameter, its live value and the value set at boot
 

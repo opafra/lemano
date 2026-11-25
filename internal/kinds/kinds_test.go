@@ -85,7 +85,7 @@ func TestLoadRefuses(t *testing.T) {
 		{"another contract format", func(m fstest.MapFS) { replaceIn(m, "sysctl/kind.yaml", "format: 1", "format: 2") }, "contract format 2"},
 		{"missing identity", func(m fstest.MapFS) { replaceIn(m, "sysctl/kind.yaml", "identity: [key]", "") }, "does not match the contract"},
 		{"unknown key", func(m fstest.MapFS) { replaceIn(m, "sysctl/kind.yaml", "family: linux", "family: linux\ncolour: blue") }, "does not match the contract"},
-		{"bad version", func(m fstest.MapFS) { replaceIn(m, "sysctl/kind.yaml", "version: 1.0.0", "version: v1") }, "does not match the contract"},
+		{"bad version", func(m fstest.MapFS) { replaceIn(m, "sysctl/kind.yaml", "version: 0.1.0", "version: v1") }, "does not match the contract"},
 		{"folder name", func(m fstest.MapFS) {
 			for _, f := range []string{"kind.yaml", "schema.json", "read.sh"} {
 				m["sysctls/"+f] = m["sysctl/"+f]

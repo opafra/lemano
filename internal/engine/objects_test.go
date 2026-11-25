@@ -173,7 +173,7 @@ func TestSysctlObjectsAndCountedChange(t *testing.T) {
 		t.Errorf("coverage = %+v, want Sysctl read with 2 objects", first.Coverage)
 	}
 	rec := h.record(t, 0, "Sysctl/net.ipv4.ip_forward")
-	want := map[string]any{"kind": "Sysctl", "id": "net.ipv4.ip_forward", "kindVersion": "1.0.0", "status": map[string]any{"live": "0"}}
+	want := map[string]any{"kind": "Sysctl", "id": "net.ipv4.ip_forward", "kindVersion": "0.1.0", "status": map[string]any{"live": "0"}}
 	if diff := cmp.Diff(want, rec); diff != "" {
 		t.Errorf("object record (-want +got):\n%s", diff)
 	}

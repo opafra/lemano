@@ -3,7 +3,7 @@
 
 format: 1
 kind: Swap
-version: 1.0.1
+version: 0.1.0
 family: linux
 description: A swap area, a file or a device, in use by the kernel or listed in /etc/fstab, or both
 
