@@ -116,11 +116,16 @@ docker run --rm --network lemano-lab -v "$PWD:/src" -w /src \
 ```
 
 `lab/vm/seed.sh` writes the cloud-init data, a throwaway key and a target file
-for a Debian 12 virtual machine into `lab/.state/vm/`, for the reboot tests
-that containers cannot do (they share the host kernel's boot ID). The script
-says how to boot the VM; run the tests against it with
-`LEMANO_LAB_STATE=lab/.state/vm`, and the end-to-end tests also with
-`LEMANO_E2E_REBOOT=1`.
+for a Debian 12 or a Rocky Linux 9 virtual machine into `lab/.state/vm/`
+(`sh lab/vm/seed.sh 2222 rocky-9`), for the tests that containers cannot do:
+a reboot (they share the host kernel's boot ID), and, on Rocky, which enforces
+SELinux, the label of a file a revert writes back. The script says how to
+boot the VM; run the tests against it with `LEMANO_LAB_STATE=lab/.state/vm`,
+and the end-to-end tests also with `LEMANO_E2E_REBOOT=1`. The tests that
+need the machine (`TestReboot`, `TestRevertTrialReboot`, `TestRevertSELinux`)
+skip without that variable; the last one also skips where SELinux does not
+enforce. The VM workflow (`.github/workflows/vm.yml`) boots both images; the
+Rocky one runs only these tests.
 
 ### End-to-end tests
 
@@ -236,9 +241,10 @@ took in a recorded run: `go run ./test/e2e/selection -report LOG` reads the
 output of a `go test -v` run of the whole suite and prints the work of each
 shard, so a shard that has grown can lose a test.
 
-The test that reboots the virtual machine runs only with
-`LEMANO_E2E_REBOOT=1`, against the machine's target files; containers cannot
-reboot.
+The tests that reboot the virtual machine or need its SELinux policy run only
+with `LEMANO_E2E_REBOOT=1`, against the machine's target files; containers
+cannot reboot and do not enforce SELinux. They are labelled `VM` in the table
+and belong to no shard.
 
 ## Continuous integration
 
@@ -267,8 +273,8 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
   and every week.
 
 These must pass before a pull request is merged. A separate nightly job boots
-a Debian 12 virtual machine for the reboot tests; it does not run on pull
-requests. The nightly jobs (the whole suite, the virtual machine, the
+a Debian 12 and a Rocky Linux 9 virtual machine for the reboot and SELinux
+tests; it does not run on pull requests. The nightly jobs (the whole suite, the virtual machine, the
 vulnerability scan) do nothing while the repository is private, where the
 runner minutes are paid for, and start by themselves once it is public; a run
 started by hand always runs. Workflows run with a read-only token, and every action is pinned to a
