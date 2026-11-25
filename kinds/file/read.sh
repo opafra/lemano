@@ -503,6 +503,9 @@ for entry in $users; do
 			esac
 			continue
 		fi
+		# Split on line breaks only, so a space in the home or the pattern
+		# stays in the path.
+		IFS=$nl
 		set +f
 		for f in $root$p; do
 			if [ -e "$f" ] || [ -h "$f" ]; then
@@ -510,6 +513,7 @@ for entry in $users; do
 			fi
 		done
 		set -f
+		IFS=$saved_ifs
 	done
 	IFS=$nl
 done
@@ -563,7 +567,8 @@ if [ -n "${LEMANO_USER_NAMES:-}" ] && [ -n "${LEMANO_USER_PATHS:-}" ]; then
 		fi
 		IFS=$nl
 		for rel in $LEMANO_USER_PATHS; do
-			IFS=$saved_ifs
+			# Split on line breaks only, so a space in the home or the
+			# path stays in the path.
 			set +f
 			for f in $root$home/$rel; do
 				if [ -e "$f" ] || [ -h "$f" ]; then
@@ -575,7 +580,10 @@ if [ -n "${LEMANO_USER_NAMES:-}" ] && [ -n "${LEMANO_USER_PATHS:-}" ]; then
 						*"$nl$d$nl"*) ;;
 						*) user_folders="$user_folders$nl$d" ;;
 						esac
-						d=${d%/*}
+						case $d in
+						*/*) d=${d%/*} ;;
+						*) d= ;;
+						esac
 					done
 				fi
 			done

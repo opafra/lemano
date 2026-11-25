@@ -1,0 +1,6 @@
+{
+  "description": "A path with a space, in a pattern the target adds and in a user's home and path: the pattern matches the files of that folder only, and the folders up to the home are listed",
+  "tools": {},
+  "normalize": ["owner", "group", "mtime", "atime", "birthTime"],
+  "env": {"LEMANO_INCLUDE_PATHS": "/srv/my app/*", "LEMANO_USER_NAMES": "carol", "LEMANO_USER_PATHS": ".bashrc\nDocs/My Notes/*"}
+}

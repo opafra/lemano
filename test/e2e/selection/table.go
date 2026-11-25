@@ -184,6 +184,7 @@ var Table = []Test{
 	{"TestNonUTF8FileName", "nonutf8_e2e_test.go", Exclusive | Disruptive, []string{"kinds/file/**", "internal/discovery/{build,data,facts}.go", "internal/engine/objects.go"}},
 	{"TestPassTimeLimitKeepsWhatWasRead", "passlimit_e2e_test.go", 0, []string{"internal/engine/{inventory,objects,discover}.go", "internal/discovery/{frame.sh,reason.go}", "internal/cli/discover.go"}},
 	{"TestNotReadUnsafeFolder", "notread_e2e_test.go", Exclusive, []string{"internal/cli/{notread,accepthint}.go", "internal/engine/notread.go", "internal/discovery/reason.go", "internal/store/migrations/0010_*.sql", "internal/targets/**", "kinds/file/**", "kinds/helpers.sh"}},
+	{"TestPathsWithSpaces", "pathspaces_e2e_test.go", Exclusive, []string{"internal/targets/**", "kinds/file/**", "kinds/helpers.sh"}},
 	{"TestSystemImage", "image_e2e_test.go", Exclusive, cat([]string{"internal/engine/{firstcheck,coverage}.go", "kinds/package/**", "kinds/file/**", "test/e2e/testdata/forgotten-revert-image.json"}, ansibleCheck)},
 	{"TestSecretsByPattern", "secretpattern_e2e_test.go", Exclusive, secretRules},
 	{"TestStoredSecrets", "secret_e2e_test.go", Exclusive, logins},

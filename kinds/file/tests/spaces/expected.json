@@ -1,0 +1,108 @@
+{
+  "objects": [
+    {
+      "id": "/etc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/etc/passwd",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "9ff6658756afe1a9760740946e1e80e712236501435d34bd547e9818837b2bc2",
+        "size": 79,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/carol smith/.bashrc",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "2564c500dc6075ec4ee62281a0f31319dd470b0fdfb579eb34d2b9cc169ef139",
+        "size": 11,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/home/carol smith/Docs",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/carol smith/Docs/My Notes",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0755",
+        "mtime": "*",
+        "owner": "*",
+        "type": "dir"
+      }
+    },
+    {
+      "id": "/home/carol smith/Docs/My Notes/n.txt",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "444e0fffbd825e9610ff5b199485707a0c895339ae80c15cc8a8aee41b106fda",
+        "size": 6,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/srv/my app/a.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7",
+        "size": 2,
+        "type": "file"
+      }
+    },
+    {
+      "id": "/srv/my app/b.conf",
+      "status": {
+        "atime": "*",
+        "group": "*",
+        "mode": "0644",
+        "mtime": "*",
+        "owner": "*",
+        "ownership": "unknown",
+        "sha256": "0263829989b6fd954f72baaf2fc64bc2e2f01d692d4de72986ea808f6e99813f",
+        "size": 2,
+        "type": "file"
+      }
+    }
+  ],
+  "errors": []
+}

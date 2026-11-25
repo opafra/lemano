@@ -589,7 +589,7 @@ lemano_include_places() {
 	for lemano_ip_p in ${LEMANO_INCLUDE_PATHS:-}; do
 		case $lemano_ip_p in
 		*[*?[]*)
-			IFS=$lemano_ip_ifs
+			# Split on line breaks only, so a space in the path stays in it.
 			set +f
 			for lemano_ip_f in ${LEMANO_ROOT:-}$lemano_ip_p; do
 				if [ -e "$lemano_ip_f" ] || [ -h "$lemano_ip_f" ]; then

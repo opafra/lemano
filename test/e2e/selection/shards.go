@@ -187,6 +187,7 @@ var Shards = []Shard{
 			"TestColourOnATerminal",
 			"TestNotReadUnsafeFolder",
 			"TestPassTimeLimitKeepsWhatWasRead",
+			"TestPathsWithSpaces",
 			"TestRevertCLIUserFolder",
 			"TestRevertDebian",
 			"TestRevertTerminal",
