@@ -19,13 +19,13 @@ func notReadLine(n v1alpha1.SourceNotRead) string {
 	switch n.Kept {
 	case v1alpha1.KeptContent:
 		return fmt.Sprintf("%s %s: content not read (permission denied) since pass %s; its content fields are kept",
-			n.Kind, n.Source, n.PassID)
+			n.Kind, escapeControl(n.Source), n.PassID)
 	case v1alpha1.KeptPackageCheck:
 		return fmt.Sprintf("%s %s: not checked against its package (the check did not finish) since pass %s; whether it differs is kept",
-			n.Kind, n.Source, n.PassID)
+			n.Kind, escapeControl(n.Source), n.PassID)
 	}
 	return fmt.Sprintf("%s %s: not read (permission denied) since pass %s; %d object(s) kept unchanged",
-		n.Kind, n.Source, n.PassID, len(n.Objects))
+		n.Kind, escapeControl(n.Source), n.PassID, len(n.Objects))
 }
 
 // printNotRead writes, below the table of one target, each file or
@@ -65,7 +65,7 @@ func printDiffNotRead(out io.Writer, d *v1alpha1.Diff) {
 		for _, n := range whole {
 			_, _ = fmt.Fprintf(out, "  %s\n", notReadLine(n))
 			for _, id := range n.Objects {
-				_, _ = fmt.Fprintf(out, "    %s\n", id)
+				_, _ = fmt.Fprintf(out, "    %s\n", escapeControl(id))
 			}
 		}
 	}

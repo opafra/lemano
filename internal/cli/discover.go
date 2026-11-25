@@ -142,9 +142,9 @@ func printDiscover(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse) error {
 		for _, e := range r.Errors {
 			switch {
 			case e.Expected:
-				_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s: %s\n", r.Target, errorSubject(e), e.Message)
+				_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s: %s\n", r.Target, errorSubject(e), escapeControl(e.Message))
 			case e.Accepted && e.Reason != reasonCredentials:
-				_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s: %s\n", e.Reason, r.Target, errorSubject(e), e.Message)
+				_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s: %s\n", e.Reason, r.Target, errorSubject(e), escapeControl(e.Message))
 			}
 		}
 		printCredentialsCount(out, r.Target+": ", r.Errors)
@@ -157,7 +157,7 @@ func errorSubject(e v1alpha1.PassError) string {
 	if e.Scope == "" {
 		return e.Kind
 	}
-	return e.Kind + " " + e.Scope
+	return escapeControl(e.Kind + " " + e.Scope)
 }
 
 // countErrors counts a pass's expected privilege gaps and its other
@@ -280,7 +280,7 @@ func discoverFailures(cmd *cobra.Command, resp *v1alpha1.DiscoverResponse, detai
 						continue
 					}
 					if !e.Expected && !e.Accepted {
-						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s (%s)\n", r.Target, e.Kind, e.Scope, e.Message, e.Reason)
+						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "partial: %s: %s %s: %s (%s)\n", r.Target, escapeControl(e.Kind), escapeControl(e.Scope), escapeControl(e.Message), e.Reason)
 					}
 				}
 				if r.TimeLimit != nil {

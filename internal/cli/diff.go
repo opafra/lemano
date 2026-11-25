@@ -272,13 +272,13 @@ func printDiff(cmd *cobra.Command, d *v1alpha1.Diff) error {
 		_, _ = fmt.Fprintln(out, "\n"+st.Bold("Objects:"))
 	}
 	for _, id := range o.Added {
-		_, _ = fmt.Fprintln(out, st.Green(fmt.Sprintf("  + %s%s", id, added)))
+		_, _ = fmt.Fprintln(out, st.Green(fmt.Sprintf("  + %s%s", escapeControl(id), added)))
 	}
 	for _, id := range o.Removed {
-		_, _ = fmt.Fprintln(out, st.Red(fmt.Sprintf("  - %s%s", id, removed)))
+		_, _ = fmt.Fprintln(out, st.Red(fmt.Sprintf("  - %s%s", escapeControl(id), removed)))
 	}
 	for _, id := range o.Changed {
-		_, _ = fmt.Fprintln(out, st.Yellow(fmt.Sprintf("  ~ %s%s", id, changed)))
+		_, _ = fmt.Fprintln(out, st.Yellow(fmt.Sprintf("  ~ %s%s", escapeControl(id), changed)))
 		printChangedObject(out, d, id)
 	}
 	printAttribution(out, d.Attribution, o)
@@ -327,7 +327,7 @@ func dottedPath(p string) string {
 		if s == "" || strings.ContainsAny(s, ". \t\"") {
 			s = strconv.Quote(s)
 		}
-		parts[i] = s
+		parts[i] = escapeControl(s)
 	}
 	return strings.Join(parts, ".")
 }

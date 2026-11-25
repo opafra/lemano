@@ -216,7 +216,7 @@ func printTargetSummary(w io.Writer, s *v1alpha1.Summary, t v1alpha1.TargetSumma
 		// The whole message: it names the exact command (the fingerprint
 		// to pin, a jump host, the trial), where the next line can only
 		// give the command of the condition's type.
-		line("%s for %s: %s", conditionText(styleOf(w), c.Type), summaryAge(c.LastTransitionTime, s.Until), c.Message)
+		line("%s for %s: %s", conditionText(styleOf(w), c.Type), summaryAge(c.LastTransitionTime, s.Until), escapeControl(c.Message))
 	}
 	for _, r := range t.NotRead {
 		line("%s", notReadText(r, s.Until))
@@ -259,7 +259,7 @@ func printTargetSummary(w io.Writer, s *v1alpha1.Summary, t v1alpha1.TargetSumma
 		line("%s", more)
 	}
 	for _, c := range changes {
-		line("%s", c)
+		line("%s", escapeControl(c))
 	}
 	if s := v1alpha1.FirstPackageCheckText(t.FirstPackageCheck); s != "" {
 		line("%s", s)
@@ -397,9 +397,9 @@ func causeText(a v1alpha1.GroupAttribution) string {
 // "/etc/hosts" for "File//etc/hosts".
 func identityOf(id string) string {
 	if _, rest, ok := strings.Cut(id, "/"); ok {
-		return rest
+		return escapeControl(rest)
 	}
-	return id
+	return escapeControl(id)
 }
 
 // kindNoun names several objects of a kind, as people call them.

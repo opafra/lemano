@@ -58,7 +58,7 @@ func (a *app) stateListOne(cmd *cobra.Command, name, output string, f objectFlag
 	} else {
 		t := newTable(out, "KIND", "IDENTITY", "CONDITIONS", "NOTES")
 		for _, it := range list.Items {
-			t.row(it.Kind, it.ID, conditionNames(styleOf(out), it.Conditions), orDash(strings.Join(it.Notes, "; ")))
+			t.row(escapeControl(it.Kind), escapeControl(it.ID), conditionNames(styleOf(out), it.Conditions), orDash(escapeControl(strings.Join(it.Notes, "; "))))
 		}
 		if err := t.flush(); err != nil {
 			return err
@@ -69,11 +69,11 @@ func (a *app) stateListOne(cmd *cobra.Command, name, output string, f objectFlag
 	for _, it := range list.Items {
 		for _, c := range it.Conditions {
 			if c.Status != v1alpha1.ConditionTrue {
-				_, _ = fmt.Fprintf(out, "cannot judge %s on %s/%s: %s: %s\n", c.Type, it.Kind, it.ID, c.Reason, c.Message)
+				_, _ = fmt.Fprintf(out, "cannot judge %s on %s/%s: %s: %s\n", c.Type, escapeControl(it.Kind), escapeControl(it.ID), c.Reason, escapeControl(c.Message))
 			}
 		}
 		for _, p := range it.Problems {
-			_, _ = fmt.Fprintf(out, "cannot compute a note of %s/%s: %s\n", it.Kind, it.ID, p)
+			_, _ = fmt.Fprintf(out, "cannot compute a note of %s/%s: %s\n", escapeControl(it.Kind), escapeControl(it.ID), escapeControl(p))
 		}
 	}
 	return nil
@@ -126,7 +126,7 @@ func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f object
 	} else {
 		t := newTable(out, "TARGET", "KIND", "IDENTITY", "CONDITIONS", "NOTES")
 		for _, it := range all.Items {
-			t.row(it.Target, it.Kind, it.ID, conditionNames(styleOf(out), it.Conditions), orDash(strings.Join(it.Notes, "; ")))
+			t.row(it.Target, escapeControl(it.Kind), escapeControl(it.ID), conditionNames(styleOf(out), it.Conditions), orDash(escapeControl(strings.Join(it.Notes, "; "))))
 		}
 		if err := t.flush(); err != nil {
 			return err
@@ -136,11 +136,11 @@ func (a *app) stateListAll(cmd *cobra.Command, selector, output string, f object
 	for _, it := range all.Items {
 		for _, c := range it.Conditions {
 			if c.Status != v1alpha1.ConditionTrue {
-				_, _ = fmt.Fprintf(out, "cannot judge %s on %s/%s of %s: %s: %s\n", c.Type, it.Kind, it.ID, it.Target, c.Reason, c.Message)
+				_, _ = fmt.Fprintf(out, "cannot judge %s on %s/%s of %s: %s: %s\n", c.Type, escapeControl(it.Kind), escapeControl(it.ID), it.Target, c.Reason, escapeControl(c.Message))
 			}
 		}
 		for _, p := range it.Problems {
-			_, _ = fmt.Fprintf(out, "cannot compute a note of %s/%s of %s: %s\n", it.Kind, it.ID, it.Target, p)
+			_, _ = fmt.Fprintf(out, "cannot compute a note of %s/%s of %s: %s\n", escapeControl(it.Kind), escapeControl(it.ID), it.Target, escapeControl(p))
 		}
 	}
 	return nil

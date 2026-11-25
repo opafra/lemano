@@ -141,9 +141,9 @@ func printAccepted(out io.Writer, accepted []v1alpha1.AcceptedObject) {
 	_, _ = fmt.Fprintf(out, "%s taken from other generations:\n", plural(len(accepted), "object", "objects"))
 	for _, a := range accepted {
 		if a.Absent {
-			_, _ = fmt.Fprintf(out, "  %s (absent in generation %d)\n", a.ID, a.Generation)
+			_, _ = fmt.Fprintf(out, "  %s (absent in generation %d)\n", escapeControl(a.ID), a.Generation)
 		} else {
-			_, _ = fmt.Fprintf(out, "  %s (as in generation %d)\n", a.ID, a.Generation)
+			_, _ = fmt.Fprintf(out, "  %s (as in generation %d)\n", escapeControl(a.ID), a.Generation)
 		}
 	}
 }

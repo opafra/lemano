@@ -168,12 +168,12 @@ func printLastPassErrors(cmd *cobra.Command, t v1alpha1.Target) {
 	for _, e := range t.Status.LastPass.Errors {
 		switch {
 		case e.Expected:
-			_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s\n", errorSubject(e), e.Message)
+			_, _ = fmt.Fprintf(out, "skipped (needs root): %s: %s\n", errorSubject(e), escapeControl(e.Message))
 		case e.Accepted && e.Reason == reasonCredentials:
 		case e.Accepted:
-			_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s\n", e.Reason, errorSubject(e), e.Message)
+			_, _ = fmt.Fprintf(out, "not read, accepted (%s): %s: %s\n", e.Reason, errorSubject(e), escapeControl(e.Message))
 		default:
-			_, _ = fmt.Fprintf(out, "read error: %s: %s\n", errorSubject(e), e.Message)
+			_, _ = fmt.Fprintf(out, "read error: %s: %s\n", errorSubject(e), escapeControl(e.Message))
 		}
 	}
 	printCredentialsCount(out, "", t.Status.LastPass.Errors)

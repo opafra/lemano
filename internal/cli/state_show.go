@@ -81,7 +81,7 @@ func writeObjectBlock(w io.Writer, d *v1alpha1.ObjectDetail) error {
 	if it.Generation != nil {
 		gen = fmt.Sprintf(": generation %d of %s", *it.Generation, it.Target)
 	}
-	fmt.Fprintf(&r.b, "# %s/%s%s\n", it.Kind, it.ID, gen)
+	fmt.Fprintf(&r.b, "# %s/%s%s\n", escapeControl(it.Kind), escapeControl(it.ID), gen)
 	if bl := d.Baseline; bl != nil {
 		state := v1alpha1.ObjectStateText(bl.State)
 		if bl.State == v1alpha1.ObjectAdded {
