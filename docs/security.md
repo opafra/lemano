@@ -340,8 +340,9 @@ changes only what you asked for:
   deleted);
 - the sysctl keys you reverted, in the running kernel (`sysctl -w`);
 - with `--reload`, a reload of the units you named;
-- for a trial, the folder `/var/lib/lemano/trial/<id>/` and a timer, both
-  described below.
+- for a trial, the folder `/var/lib/lemano/trial/<id>/`, a timer and, on a
+  host with systemd, a unit that undoes the trial at boot, all described
+  below.
 
 Nothing else is written, and no package, service file or account is
 touched. A revert writes only once approved: by typing `yes`, by
@@ -452,14 +453,25 @@ Lemano would use to undo it. Before writing anything, the step leaves:
   `lemano-trial-<id>.timer` and its service, made with `systemd-run`, or,
   on a host without systemd, an `at` job (which needs `atd` to be
   running). A host with neither refuses the trial before anything is
-  written.
+  written;
+- on a host with systemd, a unit that undoes the trial at boot,
+  `/etc/systemd/system/lemano-trial-boot-<id>.service` (owned by root, mode
+  `0644`), enabled into `sysinit.target` with a link in
+  `/etc/systemd/system/sysinit.target.wants/`. It runs the same undo script
+  and only while the trial is pending. The transient timer does not
+  survive a reboot; this unit does, so a machine that restarts before the
+  trial is confirmed puts the old files back instead of booting into the
+  new ones. A host that cannot write the unit refuses the trial before
+  anything is written.
 
 The copies are of files that may hold secrets, so the folder is readable
 by root only, exists only while the trial is pending, and is removed:
 
 - when you confirm (after Lemano has logged in again with a fresh
-  connection and found the host reachable): the timer is stopped and the
-  folder removed, leaving nothing;
+  connection and found the host reachable): the timer is stopped, the boot
+  unit and its link are removed and the folder removed, leaving nothing. If
+  the boot unit cannot be removed, the answer says so and the folder
+  stays, so that the confirmation can be repeated;
 - when you answer anything but `yes`, or the fresh login fails: Lemano
   runs the script at once, through the fresh connection or, when there is
   none, through the connection that wrote (sshd keeps the sessions it
@@ -471,8 +483,16 @@ by root only, exists only while the trial is pending, and is removed:
   values back, checks the restored sshd configuration with `sshd -t` and
   the sudoers files with `visudo -c`, and only then reloads the units the
   revert reloaded (sshd is not reloaded if its check fails). It removes
-  its folder, itself included. If something could not be put back, the
-  folder is kept and the problem is written to the journal.
+  its boot unit first, so that it runs at most once, and its folder, itself
+  included. If something could not be put back, the folder is kept and the
+  problem is written to the journal;
+- when the machine restarts before the window ends: the boot unit runs the
+  script with `--boot` before the SSH server, `systemd-sysctl` and the
+  firewall loaders (ufw, nftables, firewalld, netfilter-persistent,
+  iptables) start, so they read the restored files. The files are put back
+  the same way. The script then reloads nothing, which would wait for a
+  job on a unit ordered after it, and sets no sysctl key: the restored
+  sysctl files are applied by the boot itself.
 
 When the restored files decide where the SSH server listens, the undo
 restarts it the same way the write did (the service is stopped and its
@@ -486,6 +506,10 @@ connects to, provided it listened there before the restart. If not, the host
 undoes the trial at once, without waiting for a login that cannot happen;
 the timer stays as the last resort. A target reached through a jump host or a
 proxy command is not checked this way.
+
+A trial timed with `at` (a host without systemd) has no boot unit: the
+job stays in `at`'s spool across a restart, and `atd` runs it when it
+starts, which can be after the SSH server has started with the new files.
 
 The window is 5 minutes by default and can be 1 to 60. Confirming and
 the timer cannot both win: whichever takes the folder's marker first

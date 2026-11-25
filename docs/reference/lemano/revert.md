@@ -216,12 +216,19 @@ below, firewall rule files (`/etc/nftables.conf`, `/etc/ufw`,
 A write that changed nothing (every file changed since the preview, for
 example) cancels its trial at once.
 
-> [!WARNING]
-> The timer is transient: it does not survive a reboot. A server
-> that reboots during the window keeps the new files, the next pass records
-> the trial as not undone, and the folder stays in `/var/lib/lemano/trial`.
-> That pass reports it on the target as the condition `UnfinishedTrial`
-> (`lemano target show NAME`), with the command that finishes it:
+> [!NOTE]
+> The timer is transient: it does not survive a reboot. On a host with
+> systemd the trial also leaves a unit that undoes it at boot, before the
+> SSH server starts, so a server that restarts during the window comes back
+> with the old files and nothing of the trial left. A host without systemd
+> holds the undo in an `at` job: `atd` runs a job whose time passed while
+> the machine was off as soon as it starts, which is not ordered before
+> the SSH server.
+>
+> A trial whose folder is still on the host after a restart (the undo at
+> boot failed, or the host has no systemd and no `atd`) is reported on the
+> target as the condition `UnfinishedTrial` (`lemano target show NAME`),
+> with the command that finishes it:
 >
 > ```sh
 > lemano target end-trial NAME --undo    # put the saved files back

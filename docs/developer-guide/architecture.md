@@ -220,8 +220,9 @@ whatever else it fixes.
   Red Hat family hosts the package read leaves dnf's own cache folder in
   `/var/tmp`. Only
   `lemano revert` writes, and only the files and kernel parameters of its
-  plan, plus a trial's root-only folder and timer (`lemano target
-  end-trial` runs or removes a trial's folder that a reboot left). The
+  plan, plus a trial's root-only folder, timer and boot unit (`lemano
+  target end-trial` runs or removes a trial's folder that a restart left
+  behind). The
   file helpers that write live in `internal/writestep/writefile.sh` and
   travel with the write step only, never with a pass.
 - **A revert plans against a fresh pass under the lock, and the host
