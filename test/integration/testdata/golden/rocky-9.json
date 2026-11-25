@@ -23,14 +23,14 @@
   "errors": [
     {
       "kind": "File",
-      "scope": "/etc/ssh/ssh_host_ed25519_key",
+      "scope": "/etc/ssh/ssh_host_ecdsa_key",
       "message": "not read: a file that holds credentials",
       "reason": "credentials",
       "accepted": true
     },
     {
       "kind": "File",
-      "scope": "/etc/ssh/ssh_host_ecdsa_key",
+      "scope": "/etc/ssh/ssh_host_ed25519_key",
       "message": "not read: a file that holds credentials",
       "reason": "credentials",
       "accepted": true

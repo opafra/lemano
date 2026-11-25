@@ -300,6 +300,17 @@ func normaliseDocument(d *discovery.Document, set *kinds.Set, labKey string) fix
 	errs := slices.DeleteFunc(slices.Clone(d.Errors), func(e discovery.Error) bool {
 		return e.Reason == discovery.ReasonHostKernel
 	})
+	// The engine records a pass's errors by kind, scope and message; the
+	// host's own order depends on its file system.
+	slices.SortStableFunc(errs, func(a, b discovery.Error) int {
+		if c := strings.Compare(a.Kind, b.Kind); c != 0 {
+			return c
+		}
+		if c := strings.Compare(a.Scope, b.Scope); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Message, b.Message)
+	})
 	return fixture{
 		fields: map[string]any{
 			"format": d.Format, "target": d.Target, "result": d.Result,
