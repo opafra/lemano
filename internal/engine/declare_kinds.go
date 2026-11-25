@@ -98,7 +98,11 @@ func (c *declareContext) shownText(src, sealed string) (text, why string) {
 		return "", why
 	}
 	defer clear(data)
-	if r := files.Secret(src, data); r != "" {
+	r := files.SecretName(src)
+	if r == "" {
+		r = files.SecretCommand(string(data))
+	}
+	if r != "" {
 		return "", "it looks like it holds a secret: " + r
 	}
 	return string(data), ""
@@ -117,7 +121,7 @@ func (c *declareContext) shownOrdinary(sealed string) (text, why string) {
 		return "", why
 	}
 	defer clear(data)
-	if r := files.SecretContent(data); r != "" {
+	if r := files.SecretCommand(string(data)); r != "" {
 		return "", "it looks like it holds a secret: " + r
 	}
 	return string(data), ""

@@ -321,10 +321,9 @@ func (e *Engine) diffAttributions(ctx context.Context, name string, from, to int
 }
 
 // commandMayBeShown reports whether a command line may be kept and shown:
-// the rule of a cron command and of a file's content, since a command
-// line can carry a password.
+// the rule of a command line, since it can carry a password.
 func commandMayBeShown(text string) bool {
-	return files.SecretContent([]byte(text)) == ""
+	return files.SecretCommand(text) == ""
 }
 
 // showAttribution returns a stored attribution as it is shown. The keyed
