@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -193,6 +194,38 @@ func TestCutOffStreamIsPartial(t *testing.T) {
 	}
 	if !sawWire {
 		t.Errorf("pass errors = %+v, want the missing footer", hist.Passes[0].Errors)
+	}
+}
+
+// TestPassErrorsAreSorted checks that the errors of a pass are recorded
+// by kind, scope and message, whatever order the host listed its files in.
+func TestPassErrorsAreSorted(t *testing.T) {
+	h := newHarness(t)
+	h.host("web-07", fake.Response{Stdout: testutil.Stream{Facts: testutil.DebianFacts("web-07"), KindErrors: []testutil.KindError{
+		{Kind: "File", Scope: "/etc/ssh/ssh_host_rsa_key", Message: "not read: a file that holds credentials"},
+		{Kind: "File", Scope: "/etc/ssh/ssh_host_ecdsa_key", Message: "not read: a file that holds credentials"},
+		{Kind: "Cron", Scope: "/etc/cron.d", Message: "z"},
+		{Kind: "File", Scope: "/etc/ssh/ssh_host_ecdsa_key", Message: "a"},
+	}}.Bytes()})
+	h.discover(t, []targets.Target{target("web-07", nil)})
+	hist, err := h.eng.History(t.Context(), "web-07", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range hist.Passes[0].Errors {
+		if e.Kind == "File" || e.Kind == "Cron" {
+			got = append(got, e.Kind+" "+e.Scope+" "+e.Message)
+		}
+	}
+	want := []string{
+		"Cron /etc/cron.d z",
+		"File /etc/ssh/ssh_host_ecdsa_key a",
+		"File /etc/ssh/ssh_host_ecdsa_key not read: a file that holds credentials",
+		"File /etc/ssh/ssh_host_rsa_key not read: a file that holds credentials",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("errors = %q, want %q", got, want)
 	}
 }
 

@@ -5,6 +5,7 @@ package engine
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -877,12 +878,21 @@ func withoutOwn(d v1alpha1.ObjectDiff, own map[string]bool) v1alpha1.ObjectDiff 
 	return d
 }
 
+// sortPassErrors puts a pass's errors in an order that does not depend on
+// the order the host's directories were read in: by kind, scope, message.
+func sortPassErrors(errs []store.PassError) {
+	slices.SortStableFunc(errs, func(a, b store.PassError) int {
+		return cmp.Or(cmp.Compare(a.Kind, b.Kind), cmp.Compare(a.Scope, b.Scope), cmp.Compare(a.Message, b.Message))
+	})
+}
+
 // record writes the pass, with the generation g when there is one, and
 // fills in the result. It uses a context that is not cancelled, so an
 // interrupted pass is still logged.
 func (p *pass) record(ctx context.Context, g *store.Generation) error {
 	ctx = context.WithoutCancel(ctx)
 	p.rec.Duration = p.e.now().Sub(p.start)
+	sortPassErrors(p.rec.Errors)
 	if g == nil {
 		if err := p.e.store.RecordPass(ctx, p.rec); err != nil {
 			return fmt.Errorf("record pass %s: %w", p.rec.ID, err)
