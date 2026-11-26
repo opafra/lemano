@@ -645,6 +645,9 @@ func TestLooksLikeSecretCommand(t *testing.T) {
 		{"ssh -o PasswordAuthenticationX=no -W %h:%p gw", true},
 		{"ssh -o Password=x -W %h:%p gw", true},
 		{"ssh -W %h:%p -i /keys/secret gw", true},
+		{"curl -u ci:hunter2xyz https://px/%h", true},
+		{"PROXY_KEY=abcdef123456 connect %h %p", true},
+		{"ssh -p 2222 -W %h:%p gw", false},
 	}
 	for _, tc := range cases {
 		if got := looksLikeSecretCommand(tc.cmd); got != tc.want {

@@ -19,6 +19,7 @@ import (
 
 	"github.com/opafra/lemano/api/v1alpha1"
 	"github.com/opafra/lemano/internal/connector"
+	"github.com/opafra/lemano/internal/files"
 	"github.com/opafra/lemano/internal/targets"
 )
 
@@ -681,7 +682,12 @@ var secretWords = []string{"sshpass", "password", "passwd", "passphrase", "secre
 // Only the name is removed; its value is still checked.
 var sshOptionNames = regexp.MustCompile(`(?i)-o\s*(["']?)(passwordauthentication|numberofpasswordprompts)(\s*=\s*|\s+)`)
 
+// looksLikeSecretCommand applies the command-line secret rule, then the
+// looser secret words.
 func looksLikeSecretCommand(cmd string) bool {
+	if files.SecretCommand(cmd) != "" {
+		return true
+	}
 	lower := strings.ToLower(sshOptionNames.ReplaceAllString(cmd, "-o $1"))
 	for _, w := range secretWords {
 		if strings.Contains(lower, w) {

@@ -215,8 +215,10 @@ the target name it would have, a reason and a `kind`:
   vault value.
 
 A `ProxyCommand` that contains `sshpass`, `password`, `passwd`, `passphrase`,
-`secret` or `token` does not skip the host: it is imported without the
-command, with a comment and a warning.
+`secret` or `token`, or that passes a credential as an argument (`-u
+user:pass`, an authorization header, a variable such as `PROXY_KEY=`), does
+not skip the host: it is imported without the command, with a comment and a
+warning.
 
 A host that is skipped and has a document in the existing file keeps that
 document, with a warning, and is listed as `retained`; `--prune` does not drop

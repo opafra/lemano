@@ -348,7 +348,9 @@ shown in an error.
   imported, and the report names the variable and the host, never the value.
   For the login, a key file or the agent is the better choice.
 - A `ProxyCommand` that contains `sshpass`, `password`, `passwd`,
-  `passphrase`, `secret` or `token` is not imported: the host is imported
+  `passphrase`, `secret` or `token`, or that passes a credential as an
+  argument (`-u user:pass`, an authorization header, a variable such as
+  `PROXY_KEY=`), is not imported: the host is imported
   without it, with a comment and a warning, since a password in a command line
   would be stored in the file. Its target will not reach a host that needs the
   proxy until you write one that does not carry the secret.
