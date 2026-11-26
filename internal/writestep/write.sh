@@ -704,11 +704,20 @@ lemano_w_undo_one() {
 		printf 'E\t%s\n' "$(lemano_b64 "malformed trial request")"
 		return 0
 	fi
-	# An undo that began and did not finish (failed, or running when its
-	# host went down) is taken up again: the files it left are put back by
-	# the same script.
-	if [ ! -f "$lu_dir/pending" ] && { [ -f "$lu_dir/failed" ] || [ -f "$lu_dir/running" ]; }; then
-		mv -- "$lu_dir/failed" "$lu_dir/pending" 2>/dev/null || mv -- "$lu_dir/running" "$lu_dir/pending" 2>/dev/null || :
+	# An undo that began and did not finish is taken up again: the files it
+	# left are put back by the same script. One marked failed is taken up
+	# at once; one marked running only after five minutes, as discovery
+	# calls it stuck, so that two undos never restore the same files.
+	if [ ! -f "$lu_dir/pending" ]; then
+		if [ -f "$lu_dir/failed" ]; then
+			mv -- "$lu_dir/failed" "$lu_dir/pending" 2>/dev/null || :
+		elif [ -f "$lu_dir/running" ]; then
+			if [ -z "$(find "$lu_dir/running" -cmin +5 2>/dev/null)" ]; then
+				lemano_w_answer U "$lu_id" skipped "" "an undo of this trial is still running; try again in a few minutes"
+				return 0
+			fi
+			mv -- "$lu_dir/running" "$lu_dir/pending" 2>/dev/null || :
+		fi
 	fi
 	if [ ! -f "$lu_dir/pending" ]; then
 		lemano_w_answer U "$lu_id" skipped "" "there is no pending trial with this ID"
