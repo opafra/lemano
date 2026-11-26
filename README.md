@@ -77,7 +77,7 @@ pass finds that something changed, Lemano records a new numbered
 *generation*. An *object* is one thing a pass reads: a file, a package, a
 service, a user.
 
-Build from source with Go 1.27.4 or later, or [install a release](#install):
+Build from source with Go 1.27.4 or later, or [install a release](site/content/install.md):
 
 ```sh
 git clone https://github.com/opafra/lemano.git
