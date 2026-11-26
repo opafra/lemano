@@ -171,8 +171,9 @@ func (c *declareContext) shownCommands(sealed []any) (shown []any, left int, why
 	return shown, left, why
 }
 
-// secretRule says by which rule a line of a file looks like a secret, or
-// "".
+// secretRule says by which rule a Defaults line looks like a secret, or
+// "". A Defaults line can pass options to a program (mailerflags), so it
+// is judged as a command line.
 func secretRule(line string) string {
-	return files.SecretContent([]byte(line))
+	return files.SecretCommand(line)
 }

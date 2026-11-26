@@ -34,8 +34,9 @@ func sudoersFile(id string, fields ...[2]string) testutil.Object {
 // commands written unless they look like a secret.
 func TestDeclarationWritesASudoersFile(t *testing.T) {
 	d := declaredSudoers(t, sudoersFile("/etc/sudoers.d/ops",
-		[2]string{"entries", "8"},
+		[2]string{"entries", "9"},
 		[2]string{"defaults.0", "Defaults env_reset"}, [2]string{"defaults.1", "Defaults:ADMINS !requiretty"},
+		[2]string{"defaults.2", `Defaults mailerflags="-t --password hunter2value"`},
 		[2]string{"aliases.0.type", "User_Alias"}, [2]string{"aliases.0.name", "ADMINS"},
 		[2]string{"aliases.0.members.0", "alice"}, [2]string{"aliases.0.members.1", "bob"},
 		[2]string{"aliases.1.type", "Cmnd_Alias"}, [2]string{"aliases.1.name", "SERVICES"},
@@ -67,6 +68,7 @@ func TestDeclarationWritesASudoersFile(t *testing.T) {
 	for _, w := range []string{
 		"alias SERVICES: 1 command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)",
 		"rule 2: 1 command left out: its text was not kept (too long, looks like a secret, or read before texts were kept)",
+		"Defaults line 3 left out: it looks like it holds a secret: credential on a command line",
 	} {
 		if !strings.Contains(notes, w) {
 			t.Errorf("comments lack %q:\n%s", w, notes)
