@@ -54,6 +54,60 @@ archives:
       - src: README.md
         info: *file_info
 
+# A .deb and a .rpm per Linux architecture, both programs in /usr/bin. The
+# programs are static; the one dependency is the OpenSSH client, which every
+# read goes through.
+nfpms:
+  - id: lemano
+    ids: [lemano, lemano-ansible]
+    package_name: lemano
+    formats: [deb, rpm]
+    vendor: The Lemano Authors
+    maintainer: The Lemano Authors
+    homepage: https://github.com/opafra/lemano
+    license: AGPL-3.0-only
+    description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
+    section: admin
+    bindir: /usr/bin
+    # The version of a pre-release such as -rc.1 is written with a tilde
+    # inside the package, so that it sorts before the release. GitHub
+    # renames a tilde in an uploaded file name, which would no longer match
+    # the signed checksums: the file name uses a dash instead.
+    file_name_template: '{{ replace .ConventionalFileName "~" "-" }}'
+    # The commit's time and a fixed owner, as in the archives.
+    mtime: "{{ .CommitDate }}"
+    overrides:
+      deb:
+        dependencies: [openssh-client]
+      rpm:
+        dependencies: [openssh-clients]
+    contents:
+      # The licence and the readme where each format expects them: Debian
+      # wants the licence text in a file named copyright, Fedora in its
+      # licenses folder.
+      - src: LICENSE
+        dst: /usr/share/doc/lemano/copyright
+        packager: deb
+        file_info: &package_file_info
+          mode: 0o644
+          owner: root
+          group: root
+          mtime: "{{ .CommitDate }}"
+      - src: README.md
+        dst: /usr/share/doc/lemano/README.md
+        packager: deb
+        file_info: *package_file_info
+      - src: LICENSE
+        dst: /usr/share/licenses/lemano/LICENSE
+        type: license
+        file_info: *package_file_info
+      - src: README.md
+        dst: /usr/share/doc/lemano/README.md
+        type: doc
+        file_info: *package_file_info
+
+# The checksum file lists the archives and the packages; its signature
+# covers them all.
 checksum:
   name_template: checksums.txt
   algorithm: sha256
