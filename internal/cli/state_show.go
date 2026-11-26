@@ -102,19 +102,19 @@ func writeObjectBlock(w io.Writer, d *v1alpha1.ObjectDetail) error {
 		if c.Status == v1alpha1.ConditionTrue {
 			fmt.Fprintf(&r.b, "# condition: %s\n", c.Type)
 		} else {
-			fmt.Fprintf(&r.b, "# cannot judge %s: %s: %s\n", c.Type, c.Reason, c.Message)
+			fmt.Fprintf(&r.b, "# cannot judge %s: %s: %s\n", c.Type, escapeControl(c.Reason), escapeControl(c.Message))
 		}
 	}
 	for _, n := range it.Notes {
-		fmt.Fprintf(&r.b, "# note: %s\n", n)
+		fmt.Fprintf(&r.b, "# note: %s\n", escapeControl(n))
 	}
 	for _, p := range it.Problems {
-		fmt.Fprintf(&r.b, "# cannot compute a note: %s\n", p)
+		fmt.Fprintf(&r.b, "# cannot compute a note: %s\n", escapeControl(p))
 	}
 	if bl := d.Baseline; bl != nil {
 		for _, f := range bl.Fields {
 			if f.Op == v1alpha1.FieldRemove {
-				fmt.Fprintf(&r.b, "# in the baseline, not now: %s\n", f.Path)
+				fmt.Fprintf(&r.b, "# in the baseline, not now: %s\n", escapeControl(f.Path))
 			}
 		}
 	}

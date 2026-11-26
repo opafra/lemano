@@ -358,6 +358,8 @@ func changeVerb(kind, change string, a v1alpha1.GroupAttribution) string {
 // causeText says who made a group's changes, after its verb: " by apt
 // (unattended-upgrade)", " by alice (sudo)", " (unknown)".
 func causeText(a v1alpha1.GroupAttribution) string {
+	a.User, a.Source = escapeControl(a.User), escapeControl(a.Source)
+	a.Program, a.Run, a.Note = escapeControl(a.Program), escapeControl(a.Run), escapeControl(a.Note)
 	switch a.Confidence {
 	case v1alpha1.ConfidencePackage:
 		who := cmp.Or(a.User, a.Source, "a package manager")
