@@ -50,7 +50,9 @@ exports a server as an Ansible project that rebuilds it elsewhere. See
 ## Status
 
 Lemano is in early development: commands, file formats and the store
-layout can still change before version 1.0.
+layout can still change before version 1.0. There is no release yet:
+until the first one, build from source as the [quick start](#quick-start)
+shows.
 
 ## Install
 
@@ -374,7 +376,6 @@ is not supported there, which does not make the pass partial.
   listing their objects as removed. A file that only root can read from
   one pass on keeps the objects read from it before, marked not read; a
   file that can be listed but not read keeps its content fields.
-- There are no packages or releases; build from source.
 - `lemano verify` detects damage and changes inside the stored history,
   not its truncation or a full rewrite by someone who holds the store's
   key. Keep a copy of the latest generation's hash elsewhere if you need
