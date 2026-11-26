@@ -112,6 +112,34 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
+# One multi-platform image holding both programs (docker/Dockerfile copies
+# the built programs, it builds nothing). Every version gets its own tag;
+# latest follows releases only, never a pre-release such as -rc.1. A
+# snapshot builds the image for each platform without pushing it.
+dockers_v2:
+  - id: lemano
+    ids: [lemano, lemano-ansible]
+    dockerfile: docker/Dockerfile
+    images:
+      - ghcr.io/opafra/lemano
+    tags:
+      - "v{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    extra_files:
+      - LICENSE
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      org.opencontainers.image.title: lemano
+      org.opencontainers.image.description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
+      org.opencontainers.image.source: https://github.com/opafra/lemano
+      org.opencontainers.image.url: https://github.com/opafra/lemano
+      org.opencontainers.image.licenses: AGPL-3.0-only
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.created: "{{ .CommitDate }}"
+
 # The checksum file is signed without a key: the signature names the
 # release workflow that made it.
 signs:
@@ -123,6 +151,16 @@ signs:
       - --yes
       - --bundle=${signature}
       - ${artifact}
+    output: true
+
+# The image is signed the same way, by digest. Its SBOM and provenance are
+# attached to it by the image build.
+docker_signs:
+  - cmd: cosign
+    args:
+      - sign
+      - --yes
+      - ${artifact}@${digest}
     output: true
 
 # One SBOM per archive, written by syft.
