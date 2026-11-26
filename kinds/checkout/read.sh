@@ -98,10 +98,11 @@ IFS=$saved_ifs
 set +f
 
 # url_without_login URL: the URL with any user and password removed (all
-# up to the last "@" of the authority, as a password may hold one) and
-# without its query and fragment, which can carry tokens.
+# up to the last "@" of the authority, as a password may hold one), then
+# without its query and fragment, which can carry tokens. The login goes
+# first: a password may also hold "?" or "#".
 url_without_login() {
-	printf '%s\n' "$1" | sed -e 's/[?#].*$//' -e 's#^\([A-Za-z][A-Za-z0-9+.-]*://\)[^/]*@#\1#'
+	printf '%s\n' "$1" | sed -e 's#^\([A-Za-z][A-Za-z0-9+.-]*://\)[^/]*@#\1#' -e 's/[?#].*$//'
 }
 
 # git_ref META REF: the commit REF names, from its file or packed-refs.
@@ -153,9 +154,24 @@ lemano_checkouts "$@" | while IFS="$(printf '\t')" read -r vcs dir meta; do
 		*[!0-9a-f]* | '') ;;
 		*) lemano_emit_field Checkout "$dir" commit "$commit" ;;
 		esac
+		# A value is read as git reads it: quotes removed, a backslash
+		# keeps the next character, and an unquoted "#" or ";" starts a
+		# comment. git quotes a URL that holds either.
 		url=$(awk '
+			function gitval(v,   out, i, c, q) {
+				out = ""; q = 0
+				for (i = 1; i <= length(v); i++) {
+					c = substr(v, i, 1)
+					if (c == "\\" && i < length(v)) { i++; out = out substr(v, i, 1); continue }
+					if (c == "\"") { q = !q; continue }
+					if (!q && (c == "#" || c == ";")) break
+					out = out c
+				}
+				sub(/[ \t]+$/, "", out)
+				return out
+			}
 			/^[ \t]*\[/ { inr = ($0 ~ /^[ \t]*\[remote "/); name = $0; sub(/^[^"]*"/, "", name); sub(/".*$/, "", name); next }
-			inr && /^[ \t]*url[ \t]*=/ { v = $0; sub(/^[^=]*=[ \t]*/, "", v); if (name == "origin") { print v; found = 1; exit } if (first == "") first = v }
+			inr && /^[ \t]*url[ \t]*=/ { v = $0; sub(/^[^=]*=[ \t]*/, "", v); v = gitval(v); if (name == "origin") { print v; found = 1; exit } if (first == "") first = v }
 			END { if (!found && first != "") print first }' "$root$common/config" 2>/dev/null) || url=
 		if [ -n "$url" ]; then
 			lemano_emit_field Checkout "$dir" remote "$(url_without_login "$url")"

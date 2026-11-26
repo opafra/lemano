@@ -5,5 +5,5 @@
 	logallrefupdates = true
 	fsmonitor = false
 [remote "origin"]
-	url = https://deploy:pw@app4@git.example.com/team/app4.git?private_token=tok-app4#frag
+	url = "https://deploy:pw#4?x@app4@git.example.com/team/app4.git?private_token=tok-app4#frag"
 	fetch = +refs/heads/*:refs/remotes/origin/*
