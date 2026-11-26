@@ -54,55 +54,21 @@ layout can still change before version 1.0.
 
 ## Install
 
-Download the archive for your platform (Linux or macOS, amd64 or arm64)
-from the [releases page](https://github.com/opafra/lemano/releases). It
-holds `lemano` and `lemano-ansible`, the Ansible integration, which must
-stay in the same folder.
-
-Verify the download before you run it. The checksum file is signed by the
-release workflow, and the archives are attested by GitHub:
+Each release, on the [releases page](https://github.com/opafra/lemano/releases),
+has archives for Linux and macOS (amd64 and arm64), `.deb` and `.rpm`
+packages, and the container image `ghcr.io/opafra/lemano`. An archive
+holds `lemano` and `lemano-ansible`, the Ansible integration; keep both
+in the same folder.
 
 ```sh
-# The checksum file was signed by this repository's release workflow.
-cosign verify-blob \
-  --bundle checksums.txt.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/opafra/lemano/\.github/workflows/release\.yml@refs/tags/v' \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  checksums.txt
-
-# The archive you downloaded matches the signed checksums.
-sha256sum --check --ignore-missing checksums.txt
-
-# The archive was built from this repository by GitHub Actions.
-gh attestation verify lemano_VERSION_linux_amd64.tar.gz --owner opafra
+brew install opafra/tap/lemano                   # Homebrew, macOS and Linux
+sudo apt install ./lemano_VERSION_amd64.deb      # Debian and Ubuntu
+sudo dnf install ./lemano-VERSION-1.x86_64.rpm   # RHEL and its derivatives
 ```
 
-Then install both programs together:
-
-```sh
-tar -xzf lemano_VERSION_linux_amd64.tar.gz lemano lemano-ansible
-sudo install -m 0755 lemano lemano-ansible /usr/local/bin/
-```
-
-With Homebrew (macOS and Linux):
-
-```sh
-brew install opafra/tap/lemano
-```
-
-With Go 1.27.4 or later, `go install` puts both programs in `$GOBIN`
-(`~/go/bin` by default). Name both: the second is the one that
-`lemano ansible` runs.
-
-```sh
-go install github.com/opafra/lemano/cmd/lemano@latest github.com/opafra/lemano/cmd/lemano-ansible@latest
-```
-
-The macOS binaries are not signed or notarized. A file fetched with `curl`
-or `brew` runs as it is; one downloaded in a browser may need
-`xattr -d com.apple.quarantine lemano lemano-ansible`.
-
-To build from source, see [Quick start](#quick-start).
+The [install page](site/content/install.md) shows how to verify a
+download, run the container image, install with `go install` and build
+from source.
 
 ## Quick start
 

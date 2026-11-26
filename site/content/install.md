@@ -6,7 +6,7 @@ outputs: [html, markdown]
 ---
 
 Lemano has no release yet. The first one will be installed as described
-below; until then, build it from source.
+below; until then, build it from source. There is no install script.
 
 ## Before you start
 
@@ -23,8 +23,9 @@ Download the archive for your platform from the
 `lemano` and `lemano-ansible`, the Ansible integration, which `lemano
 ansible` runs and which must stay in the same folder as `lemano`.
 
-Verify the download before you run it. The checksum file is signed by the
-release workflow, and GitHub attests the archives:
+Verify the download before you run it. The checksum file, which lists the
+archives and the packages, is signed by the release workflow, and GitHub
+attests the files:
 
 ```sh
 # The checksum file was signed by this repository's release workflow.
@@ -37,7 +38,7 @@ cosign verify-blob \
 # The archive you downloaded matches the signed checksums.
 sha256sum --check --ignore-missing checksums.txt
 
-# The archive was built from this repository by GitHub Actions.
+# The file was built from this repository by GitHub Actions.
 gh attestation verify lemano_VERSION_linux_amd64.tar.gz --owner opafra
 ```
 
@@ -51,6 +52,62 @@ sudo install -m 0755 lemano lemano-ansible /usr/local/bin/
 The macOS binaries are not signed or notarized. A file fetched with `curl`
 or `brew` runs as it is; one downloaded in a browser may need
 `xattr -d com.apple.quarantine lemano lemano-ansible`.
+
+## Debian, Ubuntu and RHEL packages
+
+The release has a `.deb` and a `.rpm` for each architecture (`amd64` and
+`arm64` for `.deb`, `x86_64` and `aarch64` for `.rpm`). Download one,
+check it against the signed `checksums.txt` as above, then install it with
+the package manager, which also installs the OpenSSH client that Lemano
+needs:
+
+```sh
+sudo apt install ./lemano_VERSION_amd64.deb
+sudo dnf install ./lemano-VERSION-1.x86_64.rpm
+```
+
+Both programs go to `/usr/bin`, with the licence and the readme under
+`/usr/share/doc/lemano/` (`/usr/share/licenses/lemano/` on RHEL). The
+packages are not signed themselves, and there is no apt or yum repository
+yet, so an upgrade is a new download.
+
+## Container image
+
+The image `ghcr.io/opafra/lemano` (`linux/amd64` and `linux/arm64`) holds
+`lemano`, `lemano-ansible` and the OpenSSH client. It runs as an
+unprivileged account, uid 10001, with its home in `/home/lemano`: the store
+is in `~/.local/share/lemano` and the key file in `~/.config/lemano`, so
+keep each in a volume. The account must be able to read what you mount,
+and a key file must not be readable by others. Make a folder for the
+container, copy into it your [target files](../docs/reference/lemano/targets/)
+and the keys they name, keeping their relative paths, and give it to that
+account. Your own files stay yours; copy them again after a change.
+
+```sh
+mkdir lemano-container
+cp -r targets keys lemano-container/
+sudo chown -R 10001:10001 lemano-container
+
+docker run --rm -it --read-only --tmpfs /tmp \
+  -v lemano-store:/home/lemano/.local/share/lemano \
+  -v lemano-key:/home/lemano/.config/lemano \
+  -v "$PWD/lemano-container:/work:ro" -w /work \
+  ghcr.io/opafra/lemano:vVERSION init
+```
+
+Run the same command with `discover -f targets` or any other command in
+place of `init`. The release workflow signs the image; check the signature
+before you run it:
+
+```sh
+cosign verify ghcr.io/opafra/lemano:vVERSION \
+  --certificate-identity-regexp '^https://github.com/opafra/lemano/\.github/workflows/release\.yml@refs/tags/v' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+The image does not hold Ansible, so the `lemano ansible` commands that run
+Ansible need it installed in an image of your own. The tag `latest`
+follows the newest release and never a release candidate.
 
 ## Homebrew
 

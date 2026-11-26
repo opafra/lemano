@@ -301,9 +301,10 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
   every night and when started by hand. The job named `lab` stands for all of
   them.
 - **CI** also builds a snapshot release with GoReleaser (the job named
-  `release`) when `.goreleaser.yaml`, the release workflow or a program
-  under `cmd/` changes, so a broken configuration fails a pull request and
-  not a tag.
+  `release`) when `.goreleaser.yaml`, the release workflow, the image's
+  `docker/` folder or a program under `cmd/` changes, so a broken
+  configuration, package or Dockerfile fails a pull request and not a tag.
+  The snapshot builds the image for both platforms and does not push it.
 - **Collection**: the Ansible collection's unit tests and `ansible-test
   sanity` on ansible-core 2.20, 2.21 and the development branch. The
   development branch may fail. It runs only when the collection changes,
@@ -328,13 +329,20 @@ For maintainers. A release is made by pushing a version tag; the
    `git tag -s vX.Y.Z-rc.1 -m "vX.Y.Z-rc.1"`, then `git push origin vX.Y.Z-rc.1`.
    A tag with a suffix such as `-rc.1` is marked a pre-release and is not
    sent to the Homebrew tap.
-3. The workflow builds the archives for Linux and macOS, writes
-   `checksums.txt`, signs it, attests the archives and creates a **draft**
-   release with notes made from the commit messages. Install from the draft
-   and verify it as the README describes.
+3. The workflow builds the archives for Linux and macOS and the `.deb` and
+   `.rpm` packages for Linux, writes `checksums.txt` (which lists all of
+   them), signs it, attests the archives and packages and creates a
+   **draft** release with notes made from the commit messages. It also
+   pushes the container image `ghcr.io/opafra/lemano` for both Linux
+   platforms with its SBOM and provenance, signs it by digest and attests
+   it. The image is pushed when the tag is, not when the draft is
+   published. Install from the draft and verify it as the
+   [install page](site/content/install.md) describes, and pull the image
+   by its tag and verify its signature.
 4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
    the same commit and publish its draft; the workflow also updates the
-   formula in `opafra/homebrew-tap`.
+   formula in `opafra/homebrew-tap`. The image of a final tag also gets
+   the tag `latest`; a release candidate never moves it.
 
 The workflow reads the tap's token from the repository secret
 `HOMEBREW_TAP_TOKEN`, a token with write access to the contents of
