@@ -178,6 +178,7 @@ var Table = []Test{
 	{"TestDnfPendingUpdates", "dnf_e2e_test.go", Exclusive | Disruptive, dnfPaths},
 	{"TestAttribution", "attribution_e2e_test.go", 0, []string{"internal/attribution/**", "internal/engine/attribution.go", "internal/cli/attribution.go", "api/**/attribution.go", "kinds/package/**"}},
 	{"TestAttributionSpoofedSudo", "attribution_spoof_e2e_test.go", Exclusive | Disruptive, []string{"internal/attribution/**", "internal/discovery/evidence.sh", "internal/engine/attribution.go"}},
+	{"TestAttributionSudoRs", "attribution_sudors_e2e_test.go", Exclusive | Disruptive, []string{"internal/attribution/**", "internal/discovery/evidence.sh", "internal/engine/attribution.go"}},
 	{"TestAttributionPlain", "attribution_e2e_test.go", Exclusive | Disruptive, []string{"internal/attribution/**", "internal/engine/attribution.go", "internal/cli/attribution.go", "internal/cli/summary.go", "api/**/attribution.go"}},
 	{"TestSensitiveFieldsNeverStored", "sensitive_e2e_test.go", Exclusive | Disruptive, []string{"kinds/{cron,sudorule,sshauthorizedkey}/**", "internal/kinds/sensitive.go", "internal/engine/{fields,secrets}.go", "internal/files/**"}},
 	{"TestContentDiff", "content_diff_e2e_test.go", Exclusive | Disruptive, cat(diffPaths, secretRules, []string{"kinds/file/**"})},

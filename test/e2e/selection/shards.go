@@ -213,6 +213,7 @@ var Shards = []Shard{
 		Tests: []string{
 			"TestAnsibleExportFreshMachine",
 			"TestAnsibleExportUfw",
+			"TestAttributionSudoRs",
 			"TestPackageFastMatchesFull",
 			"TestPackageFileMassChange",
 			"TestRevertCLI",
