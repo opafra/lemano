@@ -336,9 +336,11 @@ For maintainers. A release is made by pushing a version tag; the
    pushes the container image `ghcr.io/opafra/lemano` for both Linux
    platforms with its SBOM and provenance, signs it by digest and attests
    it. The image is pushed when the tag is, not when the draft is
-   published. Install from the draft and verify it as the
-   [install page](site/content/install.md) describes, and pull the image
-   by its tag and verify its signature.
+   published. The job `verify` then checks the draft as a user would: it
+   downloads the files, verifies them with the install page's commands,
+   runs the archive's programs, installs the `.deb` and the `.rpm`, runs
+   the image and checks that a release candidate left `latest` alone. Publish nothing
+   while it fails. Check the release notes by hand.
 4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
    the same commit and publish its draft; the workflow also updates the
    formula in `opafra/homebrew-tap`. The image of a final tag also gets
