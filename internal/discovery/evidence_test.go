@@ -6,6 +6,7 @@ package discovery
 import (
 	"bytes"
 	"context"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -51,6 +52,55 @@ func TestEvidenceScript(t *testing.T) {
 				if e.Kind != EvidenceKind || !PermissionDenied(e.Message) {
 					t.Errorf("unexpected error: %+v", e)
 				}
+			}
+		})
+	}
+}
+
+// TestEvidenceSyncsTheJournal checks that, as root, the script asks the
+// journal to store what was sent before it reads it: a sudo command run
+// just before a pass would otherwise be missed.
+func TestEvidenceSyncsTheJournal(t *testing.T) {
+	set := builtinKinds(t)
+	script, err := EvidenceScript(testPass, set.Helpers(), 0, time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin := t.TempDir()
+	logs, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = logs.Close() })
+	calls := filepath.Join(logs.Name(), "calls")
+	fakes := map[string]string{
+		"id":         "#!/bin/sh\necho 0\n",
+		"sudo":       "#!/bin/sh\nexit 0\n",
+		"journalctl": "#!/bin/sh\necho \"$*\" >>" + calls + "\n",
+	}
+	for name, body := range fakes {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(body), 0o700); err != nil { //nolint:gosec // G306: a stand-in program must be executable
+			t.Fatal(err)
+		}
+	}
+	for _, sh := range findShells(t) {
+		t.Run(filepath.Base(sh), func(t *testing.T) {
+			_ = logs.Remove("calls")
+			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, sh, "-s")
+			cmd.Stdin = bytes.NewReader(script)
+			cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+			if out, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("%s -s: %v\n%s", sh, err, out)
+			}
+			b, err := logs.ReadFile("calls")
+			if err != nil {
+				t.Fatalf("journalctl was not run: %v", err)
+			}
+			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+			if len(lines) != 2 || lines[0] != "--sync" || !strings.Contains(lines[1], "_COMM=sudo") {
+				t.Errorf("journalctl calls = %q, want --sync, then the query", lines)
 			}
 		})
 	}

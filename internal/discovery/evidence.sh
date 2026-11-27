@@ -84,6 +84,10 @@ if command -v journalctl >/dev/null 2>&1; then
 			set -- "$@" "_EXE=$lemano_ev_exe"
 		done
 		if [ "$#" -gt 0 ]; then
+			# A message just sent may not be stored yet: --sync returns once
+			# every message sent before it is. Without it the query still
+			# runs.
+			lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" journalctl --sync </dev/null >/dev/null 2>&1 || :
 			lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" journalctl -q --no-pager -o short-unix \
 				--since "@$lemano_ev_since" _COMM=sudo _COMM=sshd _COMM=sshd-session "$@" </dev/null 2>/dev/null |
 				lemano_text journal
