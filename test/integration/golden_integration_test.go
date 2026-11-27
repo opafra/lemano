@@ -73,6 +73,9 @@ const labKeyPlaceholder = "<lab key>"
 //   - A service's run state is masked: whether a unit is running depends on
 //     the kernel and on what the container runtime allows, not on the image.
 //     Its unit file, load state and the rest are kept.
+//   - The order through the module that configfs needs is left out: configfs
+//     cannot be mounted in a user namespace, so the mount that orders units
+//     after that module starts only when Docker runs as root.
 //   - The fingerprint of the lab's own key is masked in the identity of the
 //     key's SshAuthorizedKey object, and so is its text.
 //   - The size of the files Docker mounts into a container (hosts,
@@ -82,6 +85,9 @@ const labKeyPlaceholder = "<lab key>"
 //
 // Objects are sorted by kind and identity, one to a line, so that a script
 // change shows in review as the objects it moved.
+
+// configfsModule is the unit that loads the module configfs needs.
+const configfsModule = "modprobe@configfs.service"
 
 // kindNormalisers adjust one object of a kind for a fixture: they change
 // its identity or status in place, and return false to leave the object
@@ -114,6 +120,18 @@ var kindNormalisers = map[string]func(o *fixtureObject, labKey string) bool{
 	"Service": func(o *fixtureObject, _ string) bool {
 		if _, ok := o.Status["activeState"]; ok {
 			o.Status["activeState"] = placeholder
+		}
+		for _, field := range []string{"after", "before"} {
+			units, ok := o.Status[field].([]any)
+			if !ok {
+				continue
+			}
+			units = slices.DeleteFunc(slices.Clone(units), func(u any) bool { return u == configfsModule })
+			if len(units) == 0 {
+				delete(o.Status, field)
+			} else {
+				o.Status[field] = units
+			}
 		}
 		return true
 	},
