@@ -143,6 +143,12 @@ $real"
 			key == "fs.dentry-state" || key == "fs.file-nr" || key == "fs.inode-nr" ||
 			key == "fs.inode-state" || key == "fs.aio-nr" || key ~ /^fs\.quota\./
 	}
+	# The kernel computes these from the memory it finds at boot and again
+	# when memory is added or removed: a live value no file sets is not a
+	# setting, and moves with the memory, not with a change on the host.
+	function computed(key) {
+		return key == "vm.user_reserve_kbytes" || key == "vm.admin_reserve_kbytes"
+	}
 	function rest(s, n,   i) {
 		# The text after the first n tab-separated fields.
 		for (i = 0; i < n; i++) s = substr(s, index(s, "\t") + 1)
@@ -200,8 +206,8 @@ $real"
 	END {
 		for (i = 1; i <= nkeys; i++) {
 			key = order[i]
-			if (key in live) lemano_o("Sysctl", key, "live", live[key])
 			n = nsrc[key] + 0
+			if (key in live && (n > 0 || !computed(key))) lemano_o("Sysctl", key, "live", live[key])
 			if (n > 0) {
 				lemano_o("Sysctl", key, "persisted", srcval[key, n])
 				lemano_o("Sysctl", key, "source", srcfile[key, n])

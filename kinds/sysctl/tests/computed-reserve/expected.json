@@ -1,0 +1,25 @@
+{
+  "objects": [
+    {
+      "id": "kernel.sysrq",
+      "status": {
+        "live": "16"
+      }
+    },
+    {
+      "id": "vm.admin_reserve_kbytes",
+      "status": {
+        "live": "4096",
+        "persisted": "4096",
+        "source": "/etc/sysctl.d/10-reserve.conf",
+        "sources": [
+          {
+            "file": "/etc/sysctl.d/10-reserve.conf",
+            "value": "4096"
+          }
+        ]
+      }
+    }
+  ],
+  "errors": []
+}

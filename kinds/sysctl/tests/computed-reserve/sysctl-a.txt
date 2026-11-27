@@ -1,0 +1,3 @@
+kernel.sysrq = 16
+vm.admin_reserve_kbytes = 4096
+vm.user_reserve_kbytes = 62358

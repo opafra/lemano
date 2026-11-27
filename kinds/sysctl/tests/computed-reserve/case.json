@@ -1,0 +1,6 @@
+{
+  "description": "The kernel's computed reserves are not recorded while no file sets them, and a value a file sets is recorded and compared as any other",
+  "tools": {
+    "sysctl": { "stdout": "sysctl-a.txt", "exit": 0 }
+  }
+}

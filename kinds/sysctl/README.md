@@ -38,6 +38,12 @@ change on every read or with the hardware, and are not recorded:
 values that must not leave the host: `kernel.random.boot_id` (the boot ID)
 and `net.ipv4.tcp_fastopen_key` (a key).
 
+`vm.user_reserve_kbytes` and `vm.admin_reserve_kbytes` are computed by the
+kernel from the memory it finds at boot, and again when memory is added or
+removed, so their live values differ from one boot to the next. While no
+file sets one, its live value is not recorded; a value a file sets is
+recorded and compared like any other.
+
 ## Errors and privilege
 
 - Without `sysctl`, the kind reports `sysctl: command not found` and is
