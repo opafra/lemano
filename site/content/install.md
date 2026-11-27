@@ -50,7 +50,7 @@ sudo install -m 0755 lemano lemano-ansible /usr/local/bin/
 ```
 
 The macOS binaries are not signed or notarized. A file fetched with `curl`
-or `brew` runs as it is; one downloaded in a browser may need
+runs as it is; one downloaded in a browser may need
 `xattr -d com.apple.quarantine lemano lemano-ansible`.
 
 ## Debian, Ubuntu and RHEL packages
@@ -109,15 +109,27 @@ The image does not hold Ansible, so the `lemano ansible` commands that run
 Ansible need it installed in an image of your own. The tag `latest`
 follows the newest release and never a release candidate.
 
-## Homebrew
+### In CI and on a schedule
 
-On macOS and Linux:
+The image suits places where nothing is installed for Lemano: a CI job
+that reads or checks servers, or a timer that runs `discover` from an
+always-on machine. Keep the store and the key file in the same volumes
+from one run to the next, so that each pass is compared with the last.
+A server that cannot be reached, or is read only in part, makes the
+command exit with a code other than 0 (see the
+[exit codes](../docs/reference/lemano/exit-codes/)), so the job fails:
 
 ```sh
-brew install opafra/tap/lemano
+docker run --rm --read-only --tmpfs /tmp \
+  -v lemano-store:/home/lemano/.local/share/lemano \
+  -v lemano-key:/home/lemano/.config/lemano \
+  -v "$PWD/lemano-container:/work:ro" -w /work \
+  ghcr.io/opafra/lemano:vVERSION discover -f targets
 ```
 
-The formula installs both programs.
+[Scheduling](../docs/guides/servers/scheduling/) shows a timer, and
+[the daily summary](../docs/guides/servers/daily-summary/) what changed
+since the last run.
 
 ## With Go
 

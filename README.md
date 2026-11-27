@@ -63,7 +63,6 @@ holds `lemano` and `lemano-ansible`, the Ansible integration; keep both
 in the same folder.
 
 ```sh
-brew install opafra/tap/lemano                   # Homebrew, macOS and Linux
 sudo apt install ./lemano_VERSION_amd64.deb      # Debian and Ubuntu
 sudo dnf install ./lemano-VERSION-1.x86_64.rpm   # RHEL and its derivatives
 ```
