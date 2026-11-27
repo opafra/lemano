@@ -13,7 +13,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 # The address the website is built for: make site SITE_URL=https://example.org/
 SITE_URL ?= http://localhost:1313/
 
-.PHONY: help deps build test test-collection test-collection-docker test-install docs-check test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-up-shard lab-down test-e2e-shards test-e2e-shard lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
+.PHONY: help deps build test test-collection test-collection-docker test-collection-tarball test-install docs-check test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-up-shard lab-down test-e2e-shards test-e2e-shard lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -135,6 +135,9 @@ test-collection-docker: ## Run the collection's unit tests in a container that h
 		--volume "$(CURDIR):/src" --workdir /src \
 		--env HOME=/tmp --env GOTOOLCHAIN=local \
 		lemano-ansible-runner:dev make test-collection
+
+test-collection-tarball: ## Build the collection's tarball, install it and find its callback (needs ansible-core)
+	sh scripts/test-collection-tarball.sh
 
 test-install: ## Test the install script against stand-in archives (DIST=dist: against a snapshot release's real ones)
 	sh scripts/test-install.sh $(DIST)

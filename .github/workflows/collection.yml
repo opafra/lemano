@@ -13,12 +13,16 @@ on:
     paths:
       - "integrations/ansible/**"
       - "internal/integrations/ansible/scan.py"
+      - "scripts/build-collection.sh"
+      - "scripts/test-collection-tarball.sh"
       - ".github/workflows/collection.yml"
   push:
     branches: [main]
     paths:
       - "integrations/ansible/**"
       - "internal/integrations/ansible/scan.py"
+      - "scripts/build-collection.sh"
+      - "scripts/test-collection-tarball.sh"
       - ".github/workflows/collection.yml"
   schedule:
     - cron: "41 5 * * 1"
@@ -81,6 +85,11 @@ jobs:
 
       - name: Unit tests
         run: make test-collection
+
+      # The tarball that a release attaches, built and installed with this
+      # ansible-core.
+      - name: Build the tarball and install it
+        run: make test-collection-tarball
 
       # ansible-test finds a collection only at ansible_collections/NAMESPACE/NAME,
       # so it runs on a copy placed there.

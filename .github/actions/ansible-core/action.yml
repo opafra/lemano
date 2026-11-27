@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: The Lemano Authors
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# ansible-core and its dependencies, from the hashed requirements of the
+# runner image: pip refuses any file whose hash is not listed, and builds
+# nothing. The lines after the marker are test tools, left out here.
+name: ansible-core
+description: Install ansible-core from the pinned, hashed requirements
+inputs:
+  python-version:
+    description: The Python that runs ansible-core
+    default: "3.13"
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install ansible-core
+      shell: bash
+      run: |
+        sed '/^# ansible-lint/,$d' lab/images/ansible-runner/requirements.txt >"$RUNNER_TEMP/ansible-core.txt"
+        python -m pip install --require-hashes --only-binary=:all: --no-deps -r "$RUNNER_TEMP/ansible-core.txt"
