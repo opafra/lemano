@@ -2,8 +2,9 @@
 # install (Debian 13 python 3.13, linux x86_64 and aarch64). Install with:
 #   pip install --require-hashes --only-binary=:all: --no-deps -r requirements.txt
 # Every release is at least 7 days older than the date this file was made.
-ansible-core==2.21.6 \
-    --hash=sha256:c1fc3cbe821176ba4227b1cae8c748e1d28d42dde605e807d23c58f71b6d1a74
+ansible-core==2.22.0 \
+    --hash=sha256:8285d4cc81c3e3eb2d954e75531724fe0ae154d228475638123451f034a74657 \
+    --hash=sha256:bf50b4a0cfa985e30585c7ba301897ea7050d224ca49d2816cab10e33a160e1c
 cffi==2.1.1 \
     --hash=sha256:a931079504ecc49efed7744c476a5c343a92fabf66dec2db95edb1b2fdc770e2 \
     --hash=sha256:f16c709686a78c727bbbf059f92b0bf41c6fc60deec706d2dc19f529175a6125
