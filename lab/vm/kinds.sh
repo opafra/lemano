@@ -109,7 +109,11 @@ lemano discover lab-vm -f "$state" --accept-new-host-key -o json >"$work/pass0.j
 	fail "the first pass did not complete (exit $?)"
 json "$work/pass0.json" '.results[0] | .generation == 0 and (.coverage.kindsFailed | length) == 0' ||
 	fail "the first pass has no generation 0, or a kind failed: $(jq -c '.results[0] | {generation, coverage}' "$work/pass0.json")"
-for kind in FirewallRule Mount Sysctl; do
+# A fresh image may have no firewall rules yet: FirewallRule must be read,
+# and step 3 checks the rules added in step 2.
+json "$work/pass0.json" '.results[0].coverage | (.kindsRead | index("FirewallRule")) != null' ||
+	fail "FirewallRule was not read on the VM: $(jq -c '.results[0].coverage' "$work/pass0.json")"
+for kind in Mount Sysctl; do
 	json "$work/pass0.json" ".results[0].coverage | (.kindsRead | index(\"$kind\")) != null and (.objects.$kind // 0) > 0" ||
 		fail "$kind was not read on the VM, or found nothing: $(jq -c '.results[0].coverage' "$work/pass0.json")"
 done
