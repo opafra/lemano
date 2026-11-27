@@ -283,8 +283,9 @@ runs](../docs/guides/ansible/recording-ansible-runs/) shows how to enable it in
 ## Supported systems
 
 Lemano runs on Linux and is tested on Debian 12 and 13, Ubuntu 24.04 and
-26.04 and Rocky Linux 9 in containers, and is also checked by hand on real
-Ubuntu 24.04 and 26.04 servers. It should work on any Linux server with SSH,
+26.04 and Rocky Linux 9 in containers, on Debian 12 and Rocky Linux 9
+virtual machines (the latter with SELinux enforcing), and is also checked
+by hand on real Ubuntu 24.04 and 26.04 servers. It should work on any Linux server with SSH,
 a POSIX shell and the usual system tools. On a server outside the Debian and Red Hat
 families, packages are not read: the `Package` kind says it is not
 supported there.
