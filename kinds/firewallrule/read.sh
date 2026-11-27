@@ -616,6 +616,23 @@ END {
 }
 '
 
+# nf_tables_possible returns 0 unless the kernel has no nf_tables: the
+# module is not loaded (its folder is absent from /sys/module) and the
+# kernel's list of built-in modules, which must be readable, does not name
+# it.
+nf_tables_possible() {
+	[ -d "$root/sys/module/nf_tables" ] && return 0
+	nf_release=$(uname -r 2>/dev/null) || return 0
+	[ -n "$nf_release" ] || return 0
+	for nf_list in "$root/lib/modules/$nf_release/modules.builtin" "$root/usr/lib/modules/$nf_release/modules.builtin"; do
+		if [ -r "$nf_list" ]; then
+			grep -q '/nf_tables\.ko$' "$nf_list" && return 0
+			return 1
+		fi
+	done
+	return 0
+}
+
 # ---------------------------------------------------------------------
 # The views, as one stream of X and E lines for the identity pass.
 # ---------------------------------------------------------------------
@@ -626,8 +643,13 @@ END {
 	# without running ufw.
 	ufw_live=
 
-	# nftables
-	if lemano_need nft; then
+	# nftables. The kernel holds a ruleset only when nf_tables is loaded or
+	# built in: a host with neither and without nft has none to read, which
+	# is not a gap. When the module's state cannot be told, the missing tool
+	# is reported.
+	if ! command -v nft >/dev/null 2>&1 && ! nf_tables_possible; then
+		:
+	elif lemano_need nft; then
 		if [ "$is_root" != 1 ]; then
 			lemano_emit_denied FirewallRule nft
 		else

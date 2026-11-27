@@ -1,0 +1,9 @@
+{
+  "objects": [],
+  "errors": [
+    {
+      "scope": "nft",
+      "message": "nft: command not found"
+    }
+  ]
+}

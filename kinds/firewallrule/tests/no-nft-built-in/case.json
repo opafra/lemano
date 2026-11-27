@@ -1,0 +1,7 @@
+{
+  "description": "A host without nft whose kernel has nf_tables built in: a ruleset may exist and is not read, which is a gap",
+  "tools": {
+    "id": { "stdout": "id-root.txt", "exit": 0 },
+    "uname": { "stdout": "uname-r.txt", "exit": 0 }
+  }
+}

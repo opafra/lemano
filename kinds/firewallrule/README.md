@@ -144,7 +144,11 @@ to it.
 ## Errors and privilege
 
 - Without `nft` the kind reports `nft: command not found`; ufw and
-  firewalld are still read.
+  firewalld are still read. A host whose kernel has no `nf_tables`, neither
+  loaded (`/sys/module/nf_tables`) nor built in (the kernel's
+  `modules.builtin`), holds no nftables ruleset: without `nft` there is
+  nothing to read and no error. When the kernel's list of built-in modules
+  cannot be read, the missing tool is reported.
 - Without root, nftables, iptables-legacy and firewalld each report
   `permission denied`, and so does ufw when its files cannot be read.
 - `nft` or `firewall-cmd` failing, running out of time, or printing what is

@@ -1,0 +1,3 @@
+kernel/arch/x86/events/intel/intel-uncore.ko
+kernel/net/ipv4/tcp_cubic.ko
+kernel/net/netfilter/xt_nf_tables.ko
