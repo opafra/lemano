@@ -161,7 +161,12 @@ func TestFirewallRuleViews(t *testing.T) {
 		b := firstPass(t, h)
 		e := b.env(t)
 		res := b.first
-		if res.Coverage == nil || slices.Contains(res.Coverage.KindsFailed, "FirewallRule") || res.Coverage.Objects["FirewallRule"] == 0 {
+		if res.Coverage == nil || slices.Contains(res.Coverage.KindsFailed, "FirewallRule") {
+			t.Fatalf("coverage = %+v, want FirewallRule read", res.Coverage)
+		}
+		// The container hosts run Docker's rules through iptables-nft; the
+		// virtual machine has no rules until a test adds some.
+		if h.name != vmHostName && res.Coverage.Objects["FirewallRule"] == 0 {
 			t.Fatalf("coverage = %+v, want FirewallRule read with objects (the lab hosts run Docker's rules through iptables-nft)", res.Coverage)
 		}
 		if again := e.discover(0, h.name); again.Result != "unchanged" {

@@ -237,7 +237,7 @@ func TestStatePullDeclaration(t *testing.T) {
 		if keys > 0 && keysWhole != keys {
 			t.Errorf("%d of the %d authorized keys are written whole", keysWhole, keys)
 		}
-		if h.name != "rocky-9" && h.hasSudo() && crontabs == 0 {
+		if h.name != "rocky-9" && h.hasSudo() && crontabs == 0 && hasSystemCrontab(t, h) {
 			t.Errorf("no entry of /etc/crontab is declared, with its location")
 		}
 		for _, bad := range []string{"cannot place", "which a rule does not declare", "holds its fingerprint, not the key"} {

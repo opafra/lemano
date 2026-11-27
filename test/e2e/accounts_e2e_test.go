@@ -62,9 +62,16 @@ func TestAccountKinds(t *testing.T) {
 			for _, it := range list.Items {
 				stored[it.Kind+"/"+it.ID] = true
 			}
+			// The container hosts have a file of their own for the rule; on
+			// the virtual machine cloud-init writes it with the other
+			// accounts' rules.
+			sudoFile := "/etc/sudoers.d/lemano"
+			if h.name == vmHostName {
+				sudoFile = "/etc/sudoers.d/90-cloud-init-users"
+			}
 			for _, id := range []string{
 				"User/lemano", "User/root", "Group/lemano", "Group/root",
-				"SshAuthorizedKey/lemano/" + fingerprint, "SudoRule//etc/sudoers.d/lemano",
+				"SshAuthorizedKey/lemano/" + fingerprint, "SudoRule/" + sudoFile,
 			} {
 				if !stored[id] {
 					t.Errorf("the store has no object %s", id)

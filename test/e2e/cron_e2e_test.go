@@ -26,6 +26,17 @@ func stepCronName(scope, schedule, user, command string) string {
 // keeps it.
 var keyedCronName = regexp.MustCompile(`^[0-9a-f]{12}$`)
 
+// hasSystemCrontab reports whether the host has /etc/crontab, which the
+// cron package writes. The container hosts have cron; the virtual machine's
+// cloud image does not ship it. The test holds a lease on the host.
+func hasSystemCrontab(t *testing.T, h labHost) bool {
+	t.Helper()
+	if h.name != vmHostName {
+		return true
+	}
+	return strings.TrimSpace(newRemote(t, h).must(t, "if [ -e /etc/crontab ]; then echo yes; fi", false)) == "yes"
+}
+
 // TestCronRead reads the Cron kind on every lab host: the entries of the
 // system crontabs and the periodic scripts, and on the host without sudo
 // one privilege gap for the users' spool.
@@ -58,7 +69,7 @@ func TestCronRead(t *testing.T) {
 			if env, _ := st["env"].(map[string]any); st["source"] != "cron.d" || env["MAILTO"] != "root" {
 				t.Errorf("Cron %s = %v, want the 0hourly entry with MAILTO=root", id, st)
 			}
-		} else {
+		} else if hasSystemCrontab(t, h) {
 			// The stock line has tabs between its fields; the schedule is
 			// recorded with single spaces.
 			id := stepCronName("/etc/crontab", "17 * * * *", "root", "cd / && run-parts --report /etc/cron.hourly")
