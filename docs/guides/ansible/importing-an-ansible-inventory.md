@@ -105,6 +105,14 @@ the `debug` action runs on your machine (checked on ansible-core 2.21 with
 unreachable addresses: no connection is made), and it takes about a second
 for a dozen hosts.
 
+From ansible-core 2.22, Ansible replaces the value of every secret (a vault
+plaintext, a password) by `$REDACTED$` in what it prints and hands to
+callbacks, wherever the value appears in a string. Lemano therefore reads the
+evaluation through a small output plugin of its own, which takes the message
+from the task's arguments. If a value it reads still holds `$REDACTED$`, the
+command stops with an error and writes nothing: it never takes a masked value
+for the real one.
+
 - Both commands run with your environment and with their standard input
   closed, so they never wait for a prompt. A vault password has to come from a
   file or the environment, not from a prompt.

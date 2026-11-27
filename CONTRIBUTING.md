@@ -306,7 +306,7 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
   configuration, package or Dockerfile fails a pull request and not a tag.
   The snapshot builds the image for both platforms and does not push it.
 - **Collection**: the Ansible collection's unit tests and `ansible-test
-  sanity` on ansible-core 2.20, 2.21 and the development branch. The
+  sanity` on ansible-core 2.20, 2.21, 2.22 and the development branch. The
   development branch may fail. It runs only when the collection changes,
   and every week.
 

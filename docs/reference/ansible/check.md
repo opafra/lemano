@@ -253,7 +253,10 @@ plugin never sends the content or a plain hash of it, and sends nothing
 when it has no key, so that file's content is not compared), and for a
 `template` the content in Ansible's
 check-mode diff, which the callback plugin keeps only for files whose
-content a diff shows, so a template of a hidden file is not compared; it
+content a diff shows, so a template of a hidden file is not compared (nor,
+with ansible-core 2.22 or later, a template whose content holds the value
+of a secret: Ansible replaces it by `$REDACTED$` in the diff, so the
+content is not known and the file is listed as not compared); it
 is compared in memory and never stored, logged or written. A native
 `ansible-playbook --check` run with the plugin prints the same content
 lines: `check-results begin` hands the plugin, in memory, the run's key

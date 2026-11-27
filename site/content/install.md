@@ -199,7 +199,7 @@ Only if you use Ansible and want every playbook run recorded, or want to
 check servers against your playbooks: the `lemano.lemano` collection
 holds the `record` callback that `lemano ansible check` and
 `lemano ansible codify` rely on. It asks for ansible-core 2.20 or later
-and is tested with 2.20 and 2.21. Build and install it from the repository
+and is tested with 2.20, 2.21 and 2.22. Build and install it from the repository
 folder:
 
 ```sh

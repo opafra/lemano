@@ -49,13 +49,21 @@ jobs:
         include:
           - name: "2.20"
             package: ansible-core==2.20.11
+            python: "3.12"
             experimental: false
           - name: "2.21"
             package: ansible-core==2.21.6
+            python: "3.12"
+            experimental: false
+          # ansible-core 2.22 needs Python 3.13 on the controller.
+          - name: "2.22"
+            package: ansible-core==2.22.0
+            python: "3.13"
             experimental: false
           # The one version that is not pinned: it is the branch itself.
           - name: devel
             package: https://github.com/ansible/ansible/archive/devel.tar.gz
+            python: "3.13"
             experimental: true
     steps:
       - name: Check out the source
@@ -63,11 +71,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # Every supported ansible-core runs on the controller Python 3.12.
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python }}
 
       - name: Install ansible-core
         run: python -m pip install "${{ matrix.package }}"
@@ -83,4 +90,4 @@ jobs:
           mkdir -p "$root"
           cp -r integrations/ansible/collection "$root/lemano"
           cd "$root/lemano"
-          ansible-test sanity --python 3.12 --color --verbose
+          ansible-test sanity --python ${{ matrix.python }} --color --verbose
