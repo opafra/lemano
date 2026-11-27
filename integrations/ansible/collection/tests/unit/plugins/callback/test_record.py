@@ -447,6 +447,18 @@ class CheckModeTest(unittest.TestCase):
         self.assertNotIn("contentHmac", d)
         self.assertNotIn("contentSha256", d)
 
+    def test_check_does_not_give_a_content_ansible_masked(self):
+        # ansible-core 2.22 replaces the values of secrets in a result: the
+        # content is then not what the task writes, so it is not given.
+        c = record.TaskCollector(check=True)
+        c.content_paths = {"/etc/app.conf"}
+        masked = {"diff": [{"before": "", "after": "secret=$REDACTED$\nplain=1\n"}], "changed": True}
+        c.add_result(FakeResult("web1", CheckTask("T", "ansible.builtin.template",
+                                                  {"src": "app.conf.j2", "dest": "/etc/app.conf"}), masked), "ok")
+        (a,) = c.hosts["web1"]
+        self.assertNotIn("after", a)
+        self.assertEqual(a["args"]["dest"], "/etc/app.conf")
+
     def test_check_keeps_the_lines_a_task_manages_only_for_allowed_files(self):
         c = record.TaskCollector(check=True)
         c.content_paths = {"/etc/app.conf"}

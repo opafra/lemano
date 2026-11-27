@@ -141,6 +141,9 @@ CHECK_ARGS = ("state", "user", "cron_file", "comment",
               # A swap line of fstab, named by its src instead of a path.
               "fstype")
 
+# What ansible-core 2.22 and later put in place of a secret in a task's result.
+MASK_PLACEHOLDER = "$REDACTED$"
+
 # The arguments of a lineinfile or blockinfile task that say which lines it
 # manages: kept for the files whose content Lemano shows only.
 LINE_EDIT_ARGS = ("line", "regexp", "block", "marker", "marker_begin", "marker_end")
@@ -282,6 +285,11 @@ def rendered_after(task, args, res, allowed):
     if isinstance(diff, list):
         diff = diff[0] if diff else None
     if isinstance(diff, dict) and isinstance(diff.get("after"), str):
+        # ansible-core 2.22 and later replace the values of secrets in a
+        # result by a placeholder: the content is then not what the task
+        # writes, so it is not given and the comparison lists the file.
+        if MASK_PLACEHOLDER in diff["after"]:
+            return None
         return diff["after"]
     return None
 

@@ -1068,6 +1068,8 @@ func AttachContentDiffs(hosts []CodifyHost, playbooks []string) {
 				if changed && !t.NoDiff {
 					o.Diff = contentDiff(role, fc.Data)
 				}
+			} else if short == "template" {
+				o.NotShown = "the template's rendered content was not given by Ansible, so the file is not compared"
 			}
 		}
 	}

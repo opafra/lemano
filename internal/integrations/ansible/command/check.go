@@ -295,6 +295,9 @@ func (a *app) compareRun(ctx context.Context, req CheckRequest, read map[string]
 	hosts := req.Hosts
 	seen := map[string]bool{}
 	for _, h := range hosts {
+		if err := ansible.RejectMasked(h.Host, h.Tasks); err != nil {
+			return nil, err
+		}
 		seen[h.Host] = true
 	}
 	for _, h := range expected {

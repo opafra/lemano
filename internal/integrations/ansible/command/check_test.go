@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -138,6 +139,36 @@ func TestCheckRefusesUnsafeTasks(t *testing.T) {
 		if !strings.Contains(out.String(), s) {
 			t.Errorf("no %q in:\n%s", s, out)
 		}
+	}
+}
+
+// TestCheckStopsOnAMaskedValue: a task result that holds the placeholder
+// ansible-core puts in place of a secret stops the check with an error that
+// names the host and the task, and prints no report.
+func TestCheckStopsOnAMaskedValue(t *testing.T) {
+	var ran []string
+	a, out, _ := checkApp(nil, &ran)
+	a.opts.RunPlaybook = func(_ context.Context, _, env []string) (int, error) {
+		var file string
+		for _, e := range env {
+			if v, ok := strings.CutPrefix(e, EnvCheckResults+"="); ok {
+				file = v
+			}
+		}
+		req := CheckRequest{Hosts: []RecordHost{{Host: "web1", Tasks: []ansible.TaskResult{
+			{Name: "Key", Action: "ansible.builtin.copy", Args: map[string]string{"dest": "/home/$REDACTED$/key"}},
+		}}}}
+		b, _ := json.Marshal(req)
+		return 0, os.WriteFile(file, b, 0o600)
+	}
+
+	err := a.runCheck(checkCmd(), []string{"site.yml", "--no-refresh"})
+
+	if err == nil || !errors.Is(err, ansible.ErrMasked) || !strings.Contains(err.Error(), `host web1, task "Key"`) {
+		t.Fatalf("error = %v", err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("a report was printed:\n%s", out)
 	}
 }
 
