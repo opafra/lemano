@@ -89,7 +89,7 @@ jobs:
           else
             echo "go=false" >>"$GITHUB_OUTPUT"
           fi
-          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^cmd/|^docker/'
+          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^\.github/actions/|^scripts/(install|make-install-script|build-collection)\.sh$|^cmd/|^docker/'
           touched shell '\.sh$'
           touched collection '^integrations/ansible/|^internal/integrations/ansible/scan\.py$|^lab/images/ansible-runner/'
           touched site '^(site|docs)/'
@@ -187,6 +187,10 @@ jobs:
       # The command reference pages are generated from the commands' help.
       - name: Command reference pages are up to date
         run: make docs-check
+
+      # The release's install script, against stand-in archives.
+      - name: Install script
+        run: make test-install
 
   # Every shell script, the ones sent to servers first of all, is checked
   # as POSIX sh, from a pinned ShellCheck image.
@@ -289,11 +293,28 @@ jobs:
         with:
           driver-opts: image=moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb
 
+      # The release attaches the collection's tarball: it is built first.
+      - name: Install ansible-core
+        uses: ./.github/actions/ansible-core
+
+      - name: Build the Ansible collection
+        run: sh scripts/build-collection.sh 0.0.0-snapshot build/collection
+
       - name: Build a snapshot release
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
           version: v2.20.0
           args: release --snapshot --clean --skip=sign,sbom,publish
+
+      # The install script and the collection tarball, as the release has
+      # them, against the snapshot's own archives.
+      - name: Write the install script and test it
+        run: |
+          sh scripts/make-install-script.sh dist/checksums.txt dist/install.sh
+          sh scripts/test-install.sh dist
+
+      - name: Install the collection tarball
+        run: sh scripts/test-collection-tarball.sh build/collection/lemano-lemano-0.0.0-snapshot.tar.gz
 
   # The unit tests of the Ansible collection's plugin, in the image that
   # holds ansible-core (installed from requirements that pin every file by

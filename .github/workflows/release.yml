@@ -75,6 +75,14 @@ jobs:
       - name: Install syft
         uses: anchore/sbom-action/download-syft@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
 
+      # The collection's tarball carries the release's version, from the tag.
+      # Built before the release: its checksum is signed with the others.
+      - name: Install ansible-core
+        uses: ./.github/actions/ansible-core
+
+      - name: Build the Ansible collection
+        run: sh scripts/build-collection.sh "${GITHUB_REF_NAME#v}" build/collection
+
       - name: Build and publish the draft release
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:
@@ -86,9 +94,19 @@ jobs:
           # needs its own token, with contents: write on that repository.
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 
+      # The install script holds the checksums of the archives, which exist
+      # only after the build: it is written from checksums.txt and attached
+      # to the draft, so it is not in the signed checksum file.
+      - name: Write the install script and attach it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sh scripts/make-install-script.sh dist/checksums.txt dist/install.sh
+          gh release upload "$GITHUB_REF_NAME" dist/install.sh --repo "$GITHUB_REPOSITORY"
+
       # Verified with: gh attestation verify ARCHIVE --owner opafra. GitHub
       # stores attestations only for public repositories on this plan.
-      - name: Attest the archives, the packages and the checksum file
+      - name: Attest the files
         if: github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -97,6 +115,8 @@ jobs:
             dist/*.deb
             dist/*.rpm
             dist/checksums.txt
+            dist/install.sh
+            build/collection/*.tar.gz
 
       # Every tag of the image points at one digest: the build records it.
       - name: Find the image digest
@@ -138,8 +158,17 @@ jobs:
       # The same base as the lab's Rocky host.
       ROCKY_IMAGE: rockylinux/rockylinux:9.8.20260525.0@sha256:8101994123cf3d0a8fee517bee7f39e555c7d92bd2d9eb3303cc988a0eeed00f
     steps:
+      # The tag's source, for the helper scripts and the ansible-core pins.
+      - name: Check out the source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Install cosign
         uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532 # v4.1.3
+
+      - name: Install ansible-core
+        uses: ./.github/actions/ansible-core
 
       - name: Log in to the container registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -155,6 +184,8 @@ jobs:
             --pattern 'lemano_*_linux_amd64.tar.gz' \
             --pattern 'lemano_*_amd64.deb' \
             --pattern 'lemano-*.x86_64.rpm' \
+            --pattern 'lemano-lemano-*.tar.gz' \
+            --pattern install.sh \
             --pattern checksums.txt \
             --pattern checksums.txt.sigstore.json
           ls -l dl
@@ -172,6 +203,25 @@ jobs:
           for f in *.tar.gz *.deb *.rpm; do
             grep -q "  ${f}\$" checksums.txt || { echo "${f} is not in checksums.txt" >&2; exit 1; }
           done
+
+      # The script's checksums are the signed ones, and it installs a
+      # working pair of programs from the draft's own files.
+      - name: Run the install script
+        working-directory: dl
+        run: |
+          grep -E '  lemano_.*_(linux|darwin)_(amd64|arm64)\.tar\.gz$' checksums.txt | while IFS= read -r line; do
+            grep -qF "$line" install.sh || { echo "install.sh lacks: $line" >&2; exit 1; }
+          done
+          out=$(LEMANO_DOWNLOAD_URL="file://$PWD" LEMANO_INSTALL_DIR="$RUNNER_TEMP/bin" sh install.sh)
+          echo "$out"
+          test "$(echo "$out" | grep -c "^lemano ${TAG}\$")" = 1
+          "$RUNNER_TEMP/bin/lemano" ansible --help >/dev/null
+
+      - name: Install the collection
+        working-directory: dl
+        run: |
+          tar -xOzf lemano-lemano-*.tar.gz MANIFEST.json | grep -q "\"version\": \"${TAG#v}\""
+          sh "$GITHUB_WORKSPACE/scripts/test-collection-tarball.sh" lemano-lemano-*.tar.gz
 
       - name: Run the programs of the archive
         working-directory: dl
@@ -221,7 +271,7 @@ jobs:
         if: github.event.repository.private == false
         working-directory: dl
         run: |
-          for f in lemano_*_linux_amd64.tar.gz lemano_*_amd64.deb lemano-*.x86_64.rpm; do
+          for f in lemano_*_linux_amd64.tar.gz lemano_*_amd64.deb lemano-*.x86_64.rpm lemano-lemano-*.tar.gz install.sh; do
             gh attestation verify "$f" --owner opafra
           done
           gh attestation verify "oci://${IMAGE}:${TAG}" --owner opafra

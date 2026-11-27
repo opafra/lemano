@@ -4,6 +4,7 @@
 # Build outputs
 /bin/
 /dist/
+/build/
 
 # Test outputs
 *.test

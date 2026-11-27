@@ -106,11 +106,14 @@ nfpms:
         type: doc
         file_info: *package_file_info
 
-# The checksum file lists the archives and the packages; its signature
-# covers them all.
+# The checksum file lists the archives, the packages and the Ansible
+# collection's tarball (built before this runs, by
+# scripts/build-collection.sh); its signature covers them all.
 checksum:
   name_template: checksums.txt
   algorithm: sha256
+  extra_files:
+    - glob: ./build/collection/lemano-lemano-*.tar.gz
 
 # One multi-platform image holding both programs (docker/Dockerfile copies
 # the built programs, it builds nothing). Every version gets its own tag;
@@ -168,13 +171,17 @@ sboms:
   - artifacts: archive
 
 # A draft is published by hand after its files are checked; a tag with a
-# suffix such as -rc.1 is marked a pre-release.
+# suffix such as -rc.1 is marked a pre-release. install.sh is attached by
+# the workflow after this runs: it holds the archives' checksums, which
+# exist only once they are built.
 release:
   github:
     owner: opafra
     name: lemano
   draft: true
   prerelease: auto
+  extra_files:
+    - glob: ./build/collection/lemano-lemano-*.tar.gz
 
 changelog:
   sort: asc
