@@ -477,10 +477,12 @@ func planHost(eh ExportHost, opts ExportOptions, sum *ExportSummary) *hostExport
 		// A unit that is enabled and not running (a boot-time oneshot that
 		// has not run since the last boot) keeps no state: stopping it would
 		// undo what the boot does, and it reads as drifted after a reboot.
+		// Nor does a unit started on demand, whose state is not recorded.
+		active := statusString(it, "activeState")
 		switch {
-		case statusString(it, "activeState") == "active":
+		case active == "active":
 			svc.State = "started"
-		case svc.Enabled == nil || !*svc.Enabled:
+		case active != "" && (svc.Enabled == nil || !*svc.Enabled):
 			svc.State = "stopped"
 		}
 		notify := "Restart " + strings.TrimSuffix(it.ID, ".service")

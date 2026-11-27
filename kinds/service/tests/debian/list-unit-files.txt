@@ -9,3 +9,5 @@ ssh.service                            enabled         enabled
 sshd.service                           alias           -
 user-runtime-dir@.service              static          -
 user@.service                          static          -
+systemd-hostnamed.service              static          -
+logrotate.service                      static          -

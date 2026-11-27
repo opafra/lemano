@@ -27,6 +27,12 @@ Ubuntu 26.04 `ssh.service` is `inactive` because `ssh.socket` starts it
 when someone connects. Socket and timer units are not read as objects of
 their own yet.
 
+A service that is not enabled and starts on demand, when a socket, timer
+or path unit or a request on the system bus starts it, runs or not with
+the demand: several of systemd's own services stop when they have been
+idle for a while. Its `activeState` is recorded only when it is `failed`,
+so that a read does not depend on when the last request came.
+
 `after` and `before` are the order in which systemd starts two services
 when it starts both, among the services that are objects of the same pass,
 sorted. Two services that name each other (`After=` or `Before=`) are in

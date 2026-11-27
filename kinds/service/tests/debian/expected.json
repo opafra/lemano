@@ -36,7 +36,6 @@
     {
       "id": "apt-daily",
       "status": {
-        "activeState": "inactive",
         "before": [
           "cron.service"
         ],
@@ -146,6 +145,24 @@
       }
     },
     {
+      "id": "logrotate",
+      "status": {
+        "activeState": "failed",
+        "execMainStartTimestamp": "Sun 2026-10-25 00:00:03 UTC",
+        "fragmentPath": "/lib/systemd/system/logrotate.service",
+        "loadState": "loaded",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "no",
+        "subState": "failed",
+        "triggeredBy": [
+          "logrotate.timer"
+        ],
+        "type": "oneshot",
+        "unitFileState": "static"
+      }
+    },
+    {
       "id": "nftables",
       "status": {
         "activeState": "inactive",
@@ -180,6 +197,20 @@
         ],
         "type": "notify",
         "unitFileState": "enabled"
+      }
+    },
+    {
+      "id": "systemd-hostnamed",
+      "status": {
+        "execMainStartTimestamp": "Sun 2026-10-25 06:02:40 UTC",
+        "fragmentPath": "/lib/systemd/system/systemd-hostnamed.service",
+        "loadState": "loaded",
+        "nRestarts": 0,
+        "needsDaemonReload": false,
+        "restart": "no",
+        "subState": "running",
+        "type": "notify",
+        "unitFileState": "static"
       }
     },
     {

@@ -14,3 +14,5 @@ app-last.service                     loaded    active   exited  Last of the chai
 cyc-x.service                        loaded    active   exited  One of two ordered both ways
 cyc-y.service                        loaded    active   exited  The other
 halt-like.service                   loaded    inactive dead    Started only when the machine stops
+systemd-hostnamed.service            loaded    active   running Hostname Service
+logrotate.service                    loaded    failed   failed  Rotate log files

@@ -340,6 +340,33 @@ func TestExportServiceRole(t *testing.T) {
 	}
 }
 
+// A unit started on demand has no recorded state: its role neither starts
+// nor stops it.
+func TestExportServiceStartedOnDemand(t *testing.T) {
+	h := fixtureHost("web1")
+	drop := "/etc/systemd/system/systemd-hostnamed.service.d/override.conf"
+	h.Objects.Items = append(h.Objects.Items,
+		file(drop, "0644", "none", false),
+		obj("Service", "systemd-hostnamed.service", map[string]any{"fragmentPath": "/usr/lib/systemd/system/systemd-hostnamed.service",
+			"dropIns": []any{drop}, "unitFileState": "static", "subState": "running"}))
+	h.Contents[drop] = v1alpha1.FileContent{Data: []byte(dropIn)}
+	p := mustExport(t, ExportOptions{}, h)
+	found := false
+	for name, b := range p.Files {
+		text := string(b)
+		if !strings.Contains(text, "systemd-hostnamed") && !strings.Contains(text, "systemd_hostnamed") {
+			continue
+		}
+		found = true
+		if strings.Contains(text, "systemd_hostnamed_state") || strings.Contains(text, "state: stopped") {
+			t.Errorf("%s gives the unit started on demand a state:\n%s", name, text)
+		}
+	}
+	if !found {
+		t.Fatal("the unit changed by a drop-in is not exported")
+	}
+}
+
 func TestExportFirewallRules(t *testing.T) {
 	p := mustExport(t, ExportOptions{}, fixtureHost("web1"))
 	tasks := string(p.Files["roles/firewall/tasks/main.yml"])

@@ -34,8 +34,11 @@ func TestServiceRead(t *testing.T) {
 			case strings.HasPrefix(id, "user@"), strings.HasPrefix(id, "user-runtime-dir@"):
 				t.Errorf("%s is a per-login instance, left out by design", id)
 			default:
-				if st["loadState"] == nil || st["activeState"] == nil {
-					t.Errorf("%s = %v, want loadState and activeState", id, st)
+				// A unit that is not enabled may start on demand, and then
+				// has no activeState unless it failed.
+				enabled, _ := st["unitFileState"].(string)
+				if st["loadState"] == nil || st["activeState"] == nil && strings.HasPrefix(enabled, "enabled") {
+					t.Errorf("%s = %v, want loadState, and activeState for an enabled unit", id, st)
 				}
 			}
 		}

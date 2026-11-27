@@ -59,7 +59,7 @@ if ! files=$(lemano_with_timeout 30 systemctl list-unit-files --type=service --n
 	lemano_emit_error Service "systemctl list-unit-files" "systemctl could not list the unit files"
 fi
 
-props=Id,LoadState,ActiveState,SubState,UnitFileState,FragmentPath,DropInPaths,TriggeredBy,After,Before,NeedDaemonReload,Restart,Type,User,Transient,NRestarts,ExecMainStartTimestamp
+props=Id,LoadState,ActiveState,SubState,UnitFileState,FragmentPath,DropInPaths,TriggeredBy,BusName,After,Before,NeedDaemonReload,Restart,Type,User,Transient,NRestarts,ExecMainStartTimestamp
 # The units of other types are read for their ordering alone.
 orderProps=Id,LoadState,ActiveState,After,Before
 
@@ -259,7 +259,11 @@ show_batches() {
 			seen[id] = 1
 			name = substr(id, 1, length(id) - 8)
 			if (p["LoadState"] != "") lemano_o("Service", name, "loadState", p["LoadState"])
-			if (p["ActiveState"] != "") lemano_o("Service", name, "activeState", p["ActiveState"])
+			# A unit that is not enabled and starts when another unit or a
+			# message on the system bus asks for it runs or not with the
+			# demand: its state is recorded only when it failed.
+			ondemand = p["UnitFileState"] !~ /^enabled/ && (p["TriggeredBy"] != "" || p["BusName"] != "")
+			if (p["ActiveState"] != "" && (!ondemand || p["ActiveState"] == "failed")) lemano_o("Service", name, "activeState", p["ActiveState"])
 			if (p["SubState"] != "") lemano_o("Service", name, "subState", p["SubState"])
 			if (p["UnitFileState"] != "") lemano_o("Service", name, "unitFileState", p["UnitFileState"])
 			if (p["FragmentPath"] != "") lemano_o("Service", name, "fragmentPath", p["FragmentPath"])
