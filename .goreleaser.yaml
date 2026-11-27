@@ -205,13 +205,14 @@ brews:
     repository:
       owner: opafra
       name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
     directory: Formula
     homepage: https://github.com/opafra/lemano
     description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
     license: AGPL-3.0-only
-    # A pre-release does not reach the tap.
-    skip_upload: auto
+    # A pre-release does not reach the tap, and neither does any release
+    # while no token is set: the tap may not exist yet.
+    skip_upload: '{{ if or .Prerelease (not (index .Env "HOMEBREW_TAP_TOKEN")) }}true{{ else }}false{{ end }}'
     install: |
       bin.install "lemano"
       bin.install "lemano-ansible"
