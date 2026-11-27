@@ -15,6 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -126,7 +127,7 @@ func labHosts(t *testing.T) []labHost {
 			conn.Credential = privateKeyCopy(t, conn.Credential)
 			conn.Timeouts = connector.Timeouts{Connect: 20 * time.Second, Command: time.Minute, Pass: 3 * time.Minute}
 			hosts = append(hosts, labHost{name: tgt.Name, conn: conn, privilege: tgt.Connector.Privilege})
-			hostAddrs.Store(conn.Host, tgt.Name)
+			hostAddrs.Store(addrKey(conn.Host, conn.Port), tgt.Name)
 		}
 	}
 	if len(hosts) == 0 {
@@ -157,17 +158,30 @@ func pickHost(t *testing.T, needSudo bool, preferred ...string) labHost {
 	return labHost{}
 }
 
-// hostAddrs maps the address of a lab host to its name, for the checks
-// that a target file which names an address belongs to a host the test
-// holds a lease on.
+// hostAddrs maps the host and port of a lab host to its name, for the
+// checks that a target file which names an address belongs to a host the
+// test holds a lease on. The port is part of the key: the virtual machine
+// is reached on the loopback address, as are the servers that tests start
+// on other ports.
 var hostAddrs sync.Map
 
-// needLeaseOnAddr fails the test if addr is the address of a lab host the
+// addrKey is the key of a host's address in hostAddrs.
+func addrKey(host string, port int) string {
+	return net.JoinHostPort(strings.ToLower(host), strconv.Itoa(port))
+}
+
+// containerAddrKey is the key of a container host, which listens on the
+// default port.
+func containerAddrKey(host string) string {
+	return addrKey(host, connector.DefaultPort)
+}
+
+// needLeaseOnAddr fails the test if the address is that of a lab host the
 // test holds no lease on. An address that is no lab host's is nobody's to
 // lease.
-func needLeaseOnAddr(t *testing.T, addr string) {
+func needLeaseOnAddr(t *testing.T, host string, port int) {
 	t.Helper()
-	if name, ok := hostAddrs.Load(addr); ok {
+	if name, ok := hostAddrs.Load(addrKey(host, port)); ok {
 		needLease(t, name.(string), false)
 	}
 }
@@ -284,7 +298,7 @@ func specWithInterval(h labHost, interval string) targetSpec {
 // replacing the file of an earlier target with the same name.
 func (e *env) writeTarget(s targetSpec) {
 	e.t.Helper()
-	needLeaseOnAddr(e.t, s.host)
+	needLeaseOnAddr(e.t, s.host, s.port)
 	if s.user == "" {
 		s.user = connector.DefaultUser
 	}

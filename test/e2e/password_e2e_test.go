@@ -61,7 +61,7 @@ func passwordLabOf(t *testing.T, host, folder string) passwordLab {
 	if err := os.WriteFile(l.file, []byte(l.password+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	hostAddrs.Store(l.address, host)
+	hostAddrs.Store(containerAddrKey(l.address), host)
 	return l
 }
 

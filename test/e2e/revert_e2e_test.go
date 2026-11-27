@@ -55,7 +55,7 @@ func newRevertLab(t *testing.T) revertLab {
 	for sc.Scan() {
 		name, addr, _ := strings.Cut(sc.Text(), "=")
 		l.addr[name] = addr
-		hostAddrs.Store(addr, name)
+		hostAddrs.Store(containerAddrKey(addr), name)
 	}
 	return l
 }

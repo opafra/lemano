@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -98,7 +99,15 @@ func (e *env) writeSSHConfig(content string) {
 // extra connector lines: everything else is left to the ssh configuration.
 func (e *env) writeRawTarget(name, host string, extra ...string) {
 	e.t.Helper()
-	needLeaseOnAddr(e.t, host)
+	port := connector.DefaultPort
+	for _, l := range extra {
+		if v, ok := strings.CutPrefix(l, "port: "); ok {
+			if n, err := strconv.Atoi(v); err == nil {
+				port = n
+			}
+		}
+	}
+	needLeaseOnAddr(e.t, host, port)
 	doc := fmt.Sprintf("apiVersion: lemano.dev/v1alpha1\nkind: Target\nmetadata:\n  name: %s\nspec:\n  connector:\n    type: ssh\n    host: %s\n", name, host)
 	for _, l := range extra {
 		doc += "    " + l + "\n"
@@ -166,21 +175,22 @@ func TestSSHConfigAlias(t *testing.T) {
 	e.writeSSHConfig(fmt.Sprintf(`Host lab-alias
   HostName %s
   User lemano
-  Port 22
+  Port %d
   IdentityFile %s
   IdentitiesOnly yes
 
 Host lab-wrong-user
   HostName %s
   User nobody-here
+  Port %d
   IdentityFile %s
-`, h.conn.Host, key, h.conn.Host, key))
+`, h.conn.Host, h.conn.Port, key, h.conn.Host, h.conn.Port, key))
 	e.writeRawTarget("alias", "lab-alias")
 	e.writeRawTarget("stated", "lab-wrong-user", "user: lemano")
 
 	res := e.discover(0, "alias", "--accept-new-host-key")
 	c := res.Connection
-	if c == nil || c.SSHConfig != "read" || c.Host != h.conn.Host || c.User != "lemano" || c.Port != 22 {
+	if c == nil || c.SSHConfig != "read" || c.Host != h.conn.Host || c.User != "lemano" || c.Port != h.conn.Port {
 		t.Fatalf("connection = %+v, want %s as lemano from the ssh configuration", c, h.conn.Host)
 	}
 	if c.Sources["host"] != "sshConfig" || c.Sources["user"] != "sshConfig" || len(c.IdentityFiles) != 1 || c.IdentityFiles[0] != key {
@@ -221,7 +231,7 @@ func TestSSHConfigMatchAndInclude(t *testing.T) {
 	}
 	// The user and the key only apply once HostName has made the host
 	// the lab's address, in the final pass.
-	e.writeSSHConfig(fmt.Sprintf("Include %s/*.conf\n\nMatch final host %s\n  User lemano\n  IdentityFile %s\n", inc, h.conn.Host, key))
+	e.writeSSHConfig(fmt.Sprintf("Include %s/*.conf\n\nMatch final host %s\n  User lemano\n  Port %d\n  IdentityFile %s\n", inc, h.conn.Host, h.conn.Port, key))
 	e.writeRawTarget("inc", "lab-inc")
 
 	res := e.discover(0, "inc", "--accept-new-host-key")
@@ -363,6 +373,7 @@ func TestSSHConfigCannotWeakenHostKeys(t *testing.T) {
 	e.writeSSHConfig(fmt.Sprintf(`Host lab-weak
   HostName %s
   User lemano
+  Port %d
   IdentityFile %s
   StrictHostKeyChecking no
   UserKnownHostsFile /dev/null
@@ -370,7 +381,7 @@ func TestSSHConfigCannotWeakenHostKeys(t *testing.T) {
   HostKeyAlias somewhere-else
   UpdateHostKeys yes
   VerifyHostKeyDNS yes
-`, h.conn.Host, key))
+`, h.conn.Host, h.conn.Port, key))
 	e.writeRawTarget("weak", "lab-weak")
 
 	if res := e.discover(4, "weak"); res.Error == nil || res.Error.Reason != "HostKeyUnknown" {
@@ -440,7 +451,8 @@ func TestWithoutSSHConfig(t *testing.T) {
 	if off == nil || off.SSHConfig != "off" {
 		t.Errorf("connection = %+v, want the configuration off", off)
 	}
-	e.writeRawTarget("own-only", hosts[0].conn.Host, "sshConfig: false", "user: lemano", "credential: file:"+credentialPath(t, hosts[0].conn.Credential))
+	e.writeRawTarget("own-only", hosts[0].conn.Host, "sshConfig: false", "user: lemano", "port: "+strconv.Itoa(hosts[0].conn.Port),
+		"credential: file:"+credentialPath(t, hosts[0].conn.Credential))
 	e.expect(0, "discover", "own-only", "-f", e.targetsDir, "--accept-new-host-key")
 	if _, err := os.Stat(trace); err == nil {
 		t.Fatal("the ssh configuration was read for a target with sshConfig: false")
