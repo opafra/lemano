@@ -53,10 +53,10 @@ func TestRevertSELinux(t *testing.T) {
 		hostsBk = "/root/hosts.lemano-selinux"
 		allow   = "/etc/ssh/sshd_config.d/10-lemano-selinux.conf"
 		backup  = "/root/sshd_config.lemano-selinux"
-		// wrong is a type the policy gives to files in a user's temporary
-		// folder: a file copied from there keeps it, and sshd may not read
-		// it.
-		wrong = "user_tmp_t"
+		// wrong is the type the policy gives to a web server's content: a
+		// file copied from there keeps it, and sshd may not read it (sshd
+		// may read a file of a user's temporary folder, user_tmp_t).
+		wrong = "httpd_sys_content_t"
 	)
 	// The type of a context, as the policy says it for a path and as it is
 	// on the machine now.
@@ -125,8 +125,8 @@ sshd -t && systemctl reload sshd`, user, home, lineA, keys, allow))
 	n := e.latestGeneration(h.name)
 
 	// By hand: a new file made elsewhere, given the wrong label, and
-	// moved over the old one, as a copy from a user's temporary folder
-	// would be. The label stays with the content.
+	// moved over the old one, as a copy from a web root would be. The
+	// label stays with the content.
 	root(fmt.Sprintf(`{ printf 'LoginGraceTime 90\n'; cat %[1]s; } >/etc/ssh/.sshd_config.new
 chmod --reference=%[1]s /etc/ssh/.sshd_config.new
 chown --reference=%[1]s /etc/ssh/.sshd_config.new
