@@ -6,14 +6,77 @@ package ansible
 import (
 	"bytes"
 	"context"
+	_ "embed" // the evaluation's screen output
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
+
+// evalCallback is the screen output of the evaluation, a plugin of
+// Ansible's own kind.
+//
+//go:embed evalcallback.py
+var evalCallback []byte
+
+// evalCallbackName is the name the evaluation's screen output is selected by.
+const evalCallbackName = "lemano_eval"
+
+// maskedPlaceholder is what ansible-core 2.22 and later put in place of a
+// secret in what it displays.
+const maskedPlaceholder = "$REDACTED$"
+
+// ErrMasked is the error of a value Lemano read from Ansible that holds the
+// placeholder ansible-core puts in place of a secret: it is not the real
+// value, so nothing is derived from it, stored or written.
+var ErrMasked = errors.New("ansible-core hid part of what it evaluated behind " + maskedPlaceholder +
+	", so the value is not the real one; nothing was stored or written (report this with the ansible-core version)")
+
+// holdsMasked reports whether v, a decoded JSON value, holds the
+// placeholder in a string or in a key.
+func holdsMasked(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return strings.Contains(x, maskedPlaceholder)
+	case []any:
+		for _, e := range x {
+			if holdsMasked(e) {
+				return true
+			}
+		}
+	case map[string]any:
+		for k, e := range x {
+			if strings.Contains(k, maskedPlaceholder) || holdsMasked(e) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// evalEnv is the environment of an evaluation: ansibleEnv's, with the
+// screen output of the evaluation as the only callback and the folder that
+// holds it, which the returned function removes.
+func evalEnv() (env []string, cleanup func(), err error) {
+	dir, err := os.MkdirTemp("", "lemano-eval-")
+	if err != nil {
+		return nil, nil, fmt.Errorf("make a folder for the evaluation's output plugin: %w", err)
+	}
+	cleanup = func() { _ = os.RemoveAll(dir) }
+	if err := os.WriteFile(filepath.Join(dir, evalCallbackName+".py"), evalCallback, 0o600); err != nil {
+		cleanup()
+		return nil, nil, fmt.Errorf("write the evaluation's output plugin: %w", err)
+	}
+	return append(ansibleEnv(),
+		"ANSIBLE_LOAD_CALLBACK_PLUGINS=true",
+		"ANSIBLE_STDOUT_CALLBACK="+evalCallbackName,
+		"ANSIBLE_CALLBACK_PLUGINS="+dir), cleanup, nil
+}
 
 // AdHoc is the program Evaluate starts, found on PATH.
 const AdHoc = "ansible"
@@ -124,11 +187,21 @@ func ansibleEnv() []string {
 // Like [Run], it shows no error output of Ansible, except the one-line
 // message of each failed host.
 func Evaluate(ctx context.Context, q Query, inv *Inventory) error {
-	out, status, err := execute(ctx, AdHoc, evalArgs(q), ansibleEnv(), evaluateTimeout)
+	env, cleanup, err := evalEnv()
+	if err != nil {
+		return err
+	}
+	defer cleanup()
+	out, status, err := execute(ctx, AdHoc, evalArgs(q), env, evaluateTimeout)
 	if err != nil {
 		return err
 	}
 	values, failed := parseAdHoc(out)
+	for host, vals := range values {
+		if holdsMasked(vals) {
+			return fmt.Errorf("host %s: %w", host, ErrMasked)
+		}
+	}
 	if len(values)+len(failed) == 0 && len(inv.Hosts) > 0 {
 		return fmt.Errorf("%s printed no result for any host (exit status %d); its error output is not shown here "+
 			"because it can quote the inventory, passwords included: run it by hand, with the same -i and --limit, "+

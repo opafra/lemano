@@ -196,8 +196,16 @@ func Passwords(ctx context.Context, reqs []PasswordRequest) []PasswordResult {
 
 	stderr := cappedBuffer{limit: maxFailureOutput}
 	defer func() { clear(stderr.buf.Bytes()) }() // it can quote the inventory
-	out, status, err := executeCapturing(ctx, AdHoc, passwordArgs(ref, login, sudo), append(ansibleEnv(), env...), dir, passwordTimeout, maxPasswordOutput, &stderr)
+	evalEnvironment, cleanup, err := evalEnv()
+	if err != nil {
+		return failAll(func(PasswordPurpose) string { return err.Error() })
+	}
+	defer cleanup()
+	out, status, err := executeCapturing(ctx, AdHoc, passwordArgs(ref, login, sudo), append(evalEnvironment, env...), dir, passwordTimeout, maxPasswordOutput, &stderr)
 	defer func() { clear(out) }()
+	if err == nil && bytes.Contains(out, []byte(maskedPlaceholder)) {
+		return failAll(func(PasswordPurpose) string { return ErrMasked.Error() })
+	}
 	if err != nil {
 		var te *timeoutError
 		if errors.As(err, &te) {
@@ -247,6 +255,10 @@ func decodePassword(req PasswordRequest, field []byte) PasswordResult {
 	if err != nil || n == 0 {
 		clear(pw)
 		return fail("Ansible's answer could not be read")
+	}
+	if bytes.Contains(pw, []byte(maskedPlaceholder)) {
+		clear(pw)
+		return fail(ErrMasked.Error())
 	}
 	if bytes.ContainsAny(pw, "\r\n\x00") {
 		clear(pw)

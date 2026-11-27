@@ -83,7 +83,7 @@ printf '`+answer("web-01.example", b64("other"), "-")+answer("Web_01.eu", b64(pw
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "minimal|/dev/null|false|ansible.builtin.minimal|ansible.builtin.minimal|/dev/null|visible"; string(env) != want {
+	if want := "lemano_eval|/dev/null|true|ansible.builtin.minimal|ansible.builtin.minimal|"; !strings.HasPrefix(string(env), want) || !strings.HasSuffix(string(env), "|visible") {
 		t.Errorf("environment = %q, want %q", env, want)
 	}
 }
