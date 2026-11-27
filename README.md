@@ -469,8 +469,9 @@ The website in `site/` uses IBM Plex fonts under the SIL Open Font License
 and the FlexSearch library under Apache-2.0, with their licence files
 beside them.
 
-`lemano-ansible` includes one script under `GPL-3.0-or-later`,
-`internal/integrations/ansible/scan.py`, because it uses Ansible's own
-playbook loader.
+`lemano-ansible` includes two scripts under `GPL-3.0-or-later`,
+`internal/integrations/ansible/scan.py` and
+`internal/integrations/ansible/evalcallback.py`, because they use
+Ansible's own playbook loader and plugin interface.
 
 Every source file names its licence in an SPDX header.

@@ -32,7 +32,7 @@ while IFS= read -r file; do
 	license='AGPL-3.0-only'
 	case "$file" in
 	./schemas/* | ./kinds/*) license='Apache-2.0' ;;
-	./integrations/ansible/* | ./internal/integrations/ansible/scan.py) license='GPL-3.0-or-later' ;;
+	./integrations/ansible/* | ./internal/integrations/ansible/scan.py | ./internal/integrations/ansible/evalcallback.py) license='GPL-3.0-or-later' ;;
 	esac
 	header=$(head -n 12 "$file")
 	if ! printf '%s\n' "$header" | grep -q 'SPDX-FileCopyrightText: The Lemano Authors' ||

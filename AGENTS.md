@@ -108,7 +108,8 @@ with an SPDX header:
 
 Files under `schemas/`, `kinds/` and `skills/` use `Apache-2.0` instead;
 files under `integrations/ansible/` and
-`internal/integrations/ansible/scan.py` use `GPL-3.0-or-later`.
+`internal/integrations/ansible/scan.py` and
+`internal/integrations/ansible/evalcallback.py` use `GPL-3.0-or-later`.
 Documentation and test data carry no header; the licence file of their
 directory applies.
 `make headers` checks this.
