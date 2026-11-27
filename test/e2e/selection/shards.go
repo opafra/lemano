@@ -228,6 +228,7 @@ var Shards = []Shard{
 		Name:  "ansible-1",
 		Hosts: []string{"revert-rocky", "revert-fresh"},
 		Tests: []string{
+			"TestAnsibleCheckMaskedTemplate",
 			"TestAnsibleCheckVaultedTasks",
 			"TestAnsibleCodifyTwoHosts",
 			"TestAnsibleExportRequiretty",

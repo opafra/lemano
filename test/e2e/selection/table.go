@@ -106,8 +106,8 @@ var (
 	}
 	// What the Ansible tests share: the program, the inventory, the runs.
 	ansibleCore = []string{
-		"internal/integrations/ansible/{run,inventory,config,ref,names,sshargs,proc_other,proc_unix,text,merge,folders,doc,generated,render,convert,credential,password,vault,vaultenv,import}.go",
-		"internal/integrations/ansible/command/**", "cmd/lemano-ansible/**", "internal/sibling/sibling.go", "internal/cli/sibling.go",
+		"internal/integrations/ansible/{run,inventory,config,ref,names,sshargs,proc_other,proc_unix,text,merge,folders,doc,generated,render,convert,credential,password,vault,vaultenv,import,masked}.go",
+		"internal/integrations/ansible/evalcallback.py", "internal/integrations/ansible/command/**", "cmd/lemano-ansible/**", "internal/sibling/sibling.go", "internal/cli/sibling.go",
 	}
 	ansibleCheck  = []string{"internal/integrations/ansible/{check,checktext,compare,evaluate,explain,scan}.go", "internal/integrations/ansible/{scan.py,explain/**}", "test/e2e/testdata/check/**"}
 	ansibleRecord = []string{"internal/integrations/ansible/record.go", "integrations/ansible/collection/{plugins,meta}/**", "internal/engine/{outside,firstcheck,baseline}.go", "internal/store/migrations/0005_*.sql", "internal/store/migrations/0009_*.sql", "internal/store/baselines.go", "internal/cli/baseline.go"}
@@ -268,6 +268,7 @@ var Table = []Test{
 	// Ansible: check.
 	{"TestAnsibleCheck", "check_e2e_test.go", Exclusive | Slow, cat(ansibleCore, ansibleCheck, ansibleRecord)},
 	{"TestAnsibleCheckScanSeesHiddenRealTasks", "check_scan_e2e_test.go", 0, cat(ansibleCheck, []string{"internal/integrations/ansible/command/check.go"})},
+	{"TestAnsibleCheckMaskedTemplate", "check_masked_e2e_test.go", Exclusive, cat(ansibleCheck, ansibleRecord, vaults)},
 	{"TestAnsibleCheckVaultedTasks", "check_vault_e2e_test.go", Exclusive, cat(ansibleCheck, vaults)},
 	{"TestUserFiles", "userfiles_e2e_test.go", Exclusive | Slow, cat(ansibleCheck, ansibleExport, []string{"internal/engine/added.go", "internal/files/**", "internal/targets/**", "kinds/file/**", "kinds/helpers.sh"})},
 	{"TestForgottenFolderAndEmptyPlay", "forgotten_folder_e2e_test.go", Exclusive | Slow, cat(ansibleCheck, []string{"internal/integrations/ansible/folders.go", "kinds/file/**", "internal/files/**"})},
