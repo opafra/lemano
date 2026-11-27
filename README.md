@@ -63,13 +63,16 @@ holds `lemano` and `lemano-ansible`, the Ansible integration; keep both
 in the same folder.
 
 ```sh
+curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh   # Linux and macOS
 sudo apt install ./lemano_VERSION_amd64.deb      # Debian and Ubuntu
 sudo dnf install ./lemano-VERSION-1.x86_64.rpm   # RHEL and its derivatives
 ```
 
-The [install page](site/content/install.md) shows how to verify a
-download, run the container image, install with `go install` and build
-from source.
+The script installs both programs in `~/.local/bin` after checking the
+archive's SHA-256, without `sudo`. The [install page](site/content/install.md)
+shows how to read it first, verify a download, run the container image,
+install the Ansible collection, install with `go install` and build from
+source.
 
 ## Quick start
 

@@ -6,7 +6,7 @@ outputs: [html, markdown]
 ---
 
 Lemano has no release yet. The first one will be installed as described
-below; until then, build it from source. There is no install script.
+below; until then, build it from source.
 
 ## Before you start
 
@@ -15,6 +15,47 @@ To build from source you also need Go 1.27.4 or later, Git and `make`.
 
 Nothing is installed on the servers Lemano reads, but each needs a login
 for it: see [what the servers need](#what-the-servers-need).
+
+## Install script
+
+The script installs `lemano` and `lemano-ansible`, the Ansible
+integration, from the release's archive for your system: Linux or macOS,
+on amd64 or arm64. Each release has its own copy, with the SHA-256 of
+every archive of that release written into it. It refuses an archive that
+does not match, needs no `sudo` and does not edit your shell profile.
+
+```sh
+curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh
+```
+
+That address serves the newest release, never a release candidate. For a
+given version, a release candidate included, use the folder of its tag:
+
+```sh
+curl -fsSL https://github.com/opafra/lemano/releases/download/vVERSION/install.sh | sh
+```
+
+Both programs go to `~/.local/bin` (`$XDG_BIN_HOME` when it is set), and
+the script prints the line to add to your shell profile when that folder
+is not on your `PATH`. To read the script before you run it, download it
+first:
+
+```sh
+curl -fsSL -o install.sh https://github.com/opafra/lemano/releases/latest/download/install.sh
+less install.sh
+sh install.sh
+```
+
+Two variables change where it works:
+
+- `LEMANO_INSTALL_DIR`: the folder to install into.
+- `LEMANO_DOWNLOAD_URL`: where the archives are, for a mirror or for a
+  folder holding a release's files (`file:///path`, which needs `curl`).
+  Each archive is still checked against the checksums in the script.
+
+The script is made from `checksums.txt`, so it is not listed in it. To
+check that it comes from this repository's release workflow, verify its
+attestation: `gh attestation verify install.sh --owner opafra`.
 
 ## Download a release
 
@@ -211,8 +252,21 @@ Only if you use Ansible and want every playbook run recorded, or want to
 check servers against your playbooks: the `lemano.lemano` collection
 holds the `record` callback that `lemano ansible check` and
 `lemano ansible codify` rely on. It asks for ansible-core 2.20 or later
-and is tested with 2.20, 2.21 and 2.22. Build and install it from the repository
-folder:
+and is tested with 2.20, 2.21 and 2.22. Each release has its tarball,
+listed in the signed `checksums.txt`; Ansible installs it from its
+address:
+
+```sh
+ansible-galaxy collection install https://github.com/opafra/lemano/releases/download/vVERSION/lemano-lemano-VERSION.tar.gz
+```
+
+Ansible can also install it from the repository at a tag:
+
+```sh
+ansible-galaxy collection install 'git+https://github.com/opafra/lemano.git#/integrations/ansible/collection,vVERSION'
+```
+
+Or build it from a clone of the repository, in its folder:
 
 ```sh
 ansible-galaxy collection build integrations/ansible/collection

@@ -329,27 +329,34 @@ For maintainers. A release is made by pushing a version tag; the
    `git tag -s vX.Y.Z-rc.1 -m "vX.Y.Z-rc.1"`, then `git push origin vX.Y.Z-rc.1`.
    A tag with a suffix such as `-rc.1` is marked a pre-release and is not
    sent to the Homebrew tap.
-3. The workflow builds the archives for Linux and macOS and the `.deb` and
+3. The workflow builds the Ansible collection's tarball with the tag's
+   version, then the archives for Linux and macOS and the `.deb` and
    `.rpm` packages for Linux, writes `checksums.txt` (which lists all of
-   them), signs it, attests the archives and packages and creates a
-   **draft** release with notes made from the commit messages. It also
-   pushes the container image `ghcr.io/opafra/lemano` for both Linux
-   platforms with its SBOM and provenance, signs it by digest and attests
-   it. The image is pushed when the tag is, not when the draft is
-   published. The job `verify` then checks the draft as a user would: it
-   downloads the files, verifies them with the install page's commands,
-   runs the archive's programs, installs the `.deb` and the `.rpm`, runs
-   the image and checks that a release candidate left `latest` alone. Publish nothing
+   them, the tarball included), signs it, attests the files and creates a
+   **draft** release with notes made from the commit messages. It then
+   writes `install.sh` from `checksums.txt`, with the checksum of each
+   archive built in, and attaches it: the script is not listed in the
+   checksum file, which it is made from, and has its own attestation.
+   The workflow also pushes the container image `ghcr.io/opafra/lemano`
+   for both Linux platforms with its SBOM and provenance, signs it by
+   digest and attests it. The image is pushed when the tag is, not when
+   the draft is published. The job `verify` then checks the draft as a
+   user would: it downloads the files, verifies them with the install
+   page's commands, runs the install script and the archive's programs,
+   installs the collection, the `.deb` and the `.rpm`, runs the image and
+   checks that a release candidate left `latest` alone. Publish nothing
    while it fails. Check the release notes by hand.
 4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
-   the same commit and publish its draft; the workflow also updates the
-   formula in `opafra/homebrew-tap`. The image of a final tag also gets
-   the tag `latest`; a release candidate never moves it.
+   the same commit and publish its draft; once the tap exists, the
+   workflow also updates the formula in `opafra/homebrew-tap`. The image
+   of a final tag also gets the tag `latest`; a release candidate never
+   moves it.
 
-The workflow reads the tap's token from the repository secret
-`HOMEBREW_TAP_TOKEN`, a token with write access to the contents of
-`opafra/homebrew-tap` only. A published release and its tag are never
-changed: a fix is a new version.
+The Homebrew tap is optional. The workflow reads its token from the
+repository secret `HOMEBREW_TAP_TOKEN`, a token with write access to the
+contents of `opafra/homebrew-tap` only; while the secret is empty, a
+release does not touch the tap and nothing else changes. A published
+release and its tag are never changed: a fix is a new version.
 
 ## Dependencies
 
