@@ -83,7 +83,7 @@ func TestRevertTrialReboot(t *testing.T) {
 	if got := root("cat " + file); got != during {
 		t.Errorf("the file after the reboot: %q, want the content it had before the revert %q", got, during)
 	}
-	if units := r.trialUnits(t); units != "" {
+	if units := r.trialUnitsLeft(t); units != "" {
 		t.Errorf("trial units after the reboot:\n%s", units)
 	}
 	if after := r.trialFolders(t); len(after) != 0 {

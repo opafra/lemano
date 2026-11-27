@@ -70,6 +70,17 @@ func (r remote) trialUnits(t *testing.T) string {
 		"ls /etc/systemd/system/lemano-trial-* /etc/systemd/system/*.wants/lemano-trial-* 2>/dev/null | cat", true))
 }
 
+// trialUnitsLeft lists what of a trial's units is still in the way after a
+// boot undo: unit files and links that remain, and units that are active,
+// starting or failed. A unit that is loaded and dead, with no file, is
+// not listed: systemd keeps it in memory until the next daemon-reload,
+// which a unit that runs at boot does not ask for.
+func (r remote) trialUnitsLeft(t *testing.T) string {
+	t.Helper()
+	return strings.TrimSpace(r.must(t, "systemctl list-units --plain --no-legend --state=active,activating,deactivating,reloading,failed 'lemano-trial-*' | cat\n"+
+		"ls /etc/systemd/system/lemano-trial-* /etc/systemd/system/*.wants/lemano-trial-* 2>/dev/null | cat", true))
+}
+
 // loginKey makes a key pair no host knows: the reference to the private
 // key and the line for an authorized_keys file.
 func loginKey(t *testing.T) (credential, authorized string) {
