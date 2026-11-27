@@ -83,6 +83,16 @@ func forgetBaselines() {
 	clear(baselines)
 }
 
+// forgetBaseline drops the baseline of one host, so that the next test to
+// ask for it reads it again. A test that has rebooted the host calls it
+// while it still holds the host: a baseline made before the boot would
+// show the boot as a change in every test that starts from it.
+func forgetBaseline(host string) {
+	baselinesMu.Lock()
+	defer baselinesMu.Unlock()
+	delete(baselines, host)
+}
+
 // build runs the first discovery of h in a world of its own.
 func (b *baseline) build(t *testing.T, h labHost) {
 	t.Helper()
