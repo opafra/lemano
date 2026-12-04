@@ -124,11 +124,7 @@ jobs:
   test-macos:
     name: test (macOS)
     needs: changes
-    # Runs once the repository is public, where the macOS runner is free; on
-    # a private one each minute costs ten Linux minutes.
-    if: >-
-      github.event.repository.private == false &&
-      (needs.changes.outputs.go == 'true' || needs.changes.outputs.shell == 'true')
+    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.shell == 'true'
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
