@@ -64,7 +64,7 @@ Set the timer or cron line to the same rhythm as the interval.
 
 The schedule runs as an account on the machine that runs Lemano. The
 examples call it `lemano`; it is not the `lemano` login that
-[Getting started](../../../README.md#quick-start) creates on each server, and
+[Getting started](../../getting-started.md) creates on each server, and
 the two need not share a name. The store, its key and the pinned host
 keys belong to this account, so create it with a home folder, then run
 `lemano init` and the first discovery as it:

@@ -325,7 +325,7 @@ read is on Red Hat family servers, where counting pending updates with
 `/var/tmp`. A server is written to only when you run `lemano revert`,
 described below. The login
 account is a dedicated one (`lemano` by default) that escalates with
-`sudo -n` when allowed. [Getting started](../README.md#quick-start) shows how
+`sudo -n` when allowed. [Getting started](getting-started.md) shows how
 to create it, give it your key and write the one sudoers line it needs.
 
 Between the package manager's full checks (daily by default), a package

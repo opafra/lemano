@@ -4,7 +4,7 @@ Each guide takes one task from start to end. The
 [Servers](servers/index.md) guides work on any Linux server Lemano
 reaches over SSH; the [Ansible](ansible/index.md) guides start from your
 inventory, playbooks and roles. New to Lemano? Start with
-[Getting started](../../README.md#quick-start).
+[Getting started](../getting-started.md).
 
 ## Servers
 

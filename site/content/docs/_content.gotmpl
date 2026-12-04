@@ -6,8 +6,7 @@ Turns the Markdown files of the repository's docs/ folder into pages, so
 that docs/ stays the only copy of the documentation. A file's first
 heading becomes the page title (without code marks, which a title cannot
 show) and is removed from the body. index.md
-becomes the page of its folder. The getting-started page is the README's
-quick start.
+becomes the page of its folder.
 */ -}}
 
 {{- $titles := dict
@@ -150,6 +149,10 @@ is found once.
       "content" (dict "mediaType" "text/markdown" "value" $body)
       "params" (dict "source" (printf "docs/%s" $rel) "excludeSearch" (index $described $path | default false))
     -}}
+    {{- /* Getting started comes first in the docs. */ -}}
+    {{- if eq $path "getting-started" -}}
+      {{- $page = merge $page (dict "weight" 10) -}}
+    {{- end -}}
     {{- range $i, $p := $order -}}
       {{- if eq $p $path -}}
         {{- $page = merge $page (dict "weight" (add $i 1)) -}}
@@ -162,19 +165,3 @@ is found once.
   {{- end -}}
 {{- end -}}
 
-{{- /* Getting started: the README's quick start, read from the README. */ -}}
-{{- with resources.Get "repository/README.md" -}}
-  {{- $quick := index (findRESubmatch `(?s)\n## Quick start\n(.*?)\n## ` .Content 1) 0 -}}
-  {{- if not $quick -}}
-    {{- errorf "the README has no Quick start section followed by another section" -}}
-  {{- end -}}
-  {{- $.AddPage (dict
-    "kind" "page"
-    "path" "getting-started"
-    "title" "Getting started"
-    "weight" 10
-    "outputs" (slice "html" "markdown")
-    "content" (dict "mediaType" "text/markdown" "value" (index $quick 1))
-    "params" (dict "source" "README.md")
-  ) -}}
-{{- end -}}

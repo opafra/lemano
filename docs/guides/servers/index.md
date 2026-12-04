@@ -2,7 +2,7 @@
 
 These guides work on any Linux server Lemano reaches over SSH, whether
 or not you use Ansible. They assume a first discovery is done, as in
-[Getting started](../../../README.md#quick-start).
+[Getting started](../../getting-started.md).
 
 - [Using your SSH config](ssh-config.md): reach servers the way ssh
   already does, with host aliases, keys and jump hosts.

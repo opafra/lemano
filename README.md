@@ -14,125 +14,40 @@ it back.
 
 ![A terminal session on web-01: lemano discover lists the servers, state list shows the resources that define web-01, diff shows a new root key, a new firewall port and nginx.conf changed by alice, and revert puts all three back as a trial, kept after a fresh login.](docs/demo/lemano.gif)
 
-```sh
-lemano discover web-01                             # every resource under management
-lemano diff web-01 --baseline                      # what drifted from what you accepted
-lemano revert web-01 --to 0 /etc/nginx/nginx.conf  # put it back, from a plan you approve
-```
-
-Lemano writes back files and kernel parameters itself; packages, services
-and users go back to their accepted state through Ansible. Reading a
-server changes nothing on it; only `lemano revert` writes to it.
-
 Use Lemano to:
 
-- Bring a server under management in one command, with no agent and
-  nothing to write first
-- Accept a state as the baseline, whole or change by change, and see every
-  drift from it
-- Know who changed what: each change attributed to the Ansible run that
-  made it, the package manager, or the person through sudo with their
-  command
+- Know what is on a server: every resource, read in one command, with no
+  agent and nothing to write first
+- See every change and who made it: an Ansible run, the package manager,
+  or a person through sudo, with their command
 - Put files and kernel parameters back, from a plan you approve, with a
   trial that undoes itself if you lose access or the server reboots
-- Ask across all your servers at once: which ones run a package version,
-  where a setting differs
-- Write down what defines a server as one declaration you can keep in Git
-- Check that the recorded history is intact
-
-**With Ansible**, Lemano brings your playbooks and roles under the same
-management and control: it records what every run changed, checks your
-servers against your playbooks (in sync, drifted, missing, or managed by
-none of them), proposes edits to your roles for changes made by hand, and
-exports a server as an Ansible project that rebuilds it elsewhere. See
-[Lemano and Ansible](docs/guides/ansible/index.md).
+- Check your servers against your Ansible playbooks: in sync, drifted,
+  missing, or managed by none of them
 
 ## Status
 
 Lemano is in early development: commands, file formats and the store
 layout can still change before version 1.0. There is no release yet:
-until the first one, build from source as the [quick start](#quick-start)
-shows.
+until the first one, build from source as
+[getting started](docs/getting-started.md#install) shows.
 
 ## Install
 
-Each release, on the [releases page](https://github.com/opafra/lemano/releases),
-has archives for Linux and macOS (amd64 and arm64), `.deb` and `.rpm`
-packages, and the container image `ghcr.io/opafra/lemano`. An archive
-holds `lemano` and `lemano-ansible`, the Ansible integration; keep both
-in the same folder.
-
 ```sh
-curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh   # Linux and macOS
-sudo apt install ./lemano_VERSION_amd64.deb      # Debian and Ubuntu
-sudo dnf install ./lemano-VERSION-1.x86_64.rpm   # RHEL and its derivatives
+curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh
 ```
 
-The script installs both programs in `~/.local/bin` after checking the
-archive's SHA-256, without `sudo`. The [install page](site/content/install.md)
-shows how to read it first, verify a download, run the container image,
-install the Ansible collection, install with `go install` and build from
-source.
+The script installs `lemano` and `lemano-ansible`, the Ansible
+integration, in `~/.local/bin` after checking the archive's SHA-256,
+without `sudo`. The [install page](site/content/install.md) has the
+`.deb` and `.rpm` packages, the container image `ghcr.io/opafra/lemano`,
+`go install`, and how to read the script or verify a download first.
 
 ## Quick start
 
-Two words are used throughout. A *pass* is one read of a server. When a
-pass finds that something changed, Lemano records a new numbered
-*generation*. An *object* is one thing a pass reads: a file, a package, a
-service, a user.
-
-Build from source with Go 1.27.4 or later, or [install a release](site/content/install.md):
-
-```sh
-git clone https://github.com/opafra/lemano.git
-cd lemano
-make build          # writes bin/lemano and bin/lemano-ansible
-```
-
-The examples below write `lemano`. Run `bin/lemano` from the repository
-folder instead, or copy the two binaries, which must stay together, onto
-your `PATH`: `sudo install -m 0755 bin/lemano bin/lemano-ansible
-/usr/local/bin/`.
-
-### What the server needs
-
-Lemano logs in with an SSH key and runs its scripts as root through
-`sudo`. On each server, create a login for it, give it your key and allow
-that one command. First make a key on your machine (a key with a
-passphrase works only through an SSH agent; see
-[storing passwords and keys](docs/guides/servers/secrets.md)):
-
-```sh
-ssh-keygen -t ed25519 -N '' -f keys/web-01
-```
-
-Then, on the server, as root:
-
-```sh
-useradd --create-home --shell /bin/sh lemano
-install -d -m 0700 -o lemano -g lemano /home/lemano/.ssh
-echo 'ssh-ed25519 AAAA... lemano@workstation' > /home/lemano/.ssh/authorized_keys   # the line of keys/web-01.pub
-chown lemano:lemano /home/lemano/.ssh/authorized_keys
-chmod 0600 /home/lemano/.ssh/authorized_keys
-echo 'lemano ALL=(root) NOPASSWD: /bin/sh -s' > /etc/sudoers.d/lemano
-visudo -cf /etc/sudoers.d/lemano
-```
-
-The sudoers line lets the account run `sh -s`, which reads a script from
-standard input, and nothing else; [the security model](docs/security.md#what-sudo-runs)
-explains why, and what to do if sudo asks for a password. If you would
-rather not give the account sudo at all, set `privilege: user` in the
-target file below: Lemano then reads what an ordinary account can read,
-and lists what only root can read as skipped. If `ssh web-01` already
-works from your machine, you can use that alias as `host` instead and skip
-the account; [Using your SSH config](docs/guides/servers/ssh-config.md)
-shows how.
-
-### Describe the server and read it
-
-Describe a server in a target file. The credential names a private key
-file, relative to the target file's folder (here `keys/web-01` beside the
-`targets` folder); it is never copied into the store:
+If `ssh web-01` already works from your machine, describe the server in a
+target file:
 
 ```yaml
 # targets/web-01.yaml
@@ -140,185 +55,47 @@ apiVersion: lemano.dev/v1alpha1
 kind: Target
 metadata:
   name: web-01
-  labels:
-    env: prod
 spec:
   connector:
     type: ssh
-    host: 192.0.2.10
-    user: lemano
-    credential: file:../keys/web-01
+    host: web-01
+    user: you        # leave out if your ssh config sets User for web-01
 ```
 
-Create the store and its key, then run a first discovery. The first
-connection pins the server's host key; after that, a changed key is always
-refused.
+Create the store, then read the server:
 
 ```sh
 $ lemano init
-Created the store at /home/you/.local/share/lemano/lemano.db
-Created the key file at /home/you/.config/lemano/key (mode 0600)
-
-The store is unrecoverable without this key. Back up the key file now,
-and keep the copy apart from the store and its backups: a printed copy works,
-as the key is one line of text with a checksum.
-
 $ lemano discover -f targets --accept-new-host-key
 TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
 web-01   changed   0            root        first discovery; pinned SHA256:Ax4w84I5lO17nCN4oIWc/AlyfILs0uECccTPrbBxq1Y
+
+$ lemano state list web-01       # what defines the server
+$ lemano discover -f targets     # later: a new generation only if something changed
+$ lemano diff web-01 0 1         # what changed, and who changed it
 ```
 
-### See what changed
+Lemano reads as root through `sudo -n`; when sudo asks your account for a
+password, the pass reads what the account can and lists the rest as not
+read. Reading changes nothing on the server; only `lemano revert` writes
+to it.
+[Getting started](docs/getting-started.md) sets up an account of its own
+that may run one command only, reads without root, and walks through
+diffs, baselines and putting a file back.
 
-Later passes write a new generation only when something changed. Here the
-server's host name was changed between two passes:
+## With Ansible
 
 ```sh
-$ lemano discover -f targets
-TARGET   RESULT      GENERATION   PRIVILEGE   NOTE
-web-01   unchanged   -            root        -
-
-$ lemano discover -f targets
-TARGET   RESULT    GENERATION   PRIVILEGE   NOTE
-web-01   changed   1            root        changed: hostname; objects: 0 added, 0 removed, 1 changed
-
-$ lemano diff web-01 0 1
-web-01: generation 0 -> 1
-
-Facts:
-  ~ hostname: "web-01" -> "web-01-old"
-
-Objects:
-  ~ Sysctl/kernel.hostname
-      ~ status.live: "web-01" -> "web-01-old"
-
-$ lemano verify web-01
-web-01: the chain verifies: 2 generation(s), 1582 object(s), 149 blob(s); no errors were found
+$ lemano ansible discover -i inventory.yml --accept-new-host-key   # every host, as Ansible reaches it
+$ lemano ansible check site.yml -i inventory.yml                  # your playbook against the servers
+...
+web-01: 3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)
 ```
 
-`lemano history web-01 --passes` lists every generation and every pass,
-with the periods when the server was not seen; [reading the
-history](docs/guides/servers/reading-the-history.md) shows its output, and
-how to list the objects of a generation. Lemano has no daemon: a pass runs
-only when you, a timer or Ansible start it, so
-[schedule](docs/guides/servers/scheduling.md) `lemano discover` with a
-systemd timer or cron.
-
-The daily loop: the timer runs a pass every hour, then `lemano summary`,
-which says in one line what changed since yesterday and, below it, which
-servers need you and the command to act on each: who changed what,
-grouped ("12 packages upgraded by apt (unattended-upgrade)"), servers not
-read, open conditions. Keep it in a file for a dashboard, in Prometheus
-form for node_exporter, or in a shell's login file: see
-[seeing what changed every day](docs/guides/servers/daily-summary.md).
-
-### Contents and secrets
-
-A field that can hold a secret, such as a cron command or sshd's
-`ForceCommand`, shows in a diff as `(sensitive value)`, never with its value
-or its keyed hash.
-
-When the content of a file changed, the diff shows the lines that changed,
-read from the encrypted copies the store keeps and decrypted in memory for
-the command:
-
-```sh
-$ lemano diff web-01 1 2
-  ~ File//etc/hosts
-      ~ content changed
-        --- /etc/hosts (generation 1)
-        +++ /etc/hosts (generation 2)
-        @@ -1,3 +1,3 @@
-         127.0.0.1 localhost
-        -::1 localhost
-        +::1 localhost ip6-localhost
-         10.0.0.5 db
-  ~ File//etc/app/secret.conf
-      ~ content changed (not shown: the file may hold secrets, it is not world-readable)
-```
-
-Content is shown only for a text file that every user can read, in both
-generations, that the target's `contentExcludePaths` do not name, and that
-is not a file of sealed text such as a crontab, a sudoers file or sshd's
-configuration, and that does not look like it holds secrets (a `.env`
-file, a private key, an assigned password or token).
-`--show-secrets` also shows the files that only some users can read, the
-files of sealed text and the files that look like they hold secrets;
-`--no-content` shows none. `-o json` and `-o yaml` carry the same content
-diffs, under the same rules.
-
-### Compare with a baseline
-
-To compare a server with a state you have checked, accept a generation as
-its baseline. Every object is then in sync, changed, added or missing
-against it:
-
-```sh
-$ lemano baseline web-01 0
-Baseline of web-01: generation 0 (accepted now by you)
-Against it, generation 1 has 1580 in sync, 1 changed, 0 added, 0 missing; see: lemano diff web-01 --baseline
-```
-
-`lemano diff web-01 --baseline` lists the objects that are not in sync,
-with their changed fields. To accept only some of them, name them:
-`lemano baseline web-01 --only /etc/hosts`, or take all but a few with
-`--skip`.
-
-### Put a file back
-
-To put files back, revert to a generation. Lemano takes the server's lock,
-reads it again, shows what the revert changes and asks before it writes:
-
-```sh
-$ lemano revert web-01 --to 1 /etc/hosts
-web-01: revert to generation 1 (live state read just now, generation 2)
-
-Files:
-  ~ /etc/hosts
-      ~ content changes
-        --- /etc/hosts (live)
-        +++ /etc/hosts (generation 1)
-        @@ -1,3 +1,3 @@
-         127.0.0.1 localhost
-        -::1 localhost ip6-localhost
-        +::1 localhost
-         10.0.0.5 db
-
-Plan: 1 to revert, 0 not reverted, as root.
-
-Do you want to revert these changes? Only 'yes' will be accepted.
-  Enter a value: yes
-
-Results:
-  applied  /etc/hosts
-
-Recorded as generation 3 (complete): reverted to 1.
-Approved: yes typed at a terminal.
-The pass after it recorded generation 4.
-```
-
-Right before replacing each file, the server checks that the file still
-has the content the preview showed, and refuses it otherwise: a file
-edited by someone else in between is reported as changed since the
-preview, never overwritten. A revert of sshd's configuration, sudoers, PAM
-or firewall files runs as a trial that the server undoes by itself unless
-you confirm it after a fresh login. See the
-[revert reference](docs/reference/lemano/revert.md).
-
-Run `lemano --help` for every command and the exit codes.
-
-### Next
-
-- [Reading the history](docs/guides/servers/reading-the-history.md): the
-  generations, passes and objects Lemano keeps
-- [Running on a schedule](docs/guides/servers/scheduling.md) and [seeing what
-  changed every day](docs/guides/servers/daily-summary.md)
-- [Using your SSH config](docs/guides/servers/ssh-config.md): aliases,
-  jump hosts and keys you already have
-- [Reverting](docs/reference/lemano/revert.md): what a revert writes and how a
-  trial protects you
-- [Lemano and Ansible](docs/guides/ansible/index.md): your inventory, your
-  playbooks and your roles
+Lemano also records what every playbook run changed, task by task,
+proposes edits to your roles for changes made by hand, and exports a
+server as an Ansible project that rebuilds it elsewhere. See
+[Lemano and Ansible](docs/guides/ansible/index.md).
 
 ## Use with a coding agent
 
@@ -359,14 +136,6 @@ to paste, and questions to start with.
 - **Secrets stay out.** Credentials are references, never values. The
   server's raw machine ID and boot ID are never stored.
 
-## Supported systems
-
-Lemano runs on Linux and is tested against Debian 12 and 13, Ubuntu 24.04
-and 26.04, and Rocky Linux 9. It should work on any Linux server with SSH,
-a POSIX shell and the usual system tools. On a server outside the Debian and
-Red Hat families, packages are not read: the `Package` kind reports that it
-is not supported there, which does not make the pass partial.
-
 ## Limitations
 
 - On Red Hat family servers, the pending updates are counted from dnf's
@@ -387,57 +156,18 @@ is not supported there, which does not make the pass partial.
 
 ## Documentation
 
-- [Kinds](docs/reference/lemano/kinds.md): the fourteen kinds a pass
-  reads, what each reads, what it hides, and what needs root
-- [Reading the history](docs/guides/servers/reading-the-history.md):
-  generations, passes, objects, and how to list and compare them
-- [Scripts and agents](docs/guides/servers/scripting.md): JSON output, the error
-  object, exit codes, and how a revert is approved without a terminal
-- [Command reference](docs/reference/cli/index.md): one page per command,
-  written from the commands' own help
-- [Scheduling](docs/guides/servers/scheduling.md): the account that runs
-  it, the discovery interval, a systemd timer and a cron line, and blind
-  windows
-- [Using your SSH config](docs/guides/servers/ssh-config.md): aliases,
-  jump hosts, proxy commands and keys from `~/.ssh/config`
-- [Storing passwords and keys in Lemano](docs/guides/servers/secrets.md): which
-  reference to use, and the encrypted secret store
-- [Lemano and Ansible](docs/guides/ansible/index.md): what the integration is,
-  and which command fits which task
-- [Importing an Ansible inventory](docs/guides/ansible/importing-an-ansible-inventory.md):
-  write the hosts of an inventory as targets, with their groups as labels
-- [Recording Ansible runs](docs/guides/ansible/recording-ansible-runs.md): the
-  `lemano.lemano` collection's callback records what each playbook run
-  changed on each host, task by task
-- [Checking servers against your roles](docs/guides/ansible/checking-servers-against-your-roles.md):
-  `lemano ansible check` shows what your playbook would change and what
-  is on each host that no role manages ([reference](docs/reference/ansible/check.md))
-- [Keeping your roles true to your servers](docs/guides/ansible/keeping-your-roles-true-to-your-servers.md):
-  `lemano ansible codify` proposes the edits of your roles that keep a
-  change made on the server ([reference](docs/reference/ansible/codify.md))
-- [Bringing servers under Ansible](docs/guides/ansible/bringing-servers-under-ansible.md):
-  `lemano ansible export` writes what Lemano read on servers as a
-  ready-to-run Ansible project ([reference](docs/reference/ansible/export.md))
-- [`lemano ansible discover`](docs/reference/ansible/discover.md) and
-  [`lemano ansible revert`](docs/reference/ansible/revert.md) (and
-  [`end-trial`](docs/reference/ansible/end-trial.md)): discover and
-  revert the hosts of an Ansible inventory, with no target file
-- [Target files](docs/reference/lemano/targets.md): every field of a target file
-- [`revert`](docs/reference/lemano/revert.md): what a revert writes, the
-  staleness check, trials, and how a revert is recorded
-- [`lemano ansible import`](docs/reference/ansible/import.md): the
-  command's flags, mapping and errors. It is the Ansible integration,
-  a program installed beside `lemano` and run as `lemano ansible`
-- [Credential helpers](docs/reference/lemano/credential-helpers.md): how a
-  password reference can name a program that gives the password
+- [Getting started](docs/getting-started.md): a server's account, the
+  first read, diffs, baselines and putting a file back
+- [Guides](docs/guides/index.md): one task each, for any server and with
+  Ansible
+- [Reference](docs/reference/index.md): target files, kinds, every
+  command and the exit codes
+- [Install](site/content/install.md): every way to install, and the
+  systems Lemano is tested on
 - [Security model](docs/security.md): what Lemano trusts, stores, writes on
   a server and never honours
-- [Exit codes](docs/reference/lemano/exit-codes.md): what each code of `lemano`
-  means
-- [Architecture](docs/developer-guide/architecture.md): a map of the code
-  and its invariants
-- [CONTRIBUTING.md](CONTRIBUTING.md): building, testing, the test lab and
-  the pull request process
+- [Architecture](docs/developer-guide/architecture.md) and
+  [CONTRIBUTING.md](CONTRIBUTING.md): the code, building and testing
 
 ## Contributing
 
