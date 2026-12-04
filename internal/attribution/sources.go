@@ -6,6 +6,7 @@ package attribution
 import (
 	"bufio"
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"regexp"
@@ -330,6 +331,83 @@ func ParseJournal(b []byte) (cmds []CommandEvent, logins []LoginEvent) {
 		}
 	})
 	return cmds, logins
+}
+
+// ParseSudoExport reads the messages logged under sudo's name, in the
+// journal's export format, and returns the commands of those that lost
+// their program: the journal reads a sender's program from its process,
+// which may have exited before its message was stored. Such a message is
+// kept only when the user it names is the one who sent it (_UID, given
+// by the kernel), so that a user can claim no command for another. A
+// message that kept its program is read from the journal source.
+func ParseSudoExport(b []byte, users map[int64]string) []CommandEvent {
+	var cmds []CommandEvent
+	exportEntries(b, func(f map[string]string) {
+		if _, ok := f["_COMM"]; ok {
+			return
+		}
+		if _, ok := f["_EXE"]; ok {
+			return
+		}
+		uid, err := strconv.ParseInt(f["_UID"], 10, 64)
+		if err != nil {
+			return
+		}
+		c, ok := parseSudo(f["MESSAGE"])
+		if !ok || users[uid] != c.User {
+			return
+		}
+		ts := f["_SOURCE_REALTIME_TIMESTAMP"]
+		if ts == "" {
+			ts = f["__REALTIME_TIMESTAMP"]
+		}
+		usec, err := strconv.ParseInt(ts, 10, 64)
+		if err != nil {
+			return
+		}
+		c.At = time.UnixMicro(usec).UTC()
+		cmds = append(cmds, c)
+	})
+	return cmds
+}
+
+// exportEntries calls fn with the fields of each entry of the journal's
+// export format: entries end with an empty line; a field is NAME=value
+// on one line, or, when its value is binary, NAME on a line, the value's
+// size as 64-bit little-endian, the value and a newline. An entry
+// without its empty line, cut short, is dropped: a field it lacks may
+// only have been cut.
+func exportEntries(b []byte, fn func(map[string]string)) {
+	f := map[string]string{}
+	for len(b) > 0 {
+		line, rest, found := bytes.Cut(b, []byte{'\n'})
+		if !found {
+			return
+		}
+		if len(line) == 0 {
+			if len(f) > 0 {
+				fn(f)
+				f = map[string]string{}
+			}
+			b = rest
+			continue
+		}
+		if name, value, ok := bytes.Cut(line, []byte{'='}); ok {
+			f[string(name)] = string(value)
+			b = rest
+			continue
+		}
+		if len(rest) < 8 {
+			return
+		}
+		n := binary.LittleEndian.Uint64(rest[:8])
+		rest = rest[8:]
+		if n >= uint64(len(rest)) || rest[n] != '\n' {
+			return
+		}
+		f[string(line)] = string(rest[:n])
+		b = rest[n+1:]
+	}
 }
 
 // parseSudo reads sudo's message for a command it ran:

@@ -5,6 +5,7 @@ package attribution
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
 	"strings"
@@ -62,6 +63,53 @@ func TestParseJournal(t *testing.T) {
 	}
 	if diff := cmp.Diff(wantLogins, logins); diff != "" {
 		t.Errorf("logins (-want +got):\n%s", diff)
+	}
+}
+
+// exportEntry writes one entry of the journal's export format, with a
+// binary field for a value that holds a newline.
+func exportEntry(fields ...string) string {
+	var b strings.Builder
+	for i := 0; i+1 < len(fields); i += 2 {
+		name, value := fields[i], fields[i+1]
+		if !strings.Contains(value, "\n") {
+			b.WriteString(name + "=" + value + "\n")
+			continue
+		}
+		var n [8]byte
+		binary.LittleEndian.PutUint64(n[:], uint64(len(value)))
+		b.WriteString(name + "\n" + string(n[:]) + value + "\n")
+	}
+	return b.String() + "\n"
+}
+
+func TestParseSudoExport(t *testing.T) {
+	users := map[int64]string{0: "root", 1000: "lemano", 1001: "alice"}
+	const cmd = "  lemano : PWD=/ ; USER=root ; COMMAND=/usr/bin/sed -i s/1/2/ /etc/a.conf"
+	in := exportEntry("__REALTIME_TIMESTAMP", "1796410313311300", "_SOURCE_REALTIME_TIMESTAMP", "1796410313311264", "MESSAGE", cmd, "_UID", "1000") +
+		// The journal kept the program: the journal source has it.
+		exportEntry("__REALTIME_TIMESTAMP", "1796410313311400", "MESSAGE", cmd, "_UID", "1000", "_COMM", "sudo", "_EXE", "/usr/bin/sudo") +
+		// Sent by another program that won the race: not sudo.
+		exportEntry("__REALTIME_TIMESTAMP", "1796410313311500", "MESSAGE", cmd, "_UID", "1000", "_COMM", "logger") +
+		// A user claiming a command for root, or for an unknown account.
+		exportEntry("__REALTIME_TIMESTAMP", "1796410313311600", "MESSAGE", "root : PWD=/ ; USER=root ; COMMAND=/usr/bin/tee /etc/b.conf", "_UID", "1000") +
+		exportEntry("__REALTIME_TIMESTAMP", "1796410313311700", "MESSAGE", "ghost : PWD=/ ; USER=root ; COMMAND=/usr/bin/tee /etc/b.conf", "_UID", "4242") +
+		// Not a command that ran.
+		exportEntry("__REALTIME_TIMESTAMP", "1796410313311800", "MESSAGE", "pam_unix(sudo:session): session closed for user root", "_UID", "1000") +
+		// A value with a newline is a binary field.
+		exportEntry("__REALTIME_TIMESTAMP", "1796410313311900", "MESSAGE", "alice : PWD=/ ; USER=root ; COMMAND=/usr/bin/printf a\nb", "_UID", "1001")
+	// An entry cut short: its program may only have been cut.
+	cut := strings.TrimSuffix(exportEntry("__REALTIME_TIMESTAMP", "1796410313312000", "MESSAGE", cmd, "_UID", "1000"), "\n")
+	got := ParseSudoExport([]byte(in+cut), users)
+	want := []CommandEvent{
+		{At: time.UnixMicro(1796410313311264).UTC(), User: "lemano", RunAs: "root", PWD: "/", Command: "/usr/bin/sed -i s/1/2/ /etc/a.conf"},
+		{At: time.UnixMicro(1796410313311900).UTC(), User: "alice", RunAs: "root", PWD: "/", Command: "/usr/bin/printf a\nb"},
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Errorf("commands (-want +got):\n%s", diff)
+	}
+	if got := ParseSudoExport([]byte("MESSAGE\n\xff\xff\xff\xff\xff\xff\xff\xff"), users); got != nil {
+		t.Errorf("a field larger than the input gave %+v", got)
 	}
 }
 

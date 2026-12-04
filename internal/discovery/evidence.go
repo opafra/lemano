@@ -28,7 +28,7 @@ var EvidenceSources = []string{
 	"apt-history", "apt-history.1",
 	"dpkg", "dpkg.1",
 	"dnf-rpm", "dnf-rpm.1",
-	"journal",
+	"journal", "journal-sudo",
 	"audit",
 }
 

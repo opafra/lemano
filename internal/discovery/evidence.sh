@@ -16,6 +16,12 @@
 #   journal           sudo and sshd messages from the journal, only those
 #                     the programs themselves logged (a message another
 #                     program sent under their name is not read)
+#   journal-sudo      the messages logged under sudo's name, in the
+#                     journal's export format with the sender's user ID:
+#                     the journal loses the program of a process that
+#                     exited before its message was stored, and the
+#                     engine keeps such a message only when it names the
+#                     user who sent it
 #   audit             SYSCALL, CWD and PATH records of auditd's log, only
 #                     when auditd runs with rules already loaded; EXECVE and
 #                     PROCTITLE records, which hold command lines, never
@@ -92,6 +98,10 @@ if command -v journalctl >/dev/null 2>&1; then
 				--since "@$lemano_ev_since" _COMM=sudo _COMM=sshd _COMM=sshd-session "$@" </dev/null 2>/dev/null |
 				lemano_text journal
 		fi
+		lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" journalctl -q --no-pager -o export \
+			--output-fields=_UID,_COMM,_EXE,_SOURCE_REALTIME_TIMESTAMP,MESSAGE \
+			--since "@$lemano_ev_since" SYSLOG_IDENTIFIER=sudo </dev/null 2>/dev/null |
+			lemano_text journal-sudo
 	fi
 fi
 

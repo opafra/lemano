@@ -52,6 +52,50 @@ func attributions(t *testing.T, h *harness, seq int64) map[string]v1alpha1.Attri
 	return out
 }
 
+// TestAttributionLostProgram: a sudo message whose program the journal
+// lost (sudo exited before journald stored it) attributes a change when
+// the user it names is the one who sent it, and only then.
+func TestAttributionLostProgram(t *testing.T) {
+	h := newBuiltinHarness(t)
+	clock := &fakeClock{t: time.Date(2026, 10, 26, 10, 0, 0, 0, time.UTC)}
+	h.eng.now = clock.now
+	first, second := clock.t, clock.t.Add(10*time.Minute)
+	at := first.Add(5 * time.Minute)
+	entry := func(uid, msg string) string {
+		return "__REALTIME_TIMESTAMP=" + strconv.FormatInt(at.UnixMicro(), 10) + "\nMESSAGE=" + msg + "\n_UID=" + uid + "\n\n"
+	}
+	journalSudo := entry("1001", "alice : PWD=/etc ; USER=root ; COMMAND=/usr/bin/sed -i s/1/2/ /etc/app.conf") +
+		entry("1001", "root : PWD=/etc ; USER=root ; COMMAND=/usr/bin/tee /etc/other.conf")
+	alice := testutil.Object{Kind: "User", ID: "alice", Fields: [][2]string{
+		{"uid", "1001"}, {"gid", "1001"}, {"home", "/home/alice"}, {"shell", "/bin/sh"}, {"system", "false"},
+	}}
+	v1, v2 := []byte("level=1\n"), []byte("level=2\n")
+	h.host("web-07",
+		inventory(alice, builtinFile("/etc/app.conf", v1), builtinFile("/etc/other.conf", v1)),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v1}, testutil.Content{Path: "/etc/other.conf", Data: v1}),
+		inventory(alice, builtinFile("/etc/app.conf", v2), builtinFile("/etc/other.conf", v2)),
+		contentResponse(testutil.Content{Path: "/etc/app.conf", Data: v2}, testutil.Content{Path: "/etc/other.conf", Data: v2}),
+		fake.Response{Stdout: testutil.Stream{Contents: []testutil.Content{
+			{Path: "clock", Data: []byte(strconv.FormatInt(second.Unix(), 10) + "\n+0000\n")},
+			{Path: "journal-sudo", Data: []byte(journalSudo)},
+		}}.Bytes()},
+	)
+	tg := target("web-07", nil)
+	h.discoverFull(t, tg)
+	clock.t = second
+	if r := h.discoverFull(t, tg); r.Generation == nil || *r.Generation != 1 || len(r.Errors) != 0 {
+		t.Fatalf("second pass = %+v", r)
+	}
+	got := attributions(t, h, 1)
+	if a := got["File//etc/app.conf"]; a.Confidence != v1alpha1.ConfidenceEvidence || len(a.Evidence) != 1 || a.Evidence[0].User != "alice" {
+		t.Errorf("app.conf = %+v, want alice's sudo command", a)
+	}
+	// Sent by alice, claimed for root: not taken.
+	if a := got["File//etc/other.conf"]; a.Confidence != v1alpha1.ConfidenceUnknown {
+		t.Errorf("other.conf = %+v, want unknown", a)
+	}
+}
+
 // TestAttribution: a pass that finds changes reads the host's logs for the
 // period since the previous pass and attributes each change. The host's
 // clock runs two hours ahead of the engine's; a sudo command from before

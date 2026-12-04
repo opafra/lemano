@@ -197,6 +197,7 @@ func (p *pass) readEvidence(ctx context.Context, since time.Time, users map[int6
 		}
 	}
 	ev.Commands, ev.Logins = attribution.ParseJournal(files["journal"])
+	ev.Commands = append(ev.Commands, attribution.ParseSudoExport(files["journal-sudo"], users)...)
 	ev.Audit = attribution.ParseAudit(files["audit"])
 	for _, b := range files {
 		clear(b)

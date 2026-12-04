@@ -99,8 +99,9 @@ func TestEvidenceSyncsTheJournal(t *testing.T) {
 				t.Fatalf("journalctl was not run: %v", err)
 			}
 			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
-			if len(lines) != 2 || lines[0] != "--sync" || !strings.Contains(lines[1], "_COMM=sudo") {
-				t.Errorf("journalctl calls = %q, want --sync, then the query", lines)
+			if len(lines) != 3 || lines[0] != "--sync" || !strings.Contains(lines[1], "_COMM=sudo") ||
+				!strings.Contains(lines[2], "SYSLOG_IDENTIFIER=sudo") {
+				t.Errorf("journalctl calls = %q, want --sync, then the queries", lines)
 			}
 		})
 	}
