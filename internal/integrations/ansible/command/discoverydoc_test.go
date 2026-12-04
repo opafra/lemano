@@ -27,7 +27,7 @@ func fullDiscovery() *v1alpha1.DiscoverySpec {
 		IncludePaths:         []string{"/opt/app"},
 		ExcludePaths:         []string{"/var/cache"},
 		ContentExcludePaths:  []string{"/etc/app/secret.conf"},
-		AcceptNotRead:        []v1alpha1.AcceptNotRead{{Reason: "unsafeFolder", Paths: []string{"/etc/dokploy"}}},
+		AcceptNotRead:        []v1alpha1.AcceptNotRead{{Reason: "unsafeFolder", Paths: []string{"/srv/app"}}},
 		ContentLimit:         4096,
 		AddedFileLimit:       2048,
 		AddedFileCount:       77,
@@ -85,7 +85,7 @@ func TestTemporaryTargetCarriesEveryDiscoverySetting(t *testing.T) {
 	want := targets.Discovery{
 		Interval: 30 * time.Minute, PackageCheckInterval: 12 * time.Hour,
 		IncludePaths: d.IncludePaths, ExcludePaths: d.ExcludePaths, ContentExcludePaths: d.ContentExcludePaths,
-		AcceptNotRead:  []targets.AcceptNotRead{{Reason: "unsafeFolder", Paths: []string{"/etc/dokploy"}}},
+		AcceptNotRead:  []targets.AcceptNotRead{{Reason: "unsafeFolder", Paths: []string{"/srv/app"}}},
 		ContentLimit:   4096,
 		AddedFileLimit: 2048, AddedFileCount: 77,
 		UserFiles: targets.UserFiles{Users: []string{"alice"}, NoPreset: true, Paths: []string{".config/app"}},

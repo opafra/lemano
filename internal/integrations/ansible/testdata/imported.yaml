@@ -75,7 +75,7 @@ spec:
     host: 10.0.1.11
     port: 2222
     user: deploy
-    credential: file:/home/ops/.ssh/web_key
+    credential: file:/home/user/.ssh/web_key
     proxyCommand: ssh -W %h:%p -q jump@bastion.example.com
 ---
 # ansible_become_method is doas: the privilege is user, because lemano escalates with sudo -n only

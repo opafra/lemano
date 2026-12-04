@@ -103,7 +103,7 @@ func TestImportFromJSON(t *testing.T) {
 	}
 	web := byName["web-01"]
 	c := web.Connector
-	if c.Host != "10.0.1.11" || c.Port != 2222 || c.User != "deploy" || c.Credential != "file:/home/ops/.ssh/web_key" ||
+	if c.Host != "10.0.1.11" || c.Port != 2222 || c.User != "deploy" || c.Credential != "file:/home/user/.ssh/web_key" ||
 		c.ProxyCommand != "ssh -W %h:%p -q jump@bastion.example.com" {
 		t.Errorf("web-01 connector = %+v", c)
 	}

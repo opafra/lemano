@@ -16,7 +16,7 @@ func TestParseCredential(t *testing.T) {
 	}{
 		{ref: "", want: Credential{Kind: CredentialAgent}},
 		{ref: "agent", want: Credential{Kind: CredentialAgent}},
-		{ref: "file:/home/ops/.ssh/lemano", want: Credential{Kind: CredentialFile, Value: "/home/ops/.ssh/lemano"}},
+		{ref: "file:/home/user/.ssh/lemano", want: Credential{Kind: CredentialFile, Value: "/home/user/.ssh/lemano"}},
 		{ref: "file:~/.ssh/id_ed25519", want: Credential{Kind: CredentialFile, Value: "~/.ssh/id_ed25519"}},
 		{ref: "env:LEMANO_SSH_KEY", want: Credential{Kind: CredentialEnv, Value: "LEMANO_SSH_KEY"}},
 		{ref: "env:_K1", want: Credential{Kind: CredentialEnv, Value: "_K1"}},

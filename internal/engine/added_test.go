@@ -171,7 +171,7 @@ func TestUserFilesAreAdded(t *testing.T) {
 // name.
 func TestUsersNotReadLeavesOutTheLogin(t *testing.T) {
 	doc := &discovery.Document{Objects: []discovery.Object{
-		{Kind: "User", ID: "ops", Status: map[string]any{"home": "/home/ops", "system": false}},
+		{Kind: "User", ID: "ops", Status: map[string]any{"home": "/home/user", "system": false}},
 		{Kind: "User", ID: "alice", Status: map[string]any{"home": "/home/alice", "system": false}},
 	}}
 	p := &pass{}

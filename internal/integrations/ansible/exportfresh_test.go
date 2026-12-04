@@ -74,7 +74,7 @@ func TestExportSourcesBeforePackages(t *testing.T) {
 // An ID in the system range is not pinned; a regular one is.
 func TestExportSystemIDs(t *testing.T) {
 	p := freshExport(t, nil, nil,
-		freshObj("User", "ops", map[string]any{"uid": 1001, "gid": 1001, "home": "/home/ops", "shell": "/bin/bash", "groups": []any{"docker"}}),
+		freshObj("User", "ops", map[string]any{"uid": 1001, "gid": 1001, "home": "/home/user", "shell": "/bin/bash", "groups": []any{"docker"}}),
 		freshObj("User", "svc", map[string]any{"uid": 990, "gid": 988, "home": "/var/svc", "shell": "/bin/bash", "system": true}),
 		freshObj("Group", "ops", map[string]any{"gid": 1001}),
 		freshObj("Group", "docker", map[string]any{"gid": 988, "members": []any{"ops"}}))
