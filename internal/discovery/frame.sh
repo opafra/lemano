@@ -60,6 +60,9 @@ lemano_run_input() {
 	lemano_with_timeout "$LEMANO_COMMAND_TIMEOUT" sh -c "set -eu
 $lemano_lib
 $2" "lemano-$1" || lemano_rc=$?
+	# A step that was stopped may end in the middle of a record: the line
+	# is ended here, and lemano_footer drops it.
+	[ "$lemano_rc" = 0 ] || printf '\n%s\n' "$lemano_cut"
 	case $lemano_rc in
 	0) ;;
 	124 | 137) lemano_emit_error "$1" "" "stopped after ${LEMANO_COMMAND_TIMEOUT}s, the time limit per step" ;;
@@ -215,13 +218,29 @@ lemano_text() {
 
 # lemano_footer: passes the records of the steps through, counts them,
 # and prints the footer. A line that is not a record (a step printing
-# stray output) is dropped and reported once.
+# stray output) is dropped and reported once. The line before
+# lemano_cut, the end of a step that failed, may be part of a record and
+# is dropped: the step's kind is reported as not read.
+lemano_cut='lemano: the step ended here'
+
 lemano_footer() {
-	awk -v dropped_msg="$(lemano_b64 "dropped output lines that are not records")" '
-		/^[FOCE]\t/ { print; n[substr($0, 1, 1)]++; next }
-		/^$/ { next }
-		{ dropped++ }
+	awk -v dropped_msg="$(lemano_b64 "dropped output lines that are not records")" -v cut="$lemano_cut" '
+		function pass(l) {
+			if (l ~ /^[FOCE]\t/) {
+				print l
+				n[substr(l, 1, 1)]++
+			} else if (l != "") {
+				dropped++
+			}
+		}
+		$0 == cut { held = 0; next }
+		{
+			if (held) pass(line)
+			line = $0
+			held = 1
+		}
 		END {
+			if (held) pass(line)
 			if (dropped) {
 				printf "E\tscript\t\t%s\n", dropped_msg
 				n["E"]++

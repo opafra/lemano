@@ -256,6 +256,52 @@ func TestScriptSmoke(t *testing.T) {
 	}
 }
 
+// TestScriptStepStoppedMidLine stops a step in the middle of a record:
+// the cut record is dropped, the step's kind is reported stopped, and the
+// next step's records still arrive whole.
+func TestScriptStepStoppedMidLine(t *testing.T) {
+	set := builtinKinds(t)
+	steps := []Step{
+		{Kind: "Group", Script: `lemano_emit_object Group g1 gid 1 system false
+printf 'O\tGroup\tZ2'
+sleep 30`},
+		{Kind: "User", Script: `lemano_emit_object User u1 uid 1 gid 1 home /home/u1 shell /bin/sh system false`},
+	}
+	script, err := InventoryScript(InventoryOptions{PassID: testPass, Helpers: set.Helpers(), Steps: steps, StepTimeout: time.Second, PackageCheck: "off"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sh := range findShells(t) {
+		t.Run(filepath.Base(sh), func(t *testing.T) {
+			out := runScript(t, sh, script)
+			in := testInput()
+			in.EndedAt = time.Now()
+			in.Kinds = set
+			in.Ran = []string{"Group", "User"}
+			d, err := Build(context.Background(), bytes.NewReader(out), in)
+			if err != nil {
+				t.Fatalf("Build: %v", err)
+			}
+			stopped := false
+			for _, e := range d.Errors {
+				switch {
+				case e.Kind == "Group" && e.Scope == "" && strings.Contains(e.Message, "time limit per step"):
+					stopped = true
+				case e.Kind == FactsKind:
+				default:
+					t.Errorf("unexpected error: %+v", e)
+				}
+			}
+			if !stopped {
+				t.Errorf("errors = %+v, want Group stopped", d.Errors)
+			}
+			if !slices.ContainsFunc(d.Objects, func(o Object) bool { return o.Kind == "User" }) {
+				t.Error("the User record after the stopped step is missing")
+			}
+		})
+	}
+}
+
 // TestContentScript reads files of the test machine with the content
 // script: chunks, an empty file, a missing file, a symbolic link, and a
 // path with a newline.
