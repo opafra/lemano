@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -368,18 +369,20 @@ func TestProxyCommandFailure(t *testing.T) {
 	tests := []struct {
 		name       string
 		command    string
-		wantStatus int
+		wantStatus []int
 		wantStderr string
 		wantInErr  string
 	}{
-		{"exits", "sh -c 'printf \"boom\\033[31m\\n\" >&2; exit 3' " + marker, 3, `boom\x1b[31m`, "exited with status 3"},
-		{"exits at once without output", "true " + marker, 0, "", "exited with status 0"},
+		{"exits", "sh -c 'printf \"boom\\033[31m\\n\" >&2; exit 3' " + marker, []int{3}, `boom\x1b[31m`, "exited with status 3"},
+		{"exits at once without output", "true " + marker, []int{0}, "", "exited with status 0"},
 		// The output closes well before the exit: the command's own
 		// status is still the one reported, never our kill.
-		{"closes its output, then exits", "sh -c 'exec >&-; sleep 0.3; exit 4' " + marker, 4, "", "exited with status 4"},
-		// The wording depends on the user's shell; every shell names the program.
-		{"not found", "/nonexistent/proxy " + marker, 127, "/nonexistent/proxy", "exited with status 127"},
-		{"unknown token", "nc %x " + marker, -1, "", "%x"},
+		{"closes its output, then exits", "sh -c 'exec >&-; sleep 0.3; exit 4' " + marker, []int{4}, "", "exited with status 4"},
+		// The wording and the status depend on the user's shell: most
+		// give 127, bash 3.2 gives 126 when exec finds no file. Every
+		// shell names the program.
+		{"not found", "/nonexistent/proxy " + marker, []int{126, 127}, "/nonexistent/proxy", "exited with status"},
+		{"unknown token", "nc %x " + marker, []int{-1}, "", "%x"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -392,8 +395,8 @@ func TestProxyCommandFailure(t *testing.T) {
 			if !errors.As(err, &pe) || !errors.Is(err, connector.ErrUnreachable) {
 				t.Fatalf("Open error = %v, want a proxy command error", err)
 			}
-			if pe.ExitStatus != tt.wantStatus {
-				t.Errorf("exit status = %d, want %d", pe.ExitStatus, tt.wantStatus)
+			if !slices.Contains(tt.wantStatus, pe.ExitStatus) {
+				t.Errorf("exit status = %d, want one of %v", pe.ExitStatus, tt.wantStatus)
 			}
 			if tt.wantStderr != "" && !strings.Contains(pe.Stderr, tt.wantStderr) {
 				t.Errorf("stderr = %q, want it to hold %q", pe.Stderr, tt.wantStderr)
