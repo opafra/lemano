@@ -330,19 +330,17 @@ For maintainers. A release is made by pushing a version tag; the
    version, then the archives for Linux and macOS and the `.deb` and
    `.rpm` packages for Linux, writes `checksums.txt` (which lists all of
    them, the tarball included), signs it, attests the files and creates a
-   **draft** release with notes made from the commit messages. It then
-   writes `install.sh` from `checksums.txt`, with the checksum of each
-   archive built in, and attaches it: the script is not listed in the
-   checksum file, which it is made from, and has its own attestation.
-   The workflow also pushes the container image `ghcr.io/opafra/lemano`
-   for both Linux platforms with its SBOM and provenance, signs it by
-   digest and attests it. The image is pushed when the tag is, not when
-   the draft is published. The job `verify` then checks the draft as a
-   user would: it downloads the files, verifies them with the install
-   page's commands, runs the install script and the archive's programs,
-   installs the collection, the `.deb` and the `.rpm`, runs the image and
-   checks that a release candidate left `latest` alone. Publish nothing
-   while it fails. Check the release notes by hand.
+   **draft** release with notes made from the commit messages. The
+   workflow also pushes the container image `ghcr.io/opafra/lemano` for
+   both Linux platforms with its SBOM and provenance, signs it by digest
+   and attests it. The image is pushed when the tag is, not when the
+   draft is published. The job `verify` then checks the draft as a user
+   would: it downloads the files, verifies them with the install page's
+   commands, runs `scripts/install.sh` (the install script the website
+   serves) and the archive's programs, installs the collection, the
+   `.deb` and the `.rpm`, runs the image and checks that a release
+   candidate left `latest` alone. Publish nothing while it fails. Check
+   the release notes by hand.
 4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
    the same commit and publish its draft; once the tap exists, the
    workflow also updates the formula in `opafra/homebrew-tap`. The image

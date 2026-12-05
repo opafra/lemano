@@ -35,7 +35,7 @@ until the first one, build from source as
 ## Install
 
 ```sh
-curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh
+curl -fsSL https://lemano.dev/install.sh | sh
 ```
 
 The script installs `lemano` and `lemano-ansible`, the Ansible

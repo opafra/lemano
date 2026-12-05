@@ -20,19 +20,20 @@ for it: see [what the servers need](#what-the-servers-need).
 
 The script installs `lemano` and `lemano-ansible`, the Ansible
 integration, from the release's archive for your system: Linux or macOS,
-on amd64 or arm64. Each release has its own copy, with the SHA-256 of
-every archive of that release written into it. It refuses an archive that
-does not match, needs no `sudo` and does not edit your shell profile.
+on amd64 or arm64. It downloads the release's `checksums.txt` and refuses
+an archive that does not match. When `cosign` is installed, it first
+checks that `checksums.txt` was signed by the release workflow of that
+release's tag. It needs no `sudo` and does not edit your shell profile.
 
 ```sh
-curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh
+curl -fsSL https://lemano.dev/install.sh | sh
 ```
 
-That address serves the newest release, never a release candidate. For a
-given version, a release candidate included, use the folder of its tag:
+It installs the newest release, never a release candidate. For a given
+version, a release candidate included, set `LEMANO_VERSION`:
 
 ```sh
-curl -fsSL https://github.com/opafra/lemano/releases/download/vVERSION/install.sh | sh
+curl -fsSL https://lemano.dev/install.sh | LEMANO_VERSION=VERSION sh
 ```
 
 Both programs go to `~/.local/bin` (`$XDG_BIN_HOME` when it is set), and
@@ -41,21 +42,20 @@ is not on your `PATH`. To read the script before you run it, download it
 first:
 
 ```sh
-curl -fsSL -o install.sh https://github.com/opafra/lemano/releases/latest/download/install.sh
+curl -fsSL -o install.sh https://lemano.dev/install.sh
 less install.sh
 sh install.sh
 ```
 
-Two variables change where it works:
+The script is [`scripts/install.sh`](https://github.com/opafra/lemano/blob/main/scripts/install.sh)
+in the repository. Three variables change what it does:
 
+- `LEMANO_VERSION`: the version to install, such as `0.1.0`.
 - `LEMANO_INSTALL_DIR`: the folder to install into.
-- `LEMANO_DOWNLOAD_URL`: where the archives are, for a mirror or for a
-  folder holding a release's files (`file:///path`, which needs `curl`).
-  Each archive is still checked against the checksums in the script.
-
-The script is made from `checksums.txt`, so it is not listed in it. To
-check that it comes from this repository's release workflow, verify its
-attestation: `gh attestation verify install.sh --owner opafra`.
+- `LEMANO_DOWNLOAD_URL`: the folder holding a release's files, for a
+  mirror or a local copy (`file:///path`, which needs `curl`). It must
+  hold `checksums.txt`, the archive and, when `cosign` is installed,
+  `checksums.txt.sigstore.json`.
 
 ## Download a release
 

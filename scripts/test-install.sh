@@ -3,8 +3,10 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Tests scripts/install.sh through a download folder reached with a file://
-# URL: an install, an install through a pipe, a corrupted archive, an
-# unsupported system and architecture, and a copy without release data.
+# URL: an install with and without cosign, an install through a pipe, a
+# version that does not match, a signature that does not verify, a
+# corrupted archive, and an unsupported system and architecture. cosign is
+# a stand-in here; the release workflow runs the script with the real one.
 #
 # Without an argument the folder holds archives of stand-in programs, which
 # print the platform they were built for. With a goreleaser dist folder as
@@ -15,6 +17,7 @@
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
+script=$here/install.sh
 work=$(mktemp -d "${TMPDIR:-/tmp}/lemano-install-test.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
@@ -62,40 +65,91 @@ else
 	done
 	(cd "$dl" && sha lemano_*.tar.gz >checksums.txt)
 fi
-
-sh "$here/make-install-script.sh" "$dl/checksums.txt" "$work/install.sh"
+echo '{}' >"$dl/checksums.txt.sigstore.json"
 export LEMANO_DOWNLOAD_URL="file://$dl"
 # The installer's temporary folder is inside the test's, to see what it leaves.
 mkdir "$work/tmp"
 export TMPDIR="$work/tmp"
 
-# An install into a folder that does not exist yet, which is not on PATH.
+# A PATH without cosign: links to the commands the script and this test use.
+mkdir "$work/nocosign"
+for c in sh uname mktemp rm mkdir grep cut awk sed tar gzip cp chmod mv cat ls curl wget sha256sum shasum; do
+	p=$(command -v "$c" 2>/dev/null) || continue
+	case $p in /*) ln -s "$p" "$work/nocosign/$c" ;; esac
+done
+
+# A stand-in cosign that records its arguments and passes, and one that fails.
+mkdir "$work/cosign-ok" "$work/cosign-bad"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@" >"%s/cosign-args"\n' "$work" >"$work/cosign-ok/cosign"
+printf '#!/bin/sh\nexit 1\n' >"$work/cosign-bad/cosign"
+chmod 0755 "$work/cosign-ok/cosign" "$work/cosign-bad/cosign"
+
+# An install without cosign into a folder that does not exist yet, which
+# is not on PATH.
 dest=$work/bin/new
-out=$(LEMANO_INSTALL_DIR=$dest sh "$work/install.sh" 2>&1) || fail "install failed: $out"
+out=$(LEMANO_INSTALL_DIR=$dest PATH="$work/nocosign" sh "$script" 2>&1) || fail "install failed: $out"
 [ -x "$dest/lemano" ] && [ -x "$dest/lemano-ansible" ] || fail "both programs are not installed in $dest"
 case $out in *"lemano v$version"*) ;; *) fail "the output has no version line: $out" ;; esac
 case $out in *"export PATH="*) ;; *) fail "no PATH line for a folder off PATH: $out" ;; esac
+case $out in *"Signature"*) fail "a signature was checked without cosign: $out" ;; esac
 if [ "$real" = 0 ]; then
 	"$dest/lemano" version | grep -q "built for ${os}_$arch" || fail "the archive for ${os}_$arch was not the one installed"
 fi
 [ -z "$(ls -A "$work/tmp")" ] || fail "the installer left files in its temporary folder"
-ok "install"
+ok "install without cosign"
 
-# Run through a pipe, over an older copy, with the folder on PATH.
+# With cosign, the signature is checked for the release's own tag.
+dest=$work/bin/signed
+out=$(LEMANO_INSTALL_DIR=$dest PATH="$work/cosign-ok:$PATH" sh "$script" 2>&1) || fail "install with cosign failed: $out"
+case $out in *"Signature of checksums.txt verified"*) ;; *) fail "no signature line: $out" ;; esac
+grep -qx "https://github.com/opafra/lemano/.github/workflows/release.yml@refs/tags/v$version" "$work/cosign-args" ||
+	fail "cosign was not asked for the release workflow of v$version: $(cat "$work/cosign-args")"
+grep -qx "https://token.actions.githubusercontent.com" "$work/cosign-args" || fail "cosign was not given the issuer"
+ok "install with cosign"
+
+# A signature that does not verify, or is missing, installs nothing.
+dest=$work/bin/unsigned
+if out=$(LEMANO_INSTALL_DIR=$dest PATH="$work/cosign-bad:$PATH" sh "$script" 2>&1); then
+	fail "a bad signature was accepted: $out"
+else
+	case $out in *"does not verify"*) ;; *) fail "no signature message: $out" ;; esac
+	[ ! -e "$dest" ] || fail "a bad signature left $dest"
+fi
+cp -R "$dl" "$work/nosig"
+rm "$work/nosig/checksums.txt.sigstore.json"
+if out=$(LEMANO_DOWNLOAD_URL="file://$work/nosig" LEMANO_INSTALL_DIR=$dest PATH="$work/cosign-ok:$PATH" sh "$script" 2>&1); then
+	fail "a missing signature was accepted with cosign: $out"
+fi
+[ ! -e "$dest" ] || fail "a missing signature left $dest"
+[ -z "$(ls -A "$work/tmp")" ] || fail "a refused signature left files in the temporary folder"
+ok "bad or missing signature refused"
+
+# Run through a pipe, over an older copy, with the folder on PATH and the
+# version named with its v.
 dest=$work/bin/old
 mkdir -p "$dest"
 printf '#!/bin/sh\necho old\n' >"$dest/lemano"
 chmod 0755 "$dest/lemano"
-out=$(cat "$work/install.sh" | LEMANO_INSTALL_DIR=$dest PATH="$dest:$PATH" sh 2>&1) || fail "piped install failed: $out"
+out=$(cat "$script" | LEMANO_VERSION="v$version" LEMANO_INSTALL_DIR=$dest PATH="$dest:$work/nocosign" sh 2>&1) || fail "piped install failed: $out"
 case $out in *"export PATH="*) fail "a PATH line for a folder on PATH: $out" ;; esac
 "$dest/lemano" version | grep -q "lemano v$version" || fail "the older copy was not replaced"
 ok "piped install over an older copy"
+
+# A version the files are not for is refused.
+dest=$work/bin/other
+if out=$(LEMANO_VERSION=0.0.1 LEMANO_INSTALL_DIR=$dest PATH="$work/nocosign" sh "$script" 2>&1); then
+	fail "another version was installed: $out"
+else
+	case $out in *"not 0.0.1"*) ;; *) fail "no version message: $out" ;; esac
+	[ ! -e "$dest" ] || fail "another version left $dest"
+fi
+ok "other version refused"
 
 # A corrupted archive is refused and nothing is installed.
 cp -R "$dl" "$work/bad"
 printf 'x' >>"$work/bad/lemano_${version}_${os}_$arch.tar.gz"
 dest=$work/bin/bad
-if out=$(LEMANO_DOWNLOAD_URL="file://$work/bad" LEMANO_INSTALL_DIR=$dest sh "$work/install.sh" 2>&1); then
+if out=$(LEMANO_DOWNLOAD_URL="file://$work/bad" LEMANO_INSTALL_DIR=$dest PATH="$work/nocosign" sh "$script" 2>&1); then
 	fail "a corrupted archive was installed: $out"
 else
 	case $out in *"checksum mismatch"*) ;; *) fail "no checksum message: $out" ;; esac
@@ -103,6 +157,17 @@ else
 	[ -z "$(ls -A "$work/tmp")" ] || fail "a corrupted archive left files in the temporary folder"
 fi
 ok "corrupted archive refused"
+
+# A checksum file without this platform's archive is refused.
+mkdir "$work/short"
+grep -v "_${os}_$arch\\.tar\\.gz\$" "$dl/checksums.txt" >"$work/short/checksums.txt"
+dest=$work/bin/short
+if out=$(LEMANO_DOWNLOAD_URL="file://$work/short" LEMANO_INSTALL_DIR=$dest PATH="$work/nocosign" sh "$script" 2>&1); then
+	fail "a checksum file without ${os}_$arch was accepted: $out"
+else
+	case $out in *"exactly one archive"*) ;; *) fail "no message for a missing platform: $out" ;; esac
+fi
+ok "missing platform refused"
 
 # An unsupported architecture and system are refused before any download.
 mkdir "$work/fake"
@@ -112,7 +177,7 @@ for case_ in "Linux riscv64" "FreeBSD amd64"; do
 	printf '%s\n' '#!/bin/sh' "case \"\$1\" in -s) echo $sys ;; -m) echo $machine ;; esac" >"$work/fake/uname"
 	chmod 0755 "$work/fake/uname"
 	dest=$work/bin/fake
-	if out=$(PATH="$work/fake:$PATH" LEMANO_INSTALL_DIR=$dest sh "$work/install.sh" 2>&1); then
+	if out=$(PATH="$work/fake:$work/nocosign" LEMANO_INSTALL_DIR=$dest sh "$script" 2>&1); then
 		fail "$case_ was accepted: $out"
 	else
 		case $out in *"unsupported"*) ;; *) fail "no unsupported message for $case_: $out" ;; esac
@@ -120,20 +185,5 @@ for case_ in "Linux riscv64" "FreeBSD amd64"; do
 	fi
 done
 ok "unsupported system and architecture refused"
-
-# The copy in the repository has no release data.
-if out=$(sh "$here/install.sh" 2>&1); then
-	fail "the template ran: $out"
-else
-	case $out in *"no release data"*) ;; *) fail "no message for the template: $out" ;; esac
-fi
-ok "copy without release data refused"
-
-# The generator refuses a checksum file that lacks a platform.
-grep -v "darwin_arm64" "$dl/checksums.txt" >"$work/short.txt"
-if sh "$here/make-install-script.sh" "$work/short.txt" "$work/short.sh" 2>/dev/null; then
-	fail "the generator accepted three archives"
-fi
-ok "generator refuses a missing platform"
 
 exit "$failed"

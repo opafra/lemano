@@ -171,9 +171,7 @@ sboms:
   - artifacts: archive
 
 # A draft is published by hand after its files are checked; a tag with a
-# suffix such as -rc.1 is marked a pre-release. install.sh is attached by
-# the workflow after this runs: it holds the archives' checksums, which
-# exist only once they are built.
+# suffix such as -rc.1 is marked a pre-release.
 release:
   github:
     owner: opafra

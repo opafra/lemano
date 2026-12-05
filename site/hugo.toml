@@ -46,6 +46,10 @@ enableGitInfo = false
   [[module.mounts]]
     source = "i18n"
     target = "i18n"
+  # The install script, served as https://lemano.dev/install.sh.
+  [[module.mounts]]
+    source = "../scripts/install.sh"
+    target = "static/install.sh"
   [[module.mounts]]
     source = "../docs"
     target = "assets/repository/docs"

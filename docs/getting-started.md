@@ -11,7 +11,7 @@ Install a release with the script, which puts `lemano` and
 `lemano-ansible` in `~/.local/bin` after checking the archive's SHA-256:
 
 ```sh
-curl -fsSL https://github.com/opafra/lemano/releases/latest/download/install.sh | sh
+curl -fsSL https://lemano.dev/install.sh | sh
 ```
 
 The [install page](../site/content/install.md) has the packages, the

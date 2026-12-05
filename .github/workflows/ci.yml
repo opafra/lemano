@@ -89,10 +89,10 @@ jobs:
           else
             echo "go=false" >>"$GITHUB_OUTPUT"
           fi
-          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^\.github/actions/|^scripts/(install|make-install-script|build-collection)\.sh$|^cmd/|^docker/'
+          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^\.github/actions/|^scripts/(install|test-install|build-collection)\.sh$|^cmd/|^docker/'
           touched shell '\.sh$'
           touched collection '^integrations/ansible/|^internal/integrations/ansible/scan\.py$|^lab/images/ansible-runner/'
-          touched site '^(site|docs)/'
+          touched site '^(site|docs)/|^scripts/install\.sh$'
 
   test:
     name: test
@@ -215,7 +215,7 @@ jobs:
       - name: Command reference pages are up to date
         run: make docs-check
 
-      # The release's install script, against stand-in archives.
+      # The install script, against stand-in archives.
       - name: Install script
         run: make test-install
 
@@ -333,12 +333,10 @@ jobs:
           version: v2.20.0
           args: release --snapshot --clean --skip=sign,sbom,publish
 
-      # The install script and the collection tarball, as the release has
-      # them, against the snapshot's own archives.
-      - name: Write the install script and test it
-        run: |
-          sh scripts/make-install-script.sh dist/checksums.txt dist/install.sh
-          sh scripts/test-install.sh dist
+      # The install script and the collection tarball against the
+      # snapshot's own archives.
+      - name: Install script
+        run: sh scripts/test-install.sh dist
 
       - name: Install the collection tarball
         run: sh scripts/test-collection-tarball.sh build/collection/lemano-lemano-0.0.0-snapshot.tar.gz
