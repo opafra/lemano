@@ -180,21 +180,18 @@ release:
   prerelease: auto
   extra_files:
     - glob: ./build/collection/lemano-lemano-*.tar.gz
+  # The notes are the release's section of CHANGELOG.md, given with
+  # --release-notes (scripts/release-notes.sh); this follows them.
+  footer: |
+    ## Install
 
-changelog:
-  sort: asc
-  filters:
-    exclude:
-      - '^(docs|test|ci|chore|build)(\(.+\))?!?:'
-  groups:
-    - title: Features
-      regexp: '^feat(\(.+\))?!?:'
-      order: 0
-    - title: Fixes
-      regexp: '^fix(\(.+\))?!?:'
-      order: 1
-    - title: Others
-      order: 999
+    ```sh
+    curl -fsSL https://lemano.dev/install.sh | LEMANO_VERSION={{ .Version }} sh
+    ```
+
+    The [install page](https://lemano.dev/install/) has the `.deb` and
+    `.rpm` packages, the container image `ghcr.io/opafra/lemano:{{ .Tag }}`,
+    and how to verify the files of this release.
 
 # brews, not homebrew_casks: a cask is quarantined on macOS, and the
 # binaries are not notarized.

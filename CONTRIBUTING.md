@@ -321,7 +321,11 @@ For maintainers. A release is made by pushing a version tag; the
 [release workflow](.github/workflows/release.yml) does the rest.
 
 1. Choose a commit on `main` whose CI and Lab runs passed. Tag only that
-   commit.
+   commit. In it, `CHANGELOG.md` has the version's section: rename
+   `Unreleased` to `X.Y.Z (YYYY-MM-DD)` and start a new, empty
+   `Unreleased` above it. The release's notes on GitHub are that section,
+   followed by the install command; a tag without it stops the release
+   before anything is built.
 2. Tag a release candidate first, with a signed, annotated tag:
    `git tag -s vX.Y.Z-rc.1 -m "vX.Y.Z-rc.1"`, then `git push origin vX.Y.Z-rc.1`.
    A tag with a suffix such as `-rc.1` is marked a pre-release and is not
@@ -339,8 +343,8 @@ For maintainers. A release is made by pushing a version tag; the
    commands, runs `scripts/install.sh` (the install script the website
    serves) and the archive's programs, installs the collection, the
    `.deb` and the `.rpm`, runs the image and checks that a release
-   candidate left `latest` alone. Publish nothing while it fails. Check
-   the release notes by hand.
+   candidate left `latest` alone. Publish nothing while it fails. A
+   release candidate gets the notes of the version it leads to.
 4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
    the same commit and publish its draft; once the tap exists, the
    workflow also updates the formula in `opafra/homebrew-tap`. The image
@@ -409,6 +413,10 @@ Pull requests with commits that are not signed off cannot be merged.
   addresses (`Closes #123`), and explain how it was tested.
 - Add or update tests with the code, and update the documentation in the
   same pull request.
+- A change users will notice adds a line under `Unreleased` in
+  [CHANGELOG.md](CHANGELOG.md): what changes for them, in their words,
+  with the pull request's number. Internal changes (tests, CI,
+  refactoring) add none.
 - `make lint` and `make test` (or their Go equivalents) pass.
 
 For larger changes, please open an issue or a discussion first, so the

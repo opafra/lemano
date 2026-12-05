@@ -89,7 +89,7 @@ jobs:
           else
             echo "go=false" >>"$GITHUB_OUTPUT"
           fi
-          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^\.github/actions/|^scripts/(install|test-install|build-collection)\.sh$|^cmd/|^docker/'
+          touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^\.github/actions/|^scripts/(install|test-install|build-collection|release-notes)\.sh$|^CHANGELOG\.md$|^cmd/|^docker/'
           touched shell '\.sh$'
           touched collection '^integrations/ansible/|^internal/integrations/ansible/scan\.py$|^lab/images/ansible-runner/'
           touched site '^(site|docs)/|^scripts/install\.sh$'
@@ -332,6 +332,12 @@ jobs:
         with:
           version: v2.20.0
           args: release --snapshot --clean --skip=sign,sbom,publish
+
+      # The newest version in CHANGELOG.md has notes for its release.
+      - name: Release notes
+        run: |
+          version=$(sed -n 's/^## \([0-9][^ ]*\).*/\1/p' CHANGELOG.md | head -n 1)
+          sh scripts/release-notes.sh "v${version}"
 
       # The install script and the collection tarball against the
       # snapshot's own archives.

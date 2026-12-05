@@ -12,5 +12,6 @@ Closes #
 
 - [ ] Tests added or updated
 - [ ] Documentation updated
+- [ ] `CHANGELOG.md` updated, if users will notice the change
 - [ ] `make lint` and `make test` pass
 - [ ] All commits are signed off (`git commit -s`)
