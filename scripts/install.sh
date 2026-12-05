@@ -142,6 +142,7 @@ main() {
 		printf '\n%s is not on your PATH. To add it, put this line in your shell profile:\n\n  %s\n' "$dest" "$line"
 		;;
 	esac
+	printf "\nTo get started, run 'lemano --help' or read https://lemano.dev/docs/getting-started/\n"
 }
 
 main "$@"

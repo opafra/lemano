@@ -92,6 +92,7 @@ out=$(LEMANO_INSTALL_DIR=$dest PATH="$work/nocosign" sh "$script" 2>&1) || fail 
 case $out in *"lemano v$version"*) ;; *) fail "the output has no version line: $out" ;; esac
 case $out in *"export PATH="*) ;; *) fail "no PATH line for a folder off PATH: $out" ;; esac
 case $out in *"Signature"*) fail "a signature was checked without cosign: $out" ;; esac
+[ "$(printf '%s\n' "$out" | tail -n 1)" = "To get started, run 'lemano --help' or read https://lemano.dev/docs/getting-started/" ] || fail "the output does not end with the next step: $out"
 if [ "$real" = 0 ]; then
 	"$dest/lemano" version | grep -q "built for ${os}_$arch" || fail "the archive for ${os}_$arch was not the one installed"
 fi

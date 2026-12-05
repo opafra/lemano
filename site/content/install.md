@@ -22,6 +22,9 @@ release's tag. It needs no `sudo` and does not edit your shell profile.
 curl -fsSL https://lemano.dev/install.sh | sh
 ```
 
+Then describe a server and read it a first time:
+[Getting started](../docs/getting-started/).
+
 It installs the newest release, never a release candidate. For a given
 version, a release candidate included, set `LEMANO_VERSION`:
 

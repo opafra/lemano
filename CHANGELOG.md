@@ -4,6 +4,8 @@ The changes in each release of Lemano, newest first. The notes of a release on G
 
 ## Unreleased
 
+- The install script ends by pointing to `lemano --help` and the getting started guide.
+
 ## 0.1.0 (2026-12-05)
 
 The first release. Lemano reads Linux servers over SSH, installs nothing on them, and keeps each state as a numbered generation in a local, encrypted, hash-chained store, so you can see what changed, who changed it, and put it back.
