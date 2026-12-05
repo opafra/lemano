@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/opafra/lemano/actions/workflows/ci.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/ci.yml)
 [![Lab](https://github.com/opafra/lemano/actions/workflows/lab.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/lab.yml)
+[![Release](https://img.shields.io/github/v/release/opafra/lemano)](https://github.com/opafra/lemano/releases/latest)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Lemano is a tool for managing Linux servers from what is already on them.
