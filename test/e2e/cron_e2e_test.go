@@ -155,6 +155,14 @@ func TestCronHandChange(t *testing.T) {
 			r.must(t, "printf '%s\\n' '"+entry("/usr/local/bin/lemano-e2e two")+"' > "+file, true)
 			two := expect(e.discover(0, h.name), 2, []string{file}, one)
 
+			// A server without cron installed has no crontab command and
+			// no user crontabs.
+			if strings.TrimSpace(r.must(t, "command -v crontab || true", true)) == "" {
+				t.Logf("%s has no crontab command: user crontabs are not tested", h.name)
+				e.expect(0, "verify", h.name)
+				return
+			}
+
 			r.must(t, "crontab -u root - <<'EOF'\n5 4 * * 1 /usr/local/bin/lemano-e2e-user\nEOF", true)
 			user := expect(e.discover(0, h.name), 3, []string{"root"}, nil)
 			userStep := stepCronName("root", "5 4 * * 1", "root", "/usr/local/bin/lemano-e2e-user")
