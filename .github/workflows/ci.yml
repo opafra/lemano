@@ -385,3 +385,21 @@ jobs:
             ghcr.io/gohugoio/hugo:v0.169.0@sha256:a146e0639230bbc73358e6563240f0a6103466f0390b80a457c775068ec802a9 \
             --gc --minify --panicOnWarning --printPathWarnings \
             --baseURL https://example.org/ --destination /tmp/public
+
+  # The one status check for the whole workflow: it fails when a job failed
+  # or was cancelled, and passes when every job passed or was not needed.
+  ci:
+    name: ci
+    needs: [changes, test, test-macos, lint, checks, shellcheck, build, release, collection, site]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was not needed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) exit 1 ;;
+          esac
