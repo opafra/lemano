@@ -1,0 +1,21 @@
+// SPDX-FileCopyrightText: The Lemano Authors
+// SPDX-License-Identifier: Apache-2.0
+
+// Builds the website and serves it at https://lemano.dev as a Cloudflare
+// Worker with static assets only. The build runs on every push to main
+// that changes the website or the documentation.
+{
+	"name": "lemano",
+	"compatibility_date": "2026-12-01",
+	"build": {
+		"command": "make -C .. site SITE_URL=https://lemano.dev/"
+	},
+	"assets": {
+		"directory": "./public",
+		"not_found_handling": "404-page"
+	},
+	"routes": [
+		{ "pattern": "lemano.dev", "custom_domain": true }
+	],
+	"workers_dev": false
+}
