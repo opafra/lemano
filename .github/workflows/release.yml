@@ -104,10 +104,8 @@ jobs:
           sh scripts/make-install-script.sh dist/checksums.txt dist/install.sh
           gh release upload "$GITHUB_REF_NAME" dist/install.sh --repo "$GITHUB_REPOSITORY"
 
-      # Verified with: gh attestation verify ARCHIVE --owner opafra. GitHub
-      # stores attestations only for public repositories on this plan.
+      # Verified with: gh attestation verify ARCHIVE --owner opafra.
       - name: Attest the files
-        if: github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
@@ -121,13 +119,11 @@ jobs:
       # Every tag of the image points at one digest: the build records it.
       - name: Find the image digest
         id: image
-        if: github.event.repository.private == false
         run: |
           digest=$(jq -r '[.[] | select(.extra.Digest != null and (.name | startswith("ghcr.io/"))) | .extra.Digest] | unique | if length == 1 then .[0] else error("expected one image digest") end' dist/artifacts.json)
           echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Attest the image
-        if: github.event.repository.private == false
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/opafra/lemano
@@ -268,7 +264,6 @@ jobs:
           esac
 
       - name: Verify the attestations
-        if: github.event.repository.private == false
         working-directory: dl
         run: |
           for f in lemano_*_linux_amd64.tar.gz lemano_*_amd64.deb lemano-*.x86_64.rpm lemano-lemano-*.tar.gz install.sh; do

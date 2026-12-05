@@ -6,8 +6,8 @@
 #
 # The end-to-end suite is split into shards (test/e2e/selection/shards.go).
 # Each shard is a job of its own: it starts only the lab hosts its tests use
-# and runs only those tests, so that a job fits a standard runner (2 vCPU,
-# 8 GB while the repository is private) and the shards run side by side. A
+# and runs only those tests, so that a job fits a standard runner and the
+# shards run side by side. A
 # pull request and a push to main run the shards that the change reaches
 # (see test/e2e/selection); the whole suite runs every night and on demand.
 #
@@ -42,14 +42,9 @@ defaults:
     shell: bash
 
 jobs:
-  # Decides which shards run. A scheduled run does nothing while the
-  # repository is private: a private repository pays for its runner
-  # minutes, and a night's run is hours of them. The payload of a scheduled
-  # run carries the repository, so the first run after it becomes public
-  # starts by itself. A run started by hand always runs.
+  # Decides which shards run.
   plan:
     name: plan
-    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -294,12 +289,11 @@ jobs:
 
   # The one status check for the whole workflow: it fails when a shard or
   # the integration tests failed, whichever shards there were, and passes
-  # when none was needed. It does not run when the plan did not (a scheduled
-  # run of a private repository).
+  # when none was needed.
   lab:
     name: lab
     needs: [plan, integration, e2e]
-    if: always() && needs.plan.result != 'skipped'
+    if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

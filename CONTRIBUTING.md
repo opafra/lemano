@@ -253,9 +253,8 @@ in CI's Lab job, in that image, and nowhere else.
 
 #### Shards
 
-The whole suite does not fit one standard CI runner (2 vCPU, 8 GB while a
-repository is private), so CI splits it into shards, one job each, run side
-by side. A shard starts only the lab hosts its tests use (`LEMANO_LAB_HOSTS`
+The whole suite does not fit one standard CI runner, so CI splits it into
+shards, one job each, run side by side. A shard starts only the lab hosts its tests use (`LEMANO_LAB_HOSTS`
 names them for `lab/up.sh`; `make lab-up` still starts every host) and runs
 only its tests. Each shard has its own copy of the hosts, so the tests of two
 shards never queue for one host. The shards are in
@@ -312,11 +311,9 @@ Every pull request runs the workflows in [.github/workflows](.github/workflows):
 
 These must pass before a pull request is merged. A separate nightly job boots
 a Debian 12 and a Rocky Linux 9 virtual machine for the reboot and SELinux
-tests; it does not run on pull requests. The nightly jobs (the whole suite, the virtual machine, the
-vulnerability scan) do nothing while the repository is private, where the
-runner minutes are paid for, and start by themselves once it is public; a run
-started by hand always runs. Workflows run with a read-only token, and every action is pinned to a
-full commit SHA; keep it that way in changes to the workflow files.
+tests; it does not run on pull requests. Workflows run with a read-only
+token, and every action is pinned to a full commit SHA; keep it that way in
+changes to the workflow files.
 
 ## Releasing
 

@@ -45,13 +45,8 @@ defaults:
     shell: bash
 
 jobs:
-  # A scheduled run does nothing while the repository is private: it would
-  # spend the plan's runner minutes every night. The payload of a scheduled
-  # run carries the repository, so the first run after it becomes public
-  # starts by itself. A run started by hand always runs.
   vm:
     name: vm (${{ matrix.image }})
-    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-24.04
     # The worst case adds up: image download and tools 5 minutes, the wait
     # for SSH 15 (a boot without KVM; about 1 with it), the tests 45 (the

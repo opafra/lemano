@@ -39,11 +39,8 @@ defaults:
     shell: bash
 
 jobs:
-  # A scheduled run does nothing while the repository is private: it would
-  # spend the plan's runner minutes every week.
   collection:
     name: ansible-core ${{ matrix.name }}
-    if: github.event_name != 'schedule' || github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     continue-on-error: ${{ matrix.experimental }}
