@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # The Ansible collection's unit tests and ansible-test's sanity tests, on
 # the ansible-core versions the collection supports and on the development

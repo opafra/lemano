@@ -181,7 +181,7 @@ The engine embeds the declarations, schemas, read steps and the library,
 and checks them when it starts. Every `.sh` file passes ShellCheck in
 POSIX mode.
 
-Unlike the engine, everything in this directory is licensed under the
+Everything in this directory is licensed under the
 [Apache License 2.0](LICENSE), so kinds can be written, copied and
 shared by software under any licence.
 

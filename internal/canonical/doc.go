@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package canonical turns JSON into the one byte sequence that stands for
 // it, and hashes that sequence, so that the same record gives the same hash

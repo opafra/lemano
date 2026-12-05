@@ -103,11 +103,10 @@ with an SPDX header:
 
 ```go
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 ```
 
-Files under `schemas/`, `kinds/` and `skills/` use `Apache-2.0` instead;
-files under `integrations/ansible/` and
+Files under `integrations/ansible/` and
 `internal/integrations/ansible/scan.py` and
 `internal/integrations/ansible/evalcallback.py` use `GPL-3.0-or-later`.
 Documentation and test data carry no header; the licence file of their

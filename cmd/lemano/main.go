@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Command lemano discovers the state of Linux servers over SSH and keeps
 // it as a verifiable history.

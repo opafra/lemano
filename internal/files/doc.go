@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package files holds the engine's rules for the File kind's objects:
 // which paths are left out of discovery, how a package manager's parked

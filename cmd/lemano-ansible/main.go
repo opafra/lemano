@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Command lemano-ansible is the Ansible integration of lemano. It is
 // installed beside lemano and run as "lemano ansible": it imports the

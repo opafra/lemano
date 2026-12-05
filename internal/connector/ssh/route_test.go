@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Proxy commands run through a Unix shell, and the tests look for the
 // proxy's process after it is closed.

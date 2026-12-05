@@ -68,4 +68,4 @@ See [Recording Ansible runs](https://github.com/opafra/lemano/blob/main/docs/gui
 
 ## Licence
 
-GPL-3.0-or-later; see `COPYING`. Lemano itself is AGPL-3.0-only.
+GPL-3.0-or-later; see `COPYING`. Lemano itself is Apache-2.0.

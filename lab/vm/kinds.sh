@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Reads on the lab's virtual machine the kinds that containers cannot
 # test faithfully (FirewallRule, Mount, Swap and Sysctl, marked needsVM in

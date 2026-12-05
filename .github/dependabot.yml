@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # Version updates are grouped per ecosystem, monthly, after a 7-day
 # cooldown: each pull request runs the full test suite. Security updates

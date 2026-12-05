@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package engine orchestrates Lemano's work: it runs discovery passes on
 // targets, decides what each pass means, records it in the store, and

@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Installs lemano and lemano-ansible, which must stay in one folder, from
 # a release's archive. No sudo, no change to shell profiles.

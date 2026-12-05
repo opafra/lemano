@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Runs once while an image is built, after systemd, sshd and sudo are
 # installed. The Dockerfiles copy the files of lab/images/common to

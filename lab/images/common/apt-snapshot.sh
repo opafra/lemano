@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Installs packages from a dated snapshot of the distribution's archive, so
 # that an image built later holds the package versions it held when the

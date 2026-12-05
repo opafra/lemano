@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/opafra/lemano/actions/workflows/ci.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/ci.yml)
 [![Lab](https://github.com/opafra/lemano/actions/workflows/lab.yml/badge.svg)](https://github.com/opafra/lemano/actions/workflows/lab.yml)
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 Lemano is a tool for managing Linux servers from what is already on them.
 It reads each server over SSH, installs nothing on it, and brings every
@@ -182,20 +182,12 @@ Please report security issues privately, as described in
 
 ## License
 
-The Lemano engine and command-line tool are licensed under the
-[GNU Affero General Public License v3.0 only](LICENSE) (`AGPL-3.0-only`).
-Three parts are licensed differently, each with the licence file in its
-folder:
-
-- the JSON Schemas in `schemas/` and the kind scripts in `kinds/`:
-  [Apache License 2.0](schemas/LICENSE) (`Apache-2.0`), so that other
-  tools can use them freely;
-- the agent skill in `skills/`: [Apache License 2.0](skills/LICENSE)
-  (`Apache-2.0`), so that it can be copied into your own projects;
-- the Ansible collection in `integrations/ansible/collection/`:
-  [GNU General Public License v3.0 or later](integrations/ansible/collection/COPYING)
-  (`GPL-3.0-or-later`), the licence Ansible's collection rules ask of
-  plugins.
+Lemano is licensed under the [Apache License 2.0](LICENSE)
+(`Apache-2.0`), except the Ansible collection in
+`integrations/ansible/collection/`, which is licensed under the
+[GNU General Public License v3.0 or later](integrations/ansible/collection/COPYING)
+(`GPL-3.0-or-later`), the licence Ansible's collection rules ask of
+plugins.
 
 The website in `site/` uses IBM Plex fonts under the SIL Open Font License
 and the FlexSearch library under Apache-2.0, with their licence files

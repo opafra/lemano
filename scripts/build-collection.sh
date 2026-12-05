@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Builds the Ansible collection's tarball for one version into OUTDIR
 # (lemano-lemano-VERSION.tar.gz). Needs ansible-galaxy. galaxy.yml in the

@@ -31,8 +31,7 @@ the code and its invariants.
 
 ## Licence
 
-The engine and command-line tool are licensed under the GNU Affero General
-Public License v3.0 only. The JSON Schemas, the kind scripts and the agent
-skill are under the Apache License 2.0, and the Ansible collection under
-the GNU General Public License v3.0 or later. See the
+Lemano is licensed under the Apache License 2.0, except the Ansible
+collection, which is under the GNU General Public License v3.0 or later.
+See the
 [licence section of the README](https://github.com/opafra/lemano#license).

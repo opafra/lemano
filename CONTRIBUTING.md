@@ -422,14 +422,15 @@ approach can be agreed before you spend time on it.
 ## Licensing
 
 By contributing, you agree that your contribution is licensed under the
-licence of the files you change: `AGPL-3.0-only` for the engine and the
-command-line tool, `Apache-2.0` for `schemas/`, `kinds/` and `skills/`,
-`GPL-3.0-or-later` for `integrations/ansible/collection/`. The website
+licence of the files you change: `Apache-2.0`, except `GPL-3.0-or-later`
+for `integrations/ansible/collection/`,
+`internal/integrations/ansible/scan.py` and
+`internal/integrations/ansible/evalcallback.py`. The website
 in `site/` carries its fonts under the SIL Open Font License and its
 search library under Apache-2.0, each with its licence file beside it.
 New files start with an SPDX header, for example in Go:
 
 ```go
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 ```

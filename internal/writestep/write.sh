@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # The write step: the only script of Lemano that changes a host. The engine
 # sends it as one script on the session's standard input, made of a few

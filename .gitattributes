@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # Text files keep Unix line endings on every platform, whatever a
 # checkout's settings; the rules below pin the files that need more.

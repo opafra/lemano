@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Installs the collection from a tarball into a temporary folder and checks
 # that Ansible finds the record callback in it. Without an argument, the

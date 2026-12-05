@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package style colours the text the CLI prints for people. It writes
 // ANSI SGR codes itself and decides, for each output stream, whether to

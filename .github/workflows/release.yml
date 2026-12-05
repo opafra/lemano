@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # Builds the archives, the .deb and .rpm packages and the container image
 # for a version tag, signs the checksum file and the image, attests the

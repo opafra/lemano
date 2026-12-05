@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # The file helpers of the write step: the only shell code of Lemano that
 # writes or removes a file on a host. The write step evaluates them after

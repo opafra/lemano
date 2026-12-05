@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package cond is the expression language of the conditions and notes a
 // kind declares in kind.yaml, and the only package that imports the CEL

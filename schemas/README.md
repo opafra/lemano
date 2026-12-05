@@ -6,6 +6,6 @@ formats: target files (`target.json`), discovery documents
 in `kind.json`). Lemano validates its input and its records against them, and other tools can use
 them to read or produce the same formats.
 
-Unlike the rest of the repository, everything in this directory is
-licensed under the [Apache License 2.0](LICENSE), so the
-schemas can be used by software under any licence.
+Everything in this directory is licensed under the
+[Apache License 2.0](LICENSE), so the schemas can be used by software
+under any licence.

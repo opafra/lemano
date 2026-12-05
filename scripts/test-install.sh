@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Tests scripts/install.sh through a download folder reached with a file://
 # URL: an install, an install through a pipe, a corrupted archive, an

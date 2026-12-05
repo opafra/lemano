@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package ssh is the SSH connector: it reaches a target over one SSH
 // connection, runs scripts sent on standard input as "sudo -n sh -s" or

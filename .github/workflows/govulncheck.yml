@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # Scans the code and its dependencies for known vulnerabilities. It also runs
 # on a schedule, because new advisories appear while the code does not change.

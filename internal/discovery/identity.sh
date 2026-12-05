@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # The facts step of the discovery script: prints the facts that describe
 # a Linux host as F records. It runs like a kind's step, under the

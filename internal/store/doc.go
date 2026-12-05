@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package store keeps Lemano's local state in one SQLite file: the
 // targets, their generations, the object records and encrypted blobs the

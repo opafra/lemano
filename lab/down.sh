@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Stops the test lab, removes its containers, network and volumes, and
 # deletes the throwaway keys and target files in lab/.state/. The images

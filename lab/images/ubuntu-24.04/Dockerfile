@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # Lab host: Ubuntu 24.04 with systemd as PID 1, sshd and the lemano account.
 # For the lab only; see ../../compose.yaml.

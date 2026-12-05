@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package cli is Lemano's command-line tool: one file per command, built
 // with cobra. It reaches the engine only through package client, with the

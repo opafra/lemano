@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # The image the end-to-end tests run in when they exercise a real Ansible:
 # the Go toolchain's image, plus Python and ansible-core. The tests that

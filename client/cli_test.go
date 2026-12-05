@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // The tests in this file drive the real command-line tool and the real
 // engine on a real store in a temporary folder; only the hosts are fake.

@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # The evidence step: after a pass found changes, it prints what the host's
 # own logs recorded since LEMANO_EVIDENCE_SINCE (seconds since the epoch,

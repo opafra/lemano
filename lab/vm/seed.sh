@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # Prepares the lab's virtual machine, for the tests that containers cannot
 # do (they share the host kernel's boot ID, so they never really reboot).

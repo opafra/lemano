@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package exitcode holds the exit codes of lemano and of the programs that
 // extend it, and the mapping between them and the reasons of the API, so

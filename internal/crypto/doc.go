@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package crypto holds Lemano's key handling, the encryption of content
 // blobs and the keyed hashes that records carry in place of plain content

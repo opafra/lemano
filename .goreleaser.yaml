@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 
 # Builds and publishes a release when a version tag is pushed
 # (.github/workflows/release.yml). Pull requests run it as a snapshot, so a
@@ -65,7 +65,7 @@ nfpms:
     vendor: The Lemano Authors
     maintainer: The Lemano Authors
     homepage: https://github.com/opafra/lemano
-    license: AGPL-3.0-only
+    license: Apache-2.0
     description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
     section: admin
     bindir: /usr/bin
@@ -138,7 +138,7 @@ dockers_v2:
       org.opencontainers.image.description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
       org.opencontainers.image.source: https://github.com/opafra/lemano
       org.opencontainers.image.url: https://github.com/opafra/lemano
-      org.opencontainers.image.licenses: AGPL-3.0-only
+      org.opencontainers.image.licenses: Apache-2.0
       org.opencontainers.image.version: "{{ .Version }}"
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.created: "{{ .CommitDate }}"
@@ -209,7 +209,7 @@ brews:
     directory: Formula
     homepage: https://github.com/opafra/lemano
     description: Manages Linux servers from what is already on them, over SSH, with a verifiable history
-    license: AGPL-3.0-only
+    license: Apache-2.0
     # A pre-release does not reach the tap, and neither does any release
     # while no token is set: the tap may not exist yet.
     skip_upload: '{{ if or .Prerelease (not (index .Env "HOMEBREW_TAP_TOKEN")) }}true{{ else }}false{{ end }}'

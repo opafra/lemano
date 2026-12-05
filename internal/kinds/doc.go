@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package kinds loads and checks script kinds: the kinds whose read and
 // apply steps are POSIX shell run on the target, declared by a kind.yaml,

@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: The Lemano Authors
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 #
 # The frame of every discovery script. The engine sends a script made of
 # a few assignments (the pass ID, the time limit per step, the helper

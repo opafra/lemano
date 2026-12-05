@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Command selection prints the end-to-end tests that the changes in a
 // checkout reach, as a regular expression for "go test -run" and the

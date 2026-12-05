@@ -1,5 +1,5 @@
 // SPDX-FileCopyrightText: The Lemano Authors
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: Apache-2.0
 
 // Package v1alpha1 holds the types of Lemano's API boundary, version
 // v1alpha1: the requests a client sends to the engine, the responses it
