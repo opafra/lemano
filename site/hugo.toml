@@ -7,6 +7,8 @@ baseURL = "http://localhost:1313/"
 title = "Lemano"
 locale = "en"
 enableRobotsTXT = true
+# No tag pages until the blog has its first post.
+disableKinds = ["taxonomy", "term"]
 enableGitInfo = false
 
 [module]
@@ -124,6 +126,8 @@ enableGitInfo = false
   description = "Lemano manages Linux servers from what is already on them: every resource under management on the first read, every change versioned, attributed and put back. Agentless, over SSH, in an encrypted, verifiable store."
   repository = "https://github.com/opafra/lemano"
   displayUpdatedDate = false
+  # The picture shown when a page is shared, 1200x630.
+  images = ["images/social-preview.png"]
 
   [params.navbar]
     # The mark and wordmark come from layouts/_partials/navbar-title.html.

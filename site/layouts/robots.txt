@@ -1,0 +1,8 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: Apache-2.0
+
+Every page may be crawled; the sitemap lists them.
+*/ -}}
+User-agent: *
+Sitemap: {{ "sitemap.xml" | absURL }}
