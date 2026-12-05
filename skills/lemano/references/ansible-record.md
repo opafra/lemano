@@ -21,9 +21,11 @@ writes generations to the local store; it writes nothing on the servers.
 
 ## Enabling it
 
-Install the collection (`ansible-galaxy collection install
-lemano.lemano`, or build it from `integrations/ansible/collection` in the
-repository) and add to `ansible.cfg`:
+Install the collection from the release whose version `lemano version`
+prints, with `ansible-galaxy collection install
+https://github.com/opafra/lemano/releases/download/vVERSION/lemano-lemano-VERSION.tar.gz`
+(other ways: https://lemano.dev/install/#the-ansible-collection), and add
+to `ansible.cfg`:
 
 ```ini
 [defaults]

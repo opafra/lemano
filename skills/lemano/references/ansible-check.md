@@ -19,8 +19,9 @@ lemano ansible check site.yml -i inventory/ --limit web -o json
 Lemano reads each host, then runs `ansible-playbook --check --diff` with
 the `lemano.lemano.record` callback, which collects what each task would
 do, and compares it with what Lemano read. Needs `ansible-playbook` and
-the `lemano.lemano` collection (`ansible-galaxy collection install
-lemano.lemano`). Results are printed, never stored.
+the `lemano.lemano` collection of the same version as `lemano`
+(https://lemano.dev/install/#the-ansible-collection). Results are printed,
+never stored.
 
 Give every playbook that manages the hosts, or the site playbook:
 `lemano ansible check site.yml users.yml -i inventory`. An object is
