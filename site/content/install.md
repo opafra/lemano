@@ -16,7 +16,7 @@ integration, from the release's archive for your system: Linux or macOS,
 on amd64 or arm64. It downloads the release's `checksums.txt` and refuses
 an archive that does not match. When `cosign` is installed, it first
 checks that `checksums.txt` was signed by the release workflow of that
-release's tag. It needs no `sudo` and does not edit your shell profile.
+release's tag. It needs no `sudo`.
 
 ```sh
 curl -fsSL https://lemano.dev/install.sh | sh
@@ -32,10 +32,14 @@ version, a release candidate included, set `LEMANO_VERSION`:
 curl -fsSL https://lemano.dev/install.sh | LEMANO_VERSION=VERSION sh
 ```
 
-Both programs go to `~/.local/bin` (`$XDG_BIN_HOME` when it is set), and
-the script prints the line to add to your shell profile when that folder
-is not on your `PATH`. To read the script before you run it, download it
-first:
+Both programs go to `~/.local/bin` (`$XDG_BIN_HOME` when it is set).
+When that folder is not on your `PATH`, the script adds it in your shell
+startup files, and says which: `~/.profile`, and `~/.bashrc`,
+`~/.bash_profile`, `~/.bash_login`, `~/.zshrc` and
+`~/.config/fish/conf.d/lemano.fish` when that shell is set up. Each gets
+one line, never twice; delete it to undo. Open a new terminal afterwards,
+or run the `export` line the script prints. To read the script before you
+run it, download it first:
 
 ```sh
 curl -fsSL -o install.sh https://lemano.dev/install.sh
@@ -44,7 +48,7 @@ sh install.sh
 ```
 
 The script is [`scripts/install.sh`](https://github.com/opafra/lemano/blob/main/scripts/install.sh)
-in the repository. Three variables change what it does:
+in the repository. These variables change what it does:
 
 - `LEMANO_VERSION`: the version to install, such as `0.1.0`.
 - `LEMANO_INSTALL_DIR`: the folder to install into.
@@ -52,6 +56,8 @@ in the repository. Three variables change what it does:
   mirror or a local copy (`file:///path`, which needs `curl`). It must
   hold `checksums.txt`, the archive and, when `cosign` is installed,
   `checksums.txt.sigstore.json`.
+- `LEMANO_NO_MODIFY_PATH`: set to any value to leave your startup files
+  alone; the script then prints the line to add instead.
 
 ## Before you start
 

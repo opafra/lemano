@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Installs lemano and lemano-ansible, which must stay in one folder, from
-# a release's archive. No sudo, no change to shell profiles.
+# a release's archive. No sudo. When the install folder is not on PATH, a
+# line that adds it is appended to the shell startup files.
 #
 #   curl -fsSL https://lemano.dev/install.sh | sh
 #
@@ -19,6 +20,9 @@
 # LEMANO_DOWNLOAD_URL the folder holding a release's files; default the
 #                     release's folder on GitHub. A file:// URL works with
 #                     curl.
+# LEMANO_NO_MODIFY_PATH
+#                     when set, no startup file is changed: the line to add
+#                     is printed instead.
 set -eu
 
 repo=https://github.com/opafra/lemano
@@ -52,6 +56,106 @@ sha256() {
 	else
 		err "sha256sum or shasum is needed to check the archive"
 	fi
+}
+
+# tilde PATH: PATH with the home folder written as ~, for messages.
+tilde() {
+	# shellcheck disable=SC2088 # a literal ~, for messages
+	case $1 in
+	"$HOME"/*) printf '~/%s' "${1#"$HOME"/}" ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+# append_line FILE LINE: appends LINE to FILE unless FILE already holds it.
+# Prints "added", "present", or nothing when FILE cannot be written.
+append_line() {
+	if [ -f "$1" ] && grep -qxF "$2" "$1" 2>/dev/null; then
+		printf present
+		return
+	fi
+	# A blank line before the comment, and a newline first when the file's
+	# last line has none.
+	sep=''
+	if [ -s "$1" ]; then
+		sep='\n'
+		[ -z "$(tail -c 1 "$1")" ] || sep='\n\n'
+	fi
+	# shellcheck disable=SC2059 # sep holds only \n escapes
+	printf "$sep"'# Added by the Lemano install script\n%s\n' "$2" >>"$1" 2>/dev/null && printf added
+}
+
+# note_file FILE STATUS: records FILE as added or present, one per line.
+note_file() {
+	case $2 in
+	added) added="$added$1
+" ;;
+	present) present="$present$1
+" ;;
+	esac
+}
+
+# add_to_path: makes new shells find the install folder by adding it to
+# PATH in the shell startup files, or prints the line to add when
+# LEMANO_NO_MODIFY_PATH is set or no file could be changed.
+add_to_path() {
+	added='' present=''
+	case $dest in
+	"$HOME"/*) dir_expr="\$HOME/${dest#"$HOME"/}" ;;
+	*) dir_expr=$dest ;;
+	esac
+	case $dest in
+	*[\"\$\`\\]*) ;;
+	*)
+		if [ -z "${LEMANO_NO_MODIFY_PATH:-}" ]; then
+			sh_line="case \":\${PATH}:\" in *\":$dir_expr:\"*) ;; *) export PATH=\"$dir_expr:\$PATH\" ;; esac"
+			note_file "$HOME/.profile" "$(append_line "$HOME/.profile" "$sh_line")"
+			for f in .bashrc .bash_profile .bash_login; do
+				[ ! -f "$HOME/$f" ] || note_file "$HOME/$f" "$(append_line "$HOME/$f" "$sh_line")"
+			done
+			zdir=${ZDOTDIR:-$HOME}
+			shell=${SHELL:-}
+			if [ -f "$zdir/.zshrc" ] || [ "${shell##*/}" = zsh ]; then
+				note_file "$zdir/.zshrc" "$(append_line "$zdir/.zshrc" "$sh_line")"
+			fi
+			fish=${XDG_CONFIG_HOME:-$HOME/.config}/fish
+			if [ -d "$fish" ]; then
+				f=$fish/conf.d/lemano.fish
+				# shellcheck disable=SC2016 # $PATH is for fish to expand
+				fish_text=$(printf '# Added by the Lemano install script\nif not contains "%s" $PATH\n    set -gx PATH "%s" $PATH\nend' "$dir_expr" "$dir_expr")
+				if [ -f "$f" ] && [ "$(cat "$f")" = "$fish_text" ]; then
+					note_file "$f" present
+				elif mkdir -p "$fish/conf.d" 2>/dev/null && printf '%s\n' "$fish_text" >"$f" 2>/dev/null; then
+					note_file "$f" added
+				fi
+			fi
+		fi
+		;;
+	esac
+	line="export PATH=\"$dir_expr:\$PATH\""
+	if [ -n "$added" ]; then
+		printf '\nAdded %s to your PATH in %s.\n' "$(tilde "$dest")" "$(list "$added")"
+	elif [ -n "$present" ]; then
+		printf '\n%s is already added to your PATH by %s.\n' "$(tilde "$dest")" "$(list "$present")"
+	else
+		printf '\n%s is not on your PATH. To add it, put this line in your shell profile:\n\n  %s\n' "$(tilde "$dest")" "$line"
+		return
+	fi
+	printf 'Open a new terminal, or run: %s\n' "$line"
+}
+
+# list LINES: the files, one per line, with the home folder as ~, joined
+# with commas and a final "and".
+list() {
+	n=$(printf '%s' "$1" | wc -l)
+	i=0
+	printf '%s' "$1" | while IFS= read -r f; do
+		i=$((i + 1))
+		if [ "$i" -gt 1 ]; then
+			if [ "$i" -eq "$n" ]; then printf ' and '; else printf ', '; fi
+		fi
+		tilde "$f"
+	done
 }
 
 main() {
@@ -137,10 +241,7 @@ main() {
 
 	case ":$PATH:" in
 	*":$dest:"*) ;;
-	*)
-		line="export PATH=\"$dest:\$PATH\""
-		printf '\n%s is not on your PATH. To add it, put this line in your shell profile:\n\n  %s\n' "$dest" "$line"
-		;;
+	*) add_to_path ;;
 	esac
 	printf "\nTo get started, run 'lemano --help' or read https://lemano.dev/docs/getting-started/\n"
 }

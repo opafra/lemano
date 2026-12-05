@@ -3,10 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Tests scripts/install.sh through a download folder reached with a file://
-# URL: an install with and without cosign, an install through a pipe, a
-# version that does not match, a signature that does not verify, a
-# corrupted archive, and an unsupported system and architecture. cosign is
-# a stand-in here; the release workflow runs the script with the real one.
+# URL: an install with and without cosign, the shell startup files it
+# changes, an install through a pipe, a version that does not match, a
+# signature that does not verify, a corrupted archive, and an unsupported
+# system and architecture. cosign is a stand-in here; the release workflow
+# runs the script with the real one. Every install runs with a home folder
+# of its own, so no real startup file is changed.
 #
 # Without an argument the folder holds archives of stand-in programs, which
 # print the platform they were built for. With a goreleaser dist folder as
@@ -14,6 +16,9 @@
 #
 #   sh scripts/test-install.sh
 #   sh scripts/test-install.sh dist
+#
+# The expected messages hold a literal ~ and $PATH, as the script prints them.
+# shellcheck disable=SC2088,SC2016
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -70,10 +75,18 @@ export LEMANO_DOWNLOAD_URL="file://$dl"
 # The installer's temporary folder is inside the test's, to see what it leaves.
 mkdir "$work/tmp"
 export TMPDIR="$work/tmp"
+# A home folder of the test's, and a shell without startup files of its own.
+export HOME="$work/home"
+mkdir "$HOME"
+export SHELL=/bin/sh
+unset ZDOTDIR XDG_CONFIG_HOME XDG_BIN_HOME 2>/dev/null || true
+line_count() {
+	grep -c 'Added by the Lemano install script' "$1" 2>/dev/null || true
+}
 
 # A PATH without cosign: links to the commands the script and this test use.
 mkdir "$work/nocosign"
-for c in sh uname mktemp rm mkdir grep cut awk sed tar gzip cp chmod mv cat ls curl wget sha256sum shasum; do
+for c in sh uname mktemp rm mkdir grep cut awk sed tar gzip cp chmod mv cat ls tail wc curl wget sha256sum shasum; do
 	p=$(command -v "$c" 2>/dev/null) || continue
 	case $p in /*) ln -s "$p" "$work/nocosign/$c" ;; esac
 done
@@ -90,7 +103,9 @@ dest=$work/bin/new
 out=$(LEMANO_INSTALL_DIR=$dest PATH="$work/nocosign" sh "$script" 2>&1) || fail "install failed: $out"
 [ -x "$dest/lemano" ] && [ -x "$dest/lemano-ansible" ] || fail "both programs are not installed in $dest"
 case $out in *"lemano v$version"*) ;; *) fail "the output has no version line: $out" ;; esac
-case $out in *"export PATH="*) ;; *) fail "no PATH line for a folder off PATH: $out" ;; esac
+case $out in *"Added $dest to your PATH in ~/.profile."*) ;; *) fail "no message for the startup file: $out" ;; esac
+case $out in *"Open a new terminal, or run: export PATH=\"$dest:\$PATH\""*) ;; *) fail "no line for the current shell: $out" ;; esac
+[ "$(line_count "$HOME/.profile")" = 1 ] || fail "~/.profile does not add $dest once"
 case $out in *"Signature"*) fail "a signature was checked without cosign: $out" ;; esac
 [ "$(printf '%s\n' "$out" | tail -n 1)" = "To get started, run 'lemano --help' or read https://lemano.dev/docs/getting-started/" ] || fail "the output does not end with the next step: $out"
 if [ "$real" = 0 ]; then
@@ -98,6 +113,40 @@ if [ "$real" = 0 ]; then
 fi
 [ -z "$(ls -A "$work/tmp")" ] || fail "the installer left files in its temporary folder"
 ok "install without cosign"
+
+# The default folder, ~/.local/bin, is added to PATH in ~/.profile and in
+# the startup files of bash, zsh and fish that exist or are in use, once.
+h=$work/home-shells
+mkdir -p "$h/.config/fish"
+printf 'alias ll="ls -l"' >"$h/.bashrc"
+out=$(HOME=$h SHELL=/bin/zsh PATH="$work/nocosign" sh "$script" 2>&1) || fail "install into ~/.local/bin failed: $out"
+case $out in *"Added ~/.local/bin to your PATH in ~/.profile, ~/.bashrc, ~/.zshrc and ~/.config/fish/conf.d/lemano.fish."*) ;; *) fail "the startup files are not listed: $out" ;; esac
+case $out in *'Open a new terminal, or run: export PATH="$HOME/.local/bin:$PATH"'*) ;; *) fail "no line for the current shell: $out" ;; esac
+for f in .profile .bashrc .zshrc; do
+	[ "$(line_count "$h/$f")" = 1 ] || fail "~/$f does not add ~/.local/bin once"
+done
+[ "$(sed -n 1p "$h/.bashrc")" = 'alias ll="ls -l"' ] && [ -z "$(sed -n 2p "$h/.bashrc")" ] &&
+	[ "$(sed -n 3p "$h/.bashrc")" = '# Added by the Lemano install script' ] || fail "the last line of ~/.bashrc was changed, or no blank line follows it"
+[ ! -e "$h/.bash_profile" ] && [ ! -e "$h/.bash_login" ] || fail "a bash startup file was created"
+grep -q 'set -gx PATH "$HOME/.local/bin" $PATH' "$h/.config/fish/conf.d/lemano.fish" || fail "no fish file"
+out=$(HOME=$h SHELL=/bin/zsh PATH="$work/nocosign" sh "$script" 2>&1) || fail "second install failed: $out"
+case $out in *"~/.local/bin is already added to your PATH by"*) ;; *) fail "no message for files already changed: $out" ;; esac
+for f in .profile .bashrc .zshrc; do
+	[ "$(line_count "$h/$f")" = 1 ] || fail "a second install changed ~/$f again"
+done
+paths=$(HOME=$h PATH=/usr/bin:/bin sh -c '. "$HOME/.profile"; . "$HOME/.profile"; printf "%s" "$PATH"')
+[ "$paths" = "$h/.local/bin:/usr/bin:/bin" ] || fail "reading ~/.profile twice gives PATH $paths"
+ok "startup files changed once"
+
+# LEMANO_NO_MODIFY_PATH changes no file and prints the line to add.
+h=$work/home-nomodify
+mkdir "$h"
+out=$(HOME=$h LEMANO_NO_MODIFY_PATH=1 PATH="$work/nocosign" sh "$script" 2>&1) || fail "install without PATH change failed: $out"
+case $out in *"~/.local/bin is not on your PATH. To add it, put this line in your shell profile:"*) ;; *) fail "no line to add: $out" ;; esac
+for f in "$h"/.[!.]* "$h"/*; do
+	case $f in "$h/.local" | "$h/.[!.]*" | "$h/*") ;; *) fail "LEMANO_NO_MODIFY_PATH changed $f" ;; esac
+done
+ok "LEMANO_NO_MODIFY_PATH respected"
 
 # With cosign, the signature is checked for the release's own tag.
 dest=$work/bin/signed
@@ -131,8 +180,11 @@ dest=$work/bin/old
 mkdir -p "$dest"
 printf '#!/bin/sh\necho old\n' >"$dest/lemano"
 chmod 0755 "$dest/lemano"
-out=$(cat "$script" | LEMANO_VERSION="v$version" LEMANO_INSTALL_DIR=$dest PATH="$dest:$work/nocosign" sh 2>&1) || fail "piped install failed: $out"
-case $out in *"export PATH="*) fail "a PATH line for a folder on PATH: $out" ;; esac
+h=$work/home-onpath
+mkdir "$h"
+out=$(cat "$script" | HOME=$h LEMANO_VERSION="v$version" LEMANO_INSTALL_DIR=$dest PATH="$dest:$work/nocosign" sh 2>&1) || fail "piped install failed: $out"
+case $out in *"PATH"*) fail "a PATH message for a folder on PATH: $out" ;; esac
+[ -z "$(ls -A "$h")" ] || fail "a folder on PATH changed the home folder: $(ls -A "$h")"
 "$dest/lemano" version | grep -q "lemano v$version" || fail "the older copy was not replaced"
 ok "piped install over an older copy"
 

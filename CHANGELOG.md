@@ -5,6 +5,7 @@ The changes in each release of Lemano, newest first. The notes of a release on G
 ## Unreleased
 
 - The install script ends by pointing to `lemano --help` and the getting started guide.
+- The install script adds its folder to `PATH` in your shell startup files when it is not there yet; set `LEMANO_NO_MODIFY_PATH` to leave them alone.
 
 ## 0.1.0 (2026-12-05)
 
