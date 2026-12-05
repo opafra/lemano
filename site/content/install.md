@@ -5,8 +5,9 @@ weight: 15
 outputs: [html, markdown]
 ---
 
-Lemano has no release yet. The first one will be installed as described
-below; until then, build it from source.
+Install Lemano on the machine you work from; nothing is installed on your
+servers. The install script is the quickest way. The packages, the
+container image, `go install` and a build from source are below.
 
 ## Before you start
 

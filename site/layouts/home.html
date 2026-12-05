@@ -121,12 +121,10 @@ $ lemano ansible export -i inventory.yml --out ansible-web-01
 lemano ansible: exported 1 host into ansible-web-01
 ...
 next: ansible-playbook -i ansible-web-01/inventory.yml ansible-web-01/site.yml --check` -}}
-{{- $build := `$ git clone https://github.com/opafra/lemano.git
-$ cd lemano
-$ make build
+{{- $build := `$ curl -fsSL https://lemano.dev/install.sh | sh
 # describe the server in targets/web-01.yaml, then:
-$ bin/lemano init
-$ bin/lemano discover -f targets --accept-new-host-key` -}}
+$ lemano init
+$ lemano discover -f targets --accept-new-host-key` -}}
 {{ partial "sidebar.html" (dict "context" . "disableSidebar" true "displayPlaceholder" false) }}
 <div class="lm-home">
 
@@ -136,7 +134,7 @@ $ bin/lemano discover -f targets --accept-new-host-key` -}}
         <h1>Every server resource, under management.</h1>
         <p class="lm-lead">Lemano reads your Linux servers over SSH and keeps every resource on them under management: known, written down as a declaration, every change versioned and attributed, checked against your Ansible playbooks, and put back when you choose. Nothing to declare first.</p>
         <p class="lm-actions">
-          <a class="lm-btn lm-btn-primary" href="#install">Build it from source</a>
+          <a class="lm-btn lm-btn-primary" href="#install">Install</a>
           <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
         </p>
       </div>
@@ -384,16 +382,16 @@ Persistent=true</code></pre>
       {{ partial "rule.html" 7 }}
       <div class="lm-head">
         <h2>Read your first server</h2>
-        <p>There is no release yet: build from source with Go 1.27.4 or later. Two static binaries land in <code>bin/</code>: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it.</p>
+        <p>The install script puts two static binaries in <code>~/.local/bin</code> on Linux or macOS: <code>lemano</code> and <code>lemano-ansible</code>, which stays beside it. Nothing is installed on your servers.</p>
       </div>
       <div class="lm-install-grid">
         <dl class="lm-defs">
-          <div><dt>Build it</dt><dd>Clone the repository and run <code>make build</code>.</dd></div>
+          <div><dt>Install it</dt><dd>The script checks the archive against the release's checksums, needs no <code>sudo</code> and does not edit your shell profile. <a href="{{ relURL "install/" }}">Packages, the container image and more</a>.</dd></div>
           <div><dt>Describe a server</dt><dd>A target file names the host, the user and a key file; the key is never copied into the store.</dd></div>
           <div><dt>Read it</dt><dd>Create the store and its key, then run the first pass. It pins the host key; a changed key is always refused.</dd></div>
           <div class="lm-defs-more"><a class="lm-more" href="{{ relURL "docs/getting-started/" }}">The target file and the first pass, in the quick start</a></div>
         </dl>
-        {{ partial "terminal.html" (dict "title" "build, then read a first server" "text" $build) }}
+        {{ partial "terminal.html" (dict "title" "install, then read a first server" "text" $build) }}
       </div>
     </div>
   </section>
@@ -416,7 +414,7 @@ Persistent=true</code></pre>
         </details>
         <details>
           <summary>Is it ready?</summary>
-          <p>There is no release yet: build from source. Commands, file formats and the store layout can still change.</p>
+          <p>It is in early development: commands, file formats and the store layout can still change before version 1.0. The <a href="https://github.com/opafra/lemano/blob/main/CHANGELOG.md">changelog</a> says what each release changes.</p>
         </details>
         <details>
           <summary>What is the licence?</summary>

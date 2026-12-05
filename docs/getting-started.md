@@ -15,19 +15,8 @@ curl -fsSL https://lemano.dev/install.sh | sh
 ```
 
 The [install page](../site/content/install.md) has the packages, the
-container image and how to verify a download. Until the first release,
-build from source with Go 1.27.4 or later:
-
-```sh
-git clone https://github.com/opafra/lemano.git
-cd lemano
-make build          # writes bin/lemano and bin/lemano-ansible
-```
-
-The examples below write `lemano`. Run `bin/lemano` from the repository
-folder instead, or copy the two binaries, which must stay together, onto
-your `PATH`: `sudo install -m 0755 bin/lemano bin/lemano-ansible
-/usr/local/bin/`.
+container image, `go install`, a build from source, and how to verify a
+download.
 
 ## If `ssh` already reaches the server
 

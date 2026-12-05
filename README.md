@@ -28,9 +28,8 @@ Use Lemano to:
 ## Status
 
 Lemano is in early development: commands, file formats and the store
-layout can still change before version 1.0. There is no release yet:
-until the first one, build from source as
-[getting started](docs/getting-started.md#install) shows.
+layout can still change before version 1.0. [CHANGELOG.md](CHANGELOG.md)
+says what each release changes.
 
 ## Install
 
