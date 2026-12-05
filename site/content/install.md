@@ -9,14 +9,6 @@ Install Lemano on the machine you work from; nothing is installed on your
 servers. The install script is the quickest way. The packages, the
 container image, `go install` and a build from source are below.
 
-## Before you start
-
-You need a Linux or macOS machine to run Lemano from, on amd64 or arm64.
-To build from source you also need Go 1.27.4 or later, Git and `make`.
-
-Nothing is installed on the servers Lemano reads, but each needs a login
-for it: see [what the servers need](#what-the-servers-need).
-
 ## Install script
 
 The script installs `lemano` and `lemano-ansible`, the Ansible
@@ -57,6 +49,14 @@ in the repository. Three variables change what it does:
   mirror or a local copy (`file:///path`, which needs `curl`). It must
   hold `checksums.txt`, the archive and, when `cosign` is installed,
   `checksums.txt.sigstore.json`.
+
+## Before you start
+
+You need a Linux or macOS machine to run Lemano from, on amd64 or arm64.
+To build from source you also need Go 1.27.4 or later, Git and `make`.
+
+Nothing is installed on the servers Lemano reads, but each needs a login
+for it: see [what the servers need](#what-the-servers-need).
 
 ## Download a release
 
