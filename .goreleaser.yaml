@@ -189,9 +189,7 @@ release:
     curl -fsSL https://lemano.dev/install.sh | LEMANO_VERSION={{ .Version }} sh
     ```
 
-    The [install page](https://lemano.dev/install/) has the `.deb` and
-    `.rpm` packages, the container image `ghcr.io/opafra/lemano:{{ .Tag }}`,
-    and how to verify the files of this release.
+    The [install page](https://lemano.dev/install/) has the `.deb` and `.rpm` packages, the container image `ghcr.io/opafra/lemano:{{ .Tag }}`, and how to verify the files of this release.
 
 # brews, not homebrew_casks: a cask is quarantined on macOS, and the
 # binaries are not notarized.
