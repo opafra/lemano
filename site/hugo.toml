@@ -75,10 +75,6 @@ enableGitInfo = false
 [taxonomies]
   tag = "tags"
 
-# The Markdown version of each page is text, written without HTML escapes.
-[outputFormats.markdown]
-  isPlainText = true
-
 # The whole documentation in one Markdown file, beside llms.txt.
 [outputFormats.llmsfull]
   baseName = "llms-full"
