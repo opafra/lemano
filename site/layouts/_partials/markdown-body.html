@@ -4,12 +4,18 @@ SPDX-License-Identifier: Apache-2.0
 
 The Markdown version of a page: its title, then its source with every
 relative link made absolute, so that the file reads the same wherever it
-is fetched from.
+is fetched from: a link of a repository file as repo-link resolves it, any
+other against the page's own address.
 */ -}}
 {{- $c := .RawContent -}}
 {{- $source := .Params.source -}}
 {{- range findRESubmatch `\]\(([^()\s]+)\)` $c -}}
   {{- $new := partial "repo-link.html" (dict "source" $source "dest" (index . 1) "markdown" true) -}}
+  {{- $u := urls.Parse $new -}}
+  {{- if and (not $u.IsAbs) (not (hasPrefix $new "#")) -}}
+    {{- $new = ((urls.Parse $.Permalink).ResolveReference $u).String -}}
+  {{- end -}}
   {{- $c = replace $c (index . 0) (printf "](%s)" $new) -}}
 {{- end -}}
-{{- printf "# %s\n\n%s" (.Title | replaceRE "\n" " ") $c -}}
+{{- /* Returned, not printed: a partial prints as HTML, escaped. */ -}}
+{{- return printf "# %s\n\n%s" (.Title | replaceRE "\n" " ") $c -}}

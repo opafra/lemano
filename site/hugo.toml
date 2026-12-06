@@ -73,6 +73,10 @@ enableGitInfo = false
 [taxonomies]
   tag = "tags"
 
+# The Markdown version of each page is text, written without HTML escapes.
+[outputFormats.markdown]
+  isPlainText = true
+
 [outputs]
   home = ["html", "llms"]
   section = ["html"]
