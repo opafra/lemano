@@ -22,5 +22,5 @@ runs Lemano.
 
 ## Supported versions
 
-Lemano has not been released yet. Until the first release, fixes are made
-on the `main` branch only.
+Fixes go into the latest release. Please check that an issue still occurs
+with it before reporting.
