@@ -6,8 +6,9 @@ revert for you to approve. The Lemano agent skill gives the agent the
 commands, the JSON fields, the exit codes and the rules it should follow.
 It is a set of Markdown files that any agent supporting the
 [Agent Skills](https://agentskills.io) format can load. It does not
-install Lemano: install `lemano` first (see the
-[README](../../../README.md)).
+install Lemano: install `lemano` first (see
+[Install](../../../site/content/install.md)), or let the agent do it with
+the [setup prompt](#give-your-agent-the-setup-prompt).
 
 The skill is in [`skills/lemano`](../../../skills/lemano), under the Apache
 License 2.0 so that you can copy it into your own projects.
@@ -19,6 +20,7 @@ Pick one. Each installs the same files.
 | Agent | Command |
 |---|---|
 | Many agents (`npx skills add` lists the ones it supports) | `npx skills add opafra/lemano` |
+| The same, from the website | `npx skills add https://lemano.dev` |
 | Any agent `gh skill` supports | `gh skill install opafra/lemano lemano` |
 | Claude Code, as a plugin | `claude plugin marketplace add opafra/lemano`, then `claude plugin install lemano@lemano` |
 | Codex, as a plugin | `codex plugin marketplace add opafra/lemano`, then install `lemano` from it |
@@ -35,14 +37,21 @@ agent follows with your permissions.
 
 ## Give your agent the setup prompt
 
-Paste this into your agent. It makes the agent check that Lemano works,
-learn the rules, and take one read-only look at one server before it does
-anything else.
+Paste this into your agent. It makes the agent install Lemano and the
+skill when they are missing, learn the rules, and take one read-only look
+at one server before it does anything else.
 
 ```text
-Lemano is installed on this machine. Use the lemano skill to work with it.
-If the skill is not installed, tell me how to install it
-(npx skills add opafra/lemano) and stop.
+Use Lemano on this machine with the lemano skill.
+
+Setup, before anything else:
+- If "lemano version" fails, install Lemano with
+  "curl -fsSL https://lemano.dev/install.sh | sh". It needs no sudo and
+  prints where it installed lemano; if "lemano" is still not found, run
+  it by that full path.
+- If the lemano skill is not installed, install it with
+  "npx skills add https://lemano.dev" (or ask me to, if you cannot run
+  npx), then tell me to restart you so that the skill loads, and stop.
 
 Rules, which apply to every command:
 - Show me each lemano command before you run it, and say what it

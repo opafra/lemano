@@ -1,0 +1,17 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: Apache-2.0
+
+The first sentence of a Markdown text's first paragraph, with code blocks
+skipped and links reduced to their text: a page's description. A paragraph
+with no full stop is returned whole.
+*/ -}}
+{{- $text := replaceRE "(?s)```.*?```" "" . -}}
+{{- $s := "" -}}
+{{- with findRE `(?m)^[A-Za-z0-9*_\x60\[][^\n]*(?:\n[^\n]+)*` $text 1 -}}
+  {{- $s = index . 0 | replaceRE `\s*\n\s*` " " | replaceRE `\[([^\]]*)\]\([^)]*\)` "$1" | strings.TrimSpace -}}
+  {{- with findRESubmatch `^(.*?\.)(?:\s|$)` $s 1 -}}
+    {{- $s = index (index . 0) 1 -}}
+  {{- end -}}
+{{- end -}}
+{{- return $s -}}

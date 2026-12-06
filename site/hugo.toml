@@ -61,9 +61,11 @@ enableGitInfo = false
   [[module.mounts]]
     source = "../SECURITY.md"
     target = "assets/repository/SECURITY.md"
-  # Agent skills discovery: the index and the files it lists.
+  # Agent skills discovery: the indexes and archives that make site
+  # writes into .build from ../skills before Hugo runs, and the files the
+  # older index lists.
   [[module.mounts]]
-    source = "../docs/well-known"
+    source = ".build/well-known"
     target = "static/.well-known"
   [[module.mounts]]
     source = "../skills/lemano"
@@ -77,8 +79,15 @@ enableGitInfo = false
 [outputFormats.markdown]
   isPlainText = true
 
+# The whole documentation in one Markdown file, beside llms.txt.
+[outputFormats.llmsfull]
+  baseName = "llms-full"
+  mediaType = "text/plain"
+  isPlainText = true
+  notAlternative = true
+
 [outputs]
-  home = ["html", "llms"]
+  home = ["html", "llms", "llmsfull"]
   section = ["html"]
   page = ["html"]
 

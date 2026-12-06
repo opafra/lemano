@@ -1,5 +1,6 @@
 ---
 title: Documentation
+description: Guides and reference for Lemano, which reads Linux servers over SSH, keeps their history, compares them with Ansible and reverts files.
 weight: 1
 outputs: [html, markdown]
 ---
@@ -9,15 +10,16 @@ hash-chained generations in a local encrypted store. It shows what
 changed, compares servers with Ansible playbooks, and reverts files and
 kernel parameters.
 
-Every page is also available as Markdown: add `.md` to its address, or
-read [llms.txt](../llms.txt) for the list.
+Every page is also available as Markdown: add `.md` to its address, read
+[llms.txt](../llms.txt) for the list, or [llms-full.txt](../llms-full.txt)
+for all of it in one file.
 
 ## Start
 
 - [Getting started](getting-started/)\
   A first server, a first diff, a first revert.
 - [Install](../install/)\
-  Download a release, use Homebrew or Go, or build from source.
+  The install script, packages, the container image, Go or a build from source.
 - [Using your SSH config](guides/servers/ssh-config/)\
   Reach servers the way ssh already does.
 
@@ -36,7 +38,7 @@ read [llms.txt](../llms.txt) for the list.
 - [Scripts and CI](guides/servers/scripting/)\
   Exit codes and JSON for scripts and jobs.
 - [Coding agents](guides/servers/agents/)\
-  The agent skill and the rules it follows.
+  The agent skill, a setup prompt and the rules it follows.
 
 ## Ansible
 

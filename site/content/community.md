@@ -1,5 +1,6 @@
 ---
 title: Community
+description: Where to ask questions, report bugs and security issues, and contribute to Lemano.
 url: /community/
 weight: 50
 outputs: [html, markdown]

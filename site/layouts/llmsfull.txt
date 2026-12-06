@@ -1,0 +1,32 @@
+{{- /*
+SPDX-FileCopyrightText: The Lemano Authors
+SPDX-License-Identifier: Apache-2.0
+
+llms-full.txt: every documentation page in one Markdown file, in the order
+of llms.txt, each with the address of its own page.
+*/ -}}
+# {{ site.Title }}: the whole documentation
+
+> {{ site.Params.description }}
+
+{{ with site.GetPage "/docs" -}}
+{{ template "lm-full" . }}
+{{- end }}
+{{- with site.GetPage "/security" }}
+{{ template "lm-page" . }}
+{{- end }}
+
+{{- define "lm-page" -}}
+{{ partial "markdown-body.html" . | replaceRE `\A(# [^\n]*\n)` (printf "${1}\nSource: %s\n" .Permalink) | strings.TrimRight "\n" }}
+
+{{ end -}}
+
+{{- define "lm-full" -}}
+{{ template "lm-page" . }}
+{{- range .RegularPages }}
+{{- template "lm-page" . }}
+{{- end }}
+{{- range .Sections }}
+{{- template "lm-full" . }}
+{{- end }}
+{{- end -}}

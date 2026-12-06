@@ -1,5 +1,6 @@
 ---
 title: Install
+description: Install Lemano with the install script, a .deb or .rpm package, the container image, go install or from source, and the Ansible collection.
 url: /install/
 weight: 15
 outputs: [html, markdown]

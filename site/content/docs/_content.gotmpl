@@ -47,6 +47,7 @@ becomes the page of its folder.
     {{- $body := replaceRE `\A# [^\n]*\n+` "" .Content 1 -}}
     {{- $page = merge $page (dict
       "title" $title
+      "description" (partial "first-sentence.html" $body)
       "content" (dict "mediaType" "text/markdown" "value" $body)
     ) -}}
   {{- end -}}
@@ -115,6 +116,23 @@ Ansible reference, a command is named without "lemano ansible". */ -}}
 -}}
 
 {{- /*
+Each page's description, for llms.txt and the page's meta description, is
+the first sentence of its first paragraph, outside code blocks and with
+links reduced to their text. These pages say it better in other words.
+*/ -}}
+{{- $descriptions := dict
+  "getting-started" "Install Lemano, describe a server in a target file, create the store and its key, and read the server a first time."
+  "guides/servers/scheduling" "Run `lemano discover` from a systemd timer or cron, and see when a pass did not happen."
+  "guides/servers/ssh-config" "Reach servers with the hosts, users, keys and jump hosts of your SSH config."
+  "guides/servers/declaration" "`lemano state pull` writes a server as a declaration: one readable document that names what defines it, made from what was read."
+  "guides/servers/daily-summary" "`lemano summary` says what changed on your servers, who changed it, and whether anything needs you."
+  "guides/ansible/keeping-your-roles-true-to-your-servers" "`lemano ansible codify` proposes the edits of your roles that keep each server as it is."
+  "guides/ansible/bringing-servers-under-ansible" "`lemano ansible export` writes what Lemano last read on a server as an ordinary Ansible project: roles, a playbook, an inventory and a README."
+  "guides/ansible/checking-servers-against-your-roles" "`lemano ansible check` compares each host with what a playbook would do, and lists what is on it that no role knows about."
+  "reference/ansible/record" "What the `lemano.lemano.record` callback plugin and `lemano-ansible` exchange around a playbook run."
+-}}
+
+{{- /*
 A command with a page of its own in the reference has a second,
 generated page of flags; search lists the first only, so that a command
 is found once.
@@ -145,6 +163,7 @@ is found once.
       "kind" "page"
       "path" $path
       "title" (replace (index (index $match 0) 1) "`" "")
+      "description" (index $descriptions $path | default (partial "first-sentence.html" $body))
       "outputs" (slice "html" "markdown")
       "content" (dict "mediaType" "text/markdown" "value" $body)
       "params" (dict "source" (printf "docs/%s" $rel) "excludeSearch" (index $described $path | default false))

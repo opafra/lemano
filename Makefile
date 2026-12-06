@@ -13,7 +13,7 @@ GOLANGCI_LINT_VERSION := v2.15.0
 # The address the website is built for: make site SITE_URL=https://example.org/
 SITE_URL ?= http://localhost:1313/
 
-.PHONY: help deps build test test-collection test-collection-docker test-collection-tarball test-install docs-check test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-up-shard lab-down test-e2e-shards test-e2e-shard lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve check clean
+.PHONY: help deps build test test-collection test-collection-docker test-collection-tarball test-install docs-check test-integration test-e2e test-e2e-full test-e2e-select test-e2e-changed test-e2e-docker test-e2e-ansible-docker lab-up lab-up-shard lab-down test-e2e-shards test-e2e-shard lint fmt-check tidy-check verify vuln shellcheck headers docs site site-serve site-skills check clean
 
 help: ## Show the available targets
 	@grep -E '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -118,11 +118,14 @@ docs: ## Write the reference page of every command under docs/reference/cli
 docs-check: ## Fail if a reference page under docs/reference/cli is out of date (run make docs to update them)
 	go run ./cmd/gendocs -check
 
-site: ## Build the website into site/public (needs Hugo extended and Go); fails on any warning or broken link
+site: site-skills ## Build the website into site/public (needs Hugo extended and Go); fails on any warning or broken link
 	cd site && hugo --gc --minify --panicOnWarning --printPathWarnings --baseURL "$(SITE_URL)"
 
-site-serve: ## Serve the website at http://localhost:1313 and rebuild it on every change
+site-serve: site-skills ## Serve the website at http://localhost:1313 and rebuild it on every change
 	cd site && hugo server --panicOnWarning
+
+site-skills: ## Write the website's agent skills indexes and archives into site/.build
+	cd site && go run ./tools/agentskills ../skills .build/well-known
 
 test-collection: ## Run the unit tests of the Ansible collection's plugin (needs python3 and ansible-core)
 	python3 -m py_compile integrations/ansible/collection/plugins/callback/record.py internal/integrations/ansible/scan.py

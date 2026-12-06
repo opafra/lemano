@@ -3,35 +3,37 @@ SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: Apache-2.0
 
 llms.txt: the site's pages for language models, each linked to its
-Markdown version. No build time is written, so an unchanged site gives an
-unchanged file.
+Markdown version with its description. No build time is written, so an
+unchanged site gives an unchanged file.
 */ -}}
 # {{ site.Title }}
 
 > {{ site.Params.description }}
 
-Every page below is plain Markdown. The agent skill index is at
-{{ "/.well-known/skills/index.json" | absURL }}.
+Every page below is plain Markdown, and {{ "llms-full.txt" | absURL }} holds
+the whole documentation in one file. A coding agent can install the Lemano
+agent skill with `npx skills add {{ site.Home.Permalink | strings.TrimSuffix "/" }}`, which reads
+{{ "/.well-known/agent-skills/index.json" | absURL }}; the coding agents
+guide below shows how to set one up.
 
-{{ template "lm-entries" (dict "pages" (slice (site.GetPage "/install") (site.GetPage "/security") (site.GetPage "/community"))) }}
-{{- with site.GetPage "/docs" }}
+{{ with site.GetPage "/docs" -}}
 {{ template "lm-tree" (dict "section" . "level" 2) }}
 {{- end }}
-
-{{- define "lm-entries" -}}
-## Site
-{{ range .pages }}
-- [{{ .Title }}]({{ with .OutputFormats.Get "markdown" }}{{ .Permalink }}{{ end }})
+## Optional
+{{ with site.GetPage "/security" }}
+{{ template "lm-entry" . }}
 {{- end }}
+
+{{- define "lm-entry" -}}
+- [{{ .Title }}]({{ with .OutputFormats.Get "markdown" }}{{ .Permalink }}{{ else }}{{ .Permalink }}{{ end }}){{ with .Description }}: {{ . }}{{ end }}
 {{- end -}}
 
 {{- define "lm-tree" -}}
 {{ strings.Repeat .level "#" }} {{ .section.Title }}
-{{ with .section.OutputFormats.Get "markdown" }}
-- [{{ $.section.Title }}]({{ .Permalink }})
-{{- end }}
+
+{{ template "lm-entry" .section }}
 {{- range .section.RegularPages }}
-- [{{ .Title }}]({{ with .OutputFormats.Get "markdown" }}{{ .Permalink }}{{ else }}{{ .Permalink }}{{ end }})
+{{ template "lm-entry" . }}
 {{- end }}
 {{ range .section.Sections }}
 {{ template "lm-tree" (dict "section" . "level" (add $.level 1)) }}
