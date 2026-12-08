@@ -58,6 +58,9 @@
 }
 
 .lm-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin: 1.75rem 0 0 !important; }
+.lm-hero-note { margin: 1.25rem 0 0 !important; color: var(--lm-ink-2); line-height: 1.55; }
+.lm-hero-note a { font-weight: 600; color: var(--lm-ink); text-decoration: underline; text-decoration-color: var(--lm-yellow-deep); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.lm-hero-note a:hover { background: var(--lm-yellow); color: #141412; }
 .lm-btn {
   display: inline-flex;
   align-items: center;
@@ -73,6 +76,8 @@
 .lm-btn-primary:hover { background: var(--lm-yellow-press); }
 .lm-btn-secondary { color: var(--lm-ink) !important; }
 .lm-btn-secondary:hover { background: var(--lm-paper-2); }
+.lm-btn-icon { gap: 0.5rem; }
+.lm-btn-icon svg { flex: none; }
 .lm-btn-ink { background: #141412; border-color: #141412; color: #fff !important; }
 .lm-btn-ink:hover { background: #2a2a26; }
 
@@ -306,6 +311,20 @@
 .lm-also a:hover { background: var(--lm-yellow); color: #141412 !important; }
 .lm-more-row { display: flex; flex-wrap: wrap; gap: 0.6rem 1.75rem; }
 .lm-plan-done { margin: 0.9rem 0 0 !important; font-family: var(--hx-font-mono); font-size: 0.9rem; line-height: 1.6; }
+
+/* Ansible: the check of one host, then a run recorded, a fix written
+   into a role and a server exported, side by side. */
+.lm-ans-intro { max-width: 48rem; margin-bottom: 2.75rem !important; font-size: 1.125rem; line-height: 1.65; color: #b3b1a8; }
+.lm-band h3 { margin: 0 0 0.75rem; font-size: 1.35rem; font-weight: 600; letter-spacing: -0.01em; color: #f2f1eb; }
+.lm-ans-grid { display: flex; flex-direction: column; gap: 3rem; margin-top: 3.5rem; padding-top: 3rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.lm-ans-part { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 4rem; align-items: start; }
+.lm-ans-text > p { color: #b3b1a8; line-height: 1.6; }
+.lm-ans-part .lm-term { margin: 0; }
+.lm-ans-part .lm-term-body { font-size: 0.85rem; }
+.lm-ans-more { margin: 3rem 0 0 !important; }
+@media (max-width: 900px) {
+  .lm-ans-part { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+}
 
 /* The check of one host, as rows. */
 .lm-check-col { display: flex; flex-direction: column; gap: 1.5rem; min-width: 0; }

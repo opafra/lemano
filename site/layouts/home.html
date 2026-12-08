@@ -108,19 +108,23 @@ spec:
             group: shadow
             mode: "0640"
         ...` -}}
-{{- $ansible := `$ ansible-playbook -i inventory.yml site.yml
+{{- $ansibleRecord := `$ ansible-playbook site.yml
 ...
-lemano: recorded web-01 (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved)
-$ lemano ansible check site.yml -i inventory.yml
+lemano: recorded web-01 (generation 1: 5 changes, 1 not matched to a task; new target; baseline moved)` -}}
+{{- $ansibleCodify := `$ lemano ansible codify site.yml
+lemano ansible: web-01 checked against site.yml: 1 drifted, 1 missing, 4 forgotten
+
+1. drifted   File//etc/nginx/nginx.conf (role web) on web-01
+   changed by alice 2 hours ago (sudo)
+   ...
+   edit: roles/web/templates/nginx.conf.j2:18 (a literal line)
 ...
-web-01: 3 in sync, 1 drifted, 1 missing, 4 forgotten, 1 not tracked (coverage 42%)
-$ lemano ansible codify site.yml -i inventory.yml
-...
-nothing written: add --out FILE to write a patch, or --write to edit the files
-$ lemano ansible export -i inventory.yml --out ansible-web-01
-lemano ansible: exported 1 host into ansible-web-01
-...
-next: ansible-playbook -i ansible-web-01/inventory.yml ansible-web-01/site.yml --check` -}}
+nothing written: add --out FILE to write a patch, or --write to edit the files` -}}
+{{- $ansibleExport := `$ lemano ansible export --out web-01
+lemano ansible: exported 1 host into web-01
+  roles: packages, users, files, nginx, system
+  ...
+next: ansible-playbook -i web-01/inventory.yml web-01/site.yml --check` -}}
 {{- $build := `$ curl -fsSL https://lemano.dev/install.sh | sh
 # describe the server in targets/web-01.yaml, then:
 $ lemano init
@@ -136,7 +140,9 @@ $ lemano discover -f targets --accept-new-host-key` -}}
         <p class="lm-actions">
           <a class="lm-btn lm-btn-primary" href="{{ relURL "install/" }}">Install</a>
           <a class="lm-btn lm-btn-secondary" href="{{ relURL "docs/getting-started/" }}">Read the quick start</a>
+          <a class="lm-btn lm-btn-secondary lm-btn-icon" href="{{ site.Params.repository }}">{{ partial "utils/icon.html" (dict "name" "github" "attributes" "height=20 aria-hidden=true") }}GitHub</a>
         </p>
+        <p class="lm-hero-note">Using Ansible? <a href="#ansible">Check your servers against your playbooks</a>, record every run, and write fixes back into your roles.</p>
       </div>
       <div class="lm-hero-shot">
         {{ partial "terminal.html" (dict "title" "web-01: what defines it, and a change made by hand" "text" $session "phoneCommands" 2 "shortCommands" 3 "hang" true) }}
@@ -190,12 +196,14 @@ $ lemano discover -f targets --accept-new-host-key` -}}
     </div>
   </section>
 
-  <section class="lm-section lm-band">
+  <section class="lm-section lm-band" id="ansible" aria-labelledby="lm-ansible-title">
     <div class="lm-wrap">
       {{ partial "rule.html" 3 }}
+      <h2 id="lm-ansible-title">Your Ansible playbooks, under the same management</h2>
+      <p class="lm-ans-intro">If you manage your servers with Ansible, Lemano works from what you already have: your inventory, your playbooks and your roles. Ansible evaluates; Lemano compares what it read on each host, records what each run changed, and writes the fixes back into your roles.</p>
       <div class="lm-split lm-split-wide">
         <div class="lm-split-text">
-          <h2>Check your servers against your playbooks</h2>
+          <h3>Check your servers against your playbooks</h3>
           <p>Ansible evaluates the playbook in check mode; Lemano compares what each task would do with what it read on the host just before, and lists what is on the host that no role manages.</p>
           <dl class="lm-states">
             <dt><span class="lm-state lm-state-sync">in sync</span></dt><dd>A task manages the object and would not change it.</dd>
@@ -204,8 +212,7 @@ $ lemano discover -f targets --accept-new-host-key` -}}
             <dt><span class="lm-state lm-state-forgotten">forgotten</span></dt><dd>On the host, meaningful, and no task manages it.</dd>
             <dt><span class="lm-state lm-state-untracked">not tracked</span></dt><dd>A task the comparison cannot use, with the reason.</dd>
           </dl>
-          <p class="lm-also">With the same playbooks it also <a href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">records every run</a>, <a href="{{ relURL "docs/guides/ansible/keeping-your-roles-true-to-your-servers/" }}">codifies a fix into the role</a> and <a href="{{ relURL "docs/guides/ansible/bringing-servers-under-ansible/" }}">exports a server to a new project</a>.</p>
-          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/" }}">Lemano and Ansible</a> <a class="lm-more" href="{{ relURL "docs/guides/ansible/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
+          <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/checking-servers-against-your-roles/" }}">Checking servers against your roles</a></p>
         </div>
         <div class="lm-check-col">
           <figure class="lm-check">
@@ -246,9 +253,35 @@ $ lemano discover -f targets --accept-new-host-key` -}}
             </table>
             <p class="lm-check-foot">not listed: 164 File (files as their package ships them), 132 File (folders), ...<br>role web: 5 of 6 tasks map to objects (83%)</p>
           </figure>
-          {{ partial "terminal.html" (dict "title" "web-01: a recorded run, then check, codify and export" "text" $ansible "phoneCommands" 2 "wrap" true) }}
         </div>
       </div>
+      <div class="lm-ans-grid">
+        <div class="lm-ans-part">
+          <div class="lm-ans-text">
+            <h3>Record every run</h3>
+            <p>A callback records each playbook run as a generation: what the run changed, matched to its tasks, and what had changed by hand before it.</p>
+            <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/recording-ansible-runs/" }}">Recording Ansible runs</a></p>
+          </div>
+          {{ partial "terminal.html" (dict "title" "web-01: a run, recorded" "text" $ansibleRecord "wrap" true) }}
+        </div>
+        <div class="lm-ans-part">
+          <div class="lm-ans-text">
+            <h3>Write a fix back into the role</h3>
+            <p>When the server is right and the role is wrong, codify proposes the edits that keep the server as it is: the template line, the variable, a task for what no role manages.</p>
+            <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/keeping-your-roles-true-to-your-servers/" }}">Keeping your roles true to your servers</a></p>
+          </div>
+          {{ partial "terminal.html" (dict "title" "web-01: a fix, into the role" "text" $ansibleCodify "wrap" true) }}
+        </div>
+        <div class="lm-ans-part">
+          <div class="lm-ans-text">
+            <h3>Export a server to a new project</h3>
+            <p>A server nobody wrote down becomes an Ansible project: roles by function, an inventory, and secrets left as variables or put in a vault.</p>
+            <p class="lm-more-row"><a class="lm-more" href="{{ relURL "docs/guides/ansible/bringing-servers-under-ansible/" }}">Bringing servers under Ansible</a></p>
+          </div>
+          {{ partial "terminal.html" (dict "title" "web-01: into a new project" "text" $ansibleExport "wrap" true) }}
+        </div>
+      </div>
+      <p class="lm-more-row lm-ans-more"><a class="lm-more" href="{{ relURL "docs/guides/ansible/" }}">Lemano and Ansible</a></p>
     </div>
   </section>
 

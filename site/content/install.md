@@ -313,3 +313,7 @@ the server. Reading a server changes nothing in its configuration; only
 
 [Getting started](../docs/getting-started/): describe a server in a target
 file, create the store and its key, and read the server a first time.
+
+To hear about new releases, watch the
+[repository on GitHub](https://github.com/opafra/lemano) (Watch, then
+Custom, then Releases), and star it if Lemano is useful to you.

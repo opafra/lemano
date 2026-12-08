@@ -100,9 +100,13 @@ enableGitInfo = false
     pageRef = "/docs"
     weight = 1
   [[menus.main]]
+    name = "Ansible"
+    pageRef = "/docs/guides/ansible"
+    weight = 2
+  [[menus.main]]
     name = "Install"
     pageRef = "/install"
-    weight = 2
+    weight = 3
   [[menus.main]]
     name = "Community"
     pageRef = "/community"
@@ -124,11 +128,14 @@ enableGitInfo = false
     weight = 7
     [menus.main.params]
       type = "theme-toggle"
+  # GitHub with its name beside the icon on a wide screen; a phone lists
+  # it in the menu.
   [[menus.main]]
     name = "GitHub"
     weight = 8
     url = "https://github.com/opafra/lemano"
     [menus.main.params]
+      type = "link"
       icon = "github"
 
 [params]
