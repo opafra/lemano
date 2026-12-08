@@ -115,8 +115,8 @@ enableGitInfo = false
     pageRef = "/community"
     weight = 4
   [[menus.main]]
-    name = "Security"
-    pageRef = "/security"
+    name = "Blog"
+    pageRef = "/blog"
     weight = 5
   [[menus.main]]
     name = "Search"
@@ -147,6 +147,12 @@ enableGitInfo = false
   displayUpdatedDate = false
   # The picture shown when a page is shared, 1200x630.
   images = ["images/social-preview.png"]
+
+  # A bar above the navigation for a release's announcement; a visitor can
+  # close it, and a new key shows it again.
+  [params.banner]
+    key = "announce-0.1.0"
+    message = "Lemano 0.1.0 is out: [read the announcement](/blog/introducing-lemano/)"
 
   [params.navbar]
     # The mark and wordmark come from layouts/_partials/navbar-title.html.

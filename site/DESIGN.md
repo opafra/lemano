@@ -26,6 +26,11 @@ any warning and on a link to a docs page that does not exist.
   and `opengraph.html` the theme's sharing tags without stray whitespace,
   with the site's name and, on the home page, a WebSite record: keep both
   in step with the theme's files when the theme is updated.
+- `content/blog/`: the blog, one Markdown file per post; `assets/css/blog.css`
+  is loaded on its pages only (a post's output wraps instead of scrolling).
+  A release's announcement can also go in the bar above the navigation
+  (`params.banner` in `hugo.toml`; a new `key` shows it again to visitors
+  who closed the last one).
 - `layouts/_partials/navbar-title.html`: the mark, the wordmark and the
   newest release's version, read from `CHANGELOG.md` at build time, as a
   link to the changelog page.

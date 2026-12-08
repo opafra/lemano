@@ -1,0 +1,9 @@
+/*
+ * SPDX-FileCopyrightText: The Lemano Authors
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Blog posts only; see site/DESIGN.md. A post's output wraps its long
+ * lines instead of scrolling sideways: a post is read, not copied from.
+ */
+.hextra-code-block pre, .hextra-code-block pre.chroma { white-space: pre-wrap; overflow-wrap: anywhere; }
+.hextra-code-block pre code .line { display: inline; }
