@@ -92,7 +92,7 @@ jobs:
           touched release '^\.goreleaser\.yaml$|^\.github/workflows/release\.yml$|^\.github/actions/|^scripts/(install|test-install|build-collection|release-notes)\.sh$|^CHANGELOG\.md$|^cmd/|^docker/'
           touched shell '\.sh$'
           touched collection '^integrations/ansible/|^internal/integrations/ansible/scan\.py$|^lab/images/ansible-runner/'
-          touched site '^(site|docs|skills)/|^scripts/install\.sh$'
+          touched site '^(site|docs|skills)/|^scripts/install\.sh$|^(SECURITY|CHANGELOG)\.md$'
 
   test:
     name: test
