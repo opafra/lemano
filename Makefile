@@ -118,8 +118,17 @@ docs: ## Write the reference page of every command under docs/reference/cli
 docs-check: ## Fail if a reference page under docs/reference/cli is out of date (run make docs to update them)
 	go run ./cmd/gendocs -check
 
+# Each page's Markdown version is copied so that it is at both NAME.md
+# and NAME/index.md, the page's address with index.md appended, where a
+# request for the page that asks for Markdown is sent.
 site: site-skills ## Build the website into site/public (needs Hugo extended and Go); fails on any warning or broken link
 	cd site && hugo --gc --minify --panicOnWarning --printPathWarnings --baseURL "$(SITE_URL)"
+	cd site/public && find . -mindepth 2 -name index.md | while read -r f; do \
+		d=$${f%/index.md}; test -e "$$d.md" || cp "$$f" "$$d.md"; \
+	done
+	cd site/public && find . -mindepth 2 -name index.html | while read -r f; do \
+		d=$${f%/index.html}; if test -e "$$d.md" && ! test -e "$$d/index.md"; then cp "$$d.md" "$$d/index.md"; fi; \
+	done
 
 site-serve: site-skills ## Serve the website at http://localhost:1313 and rebuild it on every change
 	cd site && hugo server --panicOnWarning

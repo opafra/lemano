@@ -1,2 +1,4 @@
 /*.md
   X-Robots-Tag: noindex
+  Vary: Accept
+  Link: </llms.txt>; rel="describedby"

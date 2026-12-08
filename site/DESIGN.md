@@ -37,6 +37,13 @@ any warning and on a link to a docs page that does not exist.
 - `static/_headers`: response headers the host adds. The Markdown copy of
   each page carries `X-Robots-Tag: noindex`, so that search engines index
   the HTML page and agents still read the copy.
+- Markdown for agents, as the llms.txt proposal describes it: each page
+  with a Markdown version names it in its head (`rel="alternate"
+  type="text/markdown"`) and names `/llms.txt` (`rel="describedby"`).
+  `make site` puts every Markdown version at both `/a/b.md` and
+  `/a/b/index.md`. A request for a page that asks for `text/markdown` is
+  answered with the second: a URL rewrite rule at the host appends
+  `index.md` to the path (the home page and the blog aside).
 - `content/docs/_index.md` is plain Markdown: a heading per group and a list
   of a link and one line each. `assets/css/docs-home.css` shows the lists
   as cards on that page only.

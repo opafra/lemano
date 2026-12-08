@@ -2,10 +2,11 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: Apache-2.0
 
-The page head of the theme, with one change: the home page's title is the
+The page head of the theme, with two changes: the home page's title is the
 name and the home page's tagline (its front matter), so that a search
-result says what Lemano is; other pages keep "Page – Lemano". Keep the
-rest in step with the theme's file when the theme is updated.
+result says what Lemano is, while other pages keep "Page – Lemano"; and a
+page with a Markdown version names it, for agents. Keep the rest in step
+with the theme's file when the theme is updated.
 
 Derived from layouts/_partials/head.html of the Hextra theme, under the
 MIT License:
@@ -55,6 +56,10 @@ SOFTWARE.
   {{- else -}}
     <link rel="canonical" href="{{ .Permalink }}" itemprop="url" />
   {{- end -}}
+  {{- with .OutputFormats.Get "markdown" }}
+  <link rel="alternate" type="text/markdown" href="{{ .Permalink }}" />
+  {{- end }}
+  <link rel="describedby" type="text/plain" href="{{ "llms.txt" | absURL }}" />
 
   {{- partial "opengraph.html" . -}}
   {{- partial "schema.html" . -}}
