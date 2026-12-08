@@ -20,7 +20,10 @@ guide below shows how to set one up.
 {{ template "lm-tree" (dict "section" . "level" 2) }}
 {{- end }}
 ## Optional
-{{ with site.GetPage "/security" }}
+{{ with site.GetPage "/changelog" }}
+{{ template "lm-entry" . }}
+{{- end }}
+{{- with site.GetPage "/security" }}
 {{ template "lm-entry" . }}
 {{- end }}
 

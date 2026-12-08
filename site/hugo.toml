@@ -61,6 +61,9 @@ enableGitInfo = false
   [[module.mounts]]
     source = "../SECURITY.md"
     target = "assets/repository/SECURITY.md"
+  [[module.mounts]]
+    source = "../CHANGELOG.md"
+    target = "assets/repository/CHANGELOG.md"
   # Agent skills discovery: the indexes and archives that make site
   # writes into .build from ../skills before Hugo runs, and the files the
   # older index lists.

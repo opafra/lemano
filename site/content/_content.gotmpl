@@ -3,7 +3,9 @@ SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: Apache-2.0
 
 The security page is the repository's SECURITY.md, read from the file, with
-a pointer to the security model in the docs.
+a pointer to the security model in the docs. The changelog page is the
+repository's CHANGELOG.md with released versions only: its Unreleased
+section collects the changes of the next release until it is tagged.
 */ -}}
 {{- with resources.Get "repository/SECURITY.md" -}}
   {{- $body := replaceRE `\A# [^\n]*\n+` "" .Content 1 -}}
@@ -16,5 +18,16 @@ a pointer to the security model in the docs.
     "outputs" (slice "html" "markdown")
     "content" (dict "mediaType" "text/markdown" "value" $body)
     "params" (dict "source" "SECURITY.md")
+  ) -}}
+{{- end -}}
+{{- with resources.Get "repository/CHANGELOG.md" -}}
+  {{- $.AddPage (dict
+    "kind" "page"
+    "path" "changelog"
+    "title" "Changelog"
+    "description" "What each release of Lemano changes, newest first."
+    "outputs" (slice "html" "markdown")
+    "content" (dict "mediaType" "text/markdown" "value" (replaceRE `(?ms)^## Unreleased\n.*?(^## )` "$1" (replaceRE `\A# [^\n]*\n+` "" .Content 1) 1))
+    "params" (dict "source" "CHANGELOG.md")
   ) -}}
 {{- end -}}

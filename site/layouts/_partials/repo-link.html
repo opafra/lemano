@@ -7,7 +7,7 @@ GitHub reads it. Arguments: source (the file's path in the repository),
 dest (the link), markdown (true for the Markdown version of a page).
 - a Markdown file under docs/ becomes its page's address (absolute in the
   Markdown version), and the build fails if no page has it;
-- SECURITY.md becomes the security page;
+- SECURITY.md and CHANGELOG.md become the security and changelog pages;
 - README.md#quick-start becomes the getting-started page, the longer
   walkthrough of that section;
 - site/content/install.md and site/content/community.md become their
@@ -37,6 +37,8 @@ are returned as written.
     {{- end -}}
   {{- else if eq $target "SECURITY.md" -}}
     {{- $page = site.GetPage "/security" -}}
+  {{- else if eq $target "CHANGELOG.md" -}}
+    {{- $page = site.GetPage "/changelog" -}}
   {{- else if and (eq $target "README.md") (eq $u.Fragment "quick-start") -}}
     {{- $page = site.GetPage "/docs/getting-started" -}}
     {{- $fragment = "" -}}

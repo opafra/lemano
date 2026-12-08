@@ -1,6 +1,6 @@
 # Changelog
 
-The changes in each release of Lemano, newest first. The notes of a release on GitHub are its section of this file.
+The changes in each release of Lemano, newest first. The notes of each release on GitHub are its section here.
 
 ## Unreleased
 
