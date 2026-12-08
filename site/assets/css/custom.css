@@ -90,6 +90,10 @@ body { font-feature-settings: "kern"; }
 .lm-mark { color: var(--lm-ink); flex: none; }
 .lm-mark .lm-mark-new { fill: var(--lm-yellow); }
 .lm-wordmark { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.03em; }
+/* The newest release, beside the wordmark, as a link to the changelog. */
+.lm-navtitle { display: flex; align-items: center; gap: 0.75rem; margin-right: auto; }
+.lm-version { padding: 0.05rem 0.45rem; border: 1px solid var(--lm-line); border-radius: 3px; font-family: var(--hx-font-mono); font-size: 0.78rem; line-height: 1.5; color: var(--lm-ink-2); white-space: nowrap; }
+.lm-version:hover { background: var(--lm-yellow); border-color: var(--lm-yellow); color: #141412; }
 
 /* Documentation pages: the theme's structure, Lemano's ink and accent. */
 .content { color: var(--lm-ink); }

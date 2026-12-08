@@ -26,6 +26,9 @@ any warning and on a link to a docs page that does not exist.
   and `opengraph.html` the theme's sharing tags without stray whitespace,
   with the site's name and, on the home page, a WebSite record: keep both
   in step with the theme's files when the theme is updated.
+- `layouts/_partials/navbar-title.html`: the mark, the wordmark and the
+  newest release's version, read from `CHANGELOG.md` at build time, as a
+  link to the changelog page.
 - `static/_headers`: response headers the host adds. The Markdown copy of
   each page carries `X-Robots-Tag: noindex`, so that search engines index
   the HTML page and agents still read the copy.

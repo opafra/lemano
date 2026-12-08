@@ -20,6 +20,8 @@ for all of it in one file.
   A first server, a first diff, a first revert.
 - [Install](../install/)\
   The install script, packages, the container image, Go or a build from source.
+- [Changelog](../changelog/)\
+  What each release changes.
 - [Using your SSH config](guides/servers/ssh-config/)\
   Reach servers the way ssh already does.
 

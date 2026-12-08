@@ -2,9 +2,22 @@
 SPDX-FileCopyrightText: The Lemano Authors
 SPDX-License-Identifier: Apache-2.0
 
-The temporary mark and the "lemano" wordmark (see DESIGN.md).
+The mark and the "lemano" wordmark (see DESIGN.md), then the newest
+release's version, read from CHANGELOG.md's first version heading, as a
+link to the changelog.
 */ -}}
-<a class="lm-brand hx:flex hx:items-center hx:gap-2 hx:hover:opacity-75 hx:ltr:mr-auto hx:rtl:ml-auto" href="{{ site.Home.RelPermalink }}" aria-label="{{ site.Title }}, home">
-  {{ partial "mark.html" 24 }}
-  <span class="lm-wordmark hx:select-none">lemano</span>
-</a>
+{{- $version := "" -}}
+{{- with resources.Get "repository/CHANGELOG.md" -}}
+  {{- with findRESubmatch `(?m)^## (\d+\.\d+\.\d+\S*) \(` .Content 1 -}}
+    {{- $version = index (index . 0) 1 -}}
+  {{- end -}}
+{{- end -}}
+<div class="lm-navtitle">
+  <a class="lm-brand hx:flex hx:items-center hx:gap-2 hx:hover:opacity-75" href="{{ site.Home.RelPermalink }}" aria-label="{{ site.Title }}, home">
+    {{ partial "mark.html" 24 }}
+    <span class="lm-wordmark hx:select-none">lemano</span>
+  </a>
+  {{- with $version }}
+  <a class="lm-version" href="{{ "changelog/" | relURL }}" title="What changed in {{ . }}: the changelog">v{{ . }}</a>
+  {{- end }}
+</div>
