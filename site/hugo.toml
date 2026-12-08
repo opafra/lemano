@@ -148,6 +148,17 @@ enableGitInfo = false
   # The picture shown when a page is shared, 1200x630.
   images = ["images/social-preview.png"]
 
+  # Page analytics: PostHog in its EU region, without cookies or anything
+  # stored in the browser, through a proxy on the site's own domain. The
+  # library is loaded at this version and refused unless its SHA-384 hash
+  # matches (that of dist/array.no-external.js in the npm package). Off
+  # while host is empty.
+  [params.analytics]
+    key = "phc_nFY4zPKCebvZGSaMMvz5dyKFqDpS6vp9E7YgTaxNkCmP"
+    host = "https://e.lemano.dev"
+    version = "1.456.2"
+    integrity = "sha384-agKW15g9H8brqp7ke5zpyUIQ7WUUh/9OUFBvBthj+g+7bEY/eiy+gh+54o++b2zP"
+
   # A bar above the navigation for a release's announcement; a visitor can
   # close it, and a new key shows it again.
   [params.banner]

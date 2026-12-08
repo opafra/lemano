@@ -34,3 +34,14 @@ own styles, the documentation home's cards, and the blog's.
     <link rel="stylesheet" href="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" />
   {{- end -}}
 {{- end -}}
+{{- /* Page analytics, in a production build once the proxy's address is
+set: the PostHog library at a fixed version, checked by its hash, through
+the proxy, then the site's own settings (assets/js/analytics.js). */ -}}
+{{- with site.Params.analytics -}}
+  {{- if and hugo.IsProduction .host }}
+<script src="{{ .host }}/static/{{ .version }}/array.no-external.js" integrity="{{ .integrity }}" crossorigin="anonymous" defer></script>
+    {{- with resources.Get "js/analytics.js" | resources.ExecuteAsTemplate "js/analytics.js" $ | minify | fingerprint }}
+<script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
