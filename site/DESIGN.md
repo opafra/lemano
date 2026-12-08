@@ -22,8 +22,13 @@ any warning and on a link to a docs page that does not exist.
   the diagram of how a pass works (`how-it-works.html`, inline SVG, drawn
   across and down so its text keeps its size), the mark and the footer.
   The terminal's `phoneCommands` keeps only its first commands on a phone.
-  `head.html` is the theme's page head with the home page's title changed:
-  keep it in step with the theme's file when the theme is updated.
+  `head.html` is the theme's page head with the home page's title changed,
+  and `opengraph.html` the theme's sharing tags without stray whitespace,
+  with the site's name and, on the home page, a WebSite record: keep both
+  in step with the theme's files when the theme is updated.
+- `static/_headers`: response headers the host adds. The Markdown copy of
+  each page carries `X-Robots-Tag: noindex`, so that search engines index
+  the HTML page and agents still read the copy.
 - `content/docs/_index.md` is plain Markdown: a heading per group and a list
   of a link and one line each. `assets/css/docs-home.css` shows the lists
   as cards on that page only.
