@@ -253,6 +253,9 @@
 .lm-head code, .lm-report code { font-size: 0.86em; padding: 0.1em 0.35em; border-radius: 3px; background: var(--lm-paper-2); color: var(--lm-ink); }
 .lm-section-tint { background: var(--lm-paper-2); border-top: 1px solid var(--lm-line); border-bottom: 1px solid var(--lm-line); }
 .lm-section-tint .lm-split-text code { background: var(--lm-card); box-shadow: inset 0 0 0 1px var(--lm-line); }
+/* The declaration is a long document: smaller and tighter, so that it
+   stays near the height of the text beside it. */
+.lm-declaration .lm-term-body { font-size: 0.8rem; line-height: 1.5; }
 .lm-split-wide { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); }
 
 /* How a pass works: the diagram, in the page's ink and one yellow. */
