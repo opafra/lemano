@@ -24,6 +24,8 @@ for all of it in one file.
   What each release changes.
 - [Using your SSH config](guides/servers/ssh-config/)\
   Reach servers the way ssh already does.
+- [Lemano and other tools](comparison/)\
+  etckeeper, AIDE, osquery, Puppet, Chef and NixOS, and when each fits better.
 
 ## Daily use
 

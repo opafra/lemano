@@ -94,6 +94,7 @@ page not listed comes after the listed ones, by title.
 {{- /* Shorter names for the sidebar, where a long title wraps. Inside the
 Ansible reference, a command is named without "lemano ansible". */ -}}
 {{- $short := dict
+  "comparison" "Lemano and other tools"
   "guides/servers/declaration" "Server declaration"
   "guides/servers/daily-summary" "Daily summary"
   "guides/servers/scheduling" "Running on a schedule"
@@ -121,6 +122,7 @@ the first sentence of its first paragraph, outside code blocks and with
 links reduced to their text. These pages say it better in other words.
 */ -}}
 {{- $descriptions := dict
+  "comparison" "How Lemano differs from etckeeper, AIDE, osquery, Puppet, Chef and NixOS in tracking what changes on Linux servers, and when each one is the better choice."
   "getting-started" "Install Lemano, describe a server in a target file, create the store and its key, and read the server a first time."
   "guides/servers/scheduling" "Run `lemano discover` from a systemd timer or cron, and see when a pass did not happen."
   "guides/servers/ssh-config" "Reach servers with the hosts, users, keys and jump hosts of your SSH config."

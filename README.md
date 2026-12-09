@@ -166,6 +166,8 @@ to paste, and questions to start with.
   systems Lemano is tested on
 - [Security model](docs/security.md): what Lemano trusts, stores, writes on
   a server and never honours
+- [Lemano and other tools](docs/comparison.md): etckeeper, AIDE, osquery,
+  Puppet, Chef and NixOS, and when each fits better
 - [Architecture](docs/developer-guide/architecture.md) and
   [CONTRIBUTING.md](CONTRIBUTING.md): the code, building and testing
 

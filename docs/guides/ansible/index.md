@@ -1,7 +1,9 @@
-# Lemano and Ansible
+# Lemano and Ansible: drift, run history and changes made by hand
 
-If you manage your servers with Ansible, Lemano works from what you
-already have: your inventory, your playbooks and your roles. This page
+Lemano checks servers managed with Ansible against your playbooks,
+records what each playbook run changed, and finds the changes made
+outside Ansible, from the inventory, playbooks and roles you already
+have. This page
 says what the integration is and which command fits which task; each
 guide it links to has the details.
 
