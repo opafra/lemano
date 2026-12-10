@@ -148,9 +148,43 @@ jobs:
             sudo apparmor_parser -r /etc/apparmor.d/unix-chkpwd
           fi
 
+      # The hosts' images are built by a BuildKit builder that keeps their
+      # layers in the GitHub Actions cache, one scope per image: a run
+      # rebuilds only what changed, so the package archives the images are
+      # built from need not be up. A pull request reads the cache and does
+      # not write it. The cache takes the runtime variables that only an
+      # action sees; the script exports them to the later steps without
+      # printing them.
+      - name: Set up the image builder
+        id: buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          use: false
+
+      - name: Give the image builder the cache's address and token
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            for (const name of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL", "ACTIONS_CACHE_URL", "ACTIONS_CACHE_SERVICE_V2"]) {
+              if (process.env[name]) core.exportVariable(name, process.env[name]);
+            }
+
+      - name: Keep the hosts' build cache between runs
+        env:
+          WRITE: ${{ github.event_name != 'pull_request' }}
+        run: |
+          docker compose --file lab/compose.yaml --profile '*' config --format json |
+            jq --arg write "$WRITE" '{services: (.services | with_entries(select(.value.build) |
+              .value = {build: ({cache_from: ["type=gha,scope=lab-\(.key)"]} +
+                (if $write == "true" then {cache_to: ["type=gha,scope=lab-\(.key),mode=max,ignore-error=true"]} else {} end))}))}' \
+            >"$RUNNER_TEMP/lab-cache.json"
+
       # Needs a Docker daemon on cgroup v2, which these runners have, so
       # every host starts, Ubuntu 26.04 included.
       - name: Start the lab
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+          LEMANO_LAB_COMPOSE_FILE: ${{ runner.temp }}/lab-cache.json
         run: make lab-up
 
       # The lab network is internal: it has no route to or from the outside.
@@ -226,10 +260,37 @@ jobs:
             sudo apparmor_parser -r /etc/apparmor.d/unix-chkpwd
           fi
 
+      # See the integration job.
+      - name: Set up the image builder
+        id: buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          use: false
+
+      - name: Give the image builder the cache's address and token
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            for (const name of ["ACTIONS_RUNTIME_TOKEN", "ACTIONS_RESULTS_URL", "ACTIONS_CACHE_URL", "ACTIONS_CACHE_SERVICE_V2"]) {
+              if (process.env[name]) core.exportVariable(name, process.env[name]);
+            }
+
+      - name: Keep the hosts' build cache between runs
+        env:
+          WRITE: ${{ github.event_name != 'pull_request' }}
+        run: |
+          docker compose --file lab/compose.yaml --profile '*' config --format json |
+            jq --arg write "$WRITE" '{services: (.services | with_entries(select(.value.build) |
+              .value = {build: ({cache_from: ["type=gha,scope=lab-\(.key)"]} +
+                (if $write == "true" then {cache_to: ["type=gha,scope=lab-\(.key),mode=max,ignore-error=true"]} else {} end))}))}' \
+            >"$RUNNER_TEMP/lab-cache.json"
+
       # Only this shard's hosts are built and started.
       - name: Start the lab
         env:
           SHARD: ${{ matrix.shard }}
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+          LEMANO_LAB_COMPOSE_FILE: ${{ runner.temp }}/lab-cache.json
         run: make lab-up-shard SHARD="$SHARD"
 
       # The tests that use a real Ansible are skipped in the plain Go image.

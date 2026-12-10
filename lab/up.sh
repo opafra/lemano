@@ -25,6 +25,10 @@
 # starts. A part of the end-to-end suite that needs a few hosts runs in a
 # lab of its own this way (see test/e2e/selection).
 #
+# LEMANO_LAB_COMPOSE_FILE names a further Compose file (an absolute path,
+# or one from lab/), read after compose.yaml and merged with it, such as
+# one that keeps the images' build cache between runs.
+#
 # It needs only a POSIX shell and docker. Run it from anywhere:
 #   sh lab/up.sh
 #   LEMANO_LAB_HOSTS="debian-12 rocky-9" sh lab/up.sh
@@ -51,7 +55,7 @@ finished=0
 trap 'if [ "$finished" = 0 ]; then echo "lab/up.sh: failed; see the message above. Run lab/down.sh to clean up." >&2; fi' EXIT
 
 compose() {
-	docker compose --file compose.yaml "$@"
+	docker compose --file compose.yaml ${LEMANO_LAB_COMPOSE_FILE:+--file "$LEMANO_LAB_COMPOSE_FILE"} "$@"
 }
 
 docker info >/dev/null 2>&1 || fail "cannot talk to Docker; is the daemon running?"
