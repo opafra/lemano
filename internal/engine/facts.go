@@ -41,6 +41,26 @@ func recordedFacts(f discovery.Facts) (json.RawMessage, error) {
 	return b, nil
 }
 
+// keepMemorySize gives cur the memory size prev records when the two
+// differ by less than 1%: the kernel reports a slightly different total
+// from one boot to the next, as what it reserves at boot varies, and that
+// is not a change of the host. The size kept is the earlier one, so small
+// differences never add up to a change.
+func keepMemorySize(prev discovery.Facts, cur *discovery.Facts) {
+	if prev.MemoryBytes == nil || cur.MemoryBytes == nil {
+		return
+	}
+	p, c := *prev.MemoryBytes, *cur.MemoryBytes
+	d := c - p
+	if d < 0 {
+		d = -d
+	}
+	if d < p/100 {
+		kept := p
+		cur.MemoryBytes = &kept
+	}
+}
+
 // flattenFacts returns each fact under its dotted name ("os.versionId"),
 // as canonical JSON. Objects are walked; other values, arrays included,
 // are leaves.

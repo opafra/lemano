@@ -728,6 +728,7 @@ func (p *pass) decide(ctx context.Context, st store.Target, doc *discovery.Docum
 	if err != nil {
 		return err
 	}
+	keepMemorySize(prev, &facts)
 	changes, err := diffFacts(prev, facts)
 	if err != nil {
 		return err

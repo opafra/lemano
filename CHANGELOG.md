@@ -6,6 +6,7 @@ The changes in each release of Lemano, newest first. The notes of each release o
 
 - The install script ends by pointing to `lemano --help` and the getting started guide.
 - The install script adds its folder to `PATH` in your shell startup files when it is not there yet; set `LEMANO_NO_MODIFY_PATH` to leave them alone.
+- A memory size that differs by less than 1% from the recorded one, as the kernel reports after some reboots, is no longer a change of the server.
 
 ## 0.1.0 (2026-12-05)
 

@@ -154,6 +154,63 @@ func TestRebootIsRecordedWithoutGeneration(t *testing.T) {
 	}
 }
 
+func TestMemorySizeWithinOnePercentIsNoChange(t *testing.T) {
+	h := newHarness(t)
+	facts := testutil.DebianFacts("web-07") // 8589934592 bytes
+	rebooted := testutil.SetFact(facts, discovery.FactBootAppID, "0e8a3b7c-1d2f-4a5b-8c6d-7e8f9a0b1c2d")
+	smaller := testutil.SetFact(rebooted, discovery.FactMemoryBytes, "8589410304") // 512 KiB less
+	larger := testutil.SetFact(rebooted, discovery.FactMemoryBytes, "8675833856")  // just under 1% more than the first
+	resized := testutil.SetFact(rebooted, discovery.FactMemoryBytes, "17179869184")
+	h.host("web-07", ok(facts), ok(smaller), ok(larger), ok(resized))
+	ts := []targets.Target{target("web-07", nil)}
+	var got []resultView
+	for range 4 {
+		got = append(got, h.discover(t, ts)...)
+	}
+	want := []resultView{
+		{Target: "web-07", Result: "changed", Generation: 0, Privilege: "root"},
+		{Target: "web-07", Result: "unchanged", Generation: -1, Privilege: "root", Rebooted: true},
+		{Target: "web-07", Result: "unchanged", Generation: -1, Privilege: "root"},
+		{Target: "web-07", Result: "changed", Generation: 1, Privilege: "root"},
+	}
+	if diff := cmp.Diff(want, got, ignoreMessage); diff != "" {
+		t.Fatalf("results (-want +got):\n%s", diff)
+	}
+	d, err := h.eng.Diff(t.Context(), "web-07", 0, 1, DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantFacts := []v1alpha1.FactChange{{Name: "memoryBytes", Old: json.RawMessage(`8589934592`), New: json.RawMessage(`17179869184`)}}
+	if diff := cmp.Diff(wantFacts, d.Facts); diff != "" {
+		t.Errorf("diff facts (-want +got):\n%s", diff)
+	}
+}
+
+func TestKeepMemorySize(t *testing.T) {
+	size := func(n int64) *int64 { return &n }
+	for _, tc := range []struct {
+		name      string
+		prev, cur *int64
+		want      *int64
+	}{
+		{"same", size(1000), size(1000), size(1000)},
+		{"just under 1% less", size(1000), size(991), size(1000)},
+		{"just under 1% more", size(1000), size(1009), size(1000)},
+		{"1% less", size(1000), size(990), size(990)},
+		{"1% more", size(1000), size(1010), size(1010)},
+		{"no earlier size", nil, size(1000), size(1000)},
+		{"no size now", size(1000), nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cur := discovery.Facts{MemoryBytes: tc.cur}
+			keepMemorySize(discovery.Facts{MemoryBytes: tc.prev}, &cur)
+			if diff := cmp.Diff(tc.want, cur.MemoryBytes); diff != "" {
+				t.Errorf("memory size (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
 func TestNoSudoPassRecordsUserPrivilege(t *testing.T) {
 	h := newHarness(t)
 	resp := ok(testutil.DebianFacts("nosudo"))
