@@ -228,6 +228,7 @@ jobs:
       - name: Install the .rpm with dnf
         working-directory: dl
         run: |
+          sh "$GITHUB_WORKSPACE/scripts/pull-image.sh" "$ROCKY_IMAGE"
           docker run --rm -e TAG -v "$PWD:/dl:ro" "$ROCKY_IMAGE" sh -euc '
             dnf install -y -q /dl/lemano-*.x86_64.rpm
             rpm -q openssh-clients

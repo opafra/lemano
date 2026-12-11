@@ -193,6 +193,7 @@ jobs:
       # removable. The Docker socket is not mounted.
       - name: Integration tests
         run: |
+          sh scripts/pull-image.sh "$GO_IMAGE"
           docker run --rm \
             --network lemano-lab \
             --user "$(id -u):$(id -g)" \
