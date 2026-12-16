@@ -112,7 +112,7 @@ instead, for example:
 
 ```sh
 docker run --rm --network lemano-lab -v "$PWD:/src" -w /src \
-  golang:1.27.4 make test-integration
+  golang:1.27.5 make test-integration
 ```
 
 #### Moving the lab's package snapshots

@@ -35,7 +35,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
   GOTOOLCHAIN: local
   # The VM's SSH port on the runner, forwarded to the guest's port 22.
   VM_PORT: "2222"

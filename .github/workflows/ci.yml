@@ -25,7 +25,7 @@ concurrency:
 env:
   # The exact toolchain named in go.mod. GOTOOLCHAIN=local stops the go
   # command from downloading a different compiler on its own.
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
   GOTOOLCHAIN: local
 
 defaults:

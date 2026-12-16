@@ -63,7 +63,7 @@ in the repository. These variables change what it does:
 ## Before you start
 
 You need a Linux or macOS machine to run Lemano from, on amd64 or arm64.
-To build from source you also need Go 1.27.4 or later, Git and `make`.
+To build from source you also need Go 1.27.5 or later, Git and `make`.
 
 Nothing is installed on the servers Lemano reads, but each needs a login
 for it: see [what the servers need](#what-the-servers-need).
@@ -185,7 +185,7 @@ since the last run.
 
 ## With Go
 
-With Go 1.27.4 or later, `go install` puts both programs in `$GOBIN`
+With Go 1.27.5 or later, `go install` puts both programs in `$GOBIN`
 (`~/go/bin` by default). Name both: installing `lemano` alone leaves out
 `lemano-ansible`.
 
