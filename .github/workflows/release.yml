@@ -94,6 +94,9 @@ jobs:
           args: release --clean --release-notes ${{ runner.temp }}/notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # A release candidate and its final version can tag the same
+          # commit; name the tag this run releases.
+          GORELEASER_CURRENT_TAG: ${{ github.ref_name }}
           # GITHUB_TOKEN cannot write to another repository: the tap
           # needs its own token, with contents: write on that repository.
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}

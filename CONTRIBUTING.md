@@ -334,22 +334,22 @@ For maintainers. A release is made by pushing a version tag; the
    version, then the archives for Linux and macOS and the `.deb` and
    `.rpm` packages for Linux, writes `checksums.txt` (which lists all of
    them, the tarball included), signs it, attests the files and creates a
-   **draft** release with notes made from the commit messages. The
-   workflow also pushes the container image `ghcr.io/opafra/lemano` for
-   both Linux platforms with its SBOM and provenance, signs it by digest
-   and attests it. The image is pushed when the tag is, not when the
-   draft is published. The job `verify` then checks the draft as a user
-   would: it downloads the files, verifies them with the install page's
-   commands, runs `scripts/install.sh` (the install script the website
-   serves) and the archive's programs, installs the collection, the
-   `.deb` and the `.rpm`, runs the image and checks that a release
-   candidate left `latest` alone. Publish nothing while it fails. A
-   release candidate gets the notes of the version it leads to.
-4. When it is right, publish the draft. Then tag `vX.Y.Z` the same way on
-   the same commit and publish its draft; once the tap exists, the
-   workflow also updates the formula in `opafra/homebrew-tap`. The image
-   of a final tag also gets the tag `latest`; a release candidate never
-   moves it.
+   **draft** release whose notes are the version's section of
+   `CHANGELOG.md`. The workflow also pushes the container image
+   `ghcr.io/opafra/lemano` for both Linux platforms with its SBOM and
+   provenance, signs it by digest and attests it. The image is pushed when
+   the tag is, not when the draft is published. The job `verify` then
+   checks the draft as a user would: it downloads the files, verifies them
+   with the install page's commands, runs `scripts/install.sh` (the
+   install script the website serves) and the archive's programs, installs
+   the collection, the `.deb` and the `.rpm`, runs the image and checks
+   that a release candidate left `latest` alone. Publish nothing while it
+   fails. A release candidate gets the notes of the version it leads to.
+4. When it is right, delete the candidate's draft; its tag stays. Then tag
+   `vX.Y.Z` the same way on the same commit, wait for `verify` again and
+   publish its draft; once the tap exists, the workflow also updates the
+   formula in `opafra/homebrew-tap`. The image of a final tag also gets
+   the tag `latest`; a release candidate never moves it.
 
 The Homebrew tap is optional. The workflow reads its token from the
 repository secret `HOMEBREW_TAP_TOKEN`, a token with write access to the
