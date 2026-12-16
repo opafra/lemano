@@ -93,7 +93,7 @@ func TestAnsibleCodify(t *testing.T) {
 	// The vendor role is installed outside the project, as from Galaxy.
 	galaxy := filepath.Join(filepath.Dir(w.dir), "galaxy-roles")
 	copyProjectTree(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "codify-galaxy"), galaxy)
-	cfg := fmt.Sprintf("[defaults]\ninventory = hosts.yml\nhost_key_checking = False\ncallbacks_enabled = lemano.lemano.record\n"+
+	cfg := fmt.Sprintf("[defaults]\ninventory = hosts.yml\nhost_key_checking = False\ncallbacks_enabled = opafra.lemano.record\n"+
 		"collections_path = %s:/usr/share/ansible/collections\nroles_path = %s\n", w.collections, galaxy)
 	w.write("ansible.cfg", cfg)
 	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))

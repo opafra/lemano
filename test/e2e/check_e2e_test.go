@@ -122,7 +122,7 @@ func TestAnsibleCheck(t *testing.T) {
 	if !strings.Contains(r.Stderr, "e2e_marker: the callback ansible.cfg enables ran") {
 		t.Errorf("the callback ansible.cfg enables did not run:\n%s", r.Stderr)
 	}
-	w.config("lemano.lemano.record", false)
+	w.config("opafra.lemano.record", false)
 	var report command.CheckReport
 	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil {
 		t.Fatalf("%v:\n%s", err, r.Stdout)

@@ -15,7 +15,7 @@ guide it links to has the details.
   Ansible's own `ansible-inventory`, so dynamic inventories, plugins,
   group and host variables and vault work as they do for your playbooks;
   Lemano has no inventory parser of its own.
-- **The `lemano.lemano` collection**, with one callback plugin, `record`.
+- **The `opafra.lemano` collection**, with one callback plugin, `record`.
   Enabled in `ansible.cfg`, it records every `ansible-playbook` run, and
   prints a comparison after the recap of a run in check mode. Recording,
   `lemano ansible check` and `lemano ansible codify` need it; the other
@@ -26,7 +26,7 @@ guide it links to has the details.
 
   ```ini
   [defaults]
-  callbacks_enabled = lemano.lemano.record
+  callbacks_enabled = opafra.lemano.record
   ```
 
 Your playbooks and roles stay as they are: nothing is added to them. The

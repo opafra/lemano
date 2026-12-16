@@ -42,7 +42,7 @@ func TestAnsibleCodifyTwoHosts(t *testing.T) {
 	copyProjectTree(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "codify"), w.dir)
 	galaxy := filepath.Join(filepath.Dir(w.dir), "galaxy-roles")
 	copyProjectTree(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "codify-galaxy"), galaxy)
-	w.write("ansible.cfg", fmt.Sprintf("[defaults]\ninventory = hosts.yml\nhost_key_checking = False\ncallbacks_enabled = lemano.lemano.record\n"+
+	w.write("ansible.cfg", fmt.Sprintf("[defaults]\ninventory = hosts.yml\nhost_key_checking = False\ncallbacks_enabled = opafra.lemano.record\n"+
 		"collections_path = %s:/usr/share/ansible/collections\nroles_path = %s\n", w.collections, galaxy))
 	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
 	e.setenv("ANSIBLE_NOCOLOR", "1")

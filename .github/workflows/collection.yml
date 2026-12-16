@@ -92,7 +92,7 @@ jobs:
       # so it runs on a copy placed there.
       - name: Sanity tests
         run: |
-          root="$RUNNER_TEMP/ansible_collections/lemano"
+          root="$RUNNER_TEMP/ansible_collections/opafra"
           mkdir -p "$root"
           cp -r integrations/ansible/collection "$root/lemano"
           cd "$root/lemano"

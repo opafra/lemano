@@ -129,7 +129,7 @@ def main():
 
         AnsibleCollectionConfig.playbook_paths = [os.path.dirname(os.path.abspath(p))
                                                   for p in req.get("playbooks") or []]
-        if callback_loader.find_plugin("lemano.lemano.record") is None:
+        if callback_loader.find_plugin("opafra.lemano.record") is None:
             out["pluginMissing"] = True
     except Exception:
         pass

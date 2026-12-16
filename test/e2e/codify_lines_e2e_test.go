@@ -41,7 +41,7 @@ func TestAnsibleCodifyLineEdits(t *testing.T) {
 	w := newRecordWorld(t, e, fmt.Sprintf("all:\n  vars:\n    ansible_user: lemano\n    ansible_ssh_private_key_file: %s\n  hosts:\n    rec:\n      ansible_host: %s\n",
 		key, h.target.Host))
 	copyProjectTree(t, filepath.Join(repoRoot, "test", "e2e", "testdata", "codify-lines"), w.dir)
-	w.write("ansible.cfg", fmt.Sprintf("[defaults]\ninventory = hosts.yml\nhost_key_checking = False\ncallbacks_enabled = lemano.lemano.record\n"+
+	w.write("ansible.cfg", fmt.Sprintf("[defaults]\ninventory = hosts.yml\nhost_key_checking = False\ncallbacks_enabled = opafra.lemano.record\n"+
 		"collections_path = %s:/usr/share/ansible/collections\n", w.collections))
 	e.setenv("ANSIBLE_CONFIG", filepath.Join(w.dir, "ansible.cfg"))
 	e.setenv("ANSIBLE_NOCOLOR", "1")

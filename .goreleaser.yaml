@@ -113,7 +113,7 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
   extra_files:
-    - glob: ./build/collection/lemano-lemano-*.tar.gz
+    - glob: ./build/collection/opafra-lemano-*.tar.gz
 
 # One multi-platform image holding both programs (docker/Dockerfile copies
 # the built programs, it builds nothing). Every version gets its own tag;
@@ -179,7 +179,7 @@ release:
   draft: true
   prerelease: auto
   extra_files:
-    - glob: ./build/collection/lemano-lemano-*.tar.gz
+    - glob: ./build/collection/opafra-lemano-*.tar.gz
   # The notes are the release's section of CHANGELOG.md, given with
   # --release-notes (scripts/release-notes.sh); this follows them.
   footer: |

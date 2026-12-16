@@ -9,7 +9,7 @@ it read on the host.
 
 ## Before you start
 
-- `lemano`, `lemano-ansible` and the `lemano.lemano` collection installed
+- `lemano`, `lemano-ansible` and the `opafra.lemano` collection installed
   on the controller (see [how to install the collection](../../../site/content/install.md#the-ansible-collection)).
 - A playbook and an inventory that reach the hosts. Nothing else: the
   first check creates the Lemano store and a target for each host, as
@@ -91,7 +91,7 @@ JSON carries every object with its state, task and role.
 ## From your usual check-mode runs
 
 With the callback plugin enabled in `ansible.cfg`
-(`callbacks_enabled = lemano.lemano.record`), your usual
+(`callbacks_enabled = opafra.lemano.record`), your usual
 
 ```sh
 ansible-playbook site.yml --check --diff

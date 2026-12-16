@@ -16,7 +16,7 @@ lemano ansible check PLAYBOOK... [-i INVENTORY]... [--limit PATTERN]
 The flags and examples of the command are also on its [generated page](../cli/lemano_ansible_check.md).
 
 The same comparison is printed by a plain `ansible-playbook --check` run
-when the `lemano.lemano.record` callback plugin is enabled (see
+when the `opafra.lemano.record` callback plugin is enabled (see
 [Running check mode yourself](#running-check-mode-yourself)).
 
 ## What it does
@@ -41,7 +41,7 @@ when the `lemano.lemano.record` callback plugin is enabled (see
    compares with each host's latest generation instead.
 3. Runs `ansible-playbook --check --diff` with the inventories, the limit
    and every flag it does not know itself (`-e`, `--vault-password-file`,
-   `-u` and the like), with the `lemano.lemano.record` callback plugin
+   `-u` and the like), with the `opafra.lemano.record` callback plugin
    enabled through `ANSIBLE_CALLBACKS_ENABLED`. That variable replaces
    the setting of `ansible.cfg`, so the list it carries starts with the
    callbacks your environment or `ansible.cfg` already enable, as
@@ -73,7 +73,7 @@ only counted, with the reason "this run selected tasks by tag" (or
 "started at a task"), and coverage is not computed. The text starts with
 `forgotten: not listed, ...` and the JSON carries `selection`.
 
-The `lemano.lemano` collection must be installed, as the
+The `opafra.lemano` collection must be installed, as the
 [Install page](../../../site/content/install.md#the-ansible-collection) shows. Results are printed, never stored.
 
 ## States
@@ -290,7 +290,7 @@ as a hint.
 
 ## Running check mode yourself
 
-With `callbacks_enabled = lemano.lemano.record` in `ansible.cfg`, a plain
+With `callbacks_enabled = opafra.lemano.record` in `ansible.cfg`, a plain
 
 ```sh
 ansible-playbook site.yml --check --diff

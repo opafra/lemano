@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # GNU General Public License v3.0+ (see COPYING or https://www.gnu.org/licenses/gpl-3.0.txt)
 
-# This file is self-contained: it works from the lemano.lemano collection
+# This file is self-contained: it works from the opafra.lemano collection
 # and copied alone into a callback_plugins/ folder.
 
 from __future__ import annotations
@@ -600,7 +600,7 @@ def not_recorded_text(host, reason):
 class CallbackModule(CallbackBase):
     CALLBACK_VERSION = 2.0
     CALLBACK_TYPE = "notification"
-    CALLBACK_NAME = "lemano.lemano.record"
+    CALLBACK_NAME = "opafra.lemano.record"
     CALLBACK_NEEDS_ENABLED = True
 
     def __init__(self, display=None, options=None):

@@ -20,7 +20,7 @@ import (
 	"github.com/opafra/lemano/api/v1alpha1"
 )
 
-// These tests run real playbooks with the lemano.lemano.record callback
+// These tests run real playbooks with the opafra.lemano.record callback
 // against a revert host, which they change and put back.
 
 // recordDir and recordSysctl are what the playbooks change on the host.
@@ -90,7 +90,7 @@ func newRecordWorld(t *testing.T, e *env, inventory string) *recordWorld {
 	}
 	build := filepath.Join(w.dir, "build")
 	w.run(nil, 0, "ansible-galaxy", "collection", "build", src, "--output-path", build)
-	tarballs, _ := filepath.Glob(filepath.Join(build, "lemano-lemano-*.tar.gz"))
+	tarballs, _ := filepath.Glob(filepath.Join(build, "opafra-lemano-*.tar.gz"))
 	if len(tarballs) != 1 {
 		t.Fatalf("collection build gave %v", tarballs)
 	}
@@ -100,7 +100,7 @@ func newRecordWorld(t *testing.T, e *env, inventory string) *recordWorld {
 		t.Fatal(err)
 	}
 	w.write("callback_plugins/record.py", string(plugin))
-	w.config("lemano.lemano.record", false)
+	w.config("opafra.lemano.record", false)
 	return w
 }
 
@@ -456,7 +456,7 @@ mkdir -p /etc/sysctl.d && printf '%[2]s = 0\n' >%[3]s && sysctl -w %[2]s=0 >/dev
 	// the task does not name it), and how many the pass before the run
 	// found, which are drift and never the run's.
 	h.root(fmt.Sprintf(`printf 'by hand\n' >%[1]s/app.conf && printf 'more\n' >%[1]s/hand2.conf && sysctl -w %[2]s=0 >/dev/null`, recordDir, recordSysctlKey))
-	w.config("lemano.lemano.record", false)
+	w.config("opafra.lemano.record", false)
 	out = w.run(nil, 0, "ansible-playbook", "--limit", "rec", "site.yml")
 	t.Logf("a run after hand changes:\n%s", out)
 	if !regexp.MustCompile(`(?m)^lemano: recorded rec \(generation \d+: 2 changes, 1 not matched to a task; 3 changes found before the run; baseline moved\)$`).MatchString(out) {

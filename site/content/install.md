@@ -260,7 +260,7 @@ line is safe to give, and what a sudo password changes;
 ## The Ansible collection
 
 Only if you use Ansible and want every playbook run recorded, or want to
-check servers against your playbooks: the `lemano.lemano` collection
+check servers against your playbooks: the `opafra.lemano` collection
 holds the `record` callback that `lemano ansible check` and
 `lemano ansible codify` rely on. It asks for ansible-core 2.20 or later
 and is tested with 2.20, 2.21 and 2.22. Each release has its tarball,
@@ -268,7 +268,7 @@ listed in the signed `checksums.txt`; Ansible installs it from its
 address:
 
 ```sh
-ansible-galaxy collection install https://github.com/opafra/lemano/releases/download/vVERSION/lemano-lemano-VERSION.tar.gz
+ansible-galaxy collection install https://github.com/opafra/lemano/releases/download/vVERSION/opafra-lemano-VERSION.tar.gz
 ```
 
 Ansible can also install it from the repository at a tag:
@@ -281,11 +281,11 @@ Or build it from a clone of the repository, in its folder:
 
 ```sh
 ansible-galaxy collection build integrations/ansible/collection
-ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
+ansible-galaxy collection install opafra-lemano-0.1.0.tar.gz
 ```
 
 When the collection is published on Galaxy, `ansible-galaxy collection
-install lemano.lemano` installs it. [Recording Ansible
+install opafra.lemano` installs it. [Recording Ansible
 runs](../docs/guides/ansible/recording-ansible-runs/) shows how to enable it in
 `ansible.cfg`. The other `lemano ansible` commands (`import`, `discover`,
 `revert`, `export`) need only `lemano-ansible` and Ansible itself; see

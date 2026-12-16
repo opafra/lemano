@@ -1,7 +1,7 @@
-# lemano.lemano
+# opafra.lemano
 
 The Ansible collection of [Lemano](https://github.com/opafra/lemano). It
-holds one callback plugin, `lemano.lemano.record`, which records every
+holds one callback plugin, `opafra.lemano.record`, which records every
 playbook run in Lemano's history of your servers: Lemano reads each host
 before the play's first task and again after the playbook, and the
 generation written after the run names the run and attributes each change
@@ -14,7 +14,7 @@ the tarball:
 
 ```sh
 ansible-galaxy collection build integrations/ansible/collection
-ansible-galaxy collection install lemano-lemano-0.1.0.tar.gz
+ansible-galaxy collection install opafra-lemano-0.1.0.tar.gz
 ```
 
 The collection needs ansible-core 2.20 or later. `lemano` and
@@ -29,7 +29,7 @@ In `ansible.cfg`:
 
 ```ini
 [defaults]
-callbacks_enabled = lemano.lemano.record
+callbacks_enabled = opafra.lemano.record
 ```
 
 It is not a stdout callback: it runs beside the one you use.

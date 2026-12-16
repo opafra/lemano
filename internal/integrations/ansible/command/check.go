@@ -30,8 +30,8 @@ import (
 const EnvCheckResults = "LEMANO_ANSIBLE_CHECK_RESULTS"
 
 const (
-	pluginMissingHint = "is the lemano.lemano collection installed? (ansible-galaxy collection install lemano.lemano)"
-	pluginMissingText = "the lemano.lemano.record callback plugin was not found, and nothing was run: " + pluginMissingHint
+	pluginMissingHint = "is the opafra.lemano collection installed? (ansible-galaxy collection install opafra.lemano)"
+	pluginMissingText = "the opafra.lemano.record callback plugin was not found, and nothing was run: " + pluginMissingHint
 )
 
 // CheckRequest is what check-results begin and end read on standard
@@ -193,7 +193,7 @@ func (r *CheckReport) findings() bool {
 func (a *app) checkResultsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "check-results",
-		Short:  "Compare a check-mode run: called by the lemano.lemano.record callback plugin",
+		Short:  "Compare a check-mode run: called by the opafra.lemano.record callback plugin",
 		Hidden: true,
 		Args:   exactArgs(),
 		RunE: func(*cobra.Command, []string) error {
@@ -205,7 +205,7 @@ func (a *app) checkResultsCommand() *cobra.Command {
 		Short: "Read the play's hosts before a check-mode run",
 		Long: `Read a JSON request on standard input and take a pass on the target of
 each host, so that the comparison after the run is made with what the
-hosts hold now; print the result as JSON. The lemano.lemano.record
+hosts hold now; print the result as JSON. The opafra.lemano.record
 callback plugin runs this in check mode; it is not meant to be run by
 hand.`,
 		Args: exactArgs(),
@@ -240,7 +240,7 @@ hand.`,
 		Short: "Compare the hosts with the results of a check-mode run",
 		Long: `Read a JSON request on standard input with the results of each task of a
 check-mode run, compare them with the latest generation of each host and
-print the comparison. The lemano.lemano.record callback plugin runs this
+print the comparison. The opafra.lemano.record callback plugin runs this
 in check mode; it is not meant to be run by hand.`,
 		Args: exactArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -391,7 +391,7 @@ func (a *app) checkCommand() *cobra.Command {
 		Example: `  lemano ansible check site.yml -i inventories/prod/hosts.yml
   lemano ansible check site.yml -i hosts.ini --limit 'web:&eu' --detailed-exitcode
   lemano ansible check site.yml -i hosts.ini --no-refresh -o json`,
-		Long: `Run ansible-playbook --check --diff on PLAYBOOK with the lemano.lemano.record
+		Long: `Run ansible-playbook --check --diff on PLAYBOOK with the opafra.lemano.record
 callback plugin, and compare what each task would do with what Lemano
 read on each host just before. Each object is in sync (a task manages it
 and would not change it), drifted (a task would change it), missing (a
@@ -424,7 +424,7 @@ nothing else Lemano read, is shown as one forgotten entry with its file
 count and size; --all-files lists its files.
 
 Every other flag goes to ansible-playbook (-e, --vault-password-file,
--u and the like). The lemano.lemano collection must be installed.
+-u and the like). The opafra.lemano collection must be installed.
 
 Exit codes: 0 the check ran; 8 with --detailed-exitcode, something is
 drifted, missing or forgotten; 2 unsafe tasks refused, or a usage error;
@@ -675,7 +675,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 	var req CheckRequest
 	b, err := os.ReadFile(results) //nolint:gosec // the file of this command's own folder
 	if err != nil {
-		return nil, fmt.Errorf("%s exited with status %d and the lemano.lemano.record callback plugin left no results: %s", ansible.PlaybookCommand, status, pluginMissingHint)
+		return nil, fmt.Errorf("%s exited with status %d and the opafra.lemano.record callback plugin left no results: %s", ansible.PlaybookCommand, status, pluginMissingHint)
 	}
 	err = json.Unmarshal(b, &req)
 	clear(b)
@@ -710,7 +710,7 @@ func (a *app) checkPlaybook(ctx context.Context, ca checkArgs) (*checkRun, error
 // set for the run replaces ansible.cfg's setting, so the user's own
 // callbacks are kept in it.
 func callbacksEnabled(env string, effective []string) string {
-	const plugin = "lemano.lemano.record"
+	const plugin = "opafra.lemano.record"
 	list := effective
 	if list == nil && strings.TrimSpace(env) != "" {
 		list = strings.Split(env, ",")

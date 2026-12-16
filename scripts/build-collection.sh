@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Builds the Ansible collection's tarball for one version into OUTDIR
-# (lemano-lemano-VERSION.tar.gz). Needs ansible-galaxy. galaxy.yml in the
+# (opafra-lemano-VERSION.tar.gz). Needs ansible-galaxy. galaxy.yml in the
 # repository is not changed: the version is written into a copy.
 #
 #   sh scripts/build-collection.sh 0.1.0-rc.3 build/collection

@@ -347,7 +347,7 @@ jobs:
         run: sh scripts/test-install.sh dist
 
       - name: Install the collection tarball
-        run: sh scripts/test-collection-tarball.sh build/collection/lemano-lemano-0.0.0-snapshot.tar.gz
+        run: sh scripts/test-collection-tarball.sh build/collection/opafra-lemano-0.0.0-snapshot.tar.gz
 
   # The unit tests of the Ansible collection's plugin, in the image that
   # holds ansible-core (installed from requirements that pin every file by

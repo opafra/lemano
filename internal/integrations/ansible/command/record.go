@@ -228,7 +228,7 @@ type RecordHostResult struct {
 func (a *app) recordCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:    "record",
-		Short:  "Record a playbook run: called by the lemano.lemano.record callback plugin",
+		Short:  "Record a playbook run: called by the opafra.lemano.record callback plugin",
 		Hidden: true,
 		Args:   exactArgs(),
 		RunE: func(*cobra.Command, []string) error {
@@ -240,7 +240,7 @@ func (a *app) recordCommand() *cobra.Command {
 		Short: "Read the play's hosts before the run",
 		Long: `Read a JSON request on standard input and take a pass on the target of
 each host before the playbook changes it; print the result as JSON. The
-lemano.lemano.record callback plugin runs this; it is not meant to be run
+opafra.lemano.record callback plugin runs this; it is not meant to be run
 by hand.`,
 		Args: exactArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -260,7 +260,7 @@ by hand.`,
 		Long: `Read a JSON request on standard input and take a pass on the target of
 each host after the playbook, attributing what changed to its tasks;
 move the baseline of each host the run touched without a failure, when
-asked; print the result as JSON. The lemano.lemano.record callback plugin
+asked; print the result as JSON. The opafra.lemano.record callback plugin
 runs this; it is not meant to be run by hand.`,
 		Args: exactArgs(),
 		RunE: func(cmd *cobra.Command, _ []string) error {

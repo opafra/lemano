@@ -2,7 +2,7 @@
 name: lemano
 description: Operates the Lemano CLI, which reads Linux servers over SSH without an agent, keeps their state as numbered hash-chained generations, shows what changed and when, compares servers with Ansible playbooks, and reverts files and kernel parameters. Use when the user asks what changed on a server, why a file or package changed, whether servers match their Ansible roles, what is on a server that no playbook manages, or to put a file back to an earlier state; or when the user mentions lemano, generations, discover, drift or a server's history.
 license: Apache-2.0
-compatibility: Needs the lemano binary on PATH and a Lemano store. The Ansible commands also need ansible-playbook and the lemano.lemano collection.
+compatibility: Needs the lemano binary on PATH and a Lemano store. The Ansible commands also need ansible-playbook and the opafra.lemano collection.
 metadata:
   author: lemano
   version: "0.1"
@@ -158,7 +158,7 @@ the task at hand, and read it before the first command of that kind:
 | "Do my servers match my playbooks? What is on a server that no role manages?" (`lemano ansible check`: in sync, drifted, missing, forgotten, coverage) | [references/ansible-check.md](references/ansible-check.md) |
 | "Update my roles to match what is on the server" (`lemano ansible codify`, incl. `lineinfile` and `blockinfile` edits) | [references/ansible-codify.md](references/ansible-codify.md) (read ansible-check.md too) |
 | "Write an Ansible project from these servers" (`lemano ansible export`) | [references/ansible-export.md](references/ansible-export.md) |
-| "Record what each playbook run changed" (the `lemano.lemano.record` callback) | [references/ansible-record.md](references/ansible-record.md) |
+| "Record what each playbook run changed" (the `opafra.lemano.record` callback) | [references/ansible-record.md](references/ansible-record.md) |
 | Read, revert or import the hosts of an inventory (`lemano ansible discover`, `revert`, `end-trial`, `import`) | [references/ansible-hosts.md](references/ansible-hosts.md) |
 
 Run `check` and `codify` without `--allow-unsafe-tasks` unless the human

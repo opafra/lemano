@@ -57,7 +57,7 @@ type ScanResult struct {
 	// Hosts are the hosts of the playbook's plays, after the limit.
 	Hosts []string `json:"hosts"`
 	// PluginMissing is set when Ansible, as the run would be configured,
-	// does not find the lemano.lemano.record callback plugin.
+	// does not find the opafra.lemano.record callback plugin.
 	PluginMissing bool `json:"pluginMissing,omitempty"`
 	// Plays are the plays' hosts without the limit, with the places of
 	// their tasks (file:line).

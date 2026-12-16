@@ -11,7 +11,7 @@
 
 ## What recording does
 
-With the `lemano.lemano.record` callback plugin enabled, each
+With the `opafra.lemano.record` callback plugin enabled, each
 `ansible-playbook` run has Lemano read every host before the play's first
 task and again after the playbook. A change found after the run is
 attributed to the task that made it. Nothing else changes in how Ansible
@@ -23,13 +23,13 @@ writes generations to the local store; it writes nothing on the servers.
 
 Install the collection from the release whose version `lemano version`
 prints, with `ansible-galaxy collection install
-https://github.com/opafra/lemano/releases/download/vVERSION/lemano-lemano-VERSION.tar.gz`
+https://github.com/opafra/lemano/releases/download/vVERSION/opafra-lemano-VERSION.tar.gz`
 (other ways: https://lemano.dev/install/#the-ansible-collection), and add
 to `ansible.cfg`:
 
 ```ini
 [defaults]
-callbacks_enabled = lemano.lemano.record
+callbacks_enabled = opafra.lemano.record
 ```
 
 This edits the human's configuration: propose it, do not make it unasked.

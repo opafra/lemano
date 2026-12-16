@@ -12,7 +12,7 @@ on each server, and what changed since.
 
 - `lemano` and `lemano-ansible` on the controller (the machine that runs
   `ansible-playbook`), installed side by side.
-- The Ansible collection `lemano.lemano`, installed as the
+- The Ansible collection `opafra.lemano`, installed as the
   [Install page](../../../site/content/install.md#the-ansible-collection) shows.
 
 Nothing else: no store to create, no target files to write and no first
@@ -37,7 +37,7 @@ Two lines in `ansible.cfg`:
 
 ```ini
 [defaults]
-callbacks_enabled = lemano.lemano.record
+callbacks_enabled = opafra.lemano.record
 ```
 
 The plugin is not a stdout callback, so your output does not change and

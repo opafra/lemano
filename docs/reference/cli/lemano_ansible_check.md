@@ -5,7 +5,7 @@ Compare servers with what a playbook would do, in check mode
 ## Description
 
 ```text
-Run ansible-playbook --check --diff on PLAYBOOK with the lemano.lemano.record
+Run ansible-playbook --check --diff on PLAYBOOK with the opafra.lemano.record
 callback plugin, and compare what each task would do with what Lemano
 read on each host just before. Each object is in sync (a task manages it
 and would not change it), drifted (a task would change it), missing (a
@@ -38,7 +38,7 @@ nothing else Lemano read, is shown as one forgotten entry with its file
 count and size; --all-files lists its files.
 
 Every other flag goes to ansible-playbook (-e, --vault-password-file,
--u and the like). The lemano.lemano collection must be installed.
+-u and the like). The opafra.lemano collection must be installed.
 
 Exit codes: 0 the check ran; 8 with --detailed-exitcode, something is
 drifted, missing or forgotten; 2 unsafe tasks refused, or a usage error;

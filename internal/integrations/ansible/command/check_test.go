@@ -44,11 +44,11 @@ func TestCallbacksEnabled(t *testing.T) {
 		configured []string
 		want       string
 	}{
-		{"", nil, "lemano.lemano.record"},
-		{"", []string{"profile_tasks"}, "profile_tasks,lemano.lemano.record"},
-		{"timer, profile_tasks", nil, "timer,profile_tasks,lemano.lemano.record"},
-		{"timer", []string{"timer", "profile_tasks"}, "timer,profile_tasks,lemano.lemano.record"},
-		{"lemano.lemano.record", nil, "lemano.lemano.record"},
+		{"", nil, "opafra.lemano.record"},
+		{"", []string{"profile_tasks"}, "profile_tasks,opafra.lemano.record"},
+		{"timer, profile_tasks", nil, "timer,profile_tasks,opafra.lemano.record"},
+		{"timer", []string{"timer", "profile_tasks"}, "timer,profile_tasks,opafra.lemano.record"},
+		{"opafra.lemano.record", nil, "opafra.lemano.record"},
 	} {
 		if got := callbacksEnabled(c.env, c.configured); got != c.want {
 			t.Errorf("callbacksEnabled(%q, %v) = %q, want %q", c.env, c.configured, got, c.want)

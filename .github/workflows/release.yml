@@ -173,7 +173,7 @@ jobs:
             --pattern 'lemano_*_linux_amd64.tar.gz' \
             --pattern 'lemano_*_amd64.deb' \
             --pattern 'lemano-*.x86_64.rpm' \
-            --pattern 'lemano-lemano-*.tar.gz' \
+            --pattern 'opafra-lemano-*.tar.gz' \
             --pattern checksums.txt \
             --pattern checksums.txt.sigstore.json
           ls -l dl
@@ -206,8 +206,8 @@ jobs:
       - name: Install the collection
         working-directory: dl
         run: |
-          tar -xOzf lemano-lemano-*.tar.gz MANIFEST.json | grep -q "\"version\": \"${TAG#v}\""
-          sh "$GITHUB_WORKSPACE/scripts/test-collection-tarball.sh" lemano-lemano-*.tar.gz
+          tar -xOzf opafra-lemano-*.tar.gz MANIFEST.json | grep -q "\"version\": \"${TAG#v}\""
+          sh "$GITHUB_WORKSPACE/scripts/test-collection-tarball.sh" opafra-lemano-*.tar.gz
 
       - name: Run the programs of the archive
         working-directory: dl
@@ -257,7 +257,7 @@ jobs:
       - name: Verify the attestations
         working-directory: dl
         run: |
-          for f in lemano_*_linux_amd64.tar.gz lemano_*_amd64.deb lemano-*.x86_64.rpm lemano-lemano-*.tar.gz; do
+          for f in lemano_*_linux_amd64.tar.gz lemano_*_amd64.deb lemano-*.x86_64.rpm opafra-lemano-*.tar.gz; do
             gh attestation verify "$f" --owner opafra
           done
           gh attestation verify "oci://${IMAGE}:${TAG}" --owner opafra

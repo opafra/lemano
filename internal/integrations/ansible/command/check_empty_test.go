@@ -83,7 +83,7 @@ func TestCheckWithoutThePlugin(t *testing.T) {
 		return 0, nil
 	}
 	err := a.runCheck(checkCmd(), []string{"site.yml"})
-	if err == nil || !strings.Contains(err.Error(), "ansible-galaxy collection install lemano.lemano") {
+	if err == nil || !strings.Contains(err.Error(), "ansible-galaxy collection install opafra.lemano") {
 		t.Errorf("err = %v", err)
 	}
 	if played {

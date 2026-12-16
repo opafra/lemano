@@ -15,7 +15,7 @@ installed beside `lemano` and run as `lemano ansible ...`. Write its
 flags after `ansible`: `lemano --store FILE ansible ...` does not reach
 it; use `LEMANO_STORE` instead. Ansible must be installed
 (`ansible-inventory` for these commands; `ansible-playbook` and the
-`lemano.lemano` collection for `check`, `codify` and recording).
+`opafra.lemano` collection for `check`, `codify` and recording).
 
 These commands need no target file. Lemano reads the inventory with
 Ansible itself (so templates and vault values are resolved by Ansible),

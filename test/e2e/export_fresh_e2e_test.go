@@ -337,7 +337,7 @@ func TestAnsibleExportFreshMachine(t *testing.T) {
 	e2.setenv("ANSIBLE_CONFIG", filepath.Join(w2.dir, "nocoll.cfg"))
 	begin := time.Now()
 	missing := e2.expect(1, "ansible", "check", filepath.Join(out, "site.yml"), "-i", hosts2, "--no-refresh", "--vault-password-file", pw)
-	if !strings.Contains(missing.Stderr, "ansible-galaxy collection install lemano.lemano") || strings.Contains(missing.Stderr, "PLAY [") {
+	if !strings.Contains(missing.Stderr, "ansible-galaxy collection install opafra.lemano") || strings.Contains(missing.Stderr, "PLAY [") {
 		t.Errorf("the check without the collection:\n%s", missing.Stderr)
 	}
 	t.Logf("refused in %s", time.Since(begin))

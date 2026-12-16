@@ -5,7 +5,7 @@ lemano ansible record begin    (a JSON request on standard input)
 lemano ansible record end      (a JSON request on standard input)
 ```
 
-The two commands the `lemano.lemano.record` callback plugin runs around a
+The two commands the `opafra.lemano.record` callback plugin runs around a
 playbook. They are plumbing: not shown in the help, and not meant to be
 run by hand. The [guide](../../guides/ansible/recording-ansible-runs.md)
 explains how to record runs; this page describes what the plugin and

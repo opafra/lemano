@@ -6,7 +6,7 @@
 # that Ansible finds the record callback in it. Without an argument, the
 # tarball is built from the repository first. Needs ansible-core.
 #
-#   sh scripts/test-collection-tarball.sh [lemano-lemano-VERSION.tar.gz]
+#   sh scripts/test-collection-tarball.sh [opafra-lemano-VERSION.tar.gz]
 set -eu
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/lemano-collection-test.XXXXXX")
@@ -17,13 +17,13 @@ if [ $# -ge 1 ]; then
 	tarball=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 else
 	sh "$(dirname "$0")/build-collection.sh" 0.0.0-test "$work/build"
-	tarball=$work/build/lemano-lemano-0.0.0-test.tar.gz
+	tarball=$work/build/opafra-lemano-0.0.0-test.tar.gz
 fi
 
 ansible-galaxy collection install "$tarball" -p "$work/collections"
-ANSIBLE_COLLECTIONS_PATH=$work/collections ansible-doc -t callback lemano.lemano.record >"$work/doc.txt"
-grep -q 'lemano.lemano.record' "$work/doc.txt" || {
-	echo "ansible-doc did not find lemano.lemano.record" >&2
+ANSIBLE_COLLECTIONS_PATH=$work/collections ansible-doc -t callback opafra.lemano.record >"$work/doc.txt"
+grep -q 'opafra.lemano.record' "$work/doc.txt" || {
+	echo "ansible-doc did not find opafra.lemano.record" >&2
 	exit 1
 }
 echo "the collection installs from $(basename "$tarball") and its callback is found"
